@@ -55,7 +55,10 @@ export function MarkSiteNoticesRead({ items }: { items: PublicNotice[] }) {
 }
 export function SiteNoticeBadge() {
   const count = useUnreadNotices().length;
-  return count ? <span className="community-notice-count" aria-label={m.site_unread_notices({ count: String(count) })}>{count > 99 ? "99+" : count}</span> : null;
+  return count ? <span className="community-notice-count">
+    <span className="sr-only">{m.site_unread_notices({ count: String(count) })}</span>
+    <span aria-hidden="true">{count > 99 ? "99+" : count}</span>
+  </span> : null;
 }
 export function SiteNoticeBanner() {
   const { pathname } = useLocation();

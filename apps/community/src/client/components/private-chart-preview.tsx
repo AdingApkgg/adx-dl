@@ -287,9 +287,8 @@ function ChartPreview({ id, versionId, summary, assetUrl = chartAssetUrl, sectio
       </select>
     </label>;
   return (
-    // biome-ignore lint/a11y/noNoninteractiveTabindex: A focusable preview region scopes its documented keyboard shortcuts.
     <section ref={section} id={sectionId} tabIndex={0} onKeyDown={shortcuts} aria-label={previewTitle}
-    role={overlayFullscreen ? "dialog" : undefined} aria-modal={overlayFullscreen || undefined}
+    role={overlayFullscreen ? "dialog" : "region"} {...(overlayFullscreen && { "aria-modal": true })}
     className={`community-chart-preview scroll-mt-24 space-y-4 rounded-xl border bg-background p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-5 ${expanded ? "h-dvh overflow-y-auto" : ""} ${overlayFullscreen ? "community-preview-overlay" : ""}`}>
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h2 className="community-section-title">{previewTitle}</h2>
