@@ -14,6 +14,7 @@ import type { RateLimitStore } from "../middleware/rate-limit";
 import { countryOf } from "../services/account";
 import { throttledErrorLog } from "../throttled-log";
 import { withTimeout } from "../with-timeout";
+import { localLogin, type LocalLoginDeps } from "./local-login";
 import { accountRules } from "./account-rules";
 import { accountAdditionalFields, sessionAdditionalFields, userAdditionalFields } from "./fields";
 import { passkeyPlugin } from "./passkey";
@@ -39,6 +40,7 @@ export type AuthDeps = {
   rateLimitEnabled: boolean;
   /** QQ 发码、只用通行密钥注册之前的人机验证。 */
   verifyTurnstile: TurnstileVerifier;
+  emailLogin?: LocalLoginDeps["email"];
   qq: { codes: QqCodeStore; sender: QqSender; hasher: QqHasher };
 };
 
@@ -312,6 +314,7 @@ export function createAuth(deps: AuthDeps) {
       }),
       accountRules({ db }),
       qqLogin({ ...deps.qq, verifyTurnstile: deps.verifyTurnstile, log }),
+      localLogin({ db, limits: deps.rateLimitStore, verifyTurnstile: deps.verifyTurnstile, hasher: deps.qq.hasher, email: deps.emailLogin, log }),
     ],
   });
   auth.handler = withSafeAuthErrors(auth.handler, log);

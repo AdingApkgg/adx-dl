@@ -6,6 +6,8 @@ import { withTimeout } from "../with-timeout";
 export type LoginOptions = {
   turnstileSiteKey: string;
   awmc?: { available: true };
+  email?: { available: true };
+  totp?: { available: true };
   qq: {
     /** false 时登录页显示"QQ 登录暂不可用"（spec 第 10.3 节）。 */
     available: boolean;
@@ -17,13 +19,20 @@ export type LoginOptions = {
 export function createLoginOptions(options: {
   turnstileSiteKey: string;
   awmc?: boolean;
+  email?: boolean;
+  totp?: boolean;
   qq: QqEnv;
   redis: RedisCommandSender;
   /** 读机器人状态出错、超时时调用。调用方传进来的应当已经限过频：Redis 宕掉时每次打开登录页都会出错一次。 */
   onRedisError?: (error: unknown) => void;
 }): () => Promise<LoginOptions> {
   return async () => {
-    const enabled = options.awmc ? { awmc: { available: true as const } } : {};
+    const available = { available: true } as const;
+    const enabled = {
+      ...(options.awmc ? { awmc: available } : {}),
+      ...(options.email ? { email: available } : {}),
+      ...(options.totp ? { totp: available } : {}),
+    };
     if (options.qq.sender === "console") {
       return { ...enabled, turnstileSiteKey: options.turnstileSiteKey, qq: { available: true, botQq: null } };
     }

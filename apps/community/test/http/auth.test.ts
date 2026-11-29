@@ -146,12 +146,13 @@ describe("账号接口", () => {
     expect(body.url?.startsWith("https://accounts.google.com/")).toBe(true);
   });
 
-  test("/api/v1/login-options 给出 Turnstile 站点密钥和 QQ 状态", async () => {
+  test("/api/v1/login-options 给出 Turnstile 站点密钥、QQ 状态和 TOTP 入口", async () => {
     const res = await fetch(server.url("/api/v1/login-options"));
 
     expect(await res.json()).toEqual({
       turnstileSiteKey: "1x00000000000000000000AA",
       qq: { available: true, botQq: "10001" },
+      totp: { available: true },
     });
   });
 

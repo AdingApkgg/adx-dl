@@ -17,6 +17,7 @@ import { apiContext, queryClientContext } from "@/shared/router-context";
 
 import { SettingsNavigation } from "../components/settings-navigation";
 import { PageTitle, textLinkClass } from "../components/page-title";
+import { EmailLoginForm, TotpEnrollment } from "../components/local-login-form";
 import { isReauthError, QqCodeForm } from "../components/qq-code-form";
 import { accountErrorRedirect } from "../lib/account-errors";
 import { clearUploadRecords } from "../lib/file-upload";
@@ -210,7 +211,11 @@ function SettingsContent({ userId }: { userId: string }) {
                     : "Google"
                   : item.provider === "awmc"
                     ? "AWMC"
-                    : item.nickname
+                    : item.provider === "email-otp"
+                      ? m.settings_login_email({ email: item.email })
+                      : item.provider === "totp"
+                        ? m.login_totp_heading()
+                        : item.nickname
                     ? m.settings_login_qq({ nickname: item.nickname, number: item.maskedQq })
                     : m.settings_login_qq_number({ number: item.maskedQq })}</span>
                 <Button
@@ -292,6 +297,21 @@ function SettingsContent({ userId }: { userId: string }) {
               )}
             </div>
           </details>
+          {options.email?.available ? <details className="rounded-lg border px-3 py-2">
+            <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">{m.settings_link_email()}</summary>
+            <EmailLoginForm siteKey={options.turnstileSiteKey} intent="link" reauthHref={loginHref(here, { reauth: "1" })}
+              onVerified={() => {
+                toast.success(m.settings_email_linked());
+                void queryClient.invalidateQueries({ queryKey: ["me"] });
+              }} />
+          </details> : null}
+          {options.totp?.available && !logins.accounts.some(item => item.provider === "totp") ? <details className="rounded-lg border px-3 py-2">
+            <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">{m.settings_totp_begin()}</summary>
+            <TotpEnrollment reauthHref={loginHref(here, { reauth: "1" })} onEnabled={() => {
+              toast.success(m.settings_totp_enabled());
+              void queryClient.invalidateQueries({ queryKey: ["me"] });
+            }} />
+          </details> : null}
         </CardContent>
       </MotionSurface>
 

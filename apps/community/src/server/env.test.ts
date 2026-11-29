@@ -49,6 +49,7 @@ describe("parseEnv", () => {
       turnstile: { siteKey: "site-key", secretKey: "turnstile-secret" },
       qqCodeHmacKey: SECRET,
       qq: { sender: "console" },
+      emailLogin: null,
       umami: null,
     });
   });

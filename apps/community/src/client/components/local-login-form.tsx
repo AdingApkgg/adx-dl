@@ -1,0 +1,198 @@
+import { Alert } from "@astrodx/ui/components/alert";
+import { Button } from "@astrodx/ui/components/button";
+import { Input } from "@astrodx/ui/components/input";
+import { Label } from "@astrodx/ui/components/label";
+import { type FormEvent, useId, useState } from "react";
+
+import { m } from "@/paraglide/messages.js";
+import { getLocale } from "@/paraglide/runtime.js";
+import { TURNSTILE_ACTIONS } from "@/shared/turnstile-actions";
+import { authClient } from "../lib/auth-client";
+import { errorMessage } from "../lib/auth-errors";
+import { useTurnstile } from "../lib/turnstile";
+import { textLinkClass } from "./page-title";
+import { isReauthError } from "./qq-code-form";
+
+function CodeInput() {
+  const id = useId();
+  return <div className="space-y-2">
+    <Label htmlFor={id}>{m.login_local_code()}</Label>
+    <Input id={id} name="code" required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="one-time-code" />
+  </div>;
+}
+
+function formField(event: FormEvent<HTMLFormElement>, field: string) {
+  return String(new FormData(event.currentTarget).get(field) ?? "").trim();
+}
+
+function LocalLoginError({ error, reauthHref }: { error: unknown; reauthHref?: string }) {
+  const message = error ? errorMessage(error) : null;
+  return message ? <Alert role="alert" variant="destructive">
+    {message} {reauthHref && isReauthError(error) ? <a className={textLinkClass} href={reauthHref}>{m.settings_reauth()}</a> : null}
+  </Alert> : null;
+}
+
+export function EmailLoginForm({ siteKey, intent = "login", reauthHref, onVerified }: {
+  siteKey: string;
+  intent?: "login" | "link";
+  reauthHref?: string;
+  onVerified(isNewUser: boolean): void;
+}) {
+  const emailId = useId();
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const turnstile = useTurnstile(siteKey, TURNSTILE_ACTIONS.emailSendCode);
+
+  async function send(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending || !turnstile.token) return;
+    const email = formField(event, "email");
+    setPending(true);
+    setError(null);
+    try {
+      const result = await authClient.emailLogin.sendCode({ email, intent, turnstileToken: turnstile.token, locale: getLocale() });
+      if (result.error) setError(result.error);
+      else setSentTo(email);
+    } catch (error) {
+      setError(error);
+    } finally {
+      setPending(false);
+      turnstile.reset();
+    }
+  }
+
+  async function verify(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending || !sentTo) return;
+    const code = formField(event, "code");
+    setPending(true);
+    setError(null);
+    try {
+      const result = await authClient.emailLogin.verify({ email: sentTo, code, intent });
+      if (result.error) setError(result.error);
+      else onVerified(result.data.isNewUser);
+    } catch (error) {
+      setError(error);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return <div className="space-y-4">
+    <form onSubmit={send} className="space-y-3">
+      <div className="space-y-2">
+        <Label htmlFor={emailId}>{m.login_email_address()}</Label>
+        <Input id={emailId} name="email" type="email" autoComplete="email" required maxLength={254}
+          onChange={() => setSentTo(null)} disabled={pending} />
+      </div>
+      <div ref={turnstile.ref} />
+      {turnstile.failed ? <Alert variant="destructive">{m.login_turnstile_failed()}</Alert> : null}
+      <Button type="submit" variant="secondary" disabled={pending || !turnstile.token}>{m.login_email_send()}</Button>
+    </form>
+    {sentTo ? <form onSubmit={verify} className="space-y-3">
+      <p role="status" className="text-sm text-muted-foreground">{m.login_email_sent()}</p>
+      <CodeInput />
+      <Button type="submit" disabled={pending}>{pending ? m.login_working() : m.login_local_verify()}</Button>
+    </form> : null}
+    <LocalLoginError error={error} reauthHref={reauthHref} />
+  </div>;
+}
+
+export function TotpLoginForm({ siteKey, onVerified }: { siteKey: string; onVerified(): void }) {
+  const identifierId = useId();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const turnstile = useTurnstile(siteKey, TURNSTILE_ACTIONS.totpLogin);
+
+  async function signIn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending || !turnstile.token) return;
+    const publicId = formField(event, "publicId");
+    const code = formField(event, "code");
+    setPending(true);
+    setError(null);
+    try {
+      const result = await authClient.totpLogin.verify({ publicId, code, turnstileToken: turnstile.token });
+      if (result.error) setError(result.error);
+      else onVerified();
+    } catch (error) {
+      setError(error);
+    } finally {
+      setPending(false);
+      turnstile.reset();
+    }
+  }
+
+  return <form className="space-y-3" onSubmit={signIn}>
+    <div className="space-y-2">
+      <Label htmlFor={identifierId}>{m.login_totp_identifier()}</Label>
+      <Input id={identifierId} name="publicId" required inputMode="numeric" autoComplete="username" pattern="[1-9][0-9]{0,18}" maxLength={19} />
+    </div>
+    <CodeInput />
+    <div ref={turnstile.ref} />
+    {turnstile.failed ? <Alert variant="destructive">{m.login_turnstile_failed()}</Alert> : null}
+    <Button type="submit" disabled={pending || !turnstile.token}>{pending ? m.login_working() : m.login_local_verify()}</Button>
+    <LocalLoginError error={error} />
+  </form>;
+}
+
+export function TotpEnrollment({ reauthHref, onEnabled }: { reauthHref: string; onEnabled(): void }) {
+  const [setup, setSetup] = useState<{ setupKey: string; uri: string } | null>(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const setupId = useId();
+
+  async function begin() {
+    if (pending) return;
+    setPending(true);
+    setError(null);
+    try {
+      const result = await authClient.totpLogin.beginEnrollment();
+      if (result.error) setError(result.error);
+      else setSetup(result.data);
+    } catch (error) {
+      setError(error);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function confirm(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    const code = formField(event, "code");
+    setPending(true);
+    setError(null);
+    try {
+      const result = await authClient.totpLogin.confirmEnrollment({ code });
+      if (result.error) setError(result.error);
+      else {
+        setSetup(null);
+        onEnabled();
+      }
+    } catch (error) {
+      setError(error);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return <div className="space-y-3">
+    {setup ? <form onSubmit={confirm} className="space-y-3">
+      <p className="text-sm text-muted-foreground">{m.settings_totp_setup_hint()}</p>
+      <div className="space-y-2">
+        <Label htmlFor={setupId}>{m.settings_totp_setup_key()}</Label>
+        <Input id={setupId} value={setup.setupKey} readOnly autoComplete="off" spellCheck={false} className="font-mono"
+          onFocus={event => event.currentTarget.select()} />
+        <a href={setup.uri} className="community-inline-action">{m.settings_totp_open_app()}</a>
+      </div>
+      <CodeInput />
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" disabled={pending}>{m.settings_totp_enable()}</Button>
+        <Button type="button" variant="ghost" disabled={pending} onClick={() => { setSetup(null); setError(null); }}>{m.settings_totp_cancel()}</Button>
+      </div>
+    </form> : <Button type="button" variant="secondary" disabled={pending} onClick={() => void begin()}>{m.settings_totp_generate()}</Button>}
+    <LocalLoginError error={error} reauthHref={reauthHref} />
+  </div>;
+}

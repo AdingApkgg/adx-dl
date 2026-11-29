@@ -18,6 +18,7 @@ import { apiContext, queryClientContext, requestMetaContext } from "@/shared/rou
 import { createApp } from "./app";
 import type { AppEnv } from "./app-env";
 import { createAuth } from "./auth/auth";
+import { createEmailCodeSender } from "./auth/email-code-sender";
 import { limitGoogleTokenExchange } from "./auth/google-timeout";
 import { createRedisQqCodeStore } from "./auth/qq/codes";
 import { createQqHasher } from "./auth/qq/hasher";
@@ -68,6 +69,10 @@ const auth = createAuth({
   secret: env.betterAuthSecret,
   google: env.google,
   awmc: env.awmc,
+  emailLogin: env.emailLogin ? {
+    codes: createRedisQqCodeStore({ redis, limits: rateLimitStore, prefix: "email:code:", limitPrefix: "email" }),
+    send: createEmailCodeSender(env.emailLogin),
+  } : undefined,
   rateLimitStore,
   rateLimitEnabled: env.nodeEnv === "production",
   verifyTurnstile,
@@ -140,6 +145,8 @@ const app = createApp({
     loginOptions: createLoginOptions({
       turnstileSiteKey: env.turnstile.siteKey,
       awmc: Boolean(env.awmc),
+      email: Boolean(env.emailLogin),
+      totp: true,
       qq: env.qq,
       redis,
       onRedisError: throttledErrorLog(log, "login_options_redis_error"),
