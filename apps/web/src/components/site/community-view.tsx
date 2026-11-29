@@ -9,6 +9,7 @@ const platformIcons = new Map([
   ["qm.qq.com", "/community-icons/qq.png"],
   ["t.me", "/community-icons/telegram.svg"],
   ["discord.gg", "/community-icons/discord.svg"],
+  ["chat.whatsapp.com", "/community-icons/whatsapp.svg"],
 ]);
 
 export function CommunityView({ locale = "zh" }: { locale?: Locale }) {
@@ -36,7 +37,7 @@ export function CommunityView({ locale = "zh" }: { locale?: Locale }) {
       </Reveal>
       {/* Rendered plainly (no scroll-reveal): these cards are the entire page,
           so they must be visible without JS — mirroring /links. */}
-      <ul className="grid list-none gap-4 p-0 lg:grid-cols-3">
+      <ul className="grid list-none gap-4 p-0 lg:grid-cols-2">
         {communityChannels.map((channel) => {
           const url = new URL(channel.url);
           const id = channel.url === QQ_COMMUNITY
