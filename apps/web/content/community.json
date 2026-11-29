@@ -64,6 +64,19 @@
         "en": "Talk charts and share gameplay tips.",
         "ja": "譜面や遊び方について語り合う場所です。"
       }
+    },
+    {
+      "name": {
+        "zh": "WhatsApp 群组",
+        "en": "WhatsApp Group",
+        "ja": "WhatsApp グループ"
+      },
+      "url": "https://chat.whatsapp.com/JsI3huAe8jd3hW8zwA3Pcy",
+      "description": {
+        "zh": "在 WhatsApp 上和 AstroDX 玩家交流。",
+        "en": "Chat with other AstroDX players on WhatsApp.",
+        "ja": "WhatsApp で AstroDX プレイヤーと交流できます。"
+      }
     }
   ]
 }
