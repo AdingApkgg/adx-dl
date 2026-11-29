@@ -1,12 +1,13 @@
 import { BrandMark } from "@astrodx/ui/components/brand-mark";
-import { CompassIcon, FileMusicIcon, HeartHandshakeIcon, LibraryIcon, MegaphoneIcon, MenuIcon, MessageSquareIcon, SearchIcon, UploadIcon, ArrowUpRightIcon } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { CompassIcon, DownloadIcon, FileMusicIcon, HeartHandshakeIcon, LibraryIcon, MegaphoneIcon, MenuIcon, MessageSquareIcon, SearchIcon, UploadIcon, ArrowUpRightIcon } from "lucide-react";
+import { type MouseEvent, useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router";
 import { Button } from "@astrodx/ui/components/button";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@astrodx/ui/components/sheet";
 import { m } from "@/paraglide/messages.js";
 import { deLocalizeHref, getLocale, localizeHref } from "@/paraglide/runtime.js";
+import { mainSiteHref } from "../lib/locale-href";
 import { primarySection } from "../lib/site-navigation";
 import { getRenderApi } from "../lib/browser";
 import { meQuery } from "../queries/me";
@@ -16,6 +17,7 @@ import { SettingsSheet } from "./settings-sheet";
 import { NotificationIndicator } from "./notification-indicator";
 import { NavigationIndicator } from "./motion-ui";
 import { SecondaryNavigation } from "./secondary-navigation";
+import { SiteNoticeBadge } from "./site-notice-status";
 import { WorkspaceLinks } from "./workspace-navigation";
 
 function primaryItems() {
@@ -27,9 +29,21 @@ function primaryItems() {
   ] as const;
 }
 
+function focusCurrentSearch(event: MouseEvent<HTMLAnchorElement>) {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const destination = new URL(event.currentTarget.href);
+  if (destination.pathname !== window.location.pathname) return;
+  const input = document.querySelector<HTMLInputElement>("[data-community-search]");
+  if (!input) return;
+  event.preventDefault();
+  input.focus();
+}
+
 function PrimaryNavigation({ drawer = false }: { drawer?: boolean }) {
   const active = primarySection(deLocalizeHref(useLocation().pathname));
   return <nav aria-label={m.site_navigation()} className="community-primary-navigation">
+    {drawer ? <SheetClose asChild><Link to={localizeHref("/search?focus=search")} className="community-primary-link"><SearchIcon aria-hidden="true" />{m.discovery_search_label()}</Link></SheetClose>
+      : <Link to={localizeHref("/search?focus=search")} onClick={focusCurrentSearch} className="community-primary-link"><SearchIcon aria-hidden="true" />{m.discovery_search_label()}</Link>}
     {primaryItems().map(({ key, href, label, icon: Icon }) => {
       const link = <Link key={key} to={localizeHref(href)} aria-current={active === key ? "page" : undefined} className={`community-primary-link community-motion-nav ${active === key ? "is-active" : ""}`}>
         {active === key ? <NavigationIndicator group={drawer ? "drawer" : "primary"} /> : null}
@@ -51,7 +65,7 @@ function MoreNavigation({ workspace, libraryHref }: { workspace: boolean; librar
         <PrimaryNavigation drawer />
         <SecondaryNavigation closeOnSelect workspace={workspace} />
         {workspace ? <WorkspaceLinks closeOnSelect /> : <SheetClose asChild><Link className="community-side-link" to={localizeHref(libraryHref)}><LibraryIcon aria-hidden="true" />{m.ui_nav_mine()}</Link></SheetClose>}
-        <div className="space-y-4 border-t px-2 pt-4"><LanguageOptions /><div className="flex flex-wrap items-center gap-2"><SettingsSheet /><a className="community-side-link" href="https://adxdls.saop.cc">{m.ui_web_site()}<ArrowUpRightIcon aria-hidden="true" className="size-4" /></a></div></div>
+        <div className="space-y-4 border-t px-2 pt-4"><LanguageOptions /><div className="flex flex-wrap items-center gap-2"><SettingsSheet /><a className="community-side-link" href={mainSiteHref("/", getLocale())}>{m.ui_web_site()}<ArrowUpRightIcon aria-hidden="true" className="size-4" /></a></div></div>
       </div>
     </SheetContent>
   </Sheet>;
@@ -62,7 +76,6 @@ export function SiteHeader() {
   const workspace = me?.status === "active";
   const { pathname } = useLocation();
   const locale = getLocale();
-  const donationPath = locale === "zh" ? "/donate" : `/${locale}/donate`;
   const sidebar = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const nav = sidebar.current;
@@ -85,11 +98,12 @@ export function SiteHeader() {
       </div>
       <div className="community-header-actions ml-auto flex shrink-0 items-center gap-0.5">
         {workspace ? <Button asChild size="sm" className="community-navigation-upload mr-1 hidden lg:inline-flex"><Link to={localizeHref("/me/charts/new")}><UploadIcon aria-hidden="true" />{m.chart_new()}</Link></Button> : null}
-        <Button asChild variant="outline" size="icon" className="community-donation"><a href={`https://adxdls.saop.cc${donationPath}`} aria-label={m.ui_support_site()} title={m.ui_support_site()}><HeartHandshakeIcon aria-hidden="true" className="text-pink-600 dark:text-pink-400" /></a></Button>
-        <Button asChild variant="ghost" size="icon"><Link to={localizeHref("/search")} aria-label={m.discovery_search_label()} title={m.discovery_search_label()}><SearchIcon aria-hidden="true" /></Link></Button>
+        <Button asChild variant="outline" size="icon" className="community-donation"><a href={mainSiteHref("/donate", locale)} aria-label={m.ui_support_site()} title={m.ui_support_site()}><HeartHandshakeIcon aria-hidden="true" className="text-pink-600 dark:text-pink-400" /></a></Button>
+        <Button asChild variant="ghost" size="icon" className="lg:hidden"><Link to={localizeHref("/search?focus=search")} onClick={focusCurrentSearch} aria-label={m.discovery_search_label()} title={m.discovery_search_label()}><SearchIcon aria-hidden="true" /></Link></Button>
+        <Button asChild variant="outline" size="icon" className="hidden lg:inline-flex"><Link to={localizeHref("/downloads")} aria-label={m.download_title()} title={m.download_title()}><DownloadIcon aria-hidden="true" /></Link></Button>
         <NotificationIndicator compact />
         <div className="community-desktop-controls hidden items-center sm:flex"><LanguageMenu /><SettingsSheet /></div>
-        <AccountMenu />
+        <div className="community-account-action"><AccountMenu /></div>
       </div>
     </div>
   </header>;
@@ -102,16 +116,16 @@ export function MobileNavigation() {
   const items = [
     { key: "home", href: "/", label: m.ui_tab_home(), icon: CompassIcon, active: active === "discover" },
     { key: "notices", href: "/notices", label: m.ui_tab_notices(), icon: MegaphoneIcon, active: path.replace(/\/$/, "") === "/notices" },
-    { key: "charts", href: "/charts", label: m.ui_tab_search(), icon: SearchIcon, active: active === "charts" },
+    { key: "charts", href: "/charts?focus=search", label: m.ui_tab_search(), icon: SearchIcon, active: active === "charts" },
     { key: "forum", href: "/forum", label: m.ui_tab_community(), icon: MessageSquareIcon, active: active === "forum" },
   ];
   return (
     <nav aria-label={m.ui_mobile_navigation()} className="community-bottom-nav lg:hidden">
       {items.map(({ key, href, label, icon: Icon, active }) => (
-        <Link key={key} to={localizeHref(href)} aria-current={active ? "page" : undefined} className="community-bottom-link community-motion-nav">
+        <Link key={key} to={localizeHref(href)} onClick={key === "charts" ? focusCurrentSearch : undefined} aria-current={active ? "page" : undefined} className="community-bottom-link community-motion-nav">
           {active ? <NavigationIndicator group="mobile" /> : null}
           <Icon aria-hidden="true" />
-          <span>{label}</span>
+          <span>{label}</span>{key === "notices" ? <SiteNoticeBadge /> : null}
         </Link>
       ))}
       <MoreNavigation workspace={me?.status === "active"} libraryHref={me?.status === "pending_deletion" ? "/account-deletion" : "/me/library"} />

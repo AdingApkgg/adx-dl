@@ -65,8 +65,12 @@ export async function exerciseFollowing({owner,other,anonymous,origin,step,zip,e
    await reader.goto(url("/me/notifications?kind=author_update"));await reader.getByRole("heading",{level:3,name:/作者更新/}).waitFor();
    await socialCurrent(reader,"/me/notifications");
    await reader.getByRole("link",{name:"未读",exact:true}).click();await reader.waitForURL(u=>u.searchParams.get("unread")==="true"&&u.searchParams.get("kind")==="author_update");
-   await reader.getByRole("combobox",{name:"通知内容",exact:true}).selectOption("");await reader.getByRole("button",{name:"应用",exact:true}).click();await reader.waitForURL(u=>u.searchParams.get("unread")==="true"&&!u.searchParams.get("kind"));
-   await reader.getByRole("combobox",{name:"通知内容",exact:true}).selectOption("author_update");await reader.getByRole("button",{name:"应用",exact:true}).click();await reader.waitForURL(u=>u.searchParams.get("unread")==="true"&&u.searchParams.get("kind")==="author_update");await layout(reader,"notifications");
+   const unreadFilters=reader.getByRole("region",{name:"筛选通知",exact:true}).locator('form').filter({has:reader.locator('input[name="unread"][value="true"]')});
+   const kind=unreadFilters.getByRole("combobox",{name:"通知内容",exact:true}),apply=unreadFilters.getByRole("button",{name:"应用",exact:true});
+   // A router link can update the URL before its replacement GET form commits.
+   // Only submit the form that carries the new unread filter.
+   await kind.selectOption("");await apply.click();await reader.waitForURL(u=>u.searchParams.get("unread")==="true"&&!u.searchParams.get("kind"));
+   await kind.selectOption("author_update");await apply.click();await reader.waitForURL(u=>u.searchParams.get("unread")==="true"&&u.searchParams.get("kind")==="author_update");await layout(reader,"notifications");
    await mutate(reader,"/api/v1/discussions/notifications/read","POST",()=>reader.getByRole("button",{name:"本页未读标为已读",exact:true}).click());
    assert.equal((await get(other,"/api/v1/discussions/notifications?kind=author_update&unread=true")).items.length,0);
    if(evidenceDirectory)await reader.screenshot({path:join(evidenceDirectory,"following-notifications.png"),fullPage:true});

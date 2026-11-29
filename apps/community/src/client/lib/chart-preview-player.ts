@@ -7,7 +7,8 @@ import { loopPosition, normalizePreviewRange, type PreviewRange } from "./chart-
 
 type AssetUrl = (id: string, versionId: string, role: ChartAssetRole) => string;
 export type PreviewPlayer = {
-  play(): Promise<void>; pause(): void; seek(seconds: number): void; seekBy(seconds: number): void;
+  play(): Promise<void>; pause(): void; seek(seconds: number): void;
+  stepMeasure(direction: -1 | 0 | 1): void; stepPosition(direction: -1 | 1): void;
   position(): number; setRate(value: number): void; setVolume(value: number): void;
   setRange(range: PreviewRange | null, enabled: boolean): void; setMirror(mode: MirrorMode): void;
   exportGif(range: PreviewRange, signal: AbortSignal, progress: (value: number) => void): Promise<Blob>;
@@ -136,7 +137,22 @@ export function createPreviewPlayer(options: Options): PreviewPlayer {
       render(); options.onPosition(time);
       if (resume && time < duration) void player.play();
     },
-    seekBy(seconds) { player.seek(current() + seconds); },
+    stepMeasure(direction) {
+      if (!ready || !timeline) return;
+      const beatsPerMeasure = 4;
+      const beat = timeline.beatFromMs(player.position() * 1000);
+      const measure = Math.floor((beat + 1e-7) / beatsPerMeasure) + direction;
+      player.seek(timeline.msFromBeat(Math.max(0, measure) * beatsPerMeasure) / 1000);
+    },
+    stepPosition(direction) {
+      const timing = timeline;
+      if (!ready || !timing) return;
+      const beatsPerMeasure = 4;
+      const beat = timing.beatFromMs(player.position() * 1000);
+      const step = (at: number) => beatsPerMeasure / Math.min(32, Math.max(1, timing.divisorAtBeat(at)));
+      const size = step(direction < 0 ? Math.max(0, beat - step(beat)) : beat);
+      player.seek(timing.msFromBeat(Math.max(0, beat + direction * size)) / 1000);
+    },
     setRate(value) {
       if (disposed || exporting || !PREVIEW_RATES.some(rate => rate === value)) return;
       const resume = wantsToPlay; pause(); speed = value;

@@ -42,7 +42,9 @@ describe("申请注销账号", () => {
   test("申请成功：页头不再显示账号菜单，换成'登录'链接", async () => {
     const fetch = vi
       .spyOn(globalThis, "fetch")
-      .mockResolvedValue(Response.json({ purgeAt: PURGE_AT, signedOut: true }));
+      .mockImplementation(async (url) => String(url).endsWith("/site/notices")
+        ? Response.json({ items: [], nextCursor: null })
+        : Response.json({ purgeAt: PURGE_AT, signedOut: true }));
     localStorage.setItem(`astrodx-uploads:${USER.id}`, "[]");
     const onDeleted = vi.fn();
     const user = renderPage(onDeleted);
@@ -57,6 +59,6 @@ describe("申请注销账号", () => {
     expect(accountMenu()).toBeNull();
     expect(localStorage.getItem(`astrodx-uploads:${USER.id}`)).toBeNull();
     expect(onDeleted).toHaveBeenCalledWith(PURGE_AT);
-    expect(String(fetch.mock.calls[0]?.[0])).toMatch(/\/api\/v1\/me\/deletion$/);
+    expect(fetch.mock.calls.some(([url]) => String(url).endsWith("/api/v1/me/deletion"))).toBe(true);
   });
 });

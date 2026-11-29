@@ -159,7 +159,7 @@ describe("grouped site navigation",()=>{
   renderHeader("/charts/1",null);
   const nav=screen.getByRole("navigation",{name:m.site_navigation()});
   expect(within(nav).getByRole("link",{name:m.ui_nav_charts()}).getAttribute("aria-current")).toBe("page");
-  expect(screen.getByRole("link",{name:m.discovery_search_label()}).getAttribute("href")).toBe("/search");
+  expect(within(nav).getByRole("link",{name:m.discovery_search_label()}).getAttribute("href")).toBe("/search?focus=search");
   expect(screen.queryByRole("combobox")).toBeNull();
  });
 });

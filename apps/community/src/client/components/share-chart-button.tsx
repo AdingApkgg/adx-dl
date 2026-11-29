@@ -6,7 +6,7 @@ import { useLocation } from "react-router";
 import { localizeHref } from "@/paraglide/runtime.js";
 import { m } from "@/paraglide/messages.js";
 
-export function ShareChartButton({ title, publicId, resource="charts",searchParams,label,copyOnly = false }: { title: string; publicId: string; resource?: "charts"|"lists"|"u"|"forum"|"search";searchParams?:string;label?:string;copyOnly?:boolean }) {
+export function ShareChartButton({ title, publicId, resource="charts",searchParams,label,copyOnly = false }: { title: string; publicId: string; resource?: "charts"|"lists"|"u"|"forum"|"search";searchParams?:string | (() => string);label?:string;copyOnly?:boolean }) {
   const { pathname } = useLocation();
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -22,7 +22,7 @@ export function ShareChartButton({ title, publicId, resource="charts",searchPara
     const locale = /^\/(en|ja)(?:\/|$)/.exec(pathname)?.[1];
     const path = locale ? `/${locale}/${resource}/${publicId}` : localizeHref(`/${resource}/${publicId}`);
     const target = new URL(resource === "search" ? (locale ? `/${locale}/search` : localizeHref("/search")) : path, window.location.origin);
-    if(searchParams)target.search=searchParams;
+    if (searchParams) target.search = typeof searchParams === "function" ? searchParams() : searchParams;
     const url = target.href;
     setBusy(true); setCopied(false); setManualUrl(null);
     try {

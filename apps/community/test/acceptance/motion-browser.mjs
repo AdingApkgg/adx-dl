@@ -139,7 +139,7 @@ export async function exerciseMotionPlayer({page,preview,playing=false}){
  const stored=await page.evaluate(()=>localStorage.getItem('adx-reduce-motion'));
  const original=stored==='on'?'on':stored==='off'||stored==='1'?'off':'system';
  const names={on:/^开启动画/,off:/^减少动画/,system:/^跟随系统 遵循设备/};
- const canvas=preview.locator('canvas'),seek=preview.getByRole('slider',{name:'拖动预览时间轴',exact:true}),difficulty=await preview.getByRole('combobox',{name:'难度',exact:true}).inputValue();
+ const canvas=preview.locator('canvas'),seek=preview.getByRole('slider',{name:'拖动预览时间轴',exact:true}),difficulty=await preview.locator('[data-preview-difficulty][aria-pressed="true"]').getAttribute('data-preview-difficulty');
  await canvas.evaluate(el=>{window.__motionCanvas=el;});await seek.evaluate(el=>{window.__motionSeek=el;});
  async function choose(mode){
   await page.getByRole('button',{name:'打开设置',exact:true}).filter({visible:true}).click();const sheet=page.getByRole('dialog',{name:'设置',exact:true});await sheet.waitFor();await sheet.getByRole('button',{name:names[mode]}).click();
@@ -148,7 +148,7 @@ export async function exerciseMotionPlayer({page,preview,playing=false}){
  try{
   for(const mode of ['off','on']){
    const before=Number(await seek.inputValue());await choose(mode);
-   assert.equal(await canvas.evaluate(el=>el===window.__motionCanvas),true,'MOTION_PRESERVES_PLAYER_CANVAS');assert.equal(await seek.evaluate(el=>el===window.__motionSeek),true,'MOTION_PRESERVES_PLAYER_CONTROL');assert.equal(await preview.getByRole('combobox',{name:'难度',exact:true}).inputValue(),difficulty);
+   assert.equal(await canvas.evaluate(el=>el===window.__motionCanvas),true,'MOTION_PRESERVES_PLAYER_CANVAS');assert.equal(await seek.evaluate(el=>el===window.__motionSeek),true,'MOTION_PRESERVES_PLAYER_CONTROL');assert.equal(await preview.locator('[data-preview-difficulty][aria-pressed="true"]').getAttribute('data-preview-difficulty'),difficulty);
    const after=Number(await seek.inputValue());
    if(playing){assert.equal(await preview.getByRole('button',{name:'暂停',exact:true}).isVisible(),true,'MOTION_PRESERVES_PLAYING');assert.ok(after>=before,'MOTION_MUST_NOT_RESET_CLOCK');}
    else{assert.ok(Math.abs(after-before)<=0.03,'MOTION_PRESERVES_PAUSED_POSITION');assert.equal(await preview.getByRole('button',{name:'播放',exact:true}).isEnabled(),true);}

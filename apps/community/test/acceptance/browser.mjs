@@ -250,7 +250,7 @@ async function acceptance() {
         for (const [name, expected] of [["maidata.txt", score], ["track.wav", audio], ["bg.png", image], ["pv.mp4", Buffer.from("synthetic original-only video")]]) assert.deepEqual(entries.get(name), expected);
       }
       await page.getByRole("button", { name: "加载预览", exact: true }).click();
-      await page.waitForFunction(() => [...document.querySelectorAll("button")].some(b => b.textContent === "播放" && !b.disabled));
+      await page.getByRole("button", { name: "播放", exact: true }).click({ trial: true });
       assert.equal(await page.locator("canvas").count(), 1);
       assert.equal(await page.getByRole("alert").count(), 0);
       if (evidenceDirectory) await page.screenshot({ path: join(evidenceDirectory, `upload-${mode}.png`), fullPage: true });
@@ -289,7 +289,7 @@ async function acceptance() {
     assert.equal(current.versions[0].summary.audio.mime, "audio/wav");
     asset = `/api/v1/me/charts/${draft.id}/versions/${draft.currentVersionId}/assets/audio`;
     await page.getByRole("button", { name: "加载预览", exact: true }).click();
-    await page.waitForFunction(() => [...document.querySelectorAll("button")].some(button => button.textContent === "播放" && !button.disabled));
+    await page.getByRole("button", { name: "播放", exact: true }).click({ trial: true });
     assert.equal(await page.getByRole("alert").count(), 0);
     assert.equal(await page.getByRole("slider", { name: "拖动预览时间轴", exact: true }).isEnabled(), true);
     const canvas = page.locator("canvas"); assert.equal(await canvas.count(), 1);
@@ -424,7 +424,7 @@ async function acceptance() {
     assert.equal(await visitor.getByText("公开链接已复制。", { exact: true }).count(), 0);
     await visitor.getByRole("button", { name: "关闭链接", exact: true }).click();
     await visitor.getByRole("button", { name: "加载预览", exact: true }).click();
-    await visitor.waitForFunction(() => [...document.querySelectorAll("button")].some(b => b.textContent === "播放" && !b.disabled));
+    await visitor.getByRole("button", { name: "播放", exact: true }).click({ trial: true });
     assert.ok(requested.includes(publicAssets()[0])); assert.ok(requested.includes(publicAssets()[1]));
     assert.equal(await visitor.locator("canvas").count(), 1);
     await visitor.getByRole("button", { name: "播放", exact: true }).click();

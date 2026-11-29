@@ -5,10 +5,11 @@ import { m } from "@/paraglide/messages.js";
 import { PrivateChartPreview } from "@/client/components/private-chart-preview";
 import type { ChartImportSummary } from "@/shared/charts";
 import { parseSimaiChart as realParseSimaiChart } from "@lxns-network/maimai-chart-engine/parser";
+import { TimingTimeline } from "@lxns-network/maimai-chart-engine/timing";
 const fakes = vi.hoisted(() => ({ renderer: vi.fn(), close: vi.fn(async () => {}), cancelled: vi.fn(), parse: vi.fn(), mirror: vi.fn() }));
 vi.mock("@lxns-network/maimai-chart-engine", () => ({
   parseSimaiChart: (text: string) => fakes.parse(text) ?? ({ bpm: 120, firstMs: 0, notes: [] }),
-  TimingTimeline: { fromChart: () => ({ beatFromMs: (ms: number) => ms / 500 }) },
+  TimingTimeline: { fromChart: (chart: Parameters<typeof TimingTimeline.fromChart>[0]) => TimingTimeline.fromChart(chart) },
   MainRenderer: class {
     constructor() { fakes.renderer(); }
     setJudgmentLineDesign() {} setMirrorMode(mode: string) { fakes.mirror(mode); } renderFrame() {} resize() {} setBackgroundImage() {} setIsPlaying() {}
@@ -204,6 +205,28 @@ test("controls changed during maidata loading become the actual playback setting
   expect(start).toHaveBeenCalledWith(1, 0);
 });
 
+test("transport follows chart measures, BPM and subdivisions when stepping", async () => {
+  fixture();
+  const maidata = "&inote_4=(120){4}1,2,3,4,(240){8}1,2,3,4,5,6,7,8,E";
+  fakes.parse.mockImplementation((text: string) => realParseSimaiChart(text, 4));
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(maidata)));
+  render(<PrivateChartPreview id="chart" versionId="version" summary={{ ...summary, audio: null }} />);
+  fireEvent.click(screen.getByRole("button", { name: m.chart_preview_load() }));
+  const nextMeasure = screen.getByRole<HTMLButtonElement>("button", { name: m.chart_preview_next_measure() });
+  await waitFor(() => expect(nextMeasure.disabled).toBe(false));
+  const slider = screen.getByRole<HTMLInputElement>("slider", { name: m.chart_seek() });
+  fireEvent.click(nextMeasure);
+  expect(Number(slider.value)).toBeCloseTo(2);
+  fireEvent.click(nextMeasure);
+  expect(Number(slider.value)).toBeCloseTo(4);
+  fireEvent.click(screen.getByRole("button", { name: m.chart_preview_next_position() }));
+  expect(Number(slider.value)).toBeCloseTo(4.125);
+  fireEvent.click(screen.getByRole("button", { name: m.chart_preview_restart_measure() }));
+  expect(Number(slider.value)).toBeCloseTo(4);
+  fireEvent.click(screen.getByRole("button", { name: m.chart_preview_previous_measure() }));
+  expect(Number(slider.value)).toBeCloseTo(2);
+});
+
 test("preview shortcuts are scoped to its focused surface and do not override inputs", async () => {
   fixture();
   vi.stubGlobal("fetch", vi.fn(async () => new Response("&inote_4=(120){4}1,2,3,E")));
@@ -217,8 +240,13 @@ test("preview shortcuts are scoped to its focused surface and do not override in
   await screen.findByRole("button", { name: m.chart_pause() });
   fireEvent.keyDown(screen.getByRole("slider", { name: m.chart_seek() }), { key: " " });
   expect(screen.getByRole("button", { name: m.chart_pause() })).toBeTruthy();
+  fireEvent.keyDown(region, { key: " " });
+  await screen.findByRole("button", { name: m.chart_play() });
+  fireEvent.keyDown(region, { key: "Home" });
   fireEvent.keyDown(region, { key: "ArrowRight" });
-  expect((screen.getByRole("slider", { name: m.chart_seek() }) as HTMLInputElement).value).toBe("5");
+  expect((screen.getByRole("slider", { name: m.chart_seek() }) as HTMLInputElement).value).toBe("0.5");
+  fireEvent.keyDown(region, { key: "ArrowRight", shiftKey: true });
+  expect((screen.getByRole("slider", { name: m.chart_seek() }) as HTMLInputElement).value).toBe("2");
   fireEvent.keyDown(region, { key: "Home" });
   expect((screen.getByRole("slider", { name: m.chart_seek() }) as HTMLInputElement).value).toBe("0");
 });
