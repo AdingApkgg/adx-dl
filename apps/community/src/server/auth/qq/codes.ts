@@ -38,18 +38,20 @@ export function createRedisQqCodeStore(options: {
   redis: RedisCommandSender;
   limits: RateLimitStore;
   prefix?: string;
+  limitPrefix?: string;
 }): QqCodeStore {
   const prefix = options.prefix ?? "qq:code:";
+  const limitPrefix = options.limitPrefix ?? "qq";
   const keyOf = (nonce: string) => `${prefix}${nonce}`;
 
   return {
     async allowSend(qqKey) {
       // 先看每分钟的：被它拦下时不去占每小时的额度。
-      const minute = await options.limits.hit(`rl:qq-send-1m:${qqKey}`, 60);
+      const minute = await options.limits.hit(`rl:${limitPrefix}-send-1m:${qqKey}`, 60);
       if (minute.count > 1) {
         return false;
       }
-      const hour = await options.limits.hit(`rl:qq-send-1h:${qqKey}`, 3600);
+      const hour = await options.limits.hit(`rl:${limitPrefix}-send-1h:${qqKey}`, 3600);
       return hour.count <= 5;
     },
     async save(nonce, record, ttlSec) {

@@ -385,7 +385,8 @@ try {
     assert.equal(await preview.getByRole('alert').count(), 0, 'PREVIEW_RENDER_ERROR');
     previewCoverage.seekSucceeded = true;
     previewCoverage.clockSeconds = { beforePlay, advanced, paused, afterPause, afterSeek };
-    await controls.getByRole('button', { name: '关闭预览', exact: true }).click();
+    await preview.getByRole('button', { name: '关闭预览', exact: true }).click();
+    await preview.locator('canvas').waitFor({ state: 'hidden' });
   });
   await step('legacy_chart_and_user_redirects', async () => {
     for (const [legacy, canonical] of [['/charts/01a14290-a0ba-7ba8-90fd-e167e04eb88e', '/charts/1'], ['/u/ted4rhkpt8', '/u/1']]) {

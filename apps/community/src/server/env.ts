@@ -26,6 +26,7 @@ export type CommunityEnv = {
   /** QQ 验证码只以 HMAC(这把密钥, …) 的形式存进 Redis（spec 第 10.3 节）。 */
   qqCodeHmacKey: string;
   qq: QqEnv;
+  emailLogin: { apiKey: string; from: string } | null;
   /** 没设 UMAMI_WEBSITE_ID 时是 null：不放统计脚本，/_s/* 返回 404。 */
   umami: UmamiEnv | null;
 };
@@ -75,6 +76,8 @@ const schema = z.object({
   TURNSTILE_SECRET_KEY: z.string(),
   QQ_SENDER: z.enum(["napcat", "console"], { error: "只能是 napcat 或 console" }),
   QQ_CODE_HMAC_KEY: secretKey,
+  EMAIL_LOGIN_RESEND_API_KEY: z.string().min(1).optional(),
+  EMAIL_LOGIN_FROM: z.email().optional(),
   NAPCAT_HTTP_URL: z.string().regex(/^https?:\/\//, "必须以 http:// 或 https:// 开头").optional(),
   NAPCAT_WS_URL: z.string().regex(/^wss?:\/\//, "必须以 ws:// 或 wss:// 开头").optional(),
   NAPCAT_ACCESS_TOKEN: secretKey.optional(),
@@ -163,6 +166,10 @@ export function parseEnv(source: Record<string, string | undefined>): CommunityE
     problems.push("AWMC_CLIENT_ID 和 AWMC_CLIENT_SECRET 必须同时设置");
   }
 
+  if (Boolean(read("EMAIL_LOGIN_RESEND_API_KEY")) !== Boolean(read("EMAIL_LOGIN_FROM"))) {
+    problems.push("EMAIL_LOGIN_RESEND_API_KEY 和 EMAIL_LOGIN_FROM 必须同时设置");
+  }
+
   const result = schema.safeParse({
     NODE_ENV: read("NODE_ENV"),
     PORT: read("PORT"),
@@ -181,6 +188,8 @@ export function parseEnv(source: Record<string, string | undefined>): CommunityE
     TURNSTILE_SECRET_KEY: read("TURNSTILE_SECRET_KEY"),
     QQ_SENDER: read("QQ_SENDER"),
     QQ_CODE_HMAC_KEY: read("QQ_CODE_HMAC_KEY"),
+    EMAIL_LOGIN_RESEND_API_KEY: read("EMAIL_LOGIN_RESEND_API_KEY"),
+    EMAIL_LOGIN_FROM: read("EMAIL_LOGIN_FROM"),
     NAPCAT_HTTP_URL: read("NAPCAT_HTTP_URL"),
     NAPCAT_WS_URL: read("NAPCAT_WS_URL"),
     NAPCAT_ACCESS_TOKEN: read("NAPCAT_ACCESS_TOKEN"),
@@ -226,6 +235,7 @@ export function parseEnv(source: Record<string, string | undefined>): CommunityE
     turnstile: { siteKey: env.TURNSTILE_SITE_KEY, secretKey: env.TURNSTILE_SECRET_KEY },
     qqCodeHmacKey: env.QQ_CODE_HMAC_KEY,
     qq: qqEnv(env),
+    emailLogin: env.EMAIL_LOGIN_RESEND_API_KEY && env.EMAIL_LOGIN_FROM ? { apiKey: env.EMAIL_LOGIN_RESEND_API_KEY, from: env.EMAIL_LOGIN_FROM } : null,
     umami: umamiEnv(env),
   };
 }

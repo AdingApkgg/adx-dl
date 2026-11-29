@@ -15,6 +15,7 @@ import { apiContext, queryClientContext } from "@/shared/router-context";
 import { TURNSTILE_ACTIONS } from "@/shared/turnstile-actions";
 
 import { PageTitle } from "../components/page-title";
+import { EmailLoginForm, TotpLoginForm } from "../components/local-login-form";
 import { QqCodeForm } from "../components/qq-code-form";
 import { authClient } from "../lib/auth-client";
 import { errorCodeOf, errorMessage } from "../lib/auth-errors";
@@ -89,14 +90,17 @@ function LoginContent() {
   if (!options) {
     return null;
   }
-  // 三种登录方式各一张卡片（spec 第 7.5 节）。
+  // 登录方式由服务端能力和当前账号状态决定。
   return (
     <main className="community-auth-page community-auth-layout">
       <div className="community-auth-intro space-y-5"><PageTitle description={reauth ? m.login_reauth_notice() : m.ui_auth_intro()}>{m.login_title()}</PageTitle>
         <div className="community-panel space-y-3"><h2 className="font-semibold">{m.ui_auth_account_title()}</h2><p className="text-sm leading-7 text-muted-foreground">{m.ui_auth_account_hint()}</p><p className="text-sm leading-7 text-muted-foreground">{m.ui_auth_return_hint()}</p><Link to={localizeHref("/privacy")} className="community-inline-action">{m.privacy_link()}</Link></div>
       </div>
       <div className="min-w-0 space-y-5">
-      <nav className="community-content-nav" aria-label={m.ui_auth_navigation()}><a href="#login-social">{m.ui_auth_social()}</a><a href="#login-qq">{m.login_qq_heading()}</a><a href="#login-passkey">{m.login_passkey_heading()}</a></nav>
+      <nav className="community-content-nav" aria-label={m.ui_auth_navigation()}><a href="#login-social">{m.ui_auth_social()}</a><a href="#login-qq">{m.login_qq_heading()}</a><a href="#login-passkey">{m.login_passkey_heading()}</a>
+        {options.email?.available ? <a href="#login-email">{m.login_email_heading()}</a> : null}
+        {options.totp?.available ? <a href="#login-totp">{m.login_totp_heading()}</a> : null}
+      </nav>
       {callbackMessage ? <Alert variant="destructive">{callbackMessage}</Alert> : null}
 
       <MotionSurface as="card" id="login-social"><CardHeader><CardTitle asChild><h2>{m.ui_auth_social()}</h2></CardTitle><CardDescription>{m.ui_auth_social_hint()}</CardDescription></CardHeader><CardContent className={`grid gap-3 ${options.awmc?.available ? "sm:grid-cols-2" : ""}`}>
@@ -132,6 +136,17 @@ function LoginContent() {
           {isRefetchError ? <p role="status" className="text-sm text-muted-foreground">{m.login_qq_retry_failed()}</p> : null}
         </CardContent>}
       </MotionSurface>
+
+      {options.email?.available ? <MotionSurface as="card" id="login-email">
+        <CardHeader><CardTitle asChild><h2>{m.login_email_heading()}</h2></CardTitle><CardDescription>{m.login_email_hint()}</CardDescription></CardHeader>
+        <CardContent><EmailLoginForm siteKey={options.turnstileSiteKey}
+          onVerified={isNew => window.location.assign(signedInHref(next, "email", isNew))} /></CardContent>
+      </MotionSurface> : null}
+      {options.totp?.available ? <MotionSurface as="card" id="login-totp">
+        <CardHeader><CardTitle asChild><h2>{m.login_totp_heading()}</h2></CardTitle><CardDescription>{m.login_totp_hint()}</CardDescription></CardHeader>
+        <CardContent><TotpLoginForm siteKey={options.turnstileSiteKey}
+          onVerified={() => window.location.assign(signedInHref(next, "totp", false))} /></CardContent>
+      </MotionSurface> : null}
 
       <PasskeySection
         siteKey={options.turnstileSiteKey}

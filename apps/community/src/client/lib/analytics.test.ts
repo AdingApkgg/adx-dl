@@ -48,7 +48,9 @@ describe("登录方式的标记", () => {
     expect(loginMarkerIn("#login=awmc")).toBe("awmc");
     expect(loginMarkerIn("#login=qq")).toBe("qq");
     expect(loginMarkerIn("#login=passkey")).toBe("passkey");
-    for (const hash of ["", "#", "#login=", "#login=email", "#login=qq&x=1", "#xlogin=qq"]) {
+    expect(loginMarkerIn("#login=email")).toBe("email");
+    expect(loginMarkerIn("#login=totp")).toBe("totp");
+    for (const hash of ["", "#", "#login=", "#login=password", "#login=qq&x=1", "#xlogin=qq"]) {
       expect(loginMarkerIn(hash), hash).toBeNull();
     }
   });

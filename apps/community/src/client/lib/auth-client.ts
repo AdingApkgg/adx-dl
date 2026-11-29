@@ -1,6 +1,7 @@
 import { passkeyClient } from "@better-auth/passkey/client";
 import { createAuthClient } from "better-auth/client";
 
+import { localLoginClient } from "./local-login-client";
 import { qqLoginClient } from "./qq-client";
 
 type FetchOptions = NonNullable<Parameters<typeof createAuthClient>[0]>["fetchOptions"];
@@ -9,7 +10,7 @@ type FetchOptions = NonNullable<Parameters<typeof createAuthClient>[0]>["fetchOp
 export function createCommunityAuthClient(baseURL?: string) {
   return createAuthClient({
     baseURL,
-    plugins: [passkeyClient(), qqLoginClient()],
+    plugins: [passkeyClient(), qqLoginClient(), localLoginClient()],
     // 默认情况下网络出错（断网、服务器没响应）时 authClient 的方法会 reject，而不是返回 { error }；
     // 页面上处理函数里的 setPending(false)、turnstile.reset() 都在 await 之后，按钮就会一直停在禁用或"处理中…"。
     // 打开 catchAllError 后网络错误也变成 { data: null, error: { status: 500 } }：errorMessage 翻成通用文案，按钮能恢复。

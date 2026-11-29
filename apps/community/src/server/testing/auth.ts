@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 
 import { createLogger } from "@/shared/log";
 
-import { createAuth } from "../auth/auth";
+import { createAuth, type AuthDeps } from "../auth/auth";
 import { createRedisQqCodeStore, type QqCodeStore } from "../auth/qq/codes";
 import { createQqHasher } from "../auth/qq/hasher";
 import type { QqSender } from "../auth/qq/sender";
@@ -15,6 +15,7 @@ import { testRedis } from "./test-redis";
 
 export type TestAuthOptions = {
   awmc?: { clientId: string; clientSecret: string };
+  emailLogin?: AuthDeps["emailLogin"];
   rateLimitEnabled?: boolean;
   rateLimitStore?: RateLimitStore;
   /** 默认：令牌 "pass" 通过，"down" 当作 Cloudflare 不可用，其余不通过。 */
@@ -66,6 +67,7 @@ export function createTestAuth(options: TestAuthOptions = {}) {
     secret: TEST_AUTH_SECRET,
     google: { clientId: TEST_GOOGLE_CLIENT_ID, clientSecret: "test-google-client-secret" },
     awmc: options.awmc,
+    emailLogin: options.emailLogin,
     rateLimitStore: options.rateLimitStore ?? createMemoryRateLimitStore(),
     rateLimitEnabled: options.rateLimitEnabled ?? false,
     verifyTurnstile: options.turnstile ?? fakeTurnstile,
