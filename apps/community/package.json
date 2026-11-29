@@ -37,6 +37,7 @@
     "isbot": "^5.2.2",
     "pg": "^8.23.0",
     "pg-boss": "^12.35.0",
+    "qrcode.react": "4.2.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-router": "8.5.3",

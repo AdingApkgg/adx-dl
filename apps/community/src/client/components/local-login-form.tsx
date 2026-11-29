@@ -2,6 +2,7 @@ import { Alert } from "@astrodx/ui/components/alert";
 import { Button } from "@astrodx/ui/components/button";
 import { Input } from "@astrodx/ui/components/input";
 import { Label } from "@astrodx/ui/components/label";
+import { QRCodeSVG } from "qrcode.react";
 import { type FormEvent, useId, useState } from "react";
 
 import { m } from "@/paraglide/messages.js";
@@ -181,6 +182,8 @@ export function TotpEnrollment({ reauthHref, onEnabled }: { reauthHref: string; 
   return <div className="space-y-3">
     {setup ? <form onSubmit={confirm} className="space-y-3">
       <p className="text-sm text-muted-foreground">{m.settings_totp_setup_hint()}</p>
+      <QRCodeSVG value={setup.uri} title={m.settings_totp_qr()} size={208} marginSize={4} level="M"
+        bgColor="#ffffff" fgColor="#000000" className="block h-auto max-w-full rounded-md" />
       <div className="space-y-2">
         <Label htmlFor={setupId}>{m.settings_totp_setup_key()}</Label>
         <Input id={setupId} value={setup.setupKey} readOnly autoComplete="off" spellCheck={false} className="font-mono"
