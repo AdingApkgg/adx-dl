@@ -48,10 +48,10 @@ export function PublicDifficultyPill({ row }: { row: ChartDifficultySummary }) {
   </span>;
 }
 
-export function PublicCover({ chart, card = false }: { chart: PublicChartDto; card?: boolean }) {
+export function PublicCover({ chart, card = false, priority = false }: { chart: PublicChartDto; card?: boolean; priority?: boolean }) {
   const [failed, setFailed] = useState(false);
   return <MotionArtwork zoom={!card}><div className={cn("relative aspect-square overflow-hidden bg-muted", !card && "border-b border-border/60")}>
-    {chart.summary.hasCover && !failed ? <img src={publicChartAssetUrl(chart.publicId, chart.versionId, "cover")} alt="" loading="lazy" decoding="async" width={512} height={512} className="h-full w-full object-contain" onError={() => setFailed(true)} /> :
+    {chart.summary.hasCover && !failed ? <img src={publicChartAssetUrl(chart.publicId, chart.versionId, "cover")} alt="" loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : undefined} decoding="async" width={512} height={512} className="h-full w-full object-contain" onError={() => setFailed(true)} /> :
       <div className="community-chart-cover-placeholder"><Music2Icon aria-hidden="true" className="size-10 opacity-40"/><span>{m.chart_cover()} · {m.chart_missing()}</span></div>}
   </div></MotionArtwork>;
 }

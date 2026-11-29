@@ -3,6 +3,7 @@ import { NavLink } from "react-router";
 import { SheetClose } from "@astrodx/ui/components/sheet";
 import { m } from "@/paraglide/messages.js";
 import { localizeHref } from "@/paraglide/runtime.js";
+import { SiteNoticeBadge } from "./site-notice-status";
 
 // 桌面左栏和手机导航抽屉共用入口，避免两种布局的页面列表分叉。
 export function SecondaryNavigation({ closeOnSelect = false, workspace = false }: { closeOnSelect?: boolean; workspace?: boolean }) {
@@ -22,7 +23,7 @@ export function SecondaryNavigation({ closeOnSelect = false, workspace = false }
   return <>{groups.map(group => <nav key={group.label} aria-label={group.label} className="community-nav-group">
     <p className="community-nav-label">{group.label}</p>
     {group.items.map(({ href, label, icon: Icon }) => {
-      const link = <NavLink key={href} to={localizeHref(href)} className="community-side-link"><Icon aria-hidden="true" />{label}</NavLink>;
+      const link = <NavLink key={href} to={localizeHref(href)} className="community-side-link"><Icon aria-hidden="true" />{label}{href === "/notices" ? <SiteNoticeBadge /> : null}</NavLink>;
       return closeOnSelect ? <SheetClose key={href} asChild>{link}</SheetClose> : link;
     })}
   </nav>)}</>;

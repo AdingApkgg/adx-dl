@@ -2,7 +2,7 @@ import {ShareChartButton} from "./share-chart-button";
 import {previewShareParams} from "@/shared/discovery-search";
 import { Alert } from "@astrodx/ui/components/alert";
 import { Button } from "@astrodx/ui/components/button";
-import { MaximizeIcon, MinimizeIcon, Volume2Icon, VolumeXIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, MaximizeIcon, MinimizeIcon, PauseIcon, PlayIcon, RotateCcwIcon, SkipBackIcon, SkipForwardIcon, Volume2Icon, VolumeXIcon } from "lucide-react";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { m } from "@/paraglide/messages.js";
 import type { MirrorMode, Note } from "@lxns-network/maimai-chart-engine";
@@ -15,7 +15,7 @@ import { createPreviewPlayer, type PreviewPlayer } from "../lib/chart-preview-pl
 import { gifFrameCount, initialPreviewRange, normalizePreviewRange, type PreviewRange } from "../lib/chart-preview-practice";
 import { PreviewTimeline } from "./preview-timeline";
 import { chartAssetUrl } from "../queries/charts";
-import { publicDifficultyName } from "./public-chart-card";
+import { PublicDifficultyPill, publicDifficultyName } from "./public-chart-card";
 
 type Props = {
   id: string; versionId: string; summary: ChartImportSummary; assetUrl?: typeof chartAssetUrl; sectionId?: string;
@@ -29,7 +29,9 @@ function ChartPreview({ id, versionId, summary, assetUrl = chartAssetUrl, sectio
   // SSR controls must wait for their client event handlers before accepting input.
   const [interactive, setInteractive] = useState(false);
   useEffect(() => { setInteractive(true); }, []);
-  const [difficulty, setDifficulty] = useState<ChartDifficulty | undefined>(() => controlledDifficulty ?? initialDifficulty ?? summary.difficulties.find(row => row.previewSupported)?.difficulty);
+  const [difficulty, setDifficulty] = useState<ChartDifficulty | undefined>(() => controlledDifficulty ?? initialDifficulty ??
+    summary.difficulties.reduce<ChartDifficulty | undefined>((highest, row) =>
+      row.previewSupported && (highest === undefined || row.difficulty > highest) ? row.difficulty : highest, undefined));
   const [opened, setOpened] = useState(false);
   const [ready, setReady] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -52,10 +54,11 @@ function ChartPreview({ id, versionId, summary, assetUrl = chartAssetUrl, sectio
   const exportJob = useRef<AbortController | null>(null);
   const downloadUrl = useRef<string | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
-  const [fullscreenSupported, setFullscreenSupported] = useState(false);
+  const [overlayFullscreen, setOverlayFullscreen] = useState(false);
   const [fullscreenPending, setFullscreenPending] = useState(false);
   const [fullscreenFailed, setFullscreenFailed] = useState(false);
   const section = useRef<HTMLElement>(null);
+  const fullscreenButton = useRef<HTMLButtonElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const player = useRef<PreviewPlayer | null>(null);
   const duration = (summary.difficulties.find(row => row.difficulty === difficulty)?.durationMs ?? 0) / 1000;
@@ -98,21 +101,40 @@ function ChartPreview({ id, versionId, summary, assetUrl = chartAssetUrl, sectio
 
   useEffect(() => {
     const element = section.current;
-    setFullscreenSupported(Boolean(element?.requestFullscreen) && document.fullscreenEnabled !== false);
-    const changed = () => setFullscreen(document.fullscreenElement === element);
+    const changed = () => {
+      const active = document.fullscreenElement === element;
+      setFullscreen(active);
+      if (active) element?.focus({ preventScroll: true });
+    };
     document.addEventListener("fullscreenchange", changed);
     return () => {
       document.removeEventListener("fullscreenchange", changed);
       if (element && document.fullscreenElement === element) void document.exitFullscreen().catch(() => {});
     };
   }, []);
+  useEffect(() => {
+    if (!overlayFullscreen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    section.current?.focus({ preventScroll: true });
+    return () => { document.body.style.overflow = previousOverflow; };
+  }, [overlayFullscreen]);
+  function exitOverlayFullscreen() {
+    setOverlayFullscreen(false);
+    fullscreenButton.current?.focus({ preventScroll: true });
+  }
   async function toggleFullscreen() {
     if (!section.current || fullscreenPending) return;
+    if (overlayFullscreen) { exitOverlayFullscreen(); return; }
     setFullscreenPending(true); setFullscreenFailed(false);
     try {
       if (document.fullscreenElement === section.current) await document.exitFullscreen();
+      else if (typeof section.current.requestFullscreen !== "function" || document.fullscreenEnabled === false) setOverlayFullscreen(true);
       else await section.current.requestFullscreen();
-    } catch { setFullscreenFailed(true); }
+    } catch {
+      if (document.fullscreenElement === section.current) setFullscreenFailed(true);
+      else setOverlayFullscreen(true);
+    }
     finally { setFullscreenPending(false); }
   }
   function closePreview() {
@@ -120,6 +142,7 @@ function ChartPreview({ id, versionId, summary, assetUrl = chartAssetUrl, sectio
     player.current?.pause(); player.current?.dispose(); cancelExport(); clearDownload();
     setRange(null); setLoopEnabled(false); setReady(false); setOpened(false);
     settings.current.mirror = "none"; setMirror("none");
+    setOverlayFullscreen(false);
     if (document.fullscreenElement === section.current) void document.exitFullscreen().catch(() => {});
   }
   function changeRate(value: number) {
@@ -138,13 +161,36 @@ function ChartPreview({ id, versionId, summary, assetUrl = chartAssetUrl, sectio
     player.current?.setVolume(next ? 0 : settings.current.volume);
   }
   function shortcuts(event: KeyboardEvent<HTMLElement>) {
+    if (overlayFullscreen && event.key === "Escape") {
+      event.preventDefault();
+      exitOverlayFullscreen();
+      return;
+    }
+    if (overlayFullscreen && event.key === "Tab" && section.current) {
+      const focusable = Array.from(section.current.querySelectorAll<HTMLElement>("button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href], summary"));
+      const first = focusable[0];
+      const last = focusable.at(-1);
+      if (first && last && (event.shiftKey ? document.activeElement === first || document.activeElement === section.current : document.activeElement === last)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      }
+    }
     if (!opened || !ready || exporting || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
     const target = event.target;
     if (target instanceof HTMLElement && target.closest("input,select,textarea,button,a,summary,[contenteditable]:not([contenteditable='false']),[role='button'],[role='slider'],[role='textbox']")) return;
     if (event.key === " ") {
       event.preventDefault(); if (!event.repeat) { if (playing) player.current?.pause(); else void player.current?.play(); }
     } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-      event.preventDefault(); player.current?.seekBy(event.key === "ArrowRight" ? 5 : -5);
+      event.preventDefault();
+      const direction = event.key === "ArrowRight" ? 1 : -1;
+      if (event.shiftKey) player.current?.stepMeasure(direction);
+      else player.current?.stepPosition(direction);
+    } else if (event.key === "," || event.key === ".") {
+      event.preventDefault(); player.current?.stepMeasure(event.key === "." ? 1 : -1);
+    } else if (event.key.toLowerCase() === "r") {
+      event.preventDefault(); player.current?.stepMeasure(0);
+    } else if (event.key.toLowerCase() === "f" && !event.repeat) {
+      event.preventDefault(); void toggleFullscreen();
     } else if (event.key === "Home") { event.preventDefault(); player.current?.seek(0); }
   }
 
@@ -223,35 +269,99 @@ function ChartPreview({ id, versionId, summary, assetUrl = chartAssetUrl, sectio
   }, [id, versionId, difficulty, opened, duration, summary, assetUrl]);
   // Revoke rendered download links when a new preview lifetime starts; cleanup above owns the actual URL.
   useEffect(() => { setDownload(null); }, [difficulty, opened, id, versionId, assetUrl]);
-  return (
-    // biome-ignore lint/a11y/noNoninteractiveTabindex: A focusable preview region scopes its documented keyboard shortcuts.
-    <section ref={section} id={sectionId} tabIndex={0} onKeyDown={shortcuts} aria-label={previewTitle}
-    className={`community-chart-preview scroll-mt-24 space-y-3 rounded-lg border bg-background p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${fullscreen ? "h-dvh overflow-y-auto" : ""}`}>
-    <h2 className="font-semibold">{previewTitle}</h2>
-    <p className="text-sm text-muted-foreground">{m.chart_preview_hint()}</p>
-    <label className="block text-sm">{m.chart_difficulties()}
-      <select value={difficulty ?? ""} disabled={!interactive || exporting || controlledDifficulty !== undefined} onChange={event => {initialSeek.current=0;setDifficulty(Number(event.target.value) as ChartDifficulty);}} className="ml-2 min-h-11 rounded border bg-background px-2 py-1">
+  const disabled = !ready || exporting;
+  const expanded = fullscreen || overlayFullscreen;
+  function selectDifficulty(value: ChartDifficulty) {
+    initialSeek.current = 0;
+    setDifficulty(value);
+  }
+  const difficultyPicker = <label className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
+      {m.chart_difficulties()}
+      <select value={difficulty ?? ""} disabled={!interactive || exporting || controlledDifficulty !== undefined}
+        onChange={event => selectDifficulty(Number(event.target.value) as ChartDifficulty)}
+        className="min-h-11 max-w-full rounded border bg-background px-2 py-1">
         {!difficulty ? <option value="">{m.chart_unsupported()}</option> : null}
         {summary.difficulties.map(row => <option key={row.difficulty} value={row.difficulty} disabled={!row.previewSupported}>
           {publicDifficultyName(row.difficulty)}{row.previewSupported ? "" : ` · ${m.chart_unsupported()}`}
         </option>)}
       </select>
-    </label>
-    {!opened ? <Button className="min-h-11" disabled={!interactive || !difficulty || !summary.difficulties.find(d=>d.difficulty===difficulty)?.previewSupported} onClick={() => setOpened(true)}>{m.chart_preview_load()}</Button> : <>
-      <div className={`mx-auto aspect-square w-full bg-black ${fullscreen ? "max-w-[min(65dvh,100%)]" : "max-w-lg"}`}><canvas ref={canvas} aria-label={previewTitle} className="h-full w-full" /></div>
+    </label>;
+  return (
+    // biome-ignore lint/a11y/noNoninteractiveTabindex: A focusable preview region scopes its documented keyboard shortcuts.
+    <section ref={section} id={sectionId} tabIndex={0} onKeyDown={shortcuts} aria-label={previewTitle}
+    role={overlayFullscreen ? "dialog" : undefined} aria-modal={overlayFullscreen || undefined}
+    className={`community-chart-preview scroll-mt-24 space-y-4 rounded-xl border bg-background p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-5 ${expanded ? "h-dvh overflow-y-auto" : ""} ${overlayFullscreen ? "community-preview-overlay" : ""}`}>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h2 className="community-section-title">{previewTitle}</h2>
+      {opened ? <div className="flex items-center gap-1">
+        <Button ref={fullscreenButton} type="button" variant="ghost" size="icon" className="size-11" disabled={fullscreenPending} onClick={() => void toggleFullscreen()}
+          aria-label={expanded ? m.chart_preview_exit_fullscreen() : m.chart_preview_fullscreen()} title={expanded ? m.chart_preview_exit_fullscreen() : m.chart_preview_fullscreen()}>
+          {expanded ? <MinimizeIcon aria-hidden="true" /> : <MaximizeIcon aria-hidden="true" />}
+        </Button>
+        <Button variant="ghost" className="min-h-11" onClick={closePreview}>{m.chart_close()}</Button>
+      </div> : null}
+    </div>
+    {!opened ? <>
+      <p className="text-sm text-muted-foreground">{m.chart_preview_hint()}</p>
+      <div className="flex flex-wrap items-center gap-3">
+        {difficultyPicker}
+        <Button className="min-h-11" disabled={!interactive || !difficulty || !summary.difficulties.find(d => d.difficulty === difficulty)?.previewSupported} onClick={() => setOpened(true)}>
+          <PlayIcon aria-hidden="true" />{m.chart_preview_load()}
+        </Button>
+      </div>
+    </> : <div className={`community-preview-workspace ${expanded ? "community-preview-fullscreen" : ""}`}>
+      <div className="community-preview-stage min-w-0 space-y-3">
+      <div className={`mx-auto aspect-square w-full overflow-hidden rounded-xl bg-black ${expanded ? "max-w-[min(65dvh,100%)]" : "max-w-lg"}`}><canvas ref={canvas} aria-label={previewTitle} className="h-full w-full" /></div>
       {!ready && !error ? <p role="status">{m.chart_preview_loading()}</p> : null}
       {silent ? <p role="status" className="text-sm">{m.chart_preview_silent()}</p> : null}
       {coverFailed ? <p role="status" className="text-sm">{m.chart_preview_cover_failed()}</p> : null}
-      <div role="group" aria-label={m.chart_preview_controls()} className="flex flex-wrap items-center gap-2">
-        <Button className="min-h-11" disabled={!ready || exporting} onClick={() => playing ? player.current?.pause() : void player.current?.play()}>{playing ? m.chart_pause() : m.chart_play()}</Button>
-        <Button variant="outline" className="min-h-11" onClick={closePreview}>{m.chart_close()}</Button>
-        <span className="text-sm tabular-nums">{previewTime(position)} / {previewTime(duration)}</span>
-        {fullscreenSupported ? <Button type="button" variant="outline" className="min-h-11" disabled={fullscreenPending} onClick={() => void toggleFullscreen()}>
-          {fullscreen ? <MinimizeIcon aria-hidden="true" /> : <MaximizeIcon aria-hidden="true" />}{fullscreen ? m.chart_preview_exit_fullscreen() : m.chart_preview_fullscreen()}
-        </Button> : null}
+      <div role="group" aria-label={m.chart_preview_controls()} className="flex flex-wrap items-center justify-center gap-2">
+        <Button type="button" variant="outline" className="size-11" aria-label={m.chart_preview_previous_measure()} title={m.chart_preview_previous_measure()} disabled={disabled} onClick={() => player.current?.stepMeasure(-1)}><SkipBackIcon aria-hidden="true" /></Button>
+        <Button type="button" variant="outline" className="size-11" aria-label={m.chart_preview_previous_position()} title={m.chart_preview_previous_position()} disabled={disabled} onClick={() => player.current?.stepPosition(-1)}><ChevronLeftIcon aria-hidden="true" /></Button>
+        <Button type="button" className="size-11 rounded-full" aria-label={playing ? m.chart_pause() : m.chart_play()} title={playing ? m.chart_pause() : m.chart_play()} disabled={disabled} onClick={() => playing ? player.current?.pause() : void player.current?.play()}>
+          {playing ? <PauseIcon aria-hidden="true" /> : <PlayIcon aria-hidden="true" />}
+        </Button>
+        <Button type="button" variant="outline" className="size-11" aria-label={m.chart_preview_next_position()} title={m.chart_preview_next_position()} disabled={disabled} onClick={() => player.current?.stepPosition(1)}><ChevronRightIcon aria-hidden="true" /></Button>
+        <Button type="button" variant="outline" className="size-11" aria-label={m.chart_preview_next_measure()} title={m.chart_preview_next_measure()} disabled={disabled} onClick={() => player.current?.stepMeasure(1)}><SkipForwardIcon aria-hidden="true" /></Button>
+        <Button type="button" variant="ghost" className="size-11" aria-label={m.chart_preview_restart_measure()} title={m.chart_preview_restart_measure()} disabled={disabled} onClick={() => player.current?.stepMeasure(0)}><RotateCcwIcon aria-hidden="true" /></Button>
       </div>
+      <p className="text-center text-sm tabular-nums text-muted-foreground">{previewTime(position)} / {previewTime(duration)}</p>
       <PreviewTimeline notes={notes} duration={duration} position={position} range={range} disabled={!ready || exporting}
         onSeek={seconds => player.current?.seek(seconds)} onRange={value => updateRange(value)} />
+      </div>
+      <div className="community-preview-settings min-w-0 space-y-3">
+      <div className="community-preview-panel space-y-3">
+      <h3 className="text-sm font-semibold">{m.chart_preview_settings()}</h3>
+      <div role="group" aria-label={m.chart_difficulties()} className="flex flex-wrap gap-2">
+        {summary.difficulties.map(row => <Button key={row.difficulty} type="button" variant="outline" className="min-h-11 max-w-full px-1.5" data-preview-difficulty={row.difficulty}
+          aria-pressed={difficulty === row.difficulty} disabled={exporting || !row.previewSupported || controlledDifficulty !== undefined}
+          onClick={() => selectDifficulty(row.difficulty)}>
+          <PublicDifficultyPill row={row} />
+        </Button>)}
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="flex min-w-0 flex-wrap items-center gap-2 text-sm">{m.chart_preview_rate()}
+          <select value={rate} disabled={exporting} onChange={event => changeRate(Number(event.target.value))} className="min-h-11 max-w-full rounded border bg-background px-2">
+            {PREVIEW_RATES.map(rate => <option key={rate} value={rate}>{rate}×</option>)}
+          </select>
+        </label>
+        <label className="flex min-w-0 flex-wrap items-center gap-2 text-sm">{m.chart_preview_mirror()}
+          <select value={mirror} disabled={exporting} onChange={event => changeMirror(event.target.value as MirrorMode)} className="min-h-11 max-w-full rounded border bg-background px-2">
+            {mirrors.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        <Button type="button" variant="outline" className="size-11" aria-pressed={muted} disabled={silent} onClick={toggleMuted} aria-label={muted ? m.chart_preview_unmute() : m.chart_preview_mute()}>
+          {muted ? <VolumeXIcon aria-hidden="true" /> : <Volume2Icon aria-hidden="true" />}
+        </Button>
+        <label className="flex min-w-0 flex-1 basis-40 items-center gap-2 text-sm">
+          <span className="shrink-0 whitespace-nowrap">{m.chart_preview_volume()}</span>
+          <input type="range" min={0} max={1} step={0.01} value={muted ? 0 : volume} disabled={silent} className="min-h-11 w-full min-w-0" onChange={event => changeVolume(Number(event.target.value))} />
+        </label>
+      </div>
+      {rate !== 1 ? <p className="text-xs text-muted-foreground">{m.chart_preview_rate_pitch()}</p> : null}
+      </div>
+      <div className="community-preview-panel space-y-3">
+      <h3 className="text-sm font-semibold">{m.chart_preview_practice()}</h3>
       <div role="group" aria-label={m.chart_preview_practice()} className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="outline" className="min-h-11" disabled={!ready || exporting || duration <= 0} onClick={() => setPoint("a")}>{m.chart_preview_set_a()}</Button>
         <Button type="button" variant="outline" className="min-h-11" disabled={!ready || exporting || duration <= 0} onClick={() => setPoint("b")}>{m.chart_preview_set_b()}</Button>
@@ -260,25 +370,8 @@ function ChartPreview({ id, versionId, summary, assetUrl = chartAssetUrl, sectio
         <Button type="button" variant="ghost" className="min-h-11" disabled={!range || exporting} onClick={() => updateRange(null, false)}>{m.chart_preview_clear_range()}</Button>
       </div>
       {loopEnabled ? <p role="status" className="text-sm">{m.chart_preview_loop_active()}</p> : null}
-      <div className="flex flex-wrap items-center gap-3">
-        <label className="flex items-center gap-2 text-sm">{m.chart_preview_rate()}
-          <select value={rate} disabled={exporting} onChange={event => changeRate(Number(event.target.value))} className="min-h-11 rounded border bg-background px-2">
-            {PREVIEW_RATES.map(rate => <option key={rate} value={rate}>{rate}×</option>)}
-          </select>
-        </label>
-        <label className="flex items-center gap-2 text-sm">{m.chart_preview_mirror()}
-          <select value={mirror} disabled={exporting} onChange={event => changeMirror(event.target.value as MirrorMode)} className="min-h-11 rounded border bg-background px-2">
-            {mirrors.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
-        </label>
-        <Button type="button" variant="outline" className="min-h-11" aria-pressed={muted} disabled={silent} onClick={toggleMuted} aria-label={muted ? m.chart_preview_unmute() : m.chart_preview_mute()}>
-          {muted ? <VolumeXIcon aria-hidden="true" /> : <Volume2Icon aria-hidden="true" />}
-        </Button>
-        <label className="flex min-w-0 flex-1 basis-40 items-center gap-2 text-sm">{m.chart_preview_volume()}
-          <input type="range" min={0} max={1} step={0.01} value={muted ? 0 : volume} disabled={silent} className="min-h-11 w-full min-w-0" onChange={event => changeVolume(Number(event.target.value))} />
-        </label>
       </div>
-      <div className="space-y-2 rounded border p-3">
+      <div className="community-preview-panel space-y-2">
         <p className="text-sm text-muted-foreground">{m.chart_preview_export_hint()}</p>
         <Button type="button" variant="outline" className="min-h-11" disabled={!ready || exporting || !gifAllowed} onClick={() => void startExport()}>{m.chart_preview_export()}</Button>
         {range && !gifAllowed ? <p role="status" className="text-sm">{m.chart_preview_export_range_hint()}</p> : null}
@@ -291,10 +384,10 @@ function ChartPreview({ id, versionId, summary, assetUrl = chartAssetUrl, sectio
         {exportState === "failed" ? <p role="alert">{m.chart_preview_export_failed()}</p> : null}
         {download ? <a href={download.url} download={download.name} className="inline-flex min-h-11 items-center underline">{m.chart_preview_export_download()}</a> : null}
       </div>
-      {enableShare&&assetUrl!==chartAssetUrl&&/^[1-9]\d{0,18}$/.test(id)&&difficulty?<ShareChartButton title={summary.title} publicId={id} searchParams={previewShareParams({difficulty,seconds:position}).toString()} label={m.discovery_share_position()}/>:null}
+      {enableShare&&assetUrl!==chartAssetUrl&&/^[1-9]\d{0,18}$/.test(id)&&difficulty?<ShareChartButton title={summary.title} publicId={id} copyOnly searchParams={() => previewShareParams({difficulty,seconds:player.current?.position() ?? position}).toString()} label={m.chart_preview_copy_position()}/>:null}
       <p className="text-xs text-muted-foreground">{m.chart_preview_shortcuts()}</p>
-      {rate !== 1 ? <p className="text-xs text-muted-foreground">{m.chart_preview_rate_pitch()}</p> : null}
-    </>}
+      </div>
+    </div>}
     {fullscreenFailed ? <p role="status" className="text-sm text-muted-foreground">{m.chart_preview_fullscreen_failed()}</p> : null}
     {error ? <Alert role="alert" variant="destructive">{assetUrl === chartAssetUrl ? chartErrorMessage(error) : m.public_chart_unavailable()}</Alert> : null}
   </section>);

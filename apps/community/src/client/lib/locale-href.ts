@@ -10,3 +10,8 @@ export function localeHref(pathAndSearch: string, locale: Locale): string {
   const localPath = `${pathname}${location.search}${location.hash}`;
   return localizeHref(deLocalizeHref(localPath), { locale });
 }
+
+export function mainSiteHref(path: "/" | "/donate" | "/guide#import", locale: Locale): string {
+  const localizedPath = locale === "zh" ? path : `/${locale}${path === "/" ? "" : path}`;
+  return `https://adxdls.saop.cc${localizedPath}`;
+}

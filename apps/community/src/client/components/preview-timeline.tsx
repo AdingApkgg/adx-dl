@@ -1,5 +1,5 @@
 import type { Note } from "@lxns-network/maimai-chart-engine";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
 import { m } from "@/paraglide/messages.js";
 import { buildDensity, DENSITY_COLORS, type DensityKind, type PreviewRange } from "../lib/chart-preview-practice";
 import { previewTime } from "../lib/chart-preview-controls";
@@ -11,6 +11,7 @@ export function PreviewTimeline({ notes = EMPTY_NOTES, duration, position, range
   onSeek(seconds: number): void; onRange(range: PreviewRange): void;
 }) {
   const container = useRef<HTMLDivElement>(null);
+  const graph = useRef<HTMLDivElement>(null);
   const [bucketLimit, setBucketLimit] = useState(160);
   useEffect(() => {
     const observer = new ResizeObserver(entries => {
@@ -35,9 +36,17 @@ export function PreviewTimeline({ notes = EMPTY_NOTES, duration, position, range
     touch: m.chart_preview_density_touch(), break: m.chart_preview_density_break(),
   };
   const percent = (seconds: number) => `${duration > 0 ? Math.max(0, Math.min(100, seconds / duration * 100)) : 0}%`;
+  function dragEndpoint(event: PointerEvent<HTMLSpanElement>, point: "start" | "end") {
+    if (disabled || !range || !graph.current) return;
+    const bounds = graph.current.getBoundingClientRect();
+    const seconds = Math.max(0, Math.min(duration, (event.clientX - bounds.left) / Math.max(1, bounds.width) * duration));
+    const gap = Math.min(0.5, duration);
+    if (point === "start") onRange({ ...range, start: Math.min(seconds, range.end - gap) });
+    else onRange({ ...range, end: Math.max(seconds, range.start + gap) });
+  }
   return <div ref={container} className="space-y-2">
     <p className="text-sm font-medium">{m.chart_preview_density()}</p>
-    <div className="relative h-16 rounded border bg-muted/30 focus-within:outline-2 focus-within:outline-ring">
+    <div ref={graph} className="relative h-16 rounded border bg-muted/30 focus-within:outline-2 focus-within:outline-ring">
       <svg aria-hidden="true" viewBox={`0 0 ${Math.max(1, bins.length)} 50`} preserveAspectRatio="none" className="absolute inset-x-0 bottom-1 h-12 w-full">
         {bars}
       </svg>
@@ -46,6 +55,19 @@ export function PreviewTimeline({ notes = EMPTY_NOTES, duration, position, range
       <input type="range" min={0} max={duration} step={0.01} value={position} disabled={disabled || duration <= 0}
         aria-label={m.chart_seek()} aria-valuetext={`${previewTime(position)} / ${previewTime(duration)}`}
         className="absolute inset-0 h-full w-full cursor-pointer opacity-0" onChange={event => onSeek(Number(event.target.value))} />
+      {range && !disabled ? (["start", "end"] as const).map(point => (
+        <span key={point} aria-hidden="true" data-preview-range-handle={point}
+          className={`absolute inset-y-0 z-10 flex w-7 touch-none cursor-ew-resize items-start ${(point === "start" && range.start > 0) || range[point] >= duration ? "-translate-x-full justify-end" : "justify-start"}`}
+          style={{ left: percent(range[point]) }}
+          onPointerDown={event => {
+            if (event.button !== 0) return;
+            event.preventDefault();
+            event.currentTarget.setPointerCapture(event.pointerId);
+          }}
+          onPointerMove={event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) dragEndpoint(event, point); }}>
+          <span className="rounded-sm bg-primary px-1 py-0.5 text-[10px] font-semibold text-primary-foreground">{point === "start" ? "A" : "B"}</span>
+        </span>
+      )) : null}
     </div>
     <div className="flex justify-between text-xs tabular-nums text-muted-foreground"><span>0:00</span><span>{previewTime(duration)}</span></div>
     <ul aria-label={m.chart_preview_density_legend()} className="flex flex-wrap gap-x-4 gap-y-1 text-xs">

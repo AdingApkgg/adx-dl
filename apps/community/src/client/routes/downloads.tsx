@@ -2,7 +2,7 @@ import { RollingNumber } from "@astrodx/ui/motion";
 import { MotionGroup, MotionSurface, MotionSuccess } from "../components/motion-ui";
 import { DownloadFormat } from "../components/download-format";
 import type { ChartArchiveFormat } from "../downloads/chart-export";
-import {DownloadAddButton} from "../components/download-actions";
+import {DownloadAddButton, DownloadImportGuideLink} from "../components/download-actions";
 import {Button} from "@astrodx/ui/components/button";
 import {useEffect,useState} from "react";
 import {Link} from "react-router";
@@ -30,7 +30,7 @@ export default function Downloads(){
  <section id="download-queue" aria-labelledby="download-queue-heading" className="space-y-4"><div className="community-section-heading"><h2 id="download-queue-heading" className="community-section-title">{m.ui_download_queue()}</h2>{queue.active?<Button variant="outline" className="min-h-11" onClick={()=>downloads?.store.pauseAll()}>{m.download_pause_all()}</Button>:null}</div>
  {snapshot?.jobs.length?<MotionGroup className="space-y-5">{snapshot.jobs.map(job=><Job key={`${job.scope}/${job.id}`} job={job}/>)}</MotionGroup>:<div className="community-empty space-y-3"><p className="font-medium text-foreground">{m.download_empty()}</p><p>{m.ui_download_empty_hint()}</p><Link className="community-inline-action" to={localizeHref('/lists')}>{m.library_public_title()}</Link></div>}</section>
  <section id="download-history" aria-labelledby="download-history-heading" className="space-y-4"><h2 id="download-history-heading" className="community-section-title">{m.download_history()}</h2><p className="text-sm leading-6 text-muted-foreground">{m.ui_download_history_hint()}</p>{snapshot?.history.length?<MotionGroup as="ul" className="space-y-3">{snapshot.history.map(h=><li key={h.id}><History entry={h}/></li>)}</MotionGroup>:<p className="community-empty">{m.download_history_empty()}</p>}</section>
- <details id="download-help" className="community-source-details"><summary>{m.ui_download_help()}</summary><div className="space-y-3 leading-6"><p>{m.download_collection_hint()}</p><p>{m.download_limits()}</p><p>{m.download_help()}</p></div></details>
+ <details id="download-help" className="community-source-details"><summary>{m.ui_download_help()}</summary><div className="space-y-3 leading-6"><p>{m.download_collection_hint()}</p><p>{m.download_limits()}</p><p>{m.download_help()}</p><DownloadImportGuideLink /></div></details>
  {snapshot?.scope&&(snapshot.jobs.length>0||snapshot.history.length>0)?<section className="community-download-cleanup space-y-3" aria-label={m.download_clear()}>{!clearing?<Button variant="ghost" className="min-h-11" onClick={()=>setClearing(true)}>{m.download_clear()}</Button>:<><p className="text-sm">{m.ui_download_clear_hint()}</p><div className="community-toolbar"><Button variant="destructive" className="min-h-11" disabled={busy} onClick={()=>void clear()}>{m.ui_download_clear_confirm()}</Button><Button variant="outline" className="min-h-11" disabled={busy} onClick={()=>setClearing(false)}>{m.ui_download_keep()}</Button></div></>}{error?<p role="alert">{m.download_failed()}</p>:null}</section>:null}
  </main>;
 }
