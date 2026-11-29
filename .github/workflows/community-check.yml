@@ -38,8 +38,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
-    # Keep the runner OS aligned with Playwright 1.65.1 support.
+  tests:
+    name: Code and integration tests
     runs-on: ubuntu-26.04
     timeout-minutes: 45
     services:
@@ -69,27 +69,9 @@ jobs:
       TEST_DATABASE_URL: postgres://community:community@localhost:5432/community_test
       TEST_REDIS_URL: redis://localhost:6379
       STORAGE_TEST_ENDPOINT: http://127.0.0.1:58333
-      ACCEPTANCE_PROJECT: community-ci-${{ github.run_id }}-${{ github.run_attempt }}
-      ACCEPTANCE_SOURCE_SHA: ${{ github.sha }}
-      ACCEPTANCE_APP_IMAGE: community:ci
-      ACCEPTANCE_BACKUP_IMAGE: community-backup:ci
-      ACCEPTANCE_SEAWEED_IMAGE: community-seaweed:ci
-      ACCEPTANCE_TEST_IMAGE: community-acceptance:ci
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
-        with:
-          fetch-depth: 0
-
-      - name: Select relevant runtime acceptance
-        id: acceptance
-        env:
-          ACCEPTANCE_EVENT: ${{ github.event_name }}
-          ACCEPTANCE_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-          ACCEPTANCE_HEAD_SHA: ${{ github.sha }}
-        run: |
-          printf 'ACCEPTANCE_ROOT=%s/community-acceptance\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
-          bash apps/community/test/acceptance/select.sh >> "$GITHUB_OUTPUT"
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2.2.0
@@ -148,6 +130,53 @@ jobs:
         working-directory: apps/community
         run: bun run test:http
 
+      - name: Role heartbeats under real WAL flush delay
+        run: bash apps/community/test/ops/runtime-role-wal.sh
+
+      - name: Upload controlled discovery diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: community-discovery-performance-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/community-discovery-performance.json
+            ${{ runner.temp }}/community-discovery-performance.json.plans.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Stop owned CI storage
+        if: always()
+        working-directory: apps/community
+        run: docker compose -f compose.dev.yaml stop seaweedfs
+
+  runtime:
+    name: Container and browser acceptance
+    # Keep the runner OS aligned with Playwright 1.65.1 support.
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    env:
+      ACCEPTANCE_PROJECT: community-ci-${{ github.run_id }}-${{ github.run_attempt }}
+      ACCEPTANCE_SOURCE_SHA: ${{ github.sha }}
+      ACCEPTANCE_APP_IMAGE: community:ci
+      ACCEPTANCE_BACKUP_IMAGE: community-backup:ci
+      ACCEPTANCE_SEAWEED_IMAGE: community-seaweed:ci
+      ACCEPTANCE_TEST_IMAGE: community-acceptance:ci
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Select relevant runtime acceptance
+        id: acceptance
+        env:
+          ACCEPTANCE_EVENT: ${{ github.event_name }}
+          ACCEPTANCE_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          ACCEPTANCE_HEAD_SHA: ${{ github.sha }}
+        run: |
+          printf 'ACCEPTANCE_ROOT=%s/community-acceptance\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+          bash apps/community/test/acceptance/select.sh >> "$GITHUB_OUTPUT"
+
       # 生产的 compose 文件只在 g510 上用。拿 .env.example 把空着的项填上占位值，确认它解析得了、它要的变量
       # .env.example 里都有（缺了会报 required variable … is missing a value）。
       - name: Validate the production compose file
@@ -164,9 +193,6 @@ jobs:
           docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" -f apps/community/ops/backup/Dockerfile -t community-backup:ci .
           docker run --rm --network none --read-only --tmpfs /tmp community:ci bun -e 'import sharp from "sharp"; import {processAvatar} from "./src/media-worker/avatar.ts"; await sharp({create:{width:32,height:32,channels:3,background:"white"}}).png().toFile("/tmp/input.png"); const output=await processAvatar("/tmp/input.png","/tmp/output.jpg"); if(output.width!==512||output.size>524288)throw new Error("native recipe failed");'
 
-      - name: Role heartbeats under real WAL flush delay
-        run: bash apps/community/test/ops/runtime-role-wal.sh
-
       - name: Seaweed supervision and TCP closure regressions
         env:
           SEAWEED_RUNTIME_TEST_IMAGE: community-seaweed:ci
@@ -182,6 +208,12 @@ jobs:
       - name: Prepare isolated native acceptance
         if: steps.acceptance.outputs.browser == 'true' || steps.acceptance.outputs.restore == 'true'
         run: bash apps/community/test/acceptance/run.sh prepare
+
+      - name: Setup Node for browser acceptance
+        if: steps.acceptance.outputs.browser == 'true'
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 26
 
       - name: Install only the CI browser
         if: steps.acceptance.outputs.browser == 'true'
@@ -210,17 +242,6 @@ jobs:
         if: always() && (steps.acceptance.outputs.browser == 'true' || steps.acceptance.outputs.restore == 'true')
         run: bash apps/community/test/acceptance/run.sh down
 
-      - name: Upload controlled discovery diagnostics
-        if: always()
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: community-discovery-performance-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            ${{ runner.temp }}/community-discovery-performance.json
-            ${{ runner.temp }}/community-discovery-performance.json.plans.json
-          if-no-files-found: ignore
-          retention-days: 7
-
       - name: Upload acceptance evidence
         if: always() && (steps.acceptance.outputs.browser == 'true' || steps.acceptance.outputs.restore == 'true')
         uses: actions/upload-artifact@v7.0.2
@@ -234,7 +255,17 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      - name: Stop owned CI storage
-        if: always()
-        working-directory: apps/community
-        run: docker compose -f compose.dev.yaml stop seaweedfs
+  # Preserve the existing check name for PR and release tooling.
+  check:
+    needs: [tests, runtime]
+    if: always()
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: Require both jobs to pass
+        env:
+          TESTS_RESULT: ${{ needs.tests.result }}
+          RUNTIME_RESULT: ${{ needs.runtime.result }}
+        run: |
+          printf 'Code and integration tests: %s\nContainer and browser acceptance: %s\n' "$TESTS_RESULT" "$RUNTIME_RESULT"
+          [[ "$TESTS_RESULT" == success && "$RUNTIME_RESULT" == success ]]
