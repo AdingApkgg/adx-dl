@@ -54,9 +54,12 @@ test("authenticator enrollment removes the setup key from the page after confirm
   const person = userEvent.setup();
   await person.click(screen.getByRole("button", { name: m.settings_totp_generate() }));
   expect((await screen.findByLabelText(m.settings_totp_setup_key()) as HTMLInputElement).value).toBe("SETUPKEY");
+  const qr = screen.getByRole("img", { name: m.settings_totp_qr() });
+  expect(qr.querySelectorAll("path").length).toBeGreaterThan(0);
   await person.type(screen.getByLabelText(m.login_local_code()), "012345");
   await person.click(screen.getByRole("button", { name: m.settings_totp_enable() }));
   expect(api.totpLogin.confirmEnrollment).toHaveBeenCalledWith({ code: "012345" });
   expect(screen.queryByLabelText(m.settings_totp_setup_key())).toBeNull();
+  expect(screen.queryByRole("img", { name: m.settings_totp_qr() })).toBeNull();
   expect(enabled).toHaveBeenCalledOnce();
 });
