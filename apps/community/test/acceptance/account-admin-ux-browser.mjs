@@ -63,7 +63,7 @@ export async function exerciseAccountAdminUx({ owner, other, anonymous, origin, 
       assert.equal(await password.getAttribute("aria-selected"), "true");
       await visitor.locator("#login-qq").waitFor({ state: "detached" });
       await visitor.getByLabel("用户名", { exact: true }).waitFor();
-      assert.equal(await visitor.getByLabel("密码", { exact: true }).getAttribute("autocomplete"), "current-password");
+      assert.equal(await visitor.locator("#login-password").getByLabel("密码", { exact: true }).getAttribute("autocomplete"), "current-password");
       assert.equal(await visitor.getByRole("button", { name: "用 Google 登录", exact: true }).count(), 1);
       assert.equal(await visitor.locator("#login-passkey").count(), 1);
       const signup = visitor.locator("#login-passkey summary");
