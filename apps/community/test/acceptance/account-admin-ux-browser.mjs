@@ -70,7 +70,7 @@ export async function exerciseAccountAdminUx({ owner, other, anonymous, origin, 
       await signup.click();
       await visitor.locator("#login-passkey").getByRole("textbox", { name: "昵称", exact: true }).waitFor();
       await signup.click();
-      await visitor.locator("#login-passkey").getByRole("textbox", { name: "昵称", exact: true }).waitFor({ state: "detached" });
+      await visitor.locator('#login-passkey input[name="nickname"]').waitFor({ state: "detached" });
       await visitor.setViewportSize({ width: 320, height: 900 });
       await visitor.locator('[data-turnstile-action="password-login"][data-turnstile-size="compact"]').waitFor();
       assert.equal(await visitor.locator("[data-turnstile-size]").count(), 1);
