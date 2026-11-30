@@ -404,7 +404,15 @@ try {
     }
   });
   await step('mobile_catalog_and_forum_320_390', async () => {
-    await visit('/login?reauth=1&next=%2Fcharts%2F1');await page.getByRole('navigation',{name:'登录方式导航',exact:true}).waitFor();for(const width of [320,390,768,1280]){await page.setViewportSize({width,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'LOGIN_UI_HORIZONTAL_OVERFLOW');}
+    await visit('/login?reauth=1&next=%2Fcharts%2F1');
+    const loginMethods = page.getByRole('tablist', { name: '登录方式导航', exact: true });
+    await loginMethods.waitFor();
+    assert.equal(await loginMethods.getByRole('tab', { name: '密码', exact: true }).getAttribute('aria-selected'), 'true');
+    await page.locator('#login-password input[type=password][autocomplete="current-password"]').waitFor();
+    for (const width of [320, 390, 768, 1280]) {
+      await page.setViewportSize({ width, height: 844 });
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true, 'LOGIN_UI_HORIZONTAL_OVERFLOW');
+    }
     for (const width of [320, 390]) {
       await page.setViewportSize({ width, height: 844 });
       for (const path of ['/charts', '/forum']) {
