@@ -54,11 +54,13 @@ with tempfile.TemporaryDirectory(prefix='adxc-smoke-ssh-') as scratch:
         with open(pathlib.Path(scratch)/'tunnels.log','w') as errors:
             forward = tunnel(['-J',PROD_JUMP,'-L',f'127.0.0.1:{local_port}:127.0.0.1:{ready["port"]}',PROD], errors)
             opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-            for attempt in range(80):
+            # The local port can accept a socket before the jump-host channel is ready.
+            deadline = time.monotonic() + 45
+            while (remaining := deadline - time.monotonic()) > 0:
                 if forward.poll() is not None: raise RuntimeError('PRODUCTION_FORWARD_FAILED')
                 try:
                     request = urllib.request.Request(f'http://127.0.0.1:{local_port}/_smoke/health',headers={'Authorization':'Bearer '+capability})
-                    with opener.open(request,timeout=1) as response:
+                    with opener.open(request, timeout=min(5, remaining)) as response:
                         assert json.loads(response.read())['active']; break
                 except OSError: time.sleep(.2)
             else: raise RuntimeError('PRODUCTION_FORWARD_NOT_READY')
@@ -78,9 +80,10 @@ key_file=root/'bridge-key'; key_file.write_text(task['key'])
 bridge='http://127.0.0.1:'+str(task['port'])
 opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
 try:
- for attempt in range(50):
+ deadline=time.monotonic()+30
+ while (remaining:=deadline-time.monotonic())>0:
   try:
-   with opener.open(urllib.request.Request(bridge+'/_smoke/health',headers={'Authorization':'Bearer '+task['key']}),timeout=2) as response:
+   with opener.open(urllib.request.Request(bridge+'/_smoke/health',headers={'Authorization':'Bearer '+task['key']}),timeout=min(5,remaining)) as response:
     assert json.loads(response.read())['active']; break
   except OSError: time.sleep(.2)
  else: raise RuntimeError('BUILDER_AUTH_TUNNEL_NOT_READY')
