@@ -5,7 +5,7 @@ import * as React from "react";
 import {
   formatEntrySubcategory,
   formatEntryTitle,
-  type CatalogEntry,
+  type CatalogCardEntry,
 } from "@/lib/catalog-shared";
 import { getDictionary } from "@/lib/i18n";
 import { cn } from "@astrodx/ui/lib/utils";
@@ -61,7 +61,7 @@ if (typeof window !== "undefined") {
 }
 
 type EntryCoverProps = {
-  entry: CatalogEntry;
+  entry: Pick<CatalogCardEntry, "title" | "title_en" | "category" | "subcategory" | "version" | "cabinet" | "media">;
   locale: "zh" | "en" | "ja";
   className?: string;
   /** Preserve the full artwork when a surface should not crop non-square covers. */

@@ -2,16 +2,23 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { DownloadIcon, FolderOpenIcon, LibraryBigIcon, PencilIcon, SearchIcon, Trash2Icon } from "lucide-react";
+import useSWR from "swr";
+import { ChevronRightIcon, DownloadIcon, FolderOpenIcon, LibraryBigIcon, Music2Icon, PencilIcon, SearchIcon, Trash2Icon } from "lucide-react";
 import { Button } from "@astrodx/ui/components/button";
 import { Input } from "@astrodx/ui/components/input";
 import { cn } from "@astrodx/ui/lib/utils";
+import { formatEntryArtist, formatEntryTitle } from "@/lib/catalog-shared";
+import { jsonFetcher } from "@/lib/swr-fetcher";
+import type { LibraryCatalog } from "@/lib/chart-library/catalog";
 import { buildLocalePath, type Locale } from "@/lib/i18n";
 import { chartLibraryCopy, LIBRARY_CHANGED_EVENT } from "@/lib/chart-library/copy";
 import type { LibraryChart, LibraryChartPatch } from "@/lib/chart-library/model";
 import { archiveComponent, cleanLibraryName, DEFAULT_NAME_TEMPLATE, libraryExportCharts, renderLibraryName } from "@/lib/chart-library/naming";
 import { readChartLibrary, removeFromChartLibrary, updateChartLibrary } from "./downloads/persistence";
 import { newBatchJobId, useDownloadsStore } from "./downloads/downloads-store";
+import { CabinetBadge } from "./cabinet-badge";
+import { DifficultyPill } from "./difficulty-pill";
+import { EntryCover } from "./entry-cover";
 
 const PAGE_SIZE = 60;
 const FIELD_CLASS = "mt-1 flex min-h-11 w-full rounded-lg border border-border bg-background px-3 text-sm focus-visible:outline-2 focus-visible:outline-ring";
@@ -22,6 +29,7 @@ type Notice = { message: string; error?: boolean };
 export function ChartLibraryView({ locale }: { locale: Locale }) {
   const copy = chartLibraryCopy(locale);
   const [rows, setRows] = React.useState<LibraryChart[] | null>(null);
+  const { data: catalog } = useSWR<LibraryCatalog>(rows?.length ? "/library/catalog.json" : null, jsonFetcher);
   const [selected, setSelected] = React.useState<ReadonlySet<string>>(new Set());
   const [search, setSearch] = React.useState("");
   const [filter, setFilter] = React.useState<string | null>(null);
@@ -42,6 +50,7 @@ export function ChartLibraryView({ locale }: { locale: Locale }) {
   const dialog = React.useRef<HTMLDialogElement>(null);
   const dialogTitleId = React.useId();
   const groupsListId = React.useId();
+  const chartInputPrefix = React.useId();
   const startBatch = useDownloadsStore((state) => state.startBatch);
 
   React.useEffect(() => {
@@ -91,8 +100,14 @@ export function ChartLibraryView({ locale }: { locale: Locale }) {
 
   const effectiveFilter = filter === null || groups.some(([name]) => name === filter) ? filter : null;
   const keyword = normalize(search.trim());
-  const matches = ordered.filter((chart) => (effectiveFilter === null || chart.group === effectiveFilter) &&
-    normalize(`${chart.name} ${chart.title} ${chart.group}`).includes(keyword));
+  const matches = ordered.filter((chart) => {
+    if (effectiveFilter !== null && chart.group !== effectiveFilter) return false;
+    if (!keyword) return true;
+    const entry = catalog?.[chart.id];
+    return normalize([
+      chart.name, chart.title, chart.group, entry?.title, entry?.title_en, entry?.artist, entry?.artist_en,
+    ].filter(Boolean).join(" ")).includes(keyword);
+  });
   const selectedCharts = ordered.filter((chart) => selected.has(chart.id));
   const pageCount = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
   const activePage = Math.min(page, pageCount - 1);
@@ -241,18 +256,50 @@ export function ChartLibraryView({ locale }: { locale: Locale }) {
 
               {visible.length ? (
                 <ul className="divide-y divide-border/70">
-                  {visible.map((chart) => (
-                    <li key={chart.id} className="flex min-w-0 items-center gap-2 py-1.5">
-                      <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 hover:bg-accent/60">
-                        <input type="checkbox" checked={selected.has(chart.id)} onChange={() => toggle(chart.id)} className="size-4 shrink-0 accent-primary" />
-                        <span className="min-w-0">
-                          <span className="block break-words text-sm font-medium">{chart.name}</span>
-                          {chart.title !== chart.name ? <span className="block truncate text-xs text-muted-foreground">{chart.title}</span> : null}
-                        </span>
-                      </label>
-                      <span className="max-w-[36%] shrink-0 truncate rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground" title={chart.group}>{chart.group || copy.ungrouped}</span>
-                    </li>
-                  ))}
+                  {visible.map((chart, index) => {
+                    const entry = catalog?.[chart.id];
+                    const title = entry ? formatEntryTitle(entry, locale) : chart.title;
+                    const artist = entry ? formatEntryArtist(entry, locale) : "";
+                    const inputId = `${chartInputPrefix}-${index}`;
+                    const name = chart.name;
+                    return (
+                      <li key={chart.id} className="flex min-w-0 items-start gap-2 rounded-lg px-1 py-3 hover:bg-accent/60 sm:gap-3 sm:px-2">
+                        <input id={inputId} type="checkbox" aria-label={name} checked={selected.has(chart.id)}
+                          onChange={() => toggle(chart.id)} className="mt-4 size-4 shrink-0 cursor-pointer accent-primary" />
+                        <div aria-hidden="true" className="size-12 shrink-0 overflow-hidden rounded-lg bg-muted sm:size-14">
+                          {entry && (entry.media.cover_url || entry.media.cover_avif || entry.media.cover_webp) ? (
+                            <EntryCover entry={entry} locale={locale} sizes="56px" className="size-full rounded-none" />
+                          ) : <Music2Icon className="m-auto mt-3 size-5 text-muted-foreground" />}
+                        </div>
+                        <label htmlFor={inputId} className="block min-h-12 min-w-0 flex-1 cursor-pointer">
+                            <span className="block text-sm font-semibold [overflow-wrap:anywhere]">{name}</span>
+                            {artist || name !== title ? (
+                              <span className="mt-0.5 block text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                                {[name !== title ? title : "", artist].filter(Boolean).join(" · ")}
+                              </span>
+                            ) : null}
+                            <span className="mt-1.5 flex min-w-0 flex-wrap items-center gap-1 text-xs text-muted-foreground">
+                              {entry?.cabinet ? <CabinetBadge cabinet={entry.cabinet} className="h-4 max-w-full object-contain" /> : null}
+                              {entry?.version ? <span className="min-w-0 [overflow-wrap:anywhere]">{entry.version}</span> : null}
+                              <span className="max-w-full truncate rounded bg-muted px-1.5 py-0.5" title={chart.group}>{chart.group || copy.ungrouped}</span>
+                            </span>
+                            {entry?.difficulties.length ? (
+                              <span className="mt-1 flex flex-wrap gap-1">
+                                {entry.difficulties.map((difficulty) => (
+                                  <DifficultyPill key={difficulty.slot} difficulty={difficulty} className="px-1.5 py-0 text-[11px]" />
+                                ))}
+                              </span>
+                            ) : null}
+                        </label>
+                        {entry ? (
+                          <Link href={buildLocalePath(entry.href, locale)} aria-label={`${copy.details} · ${title}`}
+                            className="grid size-10 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+                            <ChevronRightIcon aria-hidden="true" className="size-4" />
+                          </Link>
+                        ) : null}
+                      </li>
+                    );
+                  })}
                 </ul>
               ) : <p className="p-4 text-sm text-muted-foreground">{copy.noResults}</p>}
               {pageCount > 1 ? (
