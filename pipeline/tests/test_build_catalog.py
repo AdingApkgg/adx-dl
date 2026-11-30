@@ -163,6 +163,25 @@ class BuildCatalogTests(unittest.TestCase):
         self.assertTrue(konekto["assets"]["has_pv"])
         self.assertTrue(konekto["assets"]["has_dx_chart"])
 
+    def test_reuses_video_size_only_when_the_object_url_is_unchanged(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            path = build_catalog(root, fetch_text=lambda _url: SAMPLE_INDEX, download_media=False)
+            previous = json.loads(path.read_text(encoding="utf-8"))
+            previous["entries"][0]["file_bytes"] = {"pv": 123, "audio": 456}
+            path.write_text(json.dumps(previous), encoding="utf-8")
+
+            build_catalog(root, fetch_text=lambda _url: SAMPLE_INDEX, download_media=False)
+            same = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(same["entries"][0]["file_bytes"], {"pv": 123})
+
+            items = json.loads(SAMPLE_INDEX)
+            video = next(item for item in items if item["files"].get("pv"))
+            video["files"]["pv"] = "14/10146/replacement.mp4"
+            build_catalog(root, fetch_text=lambda _url: json.dumps(items), download_media=False)
+            changed = json.loads(path.read_text(encoding="utf-8"))
+            self.assertNotIn("file_bytes", changed["entries"][0])
+
     def test_only_playable_difficulties_with_source_names(self) -> None:
         konekto = self._build()["entries"][0]
         # The has_notes=False Re:Master row is dropped; names come from the source.

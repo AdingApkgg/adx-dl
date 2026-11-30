@@ -695,8 +695,8 @@ ATTRIBUTION_KEYS = ("page_url", "license_note")
 
 # Fields owned by the post-build enrichment pass
 # (apps/web/scripts/enrich-chart-details.ts): note counts, chart duration, BPM
-# range, measured download sizes and romaji. This builder writes none of them —
-# title_en/artist_en are emitted empty here and filled from maidata later — so
+# range, measured download sizes and romaji. Most of them are filled later —
+# title_en/artist_en are emitted empty here — so
 # without this exclusion every rebuild would see "" != "Some Title" on all 1800+
 # entries and restamp the entire catalog's imported_at.
 ENRICHED_KEYS = (
@@ -852,7 +852,22 @@ def build_catalog(
 
     # Preserve per-entry lastmod across rebuilds: only new or changed entries take
     # the current build time; unchanged ones keep their prior imported_at.
-    carried = _carry_forward_timestamps(entries, _load_previous_entries(catalog_path))
+    previous_entries = _load_previous_entries(catalog_path)
+    carried = _carry_forward_timestamps(entries, previous_entries)
+    # Reuse the last measurement only for the same video object. CI can fail to
+    # measure video on R2 while the catalog and alternate routes still have it.
+    previous_pv_sizes: dict[str, int] = {}
+    for previous in previous_entries:
+        if not isinstance(previous, dict):
+            continue
+        url = (previous.get("files") or {}).get("pv")
+        size = (previous.get("file_bytes") or {}).get("pv")
+        if isinstance(url, str) and url and type(size) is int and size > 0:
+            previous_pv_sizes[url] = size
+    for entry in entries:
+        size = previous_pv_sizes.get(entry["files"]["pv"])
+        if size is not None:
+            entry["file_bytes"] = {"pv": size}
     print(
         f"[catalog] lastmod: kept {carried}/{len(entries)} timestamps, "
         f"stamped {len(entries) - carried} at {generated_at}"

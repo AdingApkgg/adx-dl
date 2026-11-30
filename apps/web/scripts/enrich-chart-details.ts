@@ -260,6 +260,12 @@ export async function enrichEntries(
     if (bytes) {
       const maidata = maidataBytes ?? entry.file_bytes?.maidata;
       if (maidata) bytes.maidata = maidata;
+      // The catalog rebuild carries a previous measurement only for an
+      // unchanged video URL. Prefer a current measurement when it is available.
+      const priorVideoBytes = entry.file_bytes?.pv;
+      if (bytes.pv === undefined && entry.files.pv && priorVideoBytes && priorVideoBytes > 0) {
+        bytes.pv = priorVideoBytes;
+      }
       if (Object.keys(bytes).length > 0) entry.file_bytes = bytes;
       else delete entry.file_bytes;
     }

@@ -49,6 +49,18 @@ test("measures media with a single-byte range when HEAD has no length", async ()
   expect(item.file_bytes).toEqual({ maidata: 5, audio: 21_104_688 });
 });
 
+test("keeps the catalog video measurement when its current size cannot be measured", async () => {
+  const item = {
+    ...entry(),
+    files: { ...entry().files, pv: "https://example.com/video" },
+    file_bytes: { ...entry().file_bytes, pv: 21_104_688 },
+  };
+  await enrichEntries([item], { ...options, skipCharts: true }, async (url) =>
+    new Response(null, { status: url.endsWith("/video") ? 403 : 404 })
+  );
+  expect(item.file_bytes).toEqual({ maidata: 5, pv: 21_104_688 });
+});
+
 test("unavailable media removes stale sizes while failed maidata keeps prior bytes", async () => {
   const item = entry();
   await enrichEntries([item], options, async () => new Response(null, { status: 404 }));
