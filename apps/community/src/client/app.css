@@ -265,8 +265,7 @@ html[data-motion=off] .community-list-card { transition:none; }
 .community-social-feed-card > .community-chart-card { height:auto; flex:1; }
 
 /* 登录、设置与站务沿用主站设置面板的分组、留白和主题。 */
-.community-auth-layout { width:100%; max-width:62rem; margin-inline:auto; display:grid; gap:2rem; align-items:start; }
-.community-auth-intro { min-width:0; }
+.community-auth-layout { width:100%; max-width:34rem; min-width:0; margin-inline:auto; display:grid; gap:1.25rem; }
 .community-auth-page :where([data-slot="button"],[data-slot="input"]) { min-height:2.75rem; }
 .community-auth-page [data-slot="button"] { height:auto; white-space:normal; }
 .community-settings-page { width:100%; max-width:56rem; margin-inline:auto; min-width:0; }
@@ -284,7 +283,6 @@ html[data-motion=off] .community-list-card { transition:none; }
 .community-dash-content :where(form,article) { min-width:0; }
 .community-dash-content :where(h2,h3,p,dd) { overflow-wrap:anywhere; }
 .community-dash-content :where(form) :where(label) { min-width:0; }
-@media (min-width:1024px) { .community-auth-layout { grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr); gap:2.5rem; } .community-auth-intro { position:sticky; top:6rem; } }
 
 /* Native translate composes with the reveal transform without grid measurements. */
 .community-motion-nav { position:relative; isolation:isolate; }

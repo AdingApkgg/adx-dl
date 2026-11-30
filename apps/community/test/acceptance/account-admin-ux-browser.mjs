@@ -6,6 +6,25 @@ export async function exerciseAccountAdminUx({ owner, other, anonymous, origin, 
   const visitor = await anonymous.newPage(), member = await owner.newPage(), errors = [];
   for (const page of [visitor, member]) page.on("pageerror", error => errors.push(error.message));
   await visitor.route("https://challenges.cloudflare.com/**", route => route.abort("blockedbyclient"));
+  await visitor.addInitScript(() => {
+    const widgets = new Map();
+    let nextId = 0;
+    window.turnstile = {
+      render(container, { size, action }) {
+        const id = String(++nextId);
+        const widget = document.createElement("div");
+        widget.dataset.turnstileSize = size;
+        widget.dataset.turnstileAction = action;
+        widget.style.width = size === "compact" ? "150px" : "300px";
+        widget.style.height = size === "compact" ? "140px" : "65px";
+        container.append(widget);
+        widgets.set(id, widget);
+        return id;
+      },
+      remove(id) { widgets.get(id)?.remove(); widgets.delete(id); },
+      reset() {},
+    };
+  });
   const url = path => new URL(path, origin).href;
   const read = async (context, path) => { const response = await context.request.get(url(path)); assert.equal(response.status(), 200, path); return response.json(); };
   const visit = async (page, path) => { const response = await page.goto(url(path)); assert.equal(response.status(), 200, path); await page.locator("main").waitFor(); };
@@ -29,8 +48,35 @@ export async function exerciseAccountAdminUx({ owner, other, anonymous, origin, 
   }
   try {
     await step("account_ux_login_methods_and_safe_return_layout", async () => {
-      await visit(visitor, "/login?reauth=1&next=%2Fcharts%2F1"); await visitor.getByRole("navigation", { name: "登录方式导航", exact: true }).waitFor();
-      assert.equal(await visitor.getByRole("button", { name: "用 Google 登录", exact: true }).count(), 1); assert.equal(await visitor.locator("#login-qq").count(), 1); assert.equal(await visitor.locator("#login-passkey").count(), 1);
+      await visit(visitor, "/login?reauth=1&next=%2Fcharts%2F1#login-qq");
+      const methods = visitor.getByRole("tablist", { name: "登录方式导航", exact: true });
+      const qq = methods.getByRole("tab", { name: "QQ", exact: true });
+      const password = methods.getByRole("tab", { name: "密码", exact: true });
+      await methods.waitFor();
+      await visitor.locator("#login-qq").waitFor();
+      assert.equal(await qq.getAttribute("aria-selected"), "true");
+      await visitor.locator("#login-password").waitFor({ state: "detached" });
+      await qq.focus();
+      await qq.press("ArrowLeft");
+      await password.press("Enter");
+      await visitor.locator("#login-password").waitFor();
+      assert.equal(await password.getAttribute("aria-selected"), "true");
+      await visitor.locator("#login-qq").waitFor({ state: "detached" });
+      await visitor.getByLabel("用户名", { exact: true }).waitFor();
+      assert.equal(await visitor.getByLabel("密码", { exact: true }).getAttribute("autocomplete"), "current-password");
+      assert.equal(await visitor.getByRole("button", { name: "用 Google 登录", exact: true }).count(), 1);
+      assert.equal(await visitor.locator("#login-passkey").count(), 1);
+      const signup = visitor.locator("#login-passkey summary");
+      await signup.click();
+      await visitor.locator("#login-passkey").getByRole("textbox", { name: "昵称", exact: true }).waitFor();
+      await signup.click();
+      await visitor.locator("#login-passkey").getByRole("textbox", { name: "昵称", exact: true }).waitFor({ state: "detached" });
+      await visitor.setViewportSize({ width: 320, height: 900 });
+      await visitor.locator('[data-turnstile-action="password-login"][data-turnstile-size="compact"]').waitFor();
+      assert.equal(await visitor.locator("[data-turnstile-size]").count(), 1);
+      await visitor.setViewportSize({ width: 1280, height: 900 });
+      await visitor.locator('[data-turnstile-action="password-login"][data-turnstile-size="normal"]').waitFor();
+      assert.equal(await visitor.locator("[data-turnstile-size]").count(), 1);
       await geometry(visitor); await pictures(visitor, "login");
     });
     await step("account_ux_profile_save_and_session_management_layout", async () => {

@@ -79,12 +79,31 @@ test("unsafe login destination is never sent to the authorization provider", asy
   fireEvent.click(screen.getByRole("button", { name: m.login_awmc() })); await waitFor(() => expect(actions.social).toHaveBeenCalled());
   const payload = actions.social.mock.calls[0]![0]; expect(payload.callbackURL).toBe("/#login=awmc"); expect(JSON.stringify(payload)).not.toContain("evil.test");
 });
+test("login mounts only the chosen form and honors existing method links", async () => {
+  view("login", "/login?reauth=1#login-qq", null);
+  const tabs = screen.getByRole("tablist", { name: m.ui_auth_navigation() });
+  const qq = within(tabs).getByRole("tab", { name: "QQ" });
+  const password = within(tabs).getByRole("tab", { name: m.login_password_label() });
+  expect(qq.getAttribute("aria-selected")).toBe("true");
+  expect(screen.queryByLabelText(m.login_password_username())).toBeNull();
+  expect(within(tabs).queryByRole("tab", { name: m.ui_login_email_method() })).toBeNull();
+  fireEvent.mouseDown(password, { button: 0, ctrlKey: false });
+  await screen.findByLabelText(m.login_password_username());
+  expect(password.getAttribute("aria-selected")).toBe("true");
+  expect(screen.queryByText(m.login_qq_unavailable())).toBeNull();
+});
+
 test("explicit passkey rejection recovers the sign-in control", async () => {
   actions.passkey.mockRejectedValue(new Error("transport")); view("login"); fireEvent.click(screen.getByRole("button", { name: m.login_passkey_sign_in() }));
   await screen.findByText(m.error_unknown()); expect((screen.getByRole("button", { name: m.login_passkey_sign_in() }) as HTMLButtonElement).disabled).toBe(false);
 });
 test("passkey registration transport rejection resets verification and never leaves signup busy", async () => {
   actions.add.mockRejectedValue(new Error("transport")); view("login", "/login", null);
+  expect(screen.queryByRole("textbox", { name: m.login_nickname() })).toBeNull();
+  const details = screen.getByText(m.login_passkey_signup_heading()).closest("details")!;
+  details.open = true;
+  fireEvent(details, new Event("toggle"));
+  await screen.findByRole("textbox", { name: m.login_nickname() });
   fireEvent.change(screen.getByRole("textbox", { name: m.login_nickname() }), { target: { value: "New creator" } }); fireEvent.click(screen.getByRole("button", { name: m.login_passkey_signup() }));
   await screen.findByText(m.error_unknown()); expect((screen.getByRole("button", { name: m.login_passkey_signup() }) as HTMLButtonElement).disabled).toBe(false); expect(actions.reset).toHaveBeenCalledTimes(1);
 });
