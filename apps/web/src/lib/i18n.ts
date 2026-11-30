@@ -355,6 +355,8 @@ export type SiteDictionary = {
     statsDownloadLabel: string;
     /** Size quoted before a download starts; always an estimate (zip overhead). */
     sizeEstimate: (size: string) => string;
+    sizeAtLeast: (size: string) => string;
+    sizeUnavailable: string;
     sizeEstimateWithVideo: (total: string, video: string) => string;
     /** Source card: the maidata path row and the collapsed license note. */
     sourceMaidataLabel: string;
@@ -435,6 +437,8 @@ export type SiteDictionary = {
     resume: string;
     retry: string;
     optionsLabel: string;
+    reviewSelection: string;
+    waitingForNetwork: string;
     cancel: string;
     paused: string;
     pause: string;
@@ -1131,7 +1135,7 @@ const dictionaries: Record<Locale, SiteDictionary> = {
       closePanel: "关闭",
       downloadSection: "下载谱面",
       aboutChart: "关于这首谱面",
-      onsiteDownload: "站内下载",
+      onsiteDownload: "下载谱面",
       onsitePending: "站内下载待接入",
       downloadFormatLabel: "选择格式",
       downloadFormatRecommended: "推荐",
@@ -1175,6 +1179,8 @@ const dictionaries: Record<Locale, SiteDictionary> = {
       statsNotesLabel: "最高物量",
       statsDownloadLabel: "下载体积",
       sizeEstimate: (size) => `约 ${size}`,
+      sizeAtLeast: (size) => `至少 ${size}`,
+      sizeUnavailable: "体积待确认",
       sizeEstimateWithVideo: (total, video) => `约 ${total}（含 BGA ${video}）`,
       sourceMaidataLabel: "谱面文件",
       licenseLabel: "授权说明",
@@ -1250,6 +1256,8 @@ const dictionaries: Record<Locale, SiteDictionary> = {
       resume: "继续下载",
       retry: "重试下载",
       optionsLabel: "下载选项",
+      reviewSelection: "查看已选",
+      waitingForNetwork: "等待线路响应",
       cancel: "取消下载",
       paused: "已暂停",
       pause: "暂停",
@@ -1958,7 +1966,7 @@ const dictionaries: Record<Locale, SiteDictionary> = {
       closePanel: "Close",
       downloadSection: "Download chart",
       aboutChart: "About this chart",
-      onsiteDownload: "Onsite Download",
+      onsiteDownload: "Download chart",
       onsitePending: "Onsite Download Pending",
       downloadFormatLabel: "Choose format",
       downloadFormatRecommended: "Recommended",
@@ -2002,6 +2010,8 @@ const dictionaries: Record<Locale, SiteDictionary> = {
       statsNotesLabel: "Most notes",
       statsDownloadLabel: "Download size",
       sizeEstimate: (size) => `about ${size}`,
+      sizeAtLeast: (size) => `at least ${size}`,
+      sizeUnavailable: "Size unavailable",
       sizeEstimateWithVideo: (total, video) => `about ${total} (${video} of it BGA)`,
       sourceMaidataLabel: "Chart file",
       licenseLabel: "Licence note",
@@ -2077,6 +2087,8 @@ const dictionaries: Record<Locale, SiteDictionary> = {
       resume: "Resume",
       retry: "Retry download",
       optionsLabel: "Download options",
+      reviewSelection: "View selected",
+      waitingForNetwork: "Waiting for the connection",
       cancel: "Cancel",
       paused: "Paused",
       pause: "Pause",
@@ -2804,7 +2816,7 @@ const dictionaries: Record<Locale, SiteDictionary> = {
       closePanel: "閉じる",
       downloadSection: "譜面をダウンロード",
       aboutChart: "この譜面について",
-      onsiteDownload: "サイト内ダウンロード",
+      onsiteDownload: "譜面をダウンロード",
       onsitePending: "サイト内ダウンロード準備中",
       downloadFormatLabel: "形式を選択",
       downloadFormatRecommended: "推奨",
@@ -2848,6 +2860,8 @@ const dictionaries: Record<Locale, SiteDictionary> = {
       statsNotesLabel: "最多ノーツ数",
       statsDownloadLabel: "ダウンロード容量",
       sizeEstimate: (size) => `約 ${size}`,
+      sizeAtLeast: (size) => `最低 ${size}`,
+      sizeUnavailable: "サイズ未確認",
       sizeEstimateWithVideo: (total, video) => `約 ${total}（うち BGA ${video}）`,
       sourceMaidataLabel: "譜面ファイル",
       licenseLabel: "ライセンス表記",
@@ -2923,6 +2937,8 @@ const dictionaries: Record<Locale, SiteDictionary> = {
       resume: "再開",
       retry: "再試行",
       optionsLabel: "ダウンロード設定",
+      reviewSelection: "選択内容",
+      waitingForNetwork: "接続の応答待ち",
       cancel: "キャンセル",
       paused: "一時停止中",
       pause: "一時停止",

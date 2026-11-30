@@ -3,7 +3,7 @@
 import * as React from "react";
 import {
   ArrowLeftRightIcon,
-  ChevronDownIcon,
+  SlidersHorizontalIcon,
   DownloadIcon,
   PauseIcon,
   RotateCwIcon,
@@ -33,9 +33,7 @@ import {
   DownloadSourceSummary,
 } from "./downloads/download-source-selector";
 import {
-  DOWNLOAD_STARTED_EVENT,
   DownloadProgressBar,
-  type DownloadStartedDetail,
 } from "./downloads/download-dock";
 import {
   DownloadJobNotes,
@@ -44,7 +42,7 @@ import {
 } from "./downloads/download-job-notes";
 import { DownloadSaveAction, getDownloadSaveAction } from "./downloads/download-save-action";
 import { DownloadSupportPrompt } from "./downloads/download-support-prompt";
-import { formatBytes } from "./downloads/format-bytes";
+import { downloadSizeLabel, formatBytes } from "./downloads/format-bytes";
 import { DownloadVideoOption } from "./downloads/download-video-option";
 import { jobPercent, singleJobId, useDownloadsStore } from "./downloads/downloads-store";
 
@@ -61,7 +59,7 @@ export function AdxDownloadButton({ spec, locale }: AdxDownloadButtonProps) {
   const dictionary = getDictionary(locale);
   const detailDictionary = dictionary.detail;
   const downloadsDictionary = dictionary.downloads;
-  const [includeVideo, setIncludeVideo] = React.useState(true);
+  const [includeVideo, setIncludeVideo] = React.useState(false);
   const [confirmDiscard, setConfirmDiscard] = React.useState(false);
   const selectedSourceId = useDownloadsStore((state) => state.selectedSourceId);
   const setSelectedSourceId = useDownloadsStore((state) => state.setSelectedSourceId);
@@ -101,17 +99,14 @@ export function AdxDownloadButton({ spec, locale }: AdxDownloadButtonProps) {
     () => sumChartDownloadBytes(spec ? [spec] : []),
     [spec]
   );
-  const quotedBytes =
-    downloadBytes.baseBytes + (includeVideo && hasVideo ? downloadBytes.videoBytes : 0);
-  const sizeHint =
-    quotedBytes > 0
-      ? includeVideo && hasVideo && downloadBytes.videoBytes > 0
-        ? detailDictionary.sizeEstimateWithVideo(
-            formatBytes(quotedBytes),
-            formatBytes(downloadBytes.videoBytes)
-          )
-        : detailDictionary.sizeEstimate(formatBytes(quotedBytes))
-      : null;
+  const sizeHint = downloadSizeLabel(downloadBytes, includeVideo && hasVideo, detailDictionary);
+  const presentInline = useDownloadsStore((state) => state.presentInline);
+  const unpresentInline = useDownloadsStore((state) => state.unpresentInline);
+  React.useEffect(() => {
+    if (!canDownload) return;
+    presentInline(jobId);
+    return () => unpresentInline(jobId);
+  }, [canDownload, jobId, presentInline, unpresentInline]);
 
   React.useEffect(() => {
     if (!confirmDiscard) {
@@ -121,21 +116,9 @@ export function AdxDownloadButton({ spec, locale }: AdxDownloadButtonProps) {
     return () => window.clearTimeout(timer);
   }, [confirmDiscard]);
 
-  const triggerRef = React.useRef<HTMLButtonElement>(null);
-
   function handleSelect(format: ArchiveFormat) {
     if (!canDownload || isBusy || status === "ready") {
       return;
-    }
-    // Tell the floating dock where the trigger sits so it can fly a ghost
-    // download icon from this button into its corner.
-    const rect = triggerRef.current?.getBoundingClientRect();
-    if (rect) {
-      window.dispatchEvent(
-        new CustomEvent<DownloadStartedDetail>(DOWNLOAD_STARTED_EVENT, {
-          detail: { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 },
-        })
-      );
     }
     startSingle({
       id: jobId,
@@ -164,7 +147,7 @@ export function AdxDownloadButton({ spec, locale }: AdxDownloadButtonProps) {
             : detailDictionary.onsitePending;
 
   return (
-    <div data-download-inline className="flex min-w-0 max-w-full flex-col gap-2">
+    <div data-download-inline className="flex min-w-0 max-w-full flex-col gap-3">
       {saveAction ? (
         <DownloadSaveAction jobs={job ? [job] : []} locale={locale} />
       ) : isResumable ? (
@@ -252,13 +235,12 @@ export function AdxDownloadButton({ spec, locale }: AdxDownloadButtonProps) {
         </div>
       ) : (
         <div className="flex flex-wrap items-center gap-2">
-          <div data-slot="button-group" className="inline-flex min-w-0 max-w-full flex-wrap gap-2">
+          <div data-slot="button-group" className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
             <Button
-              ref={triggerRef}
               type="button"
               disabled={!canPause && (!canDownload || isBusy || status === "ready")}
               onClick={() => canPause ? pause(jobId) : handleSelect(preferredFormat)}
-              className="h-auto min-h-11 min-w-0 shrink whitespace-normal py-2"
+              className="h-auto min-h-12 min-w-0 flex-1 whitespace-normal py-2 sm:flex-none sm:px-5"
             >
               <motion.span
                 className="inline-flex"
@@ -282,20 +264,21 @@ export function AdxDownloadButton({ spec, locale }: AdxDownloadButtonProps) {
               <DropdownMenuTrigger asChild>
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="ghost"
+                  size="icon-touch"
                   disabled={!canDownload || isBusy || status === "ready"}
                   aria-label={downloadsDictionary.optionsLabel}
                   title={downloadsDictionary.optionsLabel}
                   className="h-auto min-h-11 self-stretch"
                 >
-                  {downloadsDictionary.optionsLabel}
-                  <ChevronDownIcon className="opacity-80" />
+                  <SlidersHorizontalIcon />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent
                 collisionPadding={8}
                 className="max-h-[min(28rem,calc(100dvh-5rem))] w-[min(20rem,calc(100vw-2rem))] overscroll-contain"
               >
+                <DownloadSourceSummary sourceId={selectedSourceId} copy={downloadsDictionary.sourcePicker} className="m-2" />
                 <DownloadSourceMenu
                   value={selectedSourceId}
                   onValueChange={setSelectedSourceId}
@@ -322,38 +305,30 @@ export function AdxDownloadButton({ spec, locale }: AdxDownloadButtonProps) {
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-          {sizeHint && !isBusy ? (
-            <span className="text-xs tabular-nums text-muted-foreground">{sizeHint}</span>
+          {canDownload && !isBusy ? (
+            <span className="text-sm tabular-nums text-muted-foreground">{sizeHint}</span>
           ) : null}
 
         </div>
       )}
-      {hasVideo && !isResumable && status !== "ready" && status !== "success" ? (
+      {hasVideo && !isBusy && !isResumable && status !== "ready" ? (
         <DownloadVideoOption
           locale={locale}
           checked={includeVideo}
           onChange={setIncludeVideo}
           videoBytes={downloadBytes.videoBytes}
+          hasUnknownSize={downloadBytes.unknownVideoFiles > 0}
           disabled={isBusy}
         />
       ) : null}
       <DownloadStorageNotice locale={locale} />
-      {canDownload || job ? (
-        <DownloadSourceSummary
-          sourceId={job?.sourceId ?? selectedSourceId}
-          sourceBaseUrl={job?.sourceBaseUrl}
-          sourceName={job?.sourceName}
-          copy={downloadsDictionary.sourcePicker}
-          className="w-fit"
-        />
-      ) : null}
       {/* One always-mounted status line for the whole job lifecycle: the
           success and error blocks below are decoration, and a conditionally
           mounted live region is exactly what screen readers do not announce. */}
       {job ? (
         <>
           <DownloadJobStatusLine job={job} locale={locale} />
-          <DownloadJobNotes job={job} locale={locale} />
+          <DownloadJobNotes job={job} locale={locale} primaryArchiveIndex={saveAction?.kind === "save" ? saveAction.index : undefined} />
           <DownloadSupportPrompt locale={locale} statuses={[job.status]} />
         </>
       ) : null}
@@ -370,7 +345,7 @@ export function AdxDownloadButton({ spec, locale }: AdxDownloadButtonProps) {
             <DownloadProgressBar percent={null} active label={downloadsDictionary.archiving} />
           </motion.div>
         ) : (status === "packing" || status === "paused") && fileProgress.length > 0 ? (
-          <motion.ul
+          <motion.div
             key="file-progress"
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
@@ -378,51 +353,57 @@ export function AdxDownloadButton({ spec, locale }: AdxDownloadButtonProps) {
             transition={{ duration: 0.2, ease: EASE_OUT }}
             className="flex min-w-0 max-w-full flex-col gap-2 overflow-hidden"
           >
-            {fileProgress.map((file) => {
-              const percent =
-                file.status === "done"
-                  ? 100
-                  : file.total
-                    ? Math.min(100, Math.round((file.received / file.total) * 100))
-                    : null;
-              const isIndeterminate = percent === null;
-              const skipped = file.status === "skipped";
+            <DownloadProgressBar percent={percent} active={status === "packing" && !job?.waitingForNetwork} label={label} />
+            <details className="text-xs text-muted-foreground">
+              <summary className="min-h-9 cursor-pointer py-2">{dictionary.catalogBrowser.details}</summary>
+              <ul className="grid gap-2">
+                  {fileProgress.map((file) => {
+                    const percent =
+                      file.status === "done"
+                        ? 100
+                        : file.total
+                          ? Math.min(100, Math.round((file.received / file.total) * 100))
+                          : null;
+                    const isIndeterminate = percent === null;
+                    const skipped = file.status === "skipped";
 
-              return (
-                <li key={file.name} className="flex flex-col gap-1">
-                  <div className="flex items-center justify-between gap-3 text-xs">
-                    <span className="min-w-0 flex-1 break-all font-mono text-muted-foreground">
-                      {file.name}
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      className="shrink-0 tabular-nums text-muted-foreground"
-                    >
-                      {skipped
-                        ? "—"
-                        : isIndeterminate
-                          ? formatBytes(file.received)
-                          : `${percent}%`}
-                    </span>
-                  </div>
-                  <DownloadProgressBar
-                    percent={percent}
-                    active={status === "packing" && file.status === "downloading"}
-                    label={file.name}
-                    fillClassName={
-                      isIndeterminate
-                        ? status === "paused"
-                          ? "bg-primary/30"
-                          : "bg-primary/40"
-                        : status === "paused"
-                          ? "bg-primary/40"
-                          : undefined
-                    }
-                  />
-                </li>
-              );
-            })}
-          </motion.ul>
+                    return (
+                      <li key={file.name} className="flex flex-col gap-1">
+                        <div className="flex items-center justify-between gap-3 text-xs">
+                          <span className="min-w-0 flex-1 break-all font-mono text-muted-foreground">
+                            {file.name}
+                          </span>
+                          <span
+                            aria-hidden="true"
+                            className="shrink-0 tabular-nums text-muted-foreground"
+                          >
+                            {skipped
+                              ? "—"
+                              : isIndeterminate
+                                ? formatBytes(file.received)
+                                : `${percent}%`}
+                          </span>
+                        </div>
+                        <DownloadProgressBar
+                          percent={percent}
+                          active={status === "packing" && file.status === "downloading"}
+                          label={file.name}
+                          fillClassName={
+                            isIndeterminate
+                              ? status === "paused"
+                                ? "bg-primary/30"
+                                : "bg-primary/40"
+                              : status === "paused"
+                                ? "bg-primary/40"
+                                : undefined
+                          }
+                        />
+                      </li>
+                    );
+                  })}
+              </ul>
+            </details>
+          </motion.div>
         ) : null}
       </AnimatePresence>
 

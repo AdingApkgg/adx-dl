@@ -123,6 +123,7 @@ export type DownloadJob = {
   totalBytesEstimated: boolean;
   /** Smoothed transfer rate in bytes/second (0 until measured). */
   speedBps: number;
+  waitingForNetwork?: boolean;
   /** Milliseconds left at the current smoothed rate, or null when unknowable. */
   etaMs: number | null;
   /** Per-file byte progress; only populated for single-chart downloads. */
@@ -966,6 +967,7 @@ export const useDownloadsStore = create<DownloadsState>((set, get) => {
       errorDetail: null,
       speedBps: 0,
       etaMs: null,
+      waitingForNetwork: false,
       archiveCurrentFile: null,
     });
     const triedSources = jobTriedSources.get(id) ?? new Set<DownloadSourceId>();
@@ -976,6 +978,24 @@ export const useDownloadsStore = create<DownloadsState>((set, get) => {
 
     let downloadedInputs: AdxArchiveInput[] = [];
     let holdsSlot = false;
+    let stallTimer: ReturnType<typeof setTimeout> | undefined;
+    let previousBytes: number | undefined;
+    let waitingForNetwork = false;
+    const watchProgress = (receivedBytes: number) => {
+      if (previousBytes === receivedBytes) return;
+      previousBytes = receivedBytes;
+      clearTimeout(stallTimer);
+      if (waitingForNetwork) {
+        waitingForNetwork = false;
+        patchCurrentJob({ waitingForNetwork });
+      }
+      stallTimer = setTimeout(() => {
+        if (!isCurrentRun()) return;
+        speedSamples.delete(id);
+        waitingForNetwork = true;
+        patchCurrentJob({ waitingForNetwork, speedBps: 0, etaMs: null });
+      }, 5000);
+    };
     try {
       await acquireJobSlot(id, controller.signal);
       holdsSlot = true;
@@ -1112,6 +1132,7 @@ export const useDownloadsStore = create<DownloadsState>((set, get) => {
           if (!isCurrentRun()) {
             return;
           }
+          watchProgress(receivedBytes);
           const now = Date.now();
           const sample = speedSamples.get(id);
           if (!sample) {
@@ -1146,6 +1167,8 @@ export const useDownloadsStore = create<DownloadsState>((set, get) => {
       if (!isCurrentRun()) {
         return;
       }
+
+      clearTimeout(stallTimer);
 
       // Normalize `&title` kind markers into spaced prefixes ("[SD] ", utage
       // "[即]…" → "[即] …") so same-named charts stay tellable apart in
@@ -1354,6 +1377,7 @@ export const useDownloadsStore = create<DownloadsState>((set, get) => {
       // dead end behind a wordless ⇄ icon.
       maybeFailOverToAnotherSource(id, errorKind);
     } finally {
+      clearTimeout(stallTimer);
       // Hand the slot to the next queued job before anything else can await.
       if (holdsSlot) {
         releaseJobSlot(id);

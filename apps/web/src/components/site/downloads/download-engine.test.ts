@@ -34,6 +34,39 @@ async function bytesOf(blob: Blob): Promise<Uint8Array> {
 }
 
 describe("runMultiFileDownload", () => {
+  test("retries a stalled response with its validated prefix and leaves the caller active", async () => {
+    const caller = new AbortController();
+    const etag = '"chart-v1"';
+    let requests = 0;
+    globalThis.fetch = (async (_url: RequestInfo | URL, init?: RequestInit) => {
+      requests += 1;
+      if (requests === 1) {
+        const stream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(FULL.slice(0, 4));
+            init?.signal?.addEventListener("abort", () => controller.error(init?.signal?.reason), { once: true });
+          },
+        });
+        return new Response(stream, { headers: { etag } });
+      }
+      const headers = new Headers(init?.headers);
+      expect(headers.get("range")).toBe("bytes=4-");
+      expect(headers.get("if-range")).toBe(etag);
+      return new Response(FULL.slice(4), {
+        status: 206,
+        headers: { etag, "content-range": "bytes 4-9/10" },
+      });
+    }) as typeof fetch;
+
+    const [result] = await runMultiFileDownload(
+      [{ name: "chart", url: "https://x/chart", completedBlob: null }],
+      { signal: caller.signal, idleTimeoutMs: 30, retryBaseDelayMs: 1 }
+    );
+    expect(requests).toBe(2);
+    expect(caller.signal.aborted).toBe(false);
+    expect(await bytesOf(result.blob)).toEqual(FULL);
+  });
+
   test("uses the durable checkpoint Blob after completion instead of retaining fetched bytes", async () => {
     stubFetch(() => new Response(FULL));
     const checkpoint = new Blob([FULL]);

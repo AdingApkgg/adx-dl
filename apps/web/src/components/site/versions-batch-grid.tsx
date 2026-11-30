@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import useSWR from "swr";
 
-import { AnimatePresence, motion, springSoft } from "@astrodx/ui/motion";
+import { motion, springSoft } from "@astrodx/ui/motion";
 import { BatchDownloadBar } from "@/components/site/batch-download-bar";
 import { VersionTileCard } from "@/components/site/version-tile-card";
 import { Button } from "@astrodx/ui/components/button";
@@ -81,7 +81,6 @@ export function VersionsBatchGrid({
   const clear = () => setSelectedSlugs(new Set());
   const exitSelectMode = () => {
     setSelectMode(false);
-    setSelectedSlugs(new Set());
   };
 
   // Flatten the selected versions into one chart list for the batch archive.
@@ -112,7 +111,7 @@ export function VersionsBatchGrid({
           size="sm"
           onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}
         >
-          {selectMode ? browser.exitSelectMode : browser.selectMode}
+          {selectMode ? browser.exitSelectMode : selectedSlugs.size > 0 ? versions.selectedVersionsCount(selectedSlugs.size) : browser.selectMode}
         </Button>
         {selectMode ? (
           <>
@@ -231,16 +230,14 @@ export function VersionsBatchGrid({
         })}
       </div>
 
-      <AnimatePresence>
-        {showBar ? (
-          <BatchDownloadBar
-            charts={selectedCharts}
-            collectionName={collectionName}
-            locale={locale}
-            onClear={clear}
-          />
-        ) : null}
-      </AnimatePresence>
+      {showBar ? (
+        <BatchDownloadBar
+          charts={selectedCharts}
+          collectionName={collectionName}
+          locale={locale}
+          onClear={clear}
+        />
+      ) : null}
     </div>
   );
 }

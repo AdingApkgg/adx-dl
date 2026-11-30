@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { createPortal } from "react-dom";
 import {
   AlertCircleIcon,
   ArrowLeftRightIcon,
@@ -40,17 +39,9 @@ import { DownloadSourceMenu, DownloadSourceSummary } from "./download-source-sel
 import { useWakeLock } from "@/components/chart-preview/hooks/use-wake-lock";
 import { jobPercent, useDownloadsStore } from "./downloads-store";
 import { DownloadJobNotes, DownloadJobStatusLine, DownloadStorageNotice } from "./download-job-notes";
-import { DownloadSaveAction } from "./download-save-action";
+import { DownloadSaveAction, getDownloadSaveAction } from "./download-save-action";
 import { DownloadSupportPrompt } from "./download-support-prompt";
 import { DownloadHistoryList } from "./download-history";
-
-/**
- * Fired by a download trigger (with the button's viewport center) so the dock
- * can fly a ghost icon from the button into its corner.
- */
-export const DOWNLOAD_STARTED_EVENT = "astrodx:download-started";
-
-export type DownloadStartedDetail = { x: number; y: number };
 
 const SOURCE_PROBE_REFRESH_MS = 5 * 60_000;
 
@@ -195,12 +186,6 @@ function DownloadSuccessMark({ animate }: { animate: boolean }) {
   return <DrawnCheck size={14} animateOnMount={animateOnMount} />;
 }
 
-type GhostFlight = {
-  key: number;
-  from: { x: number; y: number };
-  to: { x: number; y: number };
-};
-
 /**
  * A floating tray that keeps download progress visible no matter which page the
  * user is on. It shows jobs whose inline owner (the chart page button or the
@@ -213,6 +198,7 @@ export function DownloadDock({ locale }: { locale: Locale }) {
   const tray = dictionary.downloads;
 
   const jobs = useDownloadsStore((state) => state.jobs);
+  const presented = useDownloadsStore((state) => state.presented);
   const bottomBars = useDownloadsStore((state) => state.bottomBars);
   const dismiss = useDownloadsStore((state) => state.dismiss);
   const resume = useDownloadsStore((state) => state.resume);
@@ -237,7 +223,6 @@ export function DownloadDock({ locale }: { locale: Locale }) {
 
   const reducedMotion = useReducedMotion();
   const containerRef = React.useRef<HTMLDivElement | null>(null);
-  const [ghost, setGhost] = React.useState<GhostFlight | null>(null);
   const layoutId = React.useId();
   const seenSuccess = React.useRef(new Set<string>());
   React.useEffect(() => {
@@ -245,10 +230,6 @@ export function DownloadDock({ locale }: { locale: Locale }) {
       if (job.status === "success") seenSuccess.current.add(`${job.id}:${job.startedAt}`);
     }
   }, [jobs]);
-  const motionActive = useMotionActivity(containerRef);
-  React.useEffect(() => {
-    if (!motionActive) setGhost(null);
-  }, [motionActive]);
 
   // Rehydrate interrupted downloads once, after mount (IndexedDB is client-only).
   React.useEffect(() => {
@@ -314,23 +295,7 @@ export function DownloadDock({ locale }: { locale: Locale }) {
     return () => window.clearTimeout(timer);
   }, [resumedCount]);
 
-  React.useEffect(() => {
-    const onStarted = (event: Event) => {
-      const startDetail = (event as CustomEvent<DownloadStartedDetail>).detail;
-      if (!startDetail || !motionActive) {
-        return;
-      }
-      const corner = containerRef.current?.getBoundingClientRect();
-      const to = corner
-        ? { x: corner.right - 28, y: corner.bottom - 28 }
-        : { x: window.innerWidth - 44, y: window.innerHeight - 44 };
-      setGhost({ key: Date.now(), from: { x: startDetail.x, y: startDetail.y }, to });
-    };
-    window.addEventListener(DOWNLOAD_STARTED_EVENT, onStarted);
-    return () => window.removeEventListener(DOWNLOAD_STARTED_EVENT, onStarted);
-  }, [motionActive]);
-
-  const visible = jobs;
+  const visible = collapsed ? jobs.filter((job) => !presented[job.id]) : jobs;
   const summaryText = downloadManagerSummary(visible, tray);
   const activeCount = visible.filter(
     (job) =>
@@ -461,6 +426,7 @@ export function DownloadDock({ locale }: { locale: Locale }) {
               <ul className="relative flex shrink-0 flex-col gap-3">
                 <AnimatePresence initial={false} mode="popLayout">
                   {visible.map((job) => {
+                    const saveAction = getDownloadSaveAction([job]);
                     const percent = jobPercent(job);
                     const resumable = job.status === "paused" || job.status === "error";
                     // A queued job can be pulled out of the queue with the same
@@ -595,13 +561,13 @@ export function DownloadDock({ locale }: { locale: Locale }) {
                         />
                         <DownloadJobStatusLine job={job} locale={locale} />
                         <DownloadSaveAction jobs={[job]} locale={locale} />
-                        <DownloadJobNotes job={job} locale={locale} />
+                        <DownloadJobNotes job={job} locale={locale} primaryArchiveIndex={saveAction?.kind === "save" ? saveAction.index : undefined} />
                         {job.status === "packing" ||
                         job.status === "paused" ||
                         job.status === "archiving" ? (
                           <DownloadProgressBar
                             percent={job.status === "archiving" ? null : percent}
-                            active={job.status === "packing" || job.status === "archiving"}
+                            active={(job.status === "packing" && !job.waitingForNetwork) || job.status === "archiving"}
                             label={job.title}
                             fillClassName={job.status === "paused" ? "bg-primary/40" : undefined}
                           />
@@ -640,25 +606,6 @@ export function DownloadDock({ locale }: { locale: Locale }) {
           )
         ) : null}
       </AnimatePresence>
-      {ghost && motionActive
-        ? createPortal(
-            <motion.span
-              data-motion-feedback="download-flight"
-              key={ghost.key}
-              aria-hidden="true"
-              className="pointer-events-none fixed left-0 top-0 z-[60] text-primary"
-              initial={{ x: ghost.from.x - 12, y: ghost.from.y - 12, scale: 1.15, opacity: 1 }}
-              animate={{ x: ghost.to.x - 12, y: ghost.to.y - 12, scale: 0.45, opacity: 0.85 }}
-              transition={getSemanticTransition("layout", reducedMotion)}
-              onAnimationComplete={() => {
-                setGhost(null);
-              }}
-            >
-              <DownloadIcon className="size-6" />
-            </motion.span>,
-            document.body
-          )
-        : null}
     </div>
   );
 }

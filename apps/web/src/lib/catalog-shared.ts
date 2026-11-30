@@ -304,6 +304,7 @@ export type ChartDownloadBytes = {
   baseBytes: number;
   videoBytes: number;
   unknownFiles: number;
+  unknownVideoFiles: number;
 };
 
 export function sumChartDownloadBytes(
@@ -312,10 +313,12 @@ export function sumChartDownloadBytes(
   let baseBytes = 0;
   let videoBytes = 0;
   let unknownFiles = 0;
+  let unknownVideoFiles = 0;
   for (const chart of charts) {
     for (const file of chart.files) {
       if (!file.bytes || file.bytes <= 0) {
         unknownFiles += 1;
+        if (isChartVideoFile(file.name)) unknownVideoFiles += 1;
         continue;
       }
       if (isChartVideoFile(file.name)) {
@@ -325,7 +328,7 @@ export function sumChartDownloadBytes(
       }
     }
   }
-  return { baseBytes, videoBytes, unknownFiles };
+  return { baseBytes, videoBytes, unknownFiles, unknownVideoFiles };
 }
 
 /** Playable span as `m:ss`; null when the enrichment pass never measured it. */

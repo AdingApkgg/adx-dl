@@ -175,7 +175,7 @@ describe("default zh routes", () => {
     expect(html).not.toContain("资源状态");
     expect(html).toContain("来源信息");
     expect(html).toContain(`/covers/${slugOf("song-3◆phase")}/bg.jpg`);
-    expect(html).toContain("站内下载");
+    expect(html).toContain("下载谱面");
     expect(html).toContain("来源链接");
   });
 

@@ -44,6 +44,8 @@ export type CompletedDownloadFile = {
 };
 
 export type EngineCallbacks = {
+  /** Maximum interval without headers or body bytes for one request. */
+  idleTimeoutMs?: number;
   concurrency?: number;
   /** Fires once per complete file and waits for its durable checkpoint write. */
   onFileComplete?: (
@@ -377,8 +379,38 @@ export async function runMultiFileDownload(
 
   let nextIndex = 0;
 
+  const idleTimeoutMs = callbacks.idleTimeoutMs ?? 20_000;
+
   /** One request: either the whole file or a validated continuation of it. */
   async function attemptFile(file: LiveFile): Promise<void> {
+    const request = new AbortController();
+    const abortRequest = () => request.abort(runSignal.reason);
+    if (runSignal.aborted) abortRequest();
+    else runSignal.addEventListener("abort", abortRequest, { once: true });
+    let timer: ReturnType<typeof setTimeout>;
+    const expired = new RetryableDownloadError(`File download failed: ${file.url} (no progress before timeout)`);
+    const armTimeout = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => request.abort(expired), idleTimeoutMs);
+    };
+    timer = setTimeout(() => request.abort(expired), idleTimeoutMs);
+    try {
+      await readFileResponse(file, request.signal, armTimeout);
+    } catch (error) {
+      throw request.signal.aborted && !runSignal.aborted ? expired : error;
+    } finally {
+      clearTimeout(timer);
+      runSignal.removeEventListener("abort", abortRequest);
+      // Also release unread bodies from HTTP failures and rejected ranges.
+      request.abort();
+    }
+  }
+
+  async function readFileResponse(
+    file: LiveFile,
+    signal: AbortSignal,
+    armTimeout: () => void
+  ): Promise<void> {
     coalesce(file);
     let received = file.blob.size;
     const canResume = received > 0 && file.validator !== null;
@@ -395,7 +427,7 @@ export async function runMultiFileDownload(
       response = await fetch(file.url, {
         cache: "no-store",
         mode: "cors",
-        signal: runSignal,
+        signal,
         ...(canResume
           ? {
               headers: {
@@ -413,6 +445,8 @@ export async function runMultiFileDownload(
       }
       throw error;
     }
+
+    armTimeout();
 
     // Bytes this response must leave the file holding, and the size the whole
     // file must reach. Both are null for a 200 (its length is unverifiable —
@@ -500,6 +534,7 @@ export async function runMultiFileDownload(
           if (done) {
             break;
           }
+          if (value.length > 0) armTimeout();
           file.pending.push(value);
           file.pendingBytes += value.length;
           if (file.pendingBytes >= COALESCE_BYTES) {

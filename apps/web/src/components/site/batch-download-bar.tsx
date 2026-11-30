@@ -3,7 +3,7 @@
 import * as React from "react";
 import {
   ArrowLeftRightIcon,
-  ChevronDownIcon,
+  SlidersHorizontalIcon,
   DownloadIcon,
   PauseIcon,
   RotateCwIcon,
@@ -29,7 +29,7 @@ import {
   sumChartDownloadBytes,
   type ChartDownloadSpec,
 } from "@/lib/catalog-shared";
-import { formatBytes } from "./downloads/format-bytes";
+import { downloadSizeLabel, formatBytes } from "./downloads/format-bytes";
 import {
   readStorageEstimate,
   storageHeadroom,
@@ -38,7 +38,6 @@ import {
 import { getDictionary, type Locale } from "@/lib/i18n";
 import {
   DownloadSourceMenu,
-  DownloadSourceSummary,
 } from "./downloads/download-source-selector";
 import {
   downloadJobMetricsText,
@@ -72,6 +71,7 @@ type BatchDownloadBarProps = {
   collectionName: string;
   locale: Locale;
   onClear: () => void;
+  onRemove?: (dir: string) => void;
 };
 
 export function BatchDownloadBar({
@@ -79,11 +79,14 @@ export function BatchDownloadBar({
   collectionName,
   locale,
   onClear,
+  onRemove,
 }: BatchDownloadBarProps) {
   const dictionary = getDictionary(locale);
   const detail = dictionary.detail;
   const browser = dictionary.catalogBrowser;
   const tray = dictionary.downloads;
+  const reviewId = React.useId();
+  const [reviewOpen, setReviewOpen] = React.useState(false);
   const [individual, setIndividual] = React.useState(false);
   const [includeVideo, setIncludeVideo] = React.useState(false);
   const [confirmDiscard, setConfirmDiscard] = React.useState(false);
@@ -97,7 +100,7 @@ export function BatchDownloadBar({
     // A format change invalidates the earlier confirmation, including changes
     // coming from the global settings rather than this menu.
     setPendingFormat(null);
-  }, [preferredFormat]);
+  }, [preferredFormat, charts, includeVideo]);
   const setPreferredFormat = useDownloadsStore((state) => state.setPreferredFormat);
   const grouping = useDownloadsStore((state) => state.preferredBatchGrouping);
   const setGrouping = useDownloadsStore((state) => state.setPreferredBatchGrouping);
@@ -123,40 +126,22 @@ export function BatchDownloadBar({
   const dismiss = useDownloadsStore((state) => state.dismiss);
   const presentBottomBar = useDownloadsStore((state) => state.presentBottomBar);
   const unpresentBottomBar = useDownloadsStore((state) => state.unpresentBottomBar);
+  const presentInline = useDownloadsStore((state) => state.presentInline);
+  const unpresentInline = useDownloadsStore((state) => state.unpresentInline);
+  const presentedIds = jobs.map((job) => job.id).join("\n");
+  React.useEffect(() => {
+    const ids = presentedIds ? presentedIds.split("\n") : [];
+    for (const id of ids) presentInline(id);
+    return () => {
+      for (const id of ids) unpresentInline(id);
+    };
+  }, [presentedIds, presentInline, unpresentInline]);
 
   const count = charts.length;
-  const fileStats = React.useMemo(() => {
-    let totalFiles = 0;
-    let videoFiles = 0;
-    for (const chart of charts) {
-      for (const file of chart.files) {
-        totalFiles += 1;
-        if (isChartVideoFile(file.name)) {
-          videoFiles += 1;
-        }
-      }
-    }
-    return { totalFiles, videoFiles };
-  }, [charts]);
-  const selectedFileCount = includeVideo
-    ? fileStats.totalFiles
-    : fileStats.totalFiles - fileStats.videoFiles;
-  const hasVideoFiles = fileStats.videoFiles > 0;
-  // Selecting the whole library is 8.9 GB without BGA and 35.6 GB with — a
-  // number the user has to see before committing, not after. The sum is over
-  // the selection (not the toggle), so flipping BGA only re-adds a term.
+  const hasVideoFiles = React.useMemo(() => charts.some((chart) => chart.files.some((file) => isChartVideoFile(file.name))), [charts]);
   const selectionBytes = React.useMemo(() => sumChartDownloadBytes(charts), [charts]);
-  const quotedBytes =
-    selectionBytes.baseBytes + (includeVideo ? selectionBytes.videoBytes : 0);
-  const sizeHint =
-    quotedBytes > 0
-      ? includeVideo && selectionBytes.videoBytes > 0
-        ? detail.sizeEstimateWithVideo(
-            formatBytes(quotedBytes),
-            formatBytes(selectionBytes.videoBytes)
-          )
-        : detail.sizeEstimate(formatBytes(quotedBytes))
-      : null;
+  const quotedBytes = selectionBytes.baseBytes + (includeVideo ? selectionBytes.videoBytes : 0);
+  const sizeHint = downloadSizeLabel(selectionBytes, includeVideo, detail);
   // Free space is checked at the confirmation step (see handleSelect): the
   // bytes are held twice at peak — as resumable checkpoints and again as the
   // archive Blob — and an over-quota write surfaces as a job that fails near
@@ -199,12 +184,15 @@ export function BatchDownloadBar({
   // Split for the live region below: the coarse phase is what assistive tech
   // should hear, and the byte/rate/ETA numbers change too often to belong in a
   // region that re-reads its whole contents on every patch.
+  const waiting = jobs.some((job) => job.status === "packing" && job.waitingForNetwork);
   const stateText =
     jobs.length === 0
       ? ""
       : jobs.length === 1
         ? downloadJobStateText(jobs[0], detail, tray)
-        : status === "success"
+        : waiting
+          ? `${tray.waitingForNetwork} · ${tray.queueSummary(summary.done, summary.total)}`
+          : status === "success"
           ? tray.completed
           : status === "ready"
             ? tray.readyToSave
@@ -270,6 +258,7 @@ export function BatchDownloadBar({
         dismiss(entry.id);
       }
     }
+    setReviewOpen(false);
     setPlanning(true);
     try {
       const ids = await startBatch({
@@ -288,7 +277,7 @@ export function BatchDownloadBar({
     }
     // Select-all makes a multi-gigabyte transfer one click away — above the
     // threshold, ask once before committing.
-    if (count > CONFIRM_THRESHOLD) {
+    if (count > CONFIRM_THRESHOLD || quotedBytes >= 256 * 1024 * 1024) {
       setPendingFormat(format);
       // The estimate is only read when a confirmation is actually shown:
       // navigator.storage.estimate() is not free, and quoting free space next
@@ -339,22 +328,19 @@ export function BatchDownloadBar({
   return (
     <MotionSurface as="div" pattern="sheet"
 
-      className="fixed inset-x-0 bottom-(--floating-bottom) z-40 flex justify-center px-4"
+      className="pointer-events-none fixed inset-x-0 bottom-(--floating-bottom) z-40 flex justify-center px-3 sm:px-6"
     >
       <div
         ref={barRef}
         style={{ maxHeight: "min(50dvh, calc(100dvh - var(--floating-bottom) - 6rem))" }}
-        className="flex w-full max-w-xl flex-col gap-2 overflow-y-auto overscroll-contain rounded-2xl border border-border/70 bg-popover/95 p-3 shadow-lg ring-1 ring-foreground/5 backdrop-blur"
+        data-batch-download-bar
+        className="pointer-events-auto flex w-full max-w-2xl flex-col gap-2 overflow-y-auto overscroll-contain rounded-2xl border border-border bg-popover p-3 shadow-lg ring-1 ring-foreground/5 sm:px-4"
       >
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm font-medium tabular-nums">
-            {browser.selectedCount(count)}
-          </span>
-          <span className="flex-1" />
-          <Button type="button" variant="ghost" size="touch" onClick={onClear} disabled={isBusy}>
-            <XIcon data-icon="inline-start" />
-            {browser.clearSelection}
-          </Button>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold tabular-nums">{browser.selectedCount(count)}</p>
+            {canDownload ? <p className="text-xs tabular-nums text-muted-foreground">{sizeHint}</p> : null}
+          </div>
           {saveAction ? (
             <DownloadSaveAction jobs={jobs} locale={locale} />
           ) : isResumable ? (
@@ -409,158 +395,152 @@ export function BatchDownloadBar({
               </Button>
             </>
           ) : (
-            <>
-              <div data-slot="button-group" className="inline-flex min-w-0 max-w-full flex-wrap gap-2">
-                <Button
-                  type="button"
-                  size="touch"
-                  disabled={!canPause && (!canDownload || isBusy)}
-                  onClick={() => canPause ? pauseAll() : handleSelect(preferredFormat)}
-                  className="h-auto min-h-11 whitespace-normal py-2"
-                >
-                  {canPause ? <PauseIcon data-icon="inline-start" /> : <DownloadIcon data-icon="inline-start" />}
-                  {canPause ? tray.pause : status === "archiving"
-                    ? tray.archiving
-                    : isBusy
-                      ? detail.downloadPacking(progress.completed, progress.total)
-                      : status === "ready"
-                        ? tray.readyToSave
-                        : status === "success" ? tray.historyRerun : individual ? tray.downloadIndividualAction : browser.batchDownload}
-                  {canDownload ? (
-                    <span className="font-mono text-[11px] opacity-75">
-                      .{preferredFormat}
-                    </span>
-                  ) : null}
-                </Button>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={!canDownload || isBusy}
-                      aria-label={tray.optionsLabel}
-                      title={tray.optionsLabel}
-                      className="min-h-11"
-                    >
-                      {tray.optionsLabel}
-                      <ChevronDownIcon className="opacity-80" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent
-                    align="end"
-                    collisionPadding={8}
-                    className="max-h-[min(28rem,calc(100dvh-5rem))] w-[min(20rem,calc(100vw-2rem))] overscroll-contain"
+            <div data-slot="button-group" className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
+              <Button
+                type="button"
+                size="touch"
+                disabled={!canPause && (!canDownload || isBusy)}
+                onClick={() => canPause ? pauseAll() : handleSelect(preferredFormat)}
+                className="h-auto min-h-11 whitespace-normal py-2"
+              >
+                {canPause ? <PauseIcon data-icon="inline-start" /> : <DownloadIcon data-icon="inline-start" />}
+                {canPause ? tray.pause : status === "archiving"
+                  ? tray.archiving
+                  : isBusy
+                    ? detail.downloadPacking(progress.completed, progress.total)
+                    : status === "ready"
+                      ? tray.readyToSave
+                      : status === "success" ? tray.historyRerun : browser.batchDownload}
+                {canDownload ? (
+                  <span className="font-mono text-[11px] opacity-75">
+                    .{preferredFormat}
+                  </span>
+                ) : null}
+              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-touch"
+                    disabled={!canDownload || isBusy}
+                    aria-label={tray.optionsLabel}
+                    title={tray.optionsLabel}
+                    className="min-h-11"
                   >
-                    <DownloadSourceMenu
-                      value={selectedSourceId}
-                      onValueChange={setSelectedSourceId}
-                      copy={tray.sourcePicker}
-                    />
-                    <DropdownMenuSeparator />
-                    <DropdownMenuLabel>{detail.downloadFormatLabel}</DropdownMenuLabel>
-                    <DropdownMenuRadioGroup value={preferredFormat} onValueChange={(value) => { setPendingFormat(null); setPreferredFormat(value as BatchArchiveFormat); }}>
-                      {BATCH_FORMATS.map((format) => (
-                        <DropdownMenuRadioItem
-                          key={format}
-                          value={format}
-                          className="justify-between gap-4"
-                        >
-                          <span className="font-mono">.{format}</span>
-                          {format === "adx" ? (
-                            <span className="text-xs text-muted-foreground">
-                              {detail.formatHintAdx}
-                            </span>
-                          ) : null}
-                        </DropdownMenuRadioItem>
-                      ))}
-                    </DropdownMenuRadioGroup>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuLabel>{tray.groupingLabel}</DropdownMenuLabel>
-                    <DropdownMenuRadioGroup
-                      value={individual ? "individual" : grouping}
-                      onValueChange={(value) => {
-                        setIndividual(value === "individual");
-                        if (value !== "individual") setGrouping(value === "genre" ? "genre" : "version");
-                      }}
+                    <SlidersHorizontalIcon />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  collisionPadding={8}
+                  className="max-h-[min(28rem,calc(100dvh-5rem))] w-[min(20rem,calc(100vw-2rem))] overscroll-contain"
+                >
+                  <DownloadSourceMenu
+                    value={selectedSourceId}
+                    onValueChange={setSelectedSourceId}
+                    copy={tray.sourcePicker}
+                  />
+                  <DropdownMenuSeparator />
+                  <DropdownMenuLabel>{detail.downloadFormatLabel}</DropdownMenuLabel>
+                  <DropdownMenuRadioGroup value={preferredFormat} onValueChange={(value) => { setPendingFormat(null); setPreferredFormat(value as BatchArchiveFormat); }}>
+                    {BATCH_FORMATS.map((format) => (
+                      <DropdownMenuRadioItem
+                        key={format}
+                        value={format}
+                        className="justify-between gap-4"
+                      >
+                        <span className="font-mono">.{format}</span>
+                        {format === "adx" ? (
+                          <span className="text-xs text-muted-foreground">
+                            {detail.formatHintAdx}
+                          </span>
+                        ) : null}
+                      </DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuLabel>{tray.groupingLabel}</DropdownMenuLabel>
+                  <DropdownMenuRadioGroup
+                    value={individual ? "individual" : grouping}
+                    onValueChange={(value) => {
+                      setIndividual(value === "individual");
+                      if (value !== "individual") setGrouping(value === "genre" ? "genre" : "version");
+                    }}
+                  >
+                    <DropdownMenuRadioItem
+                      value="version"
+                      onSelect={(event) => event.preventDefault()}
                     >
-                      <DropdownMenuRadioItem
-                        value="version"
-                        onSelect={(event) => event.preventDefault()}
-                      >
-                        {tray.groupingVersion}
-                      </DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem
-                        value="genre"
-                        onSelect={(event) => event.preventDefault()}
-                      >
-                        {tray.groupingGenre}
-                      </DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem value="individual" onSelect={(event) => event.preventDefault()}>
-                        {tray.downloadIndividual}
-                      </DropdownMenuRadioItem>
-                    </DropdownMenuRadioGroup>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
-
-            </>
+                      {tray.groupingVersion}
+                    </DropdownMenuRadioItem>
+                    <DropdownMenuRadioItem
+                      value="genre"
+                      onSelect={(event) => event.preventDefault()}
+                    >
+                      {tray.groupingGenre}
+                    </DropdownMenuRadioItem>
+                    <DropdownMenuRadioItem value="individual" onSelect={(event) => event.preventDefault()}>
+                      {tray.downloadIndividual}
+                    </DropdownMenuRadioItem>
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           )}
         </div>
 
-        {hasVideoFiles && !isResumable && status !== "ready" && status !== "success" ? (
-          <DownloadVideoOption
-            locale={locale}
-            checked={includeVideo}
-            onChange={setIncludeVideo}
-            videoBytes={selectionBytes.videoBytes}
-            disabled={isBusy}
-          />
-        ) : null}
-        {jobs.length === 0 ? (
-          <p className="text-xs text-muted-foreground">{individual ? tray.downloadIndividualHint : tray.browserCompatibilityHint}</p>
-        ) : null}
-
-        <DownloadStorageNotice locale={locale} />
-        <DownloadSourceSummary
-          sourceId={jobs[0]?.sourceId ?? selectedSourceId}
-          sourceBaseUrl={jobs[0]?.sourceBaseUrl}
-          sourceName={jobs[0]?.sourceName}
-          copy={tray.sourcePicker}
-          className="w-fit"
-        />
-
-        {!isBusy && !isResumable && status !== "success" && status !== "ready" ? (
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-            <span>{tray.batchSummary(count, selectedFileCount)}</span>
-            {sizeHint ? (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="tabular-nums">{sizeHint}</span>
-              </>
-            ) : null}
-            <span aria-hidden="true">·</span>
-            <span>
-              {includeVideo && hasVideoFiles
-                ? tray.batchVideoSummary(fileStats.videoFiles)
-                : tray.batchNoVideoSummary}
-            </span>
-            {individual ? <span>{tray.downloadIndividual}</span> : groupCount > 1 ? (
-              <>
-                <span aria-hidden="true">·</span>
-                <span>
-                  {grouping === "genre"
-                    ? tray.batchSplitSummaryGenre(groupCount)
-                    : tray.batchSplitSummary(groupCount)}
-                </span>
-              </>
+        {canDownload ? (
+          <div className="flex flex-wrap items-center justify-between gap-x-2 border-t border-border/60 pt-1">
+            <button
+              type="button"
+              aria-expanded={reviewOpen}
+              aria-controls={reviewOpen ? reviewId : undefined}
+              onClick={() => setReviewOpen((open) => !open)}
+              className="min-h-11 rounded-md px-1 text-xs font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              {tray.reviewSelection}
+            </button>
+            {hasVideoFiles ? (
+              <DownloadVideoOption
+                locale={locale}
+                checked={includeVideo}
+                onChange={setIncludeVideo}
+                videoBytes={selectionBytes.videoBytes}
+                hasUnknownSize={selectionBytes.unknownVideoFiles > 0}
+                disabled={false}
+                compact
+              />
             ) : null}
           </div>
         ) : null}
 
-        {!isBusy && !isResumable && status !== "success" && status !== "ready" && pendingFormat === null &&
-        preferredFormat !== "tar.gz" && quotedBytes > MAX_BATCH_ZIP_BYTES ? (
-          <p className="text-xs text-muted-foreground">{tray.batchSizeSplitHint}</p>
+        {canDownload && reviewOpen ? (
+          <div id={reviewId} className="flex min-h-0 flex-col gap-2 rounded-xl border border-border/70 bg-muted/30 p-2">
+            <p className="px-1 text-xs text-muted-foreground">
+              {individual ? tray.downloadIndividualHint : groupCount > 1
+                ? grouping === "genre" ? tray.batchSplitSummaryGenre(groupCount) : tray.batchSplitSummary(groupCount)
+                : null}
+            </p>
+            <ul className="max-h-40 overflow-y-auto overscroll-contain">
+              {charts.map((chart) => (
+                <li key={chart.dir} className="flex min-w-0 items-center gap-2 border-b border-border/40 px-1 text-sm last:border-0">
+                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{chart.dir.replace(/^\d+ /, "")}</span>
+                  {onRemove ? (
+                    <Button type="button" variant="ghost" size="icon-touch" aria-label={`${tray.cancel} · ${chart.dir}`} onClick={() => onRemove(chart.dir)}>
+                      <XIcon />
+                    </Button>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+            <Button type="button" variant="outline" size="touch" onClick={onClear} className="w-fit">
+              {browser.clearSelection}
+            </Button>
+          </div>
         ) : null}
+
+        <DownloadStorageNotice locale={locale} />
 
         {/* Invalidated confirmations leave immediately, including their focusable controls. */}
           {pendingFormat !== null && pendingFormat === preferredFormat && !isBusy ? (
@@ -577,7 +557,7 @@ export function BatchDownloadBar({
                 {includeVideo && hasVideoFiles ? (
                   <p className="mt-0.5">{tray.batchVideoLargeHint}</p>
                 ) : null}
-                {pendingFormat !== "tar.gz" ? (
+                {pendingFormat !== "tar.gz" && quotedBytes > MAX_BATCH_ZIP_BYTES ? (
                   <p className="mt-0.5">{tray.batchSizeSplitHint}</p>
                 ) : null}
                 {storageWarning ? (
@@ -677,7 +657,12 @@ export function BatchDownloadBar({
         </p>
         <div className="flex max-h-60 flex-col gap-2 overflow-y-auto overscroll-contain">
           {noteJobs.map((entry) => (
-            <DownloadJobNotes key={entry.id} job={entry} locale={locale} />
+            <DownloadJobNotes
+              key={entry.id}
+              job={entry}
+              locale={locale}
+              primaryArchiveIndex={saveAction?.kind === "save" && saveAction.job.id === entry.id ? saveAction.index : undefined}
+            />
           ))}
         </div>
       </div>

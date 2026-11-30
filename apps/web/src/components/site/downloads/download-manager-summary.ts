@@ -10,6 +10,7 @@ export function downloadManagerSummary(jobs: readonly DownloadJob[], copy: Copy)
   if (jobs.some((job) => job.status === "error")) return copy.managerFailed;
   if (jobs.some((job) => job.status === "paused")) return copy.paused;
   if (jobs.some((job) => job.status === "archiving")) return copy.archiving;
+  if (jobs.some((job) => job.status === "packing" && job.waitingForNetwork)) return copy.waitingForNetwork;
   if (jobs.some((job) => job.status === "packing")) return copy.managerDownloading;
   if (jobs.some((job) => job.status === "queued")) return copy.queued;
   return jobs.length > 0 ? copy.completed : "";

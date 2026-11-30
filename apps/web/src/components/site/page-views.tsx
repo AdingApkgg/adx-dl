@@ -29,7 +29,6 @@ import {
   ChartDetailActions,
   PreviewDifficultyTrigger,
 } from "@/components/site/chart-detail-actions";
-import { CompatibleImage } from "@/components/site/compatible-image";
 import {
   DetailHeroCover,
   RelatedChartRow,
@@ -734,15 +733,25 @@ export function ChartDetailPageView({
               ) : null}
             </div>
           </div>
-          <Surface data-download-panel aria-label={detail.downloadSection} className="col-span-2 space-y-4 bg-card/95">
-            <h2 className="ui-section-title">{detail.downloadSection}</h2>
+          <Surface data-download-panel aria-label={detail.downloadSection} className="col-span-2 space-y-3 rounded-xl border-border bg-card p-4 sm:p-5">
+            <div className="flex items-center gap-2.5">
+              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+                <DownloadIcon className="size-4" aria-hidden="true" />
+              </span>
+              <h2 className="text-base font-semibold">{detail.downloadSection}</h2>
+            </div>
             {entry.download_mode === "onsite" || entry.download_mode === "mixed" ? (
               <AdxDownloadButton spec={downloadSpec} locale={locale} />
-            ) : (
+            ) : entry.download_mode !== "external" || !entry.source_url ? (
               <Button size="touch" disabled><DownloadIcon data-icon="inline-start" aria-hidden="true" />{detail.onsitePending}</Button>
-            )}
-            <details className="text-sm text-muted-foreground">
-              <summary className="min-h-11 cursor-pointer py-3 font-medium">{detail.installGuide}</summary>
+            ) : null}
+            {(entry.download_mode === "external" || entry.download_mode === "mixed") && entry.source_url ? (
+              <Button size="touch" variant={entry.download_mode === "external" ? "default" : "ghost"} asChild>
+                <a href={entry.source_url} target="_blank" rel="noreferrer"><ExternalLinkIcon data-icon="inline-start" aria-hidden="true" />{detail.sourceLink}</a>
+              </Button>
+            ) : null}
+            <details className="border-t border-border/60 text-xs text-muted-foreground">
+              <summary className="min-h-10 cursor-pointer pt-3 font-medium">{detail.installGuide}</summary>
               <p className="leading-relaxed">{detail.installHint}</p>
               <div className="flex flex-wrap gap-x-4">
                 <a href={CHART_IMPORT_VIDEO_URL} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-primary hover:underline">{detail.installVideo}</a>
@@ -752,11 +761,6 @@ export function ChartDetailPageView({
           </Surface>
           <div data-detail-secondary-actions className="col-span-2 min-w-0 border-t border-border/60 pt-4">
             <ChartDetailActions entry={entry} locale={locale} />
-            {(entry.download_mode === "external" || entry.download_mode === "mixed") && entry.source_url ? (
-              <Button size="touch" variant="ghost" asChild>
-                <a href={entry.source_url} target="_blank" rel="noreferrer"><ExternalLinkIcon data-icon="inline-start" aria-hidden="true" />{detail.sourceLink}</a>
-              </Button>
-            ) : null}
           </div>
           <details data-chart-description className="col-span-2 border-t border-border/60 pt-2 text-sm text-muted-foreground">
             <summary className="min-h-11 cursor-pointer py-3 font-medium">{detail.aboutChart}</summary>

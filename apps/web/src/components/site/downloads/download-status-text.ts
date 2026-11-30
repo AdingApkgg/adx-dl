@@ -35,7 +35,7 @@ export function downloadJobStateText(
     case "queued":
       return tray.queued;
     case "packing":
-      return detail.downloadPacking(job.completed, job.total);
+      return job.waitingForNetwork ? tray.waitingForNetwork : detail.downloadPacking(job.completed, job.total);
     case "archiving":
       return tray.archiving;
     case "ready":

@@ -1055,7 +1055,6 @@ export function CatalogBrowser({
 
   const exitSelectMode = () => {
     setSelectMode(false);
-    setSelectedIds(new Set());
   };
 
   const showBatchBar = selectMode && selectedCharts.length > 0;
@@ -1856,7 +1855,7 @@ export function CatalogBrowser({
             size="touch"
             onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}
           >
-            {selectMode ? dictionary.exitSelectMode : dictionary.selectMode}
+            {selectMode ? dictionary.exitSelectMode : selectedIds.size > 0 ? dictionary.selectedCount(selectedIds.size) : dictionary.selectMode}
           </Button>
           {selectMode ? (
             <>
@@ -2041,16 +2040,17 @@ export function CatalogBrowser({
         </ul>
       )}
 
-      <AnimatePresence>
-        {showBatchBar ? (
-          <BatchDownloadBar
-            charts={selectedCharts}
-            collectionName={collectionName ?? dictionary.batchDefaultName}
-            locale={locale}
-            onClear={clearSelection}
-          />
-        ) : null}
-      </AnimatePresence>
+      {showBatchBar ? (
+        <BatchDownloadBar
+          charts={selectedCharts}
+          collectionName={collectionName ?? dictionary.batchDefaultName}
+          locale={locale}
+          onClear={clearSelection}
+          onRemove={(dir) => {
+            setSelectedIds((current) => new Set([...current].filter((id) => chartSpecs?.[id]?.dir !== dir)));
+          }}
+        />
+      ) : null}
     </div>
   );
 }

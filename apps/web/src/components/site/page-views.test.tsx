@@ -153,14 +153,14 @@ describe("page views locale-driven content", () => {
     expect(enHtml).toContain("Song 1");
     expect(enHtml).toContain("Artist 1");
     expect(enHtml).toContain("Chart Metadata");
-    expect(enHtml).toContain("Onsite Download");
+    expect(enHtml).toContain("Download chart");
     expect(enHtml).toContain('alt="Song 1 cover"');
     expect(enHtml).toContain("/covers/song-1/bg.jpg");
 
     expect(jaHtml).toContain("曲目 1");
     expect(jaHtml).toContain("歌手 1");
     expect(jaHtml).toContain("譜面情報");
-    expect(jaHtml).toContain("サイト内ダウンロード");
+    expect(jaHtml).toContain("譜面をダウンロード");
   });
 
   test("home and detail views consume remote catalog branch labels from version and cabinet", () => {
@@ -228,7 +228,7 @@ describe("page views locale-driven content", () => {
   test("detail view keeps the onsite download action after wiring the client button", () => {
     const html = renderToStaticMarkup(<ChartDetailPageView entry={buildEntry()} locale="zh" />);
 
-    expect(html).toContain("站内下载");
+    expect(html).toContain("下载谱面");
     expect(html).not.toContain('href="https://downloads.example.com/song-1.zip"');
   });
 

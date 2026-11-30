@@ -33,6 +33,22 @@ test("media HEAD starts while maidata GET is still waiting, with accurate output
   expect(item.difficulties[0]).toMatchObject({ notes: { total: 4 } });
 });
 
+test("measures media with a single-byte range when HEAD has no length", async () => {
+  const item = entry();
+  const requests: RequestInit[] = [];
+  await enrichEntries([item], { ...options, skipCharts: true }, async (_url, init) => {
+    requests.push(init ?? {});
+    return init?.method === "HEAD"
+      ? new Response(null)
+      : new Response(new Uint8Array(1), {
+          status: 206,
+          headers: { "content-range": "bytes 0-0/21104688" },
+        });
+  });
+  expect(requests).toEqual([{ method: "HEAD" }, { headers: { Range: "bytes=0-0" } }]);
+  expect(item.file_bytes).toEqual({ maidata: 5, audio: 21_104_688 });
+});
+
 test("unavailable media removes stale sizes while failed maidata keeps prior bytes", async () => {
   const item = entry();
   await enrichEntries([item], options, async () => new Response(null, { status: 404 }));

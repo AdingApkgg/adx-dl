@@ -120,9 +120,11 @@ function CopyButton({ value, copyLabel, copiedLabel }: {
 export function DownloadJobNotes({
   job,
   locale,
+  primaryArchiveIndex,
 }: {
   job: DownloadJob;
   locale: Locale;
+  primaryArchiveIndex?: number;
 }) {
   const dictionary: Dictionary = getDictionary(locale);
   const tray = dictionary.downloads;
@@ -178,6 +180,12 @@ export function DownloadJobNotes({
           <ul className="flex flex-col gap-1">
             {job.archives!.map((archive, index) => (
               <li key={archive.fileName} className="flex flex-col gap-1">
+                {index === primaryArchiveIndex ? (
+                  <div className="flex min-w-0 items-baseline justify-between gap-2 px-2 py-1 text-muted-foreground">
+                    <span className="min-w-0 [overflow-wrap:anywhere]">{archive.fileName}</span>
+                    <span className="shrink-0 tabular-nums">{formatBytes(archive.bytes)}</span>
+                  </div>
+                ) : (
                 <button
                   type="button"
                   onClick={() => saveArchive(job.id, index)}
@@ -188,6 +196,7 @@ export function DownloadJobNotes({
                   <span className="shrink-0 text-muted-foreground">{formatBytes(archive.bytes)}</span>
                   <span className="shrink-0">{archive.requested ? tray.saveAgain : tray.saveArchive}</span>
                 </button>
+                )}
                 {archive.error ? <p role="alert" className="text-destructive">{tray.saveError}</p> : null}
               </li>
             ))}

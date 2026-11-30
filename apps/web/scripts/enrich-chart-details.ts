@@ -174,10 +174,24 @@ type FetchResource = (url: string, init?: RequestInit) => Promise<Response>;
 async function contentLength(url: string, fetchResource: FetchResource): Promise<number | null> {
   try {
     const response = await fetchResource(url, { method: "HEAD" });
-    if (!response.ok) return null;
-    const header = response.headers.get("content-length");
-    const bytes = header ? Number(header) : Number.NaN;
-    return Number.isFinite(bytes) && bytes > 0 ? bytes : null;
+    if (response.ok) {
+      const bytes = Number(response.headers.get("content-length"));
+      if (Number.isSafeInteger(bytes) && bytes > 0) return bytes;
+    } else if (response.status !== 405) {
+      return null;
+    }
+
+    // Some origins omit Content-Length on HEAD. Require a validated single-byte
+    // response and release its body immediately if the origin ignored Range.
+    const range = await fetchResource(url, { headers: { Range: "bytes=0-0" } });
+    try {
+      if (range.status !== 206) return null;
+      const match = /^bytes 0-0\/(\d+)$/i.exec(range.headers.get("content-range") ?? "");
+      const bytes = Number(match?.[1]);
+      return Number.isSafeInteger(bytes) && bytes > 0 ? bytes : null;
+    } finally {
+      await range.body?.cancel().catch(() => undefined);
+    }
   } catch {
     return null;
   }

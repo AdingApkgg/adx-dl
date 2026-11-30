@@ -23,14 +23,12 @@ describe("AdxDownloadButton", () => {
       <AdxDownloadButton spec={{ dir: "39", files, groupDir: "00 maimai" }} locale="en" />
     );
 
-    expect(html).toContain("Onsite Download");
-    expect(html).toContain('data-download-source="r2"');
-    expect(html).toContain("R2");
-    expect(html).toContain("Recommended");
-    expect(html).toContain("-- ms");
+    expect(html).toContain("Download chart");
+    expect(html).toContain("Size unavailable");
+    expect(html).toContain("Download options");
   });
 
-  test("keeps support inline and the manager reachable for inline jobs", () => {
+  test("keeps support inline and only advertises a job in the dock after it leaves the page", () => {
     const initial = useDownloadsStore.getInitialState();
     const previousJobs = initial.jobs;
     const previousPresented = initial.presented;
@@ -42,7 +40,7 @@ describe("AdxDownloadButton", () => {
       skippedFiles: [], autoSwitchedTo: null, startedAt: 0,
     };
     try {
-      // The manager must include jobs even if an older inline presenter claims them.
+      // A collapsed dock should leave the actions to the active inline presenter.
       initial.jobs = [job];
       initial.presented = { [job.id]: 1 };
       for (const locale of ["zh", "en", "ja"] as const) {
@@ -53,7 +51,7 @@ describe("AdxDownloadButton", () => {
         expect(html).toContain(hint);
         expect(html).toContain(`href="${locale === "zh" ? "/donate" : `/${locale}/donate`}"`);
         const dock = renderToStaticMarkup(<DownloadDock locale={locale} />);
-        expect(dock).toContain(getDictionary(locale).downloads.jobsCount(1));
+        expect(dock).not.toContain(getDictionary(locale).downloads.jobsCount(1));
       }
       initial.jobs = [{ ...job, status: "ready", archives: [{ fileName: "39.adx", bytes: 10, requested: false, error: false }] }];
       const ready = renderToStaticMarkup(<AdxDownloadButton spec={{ dir: "39", files }} locale="zh" />);
@@ -74,6 +72,18 @@ describe("AdxDownloadButton", () => {
       initial.jobs = previousJobs;
       initial.presented = previousPresented;
     }
+  });
+
+  test("does not count an unselected video when quoting the base download", () => {
+    const html = renderToStaticMarkup(<AdxDownloadButton spec={{
+      dir: "39",
+      files: [
+        { ...files[0], bytes: 1024 },
+        { name: "pv.mp4", url: "https://example.test/pv.mp4" },
+      ],
+    }} locale="zh" />);
+    expect(html).toContain("约 1.0 KB");
+    expect(html).not.toMatch(/type="checkbox"[^>]*checked/);
   });
 
   test("renders pending copy when there are no files", () => {

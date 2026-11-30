@@ -642,6 +642,7 @@ describe("measured chart numbers", () => {
       videoBytes: 38_000_000,
       // bg.png on both entries plus the second entry's pv.mp4.
       unknownFiles: 3,
+      unknownVideoFiles: 1,
     });
   });
 
@@ -650,11 +651,13 @@ describe("measured chart numbers", () => {
       baseBytes: 0,
       videoBytes: 0,
       unknownFiles: 4,
+      unknownVideoFiles: 1,
     });
     expect(sumChartDownloadBytes([])).toEqual({
       baseBytes: 0,
       videoBytes: 0,
       unknownFiles: 0,
+      unknownVideoFiles: 0,
     });
   });
 
