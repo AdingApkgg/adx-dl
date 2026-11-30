@@ -42,6 +42,7 @@ describe("download source routing", () => {
     });
     expect(DOWNLOAD_SOURCES.map((source) => source.id)).toEqual([
       "r2",
+      "b2",
       "alice",
       "tsumugi",
       "awmc",
@@ -51,6 +52,9 @@ describe("download source routing", () => {
   });
 
   test("rewrites only chart-media URLs for every backup route", () => {
+    expect(resolveDownloadUrl(spec.files[1].url, "b2")).toBe(
+      "https://astrodx-charts-b2.saop.cc/25/11951/track.mp3"
+    );
     expect(resolveDownloadUrl(spec.files[1].url, "alice")).toBe(
       "https://astrodx-charts-alice.saop.cc/25/11951/track.mp3"
     );

@@ -98,12 +98,15 @@ describe("i18n helpers", () => {
     });
     expect(Object.values(en?.options ?? {}).map((option) => option.name)).toEqual([
       "R2",
+      "B2",
       "Alice",
       "Tsumugi",
       "AWMC",
       "G510",
       "Custom",
     ]);
+    expect(zh?.options.b2.description).toContain("Cloudflare");
+    expect(ja?.options.b2.name).toBe("B2");
     expect(ja?.options.r2.name).toBe("R2");
     expect(ja?.options.custom.name).toBe("カスタム");
     expect(en?.restartHint).toContain("Completed files are kept");

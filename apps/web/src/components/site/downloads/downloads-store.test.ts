@@ -1493,6 +1493,7 @@ describe("downloads-store", () => {
     await useDownloadsStore.getState().refreshSourceProbes(true);
     expect(fetchedUrls).toEqual([
       "https://astrodx-charts.saop.cc/0/10/track.mp3",
+      "https://astrodx-charts-b2.saop.cc/0/10/track.mp3",
       "https://astrodx-charts-alice.saop.cc/0/10/track.mp3",
       "https://astrodx-charts-tsumugi.saop.cc/0/10/track.mp3",
       "https://astrodx-charts-wmc.saop.cc/0/10/track.mp3",
@@ -1651,26 +1652,24 @@ describe("downloads-store", () => {
 
     expect(fetchedUrls).toEqual([
       "https://astrodx-charts.saop.cc/0/10/track.mp3",
+      "https://astrodx-charts-b2.saop.cc/0/10/track.mp3",
       "https://astrodx-charts-alice.saop.cc/0/10/track.mp3",
       "https://astrodx-charts-tsumugi.saop.cc/0/10/track.mp3",
       "https://astrodx-charts-wmc.saop.cc/0/10/track.mp3",
       "https://astrodx-charts-g510.saop.cc/0/10/track.mp3",
     ]);
     expect(
-      ["r2", "alice", "tsumugi", "awmc", "g510"].every((sourceId) => {
-        const probe =
-          useDownloadsStore.getState().sourceProbes[
-            sourceId as "r2" | "alice" | "tsumugi" | "awmc" | "g510"
-          ];
+      (["r2", "b2", "alice", "tsumugi", "awmc", "g510"] as const).every((sourceId) => {
+        const probe = useDownloadsStore.getState().sourceProbes[sourceId];
         return probe?.state === "ok" && probe.latencyMs !== null;
       })
     ).toBe(true);
     expect(
       Object.keys(useDownloadsStore.getState().sourceProbes).sort()
-    ).toEqual(["alice", "awmc", "g510", "r2", "tsumugi"]);
+    ).toEqual(["alice", "awmc", "b2", "g510", "r2", "tsumugi"]);
 
     await refresh();
-    expect(fetchedUrls).toHaveLength(5);
+    expect(fetchedUrls).toHaveLength(6);
   });
 
   test("reuses only a complete matching resource, including across mirror hosts", () => {

@@ -393,6 +393,7 @@ export type SiteDictionary = {
       label: string;
       options: {
         r2: { name: string; description: string };
+        b2: { name: string; description: string };
         alice: { name: string; description: string };
         tsumugi: { name: string; description: string };
         awmc: { name: string; description: string };
@@ -1207,6 +1208,7 @@ const dictionaries: Record<Locale, SiteDictionary> = {
         label: "下载线路",
         options: {
           r2: { name: "R2", description: "Cloudflare R2 主线路，默认选择" },
+          b2: { name: "B2", description: "经 Cloudflare 加速的 Backblaze B2 下载分流" },
           alice: { name: "Alice", description: "Alice 下载分流" },
           tsumugi: { name: "Tsumugi", description: "Tsumugi 下载分流" },
           awmc: { name: "AWMC", description: "AWMC 下载分流" },
@@ -2033,6 +2035,7 @@ const dictionaries: Record<Locale, SiteDictionary> = {
         label: "Download source",
         options: {
           r2: { name: "R2", description: "Primary Cloudflare R2 route, selected by default" },
+          b2: { name: "B2", description: "Backblaze B2 download route via Cloudflare" },
           alice: { name: "Alice", description: "Alice download route" },
           tsumugi: { name: "Tsumugi", description: "Tsumugi download route" },
           awmc: { name: "AWMC", description: "AWMC download route" },
@@ -2878,6 +2881,7 @@ const dictionaries: Record<Locale, SiteDictionary> = {
         label: "ダウンロード回線",
         options: {
           r2: { name: "R2", description: "既定で選択される Cloudflare R2 メイン回線" },
+          b2: { name: "B2", description: "Cloudflare 経由の Backblaze B2 ダウンロード回線" },
           alice: { name: "Alice", description: "Alice ダウンロード回線" },
           tsumugi: { name: "Tsumugi", description: "Tsumugi ダウンロード回線" },
           awmc: { name: "AWMC", description: "AWMC ダウンロード回線" },

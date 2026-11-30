@@ -5,6 +5,7 @@ export type DownloadSourceStatus = "available" | "degraded" | "maintenance";
 export type DownloadSourceRole = "primary" | "backup" | "custom";
 export type BuiltInDownloadSourceId =
   | "r2"
+  | "b2"
   | "alice"
   | "tsumugi"
   | "awmc"
@@ -57,6 +58,13 @@ export const DOWNLOAD_SOURCES = [
     role: "primary",
     status: "available" as DownloadSourceStatus,
     baseUrl: "https://astrodx-charts.saop.cc",
+  },
+  {
+    id: "b2",
+    copyKey: "b2",
+    role: "backup",
+    status: "available" as DownloadSourceStatus,
+    baseUrl: "https://astrodx-charts-b2.saop.cc",
   },
   {
     id: "alice",
