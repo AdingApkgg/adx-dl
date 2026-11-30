@@ -6,7 +6,7 @@ export const localLoginClient = () => ({
   pathMethods: { "/totp-login/begin-enrollment": "POST" },
   $InferServerPlugin: {} as LocalLoginPlugin,
   atomListeners: [{
-    matcher: path => path === "/email-login/verify" || path === "/totp-login/verify",
+    matcher: path => path === "/email-login/verify" || path === "/totp-login/verify" || path === "/password-login/sign-in",
     signal: "$sessionSignal",
   }],
 }) satisfies BetterAuthClientPlugin;

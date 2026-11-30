@@ -2,13 +2,13 @@ import { APIError, type BetterAuthPlugin, defineErrorCodes } from "better-auth";
 import { createAuthEndpoint, getSessionFromCtx } from "better-auth/api";
 import { expireCookie, setSessionCookie } from "better-auth/cookies";
 import { constantTimeEqual, generateRandomString, symmetricDecrypt, symmetricEncrypt } from "better-auth/crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 
 import type { Logger } from "@/shared/log";
-import { TURNSTILE_ACTIONS } from "@/shared/turnstile-actions";
+import { TURNSTILE_ACTIONS, type TurnstileAction } from "@/shared/turnstile-actions";
 import type { Db } from "../db/client";
-import { account, user, userPublicIds } from "../db/schema";
+import { account, session, user, userPublicIds } from "../db/schema";
 import type { RateLimitStore } from "../middleware/rate-limit";
 import { withTimeout } from "../with-timeout";
 import { ACCOUNT_ERROR_CODES } from "./account-rules";
@@ -25,6 +25,9 @@ export const LOCAL_LOGIN_ERRORS = defineErrorCodes({
   LOCAL_LOGIN_CODE_INVALID: "Invalid or expired sign-in code",
   LOCAL_LOGIN_ENROLLMENT_EXPIRED: "Start enrollment again",
   LOCAL_LOGIN_ALREADY_LINKED: "This sign-in method is already linked",
+  PASSWORD_LOGIN_INVALID: "Invalid username or password",
+  PASSWORD_USERNAME_TAKEN: "This username is already in use",
+  PASSWORD_LOGIN_NOT_LINKED: "Username and password are not set",
 });
 
 export type EmailCodeSender = (email: string, code: string, locale: "zh" | "en" | "ja") => Promise<void>;
@@ -40,6 +43,9 @@ export type LocalLoginDeps = {
 const code = z.string().regex(/^[0-9]{6}$/);
 const identifier = z.string().regex(/^[1-9][0-9]{0,18}$/).refine(value => BigInt(value) <= 9223372036854775807n);
 const captcha = z.string().min(1).max(4096);
+const username = z.string().trim().regex(/^[a-z0-9][a-z0-9._-]{2,31}$/i).transform(value => value.toLowerCase());
+const newPassword = z.string().min(15).max(128);
+const passwordAccount = (userId: string) => and(eq(account.providerId, "password"), eq(account.userId, userId));
 const email = z.string().trim().max(254).pipe(z.email()).transform(value => value.toLowerCase())
   .refine(value => !value.split("@")[1].endsWith(".invalid"));
 const intent = z.enum(["login", "link"]).default("login");
@@ -55,6 +61,7 @@ const alreadyLinked = () => APIError.from("CONFLICT", LOCAL_LOGIN_ERRORS.LOCAL_L
 const expired = () => APIError.from("BAD_REQUEST", LOCAL_LOGIN_ERRORS.LOCAL_LOGIN_ENROLLMENT_EXPIRED);
 const unavailable = () => APIError.from("SERVICE_UNAVAILABLE", LOCAL_LOGIN_ERRORS.LOCAL_LOGIN_UNAVAILABLE);
 const limited = () => APIError.from("TOO_MANY_REQUESTS", LOCAL_LOGIN_ERRORS.LOCAL_LOGIN_RATE_LIMITED);
+const invalidPassword = () => APIError.from("UNAUTHORIZED", LOCAL_LOGIN_ERRORS.PASSWORD_LOGIN_INVALID);
 
 type AuthEndpointContext = Parameters<typeof getSessionFromCtx>[0];
 
@@ -70,6 +77,17 @@ async function recentSession(ctx: AuthEndpointContext) {
   return current;
 }
 
+// Serialize password edits per user, and check again after a concurrent session revocation.
+async function lockPasswordOwner(tx: Pick<Db, "select">, userId: string, sessionId: string) {
+  const [member] = await tx.select({ status: user.status }).from(user).where(eq(user.id, userId)).for("update");
+  if (member?.status !== "active") {
+    throw APIError.from("FORBIDDEN", ACCOUNT_ERROR_CODES.ACCOUNT_PENDING_DELETION);
+  }
+  const [activeSession] = await tx.select({ id: session.id }).from(session)
+    .where(and(eq(session.id, sessionId), eq(session.userId, userId)));
+  if (!activeSession) throw APIError.from("FORBIDDEN", ACCOUNT_ERROR_CODES.REAUTH_REQUIRED);
+}
+
 export function localLogin(deps: LocalLoginDeps) {
   async function limit(scope: string, value: string, window: number, max: number) {
     const key = `rl:local-login:${scope}:${await deps.hasher.qqKey(value)}`;
@@ -78,7 +96,7 @@ export function localLogin(deps: LocalLoginDeps) {
     if (count > max) throw limited();
   }
 
-  async function verifyCaptcha(ctx: { request?: Request }, token: string, action: typeof TURNSTILE_ACTIONS.emailSendCode | typeof TURNSTILE_ACTIONS.totpLogin) {
+  async function verifyCaptcha(ctx: { request?: Request }, token: string, action: TurnstileAction) {
     const result = await deps.verifyTurnstile(token, turnstileRemoteIp(ctx.request), action);
     if (result === "unavailable") throw unavailable();
     if (result !== "ok") throw APIError.from("FORBIDDEN", LOCAL_LOGIN_ERRORS.LOCAL_LOGIN_CAPTCHA_FAILED);
@@ -155,6 +173,70 @@ export function localLogin(deps: LocalLoginDeps) {
         const session = await adapter.createSession(member.id);
         await setSessionCookie(ctx, { session, user: member });
         return ctx.json({ isNewUser });
+      }),
+      bindPasswordLogin: createAuthEndpoint("/password-login/bind", {
+        method: "POST", body: z.object({ username, password: newPassword }),
+      }, async ctx => {
+        const current = await recentSession(ctx);
+        await limit("password-edit", current.user.id, 600, 8);
+        const password = await ctx.context.password.hash(ctx.body.password);
+        await deps.db.transaction(async tx => {
+          await lockPasswordOwner(tx, current.user.id, current.session.id);
+          const [existing] = await tx.select({ id: account.id }).from(account)
+            .where(passwordAccount(current.user.id)).limit(1);
+          if (existing) throw alreadyLinked();
+          const [created] = await tx.insert(account).values({
+            providerId: "password", accountId: ctx.body.username, userId: current.user.id, password,
+          }).onConflictDoNothing({ target: [account.providerId, account.accountId] }).returning({ id: account.id });
+          if (!created) throw APIError.from("CONFLICT", LOCAL_LOGIN_ERRORS.PASSWORD_USERNAME_TAKEN);
+        });
+        return ctx.json({ saved: true as const });
+      }),
+      changePasswordLogin: createAuthEndpoint("/password-login/change-password", {
+        method: "POST", body: z.object({ password: newPassword }),
+      }, async ctx => {
+        const current = await recentSession(ctx);
+        await limit("password-edit", current.user.id, 600, 8);
+        const password = await ctx.context.password.hash(ctx.body.password);
+        await deps.db.transaction(async tx => {
+          // Unlinking locks the account row before the user, too.
+          const [credential] = await tx.select({ id: account.id }).from(account)
+            .where(passwordAccount(current.user.id)).limit(1).for("update");
+          if (!credential) throw APIError.from("NOT_FOUND", LOCAL_LOGIN_ERRORS.PASSWORD_LOGIN_NOT_LINKED);
+          await lockPasswordOwner(tx, current.user.id, current.session.id);
+          await tx.update(account).set({ password }).where(eq(account.id, credential.id));
+          await tx.delete(session).where(and(eq(session.userId, current.user.id), ne(session.id, current.session.id)));
+        });
+        return ctx.json({ saved: true as const });
+      }),
+      signInWithPassword: createAuthEndpoint("/password-login/sign-in", {
+        method: "POST", body: z.object({ username, password: z.string().min(1).max(128), turnstileToken: captcha }),
+      }, async ctx => {
+        const { username: accountId, password, turnstileToken } = ctx.body;
+        await limit("password-ip", turnstileRemoteIp(ctx.request) ?? "unknown", 60, 15);
+        await verifyCaptcha(ctx, turnstileToken, TURNSTILE_ACTIONS.passwordLogin);
+        await limit("password-username", accountId, 300, 10);
+        const [credential] = await deps.db.select({ id: account.id, userId: account.userId, password: account.password })
+          .from(account).where(and(eq(account.providerId, "password"), eq(account.accountId, accountId))).limit(1);
+        if (!credential?.password) {
+          // Match Better Auth's unknown-user path so a missing username also pays the hashing cost.
+          await ctx.context.password.hash(password);
+          throw invalidPassword();
+        }
+        if (!await ctx.context.password.verify({ hash: credential.password, password })) throw invalidPassword();
+        const adapter = ctx.context.internalAdapter;
+        const member = await adapter.findUserById(credential.userId);
+        if (!member) throw invalidPassword();
+        const issued = await adapter.createSession(member.id);
+        // A password reset or unlink can race verification. Never issue a cookie for that session.
+        const [unchanged] = await deps.db.select({ id: account.id }).from(account)
+          .where(and(eq(account.id, credential.id), eq(account.password, credential.password)));
+        if (!unchanged) {
+          await adapter.deleteSession(issued.token);
+          throw invalidPassword();
+        }
+        await setSessionCookie(ctx, { session: issued, user: member });
+        return ctx.json({ isNewUser: false as const });
       }),
       beginTotpEnrollment: createAuthEndpoint("/totp-login/begin-enrollment", { method: "POST" }, async ctx => {
         const current = await recentSession(ctx);

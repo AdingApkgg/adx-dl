@@ -2,11 +2,12 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 
-import { EmailLoginForm, TotpEnrollment, TotpLoginForm } from "@/client/components/local-login-form";
+import { EmailLoginForm, PasswordLoginForm, PasswordSettingsForm, TotpEnrollment, TotpLoginForm } from "@/client/components/local-login-form";
 import { m } from "@/paraglide/messages.js";
 
 const api = vi.hoisted(() => ({
   emailLogin: { sendCode: vi.fn(), verify: vi.fn() },
+  passwordLogin: { signIn: vi.fn(), bind: vi.fn(), changePassword: vi.fn() },
   totpLogin: { verify: vi.fn(), beginEnrollment: vi.fn(), confirmEnrollment: vi.fn() },
 }));
 
@@ -62,4 +63,43 @@ test("authenticator enrollment removes the setup key from the page after confirm
   expect(screen.queryByLabelText(m.settings_totp_setup_key())).toBeNull();
   expect(screen.queryByRole("img", { name: m.settings_totp_qr() })).toBeNull();
   expect(enabled).toHaveBeenCalledOnce();
+});
+
+test("password login submits the exact password and supports password-manager autofill", async () => {
+  api.passwordLogin.signIn.mockResolvedValue({ data: { isNewUser: false }, error: null });
+  const verified = vi.fn();
+  render(<PasswordLoginForm siteKey="fixture" onVerified={verified} />);
+  const person = userEvent.setup();
+  const username = screen.getByLabelText(m.login_password_username());
+  const password = screen.getByLabelText(m.login_password_label());
+  expect(username.getAttribute("autocomplete")).toBe("username");
+  expect(password.getAttribute("autocomplete")).toBe("current-password");
+  await person.type(username, "example.user");
+  await person.type(password, "test-only password ");
+  await person.click(screen.getByRole("button", { name: m.login_password_submit() }));
+  expect(api.passwordLogin.signIn).toHaveBeenCalledWith({
+    username: "example.user", password: "test-only password ", turnstileToken: "captcha",
+  });
+  expect(verified).toHaveBeenCalledOnce();
+});
+
+test("password setup requires matching confirmation and clears the password once saved", async () => {
+  api.passwordLogin.bind.mockResolvedValue({ data: { saved: true }, error: null });
+  const saved = vi.fn();
+  render(<PasswordSettingsForm reauthHref="/login?reauth=1" onSaved={saved} />);
+  const person = userEvent.setup();
+  const password = screen.getByLabelText(m.login_password_new());
+  const confirmation = screen.getByLabelText(m.login_password_confirm());
+  await person.type(screen.getByLabelText(m.login_password_username()), "example.user");
+  await person.type(password, "test-only password ");
+  await person.type(confirmation, "test-only password");
+  const button = screen.getByRole("button", { name: m.settings_password_bind() });
+  await person.click(button);
+  expect(api.passwordLogin.bind).not.toHaveBeenCalled();
+  expect(screen.getByRole("alert").textContent).toContain(m.error_password_mismatch());
+  await person.type(confirmation, " ");
+  await person.click(button);
+  expect(api.passwordLogin.bind).toHaveBeenCalledWith({ username: "example.user", password: "test-only password " });
+  expect((password as HTMLInputElement).value).toBe("");
+  expect(saved).toHaveBeenCalledOnce();
 });
