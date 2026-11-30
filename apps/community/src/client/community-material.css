@@ -81,7 +81,7 @@ html:not(.dark):is([data-accent="orange"], [data-accent="teal"]) body.community-
   .community-material .community-header-actions > .community-navigation-upload { grid-column: 1 / -1; justify-content: flex-start; padding-inline: .625rem; }
   .community-material .community-workspace-nav { display: none; }
   .community-material .community-layout.is-workspace { display: block; }
-  .community-material :is(.community-dash-nav, .community-forum-sidebar, .community-help-topics, .community-auth-intro, .community-library-editor-sidebar) { top: 1.5rem; max-height: calc(100dvh - 3rem); }
+  .community-material :is(.community-dash-nav, .community-forum-sidebar, .community-help-topics, .community-library-editor-sidebar) { top: 1.5rem; max-height: calc(100dvh - 3rem); }
 }
 .community-material .community-nav-indicator { border-radius: var(--md-radius); }
 .community-material .community-nav-indicator { background: var(--secondary); }

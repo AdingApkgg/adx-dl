@@ -58,7 +58,7 @@ afterAll(async () => {
 });
 
 describe("登录页", () => {
-  test("200、不缓存、不收录，三种登录方式都在", async () => {
+  test("200、不缓存、不收录，默认密码表单和其他入口都在", async () => {
     const res = await fetch(server.url("/login"));
     const html = await res.text();
 
@@ -67,10 +67,11 @@ describe("登录页", () => {
     expect(html).toContain('<meta name="robots" content="noindex"/>');
     expect(html).toContain("用 Google 登录");
     // React 19 的服务端渲染保留驼峰，输出的是 autoComplete，所以不区分大小写地匹配。
-    expect(html).toMatch(/autocomplete="username webauthn"/i);
+    expect(html).toMatch(/autocomplete="current-password"/i);
+    expect(html).toContain('id="login-password"');
+    expect(html).toContain('-trigger-qq"');
     expect(html).toContain("用通行密钥登录");
-    // HTTP 测试用 napcat 模式启动，Redis 里没有机器人状态时当作可用，显示机器人的 QQ 号。
-    expect(html).toContain("10001");
+    expect(html).not.toContain('id="login-qq"');
   });
 
   test("/en/login 是英文", async () => {

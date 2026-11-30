@@ -8,6 +8,7 @@ type TurnstileRenderOptions = {
   /** 这次的用途，服务端核对 siteverify 带回的 action（src/shared/turnstile-actions.ts）。 */
   action: TurnstileAction;
   language?: string;
+  size: "normal" | "compact";
   callback: (token: string) => void;
   "expired-callback": () => void;
   "error-callback": () => void;
@@ -69,31 +70,52 @@ export function useTurnstile(siteKey: string, action: TurnstileAction): Turnstil
 
   useEffect(() => {
     let cancelled = false;
+    let observer: ResizeObserver | undefined;
     loadTurnstile().then(
       (api) => {
-        if (cancelled || !ref.current) {
-          return;
+        const container = ref.current;
+        if (cancelled || !container) return;
+        let size: TurnstileRenderOptions["size"] | undefined;
+        let generation = 0;
+        function render() {
+          if (!container || cancelled) return;
+          // Turnstile 的标准组件宽 300px。窄屏卡片内部用 150px 的紧凑版。
+          const nextSize = container.clientWidth < 300 ? "compact" : "normal";
+          if (size === nextSize) return;
+          size = nextSize;
+          const current = ++generation;
+          if (widgetId.current) api.remove(widgetId.current);
+          widgetId.current = null;
+          setToken(null);
+          setFailed(false);
+          try {
+            widgetId.current = api.render(container, {
+              sitekey: siteKey,
+              action,
+              language: LANGUAGES[getLocale()],
+              size,
+              callback: (value) => {
+                if (cancelled || current !== generation) return;
+                setToken(value);
+                setFailed(false);
+              },
+              "expired-callback": () => {
+                if (!cancelled && current === generation) setToken(null);
+              },
+              "error-callback": () => {
+                if (cancelled || current !== generation) return;
+                setToken(null);
+                setFailed(true);
+              },
+            });
+          } catch {
+            setFailed(true);
+          }
         }
-        try {
-          widgetId.current = api.render(ref.current, {
-            sitekey: siteKey,
-            action,
-            language: LANGUAGES[getLocale()],
-            callback: (value) => {
-              setToken(value);
-              // widget 出错后自己重试成功了：失败的提示要跟着消失。
-              setFailed(false);
-            },
-            "expired-callback": () => setToken(null),
-            "error-callback": () => {
-              setToken(null);
-              setFailed(true);
-            },
-          });
-        } catch {
-          // render 会直接抛错（例如站点密钥不对）。这时没有 widget 可用，和脚本加载失败一样提示用户；
-          // 不接住的话它会变成未处理的 rejection，页面上也不会有任何提示。
-          setFailed(true);
+        render();
+        if (typeof ResizeObserver !== "undefined") {
+          observer = new ResizeObserver(render);
+          observer.observe(container);
         }
       },
       () => {
@@ -104,6 +126,7 @@ export function useTurnstile(siteKey: string, action: TurnstileAction): Turnstil
     );
     return () => {
       cancelled = true;
+      observer?.disconnect();
       if (widgetId.current) {
         window.turnstile?.remove(widgetId.current);
         widgetId.current = null;
