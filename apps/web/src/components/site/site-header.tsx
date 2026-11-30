@@ -13,6 +13,7 @@ import {
   DicesIcon,
   DownloadIcon,
   Gamepad2Icon,
+  FolderOpenIcon,
   HardDriveIcon,
   HeartHandshakeIcon,
   HistoryIcon,
@@ -64,6 +65,7 @@ import {
   switchLocale,
   type Locale,
 } from "@/lib/i18n";
+import { chartLibraryCopy, CHART_LIBRARY_PATH } from "@/lib/chart-library/copy";
 import { MASCOT_PAGE_PATH } from "@/lib/live2d/mascot-page";
 import { Badge } from "@astrodx/ui/components/badge";
 import { Button } from "@astrodx/ui/components/button";
@@ -149,6 +151,11 @@ export function SiteHeader({ totalEntries }: SiteHeaderProps) {
       href: switchLocale("/versions", locale),
       label: dictionary.versions.navLabel,
       icon: <LayersIcon data-icon="inline-start" />,
+    },
+    {
+      href: switchLocale(CHART_LIBRARY_PATH, locale),
+      label: chartLibraryCopy(locale).title,
+      icon: <FolderOpenIcon data-icon="inline-start" />,
     },
     {
       href: communityHref,

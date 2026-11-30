@@ -66,6 +66,7 @@ import {
   persistBatchSelection,
   persistJob,
   recordHistory,
+  recordLibraryDownload,
   replaceJobKeepingCompletedFiles,
   subscribeToCheckpointFailures,
   type DownloadHistoryEntry,
@@ -1333,10 +1334,11 @@ export const useDownloadsStore = create<DownloadsState>((set, get) => {
         return;
       }
       const archives = get().jobs.find((entry) => entry.id === id)?.archives ?? [];
-      patchJob(id, {
-        status: archives.some((archive) => !archive.requested) ? "ready" : "success",
-        etaMs: null,
-      });
+      const needsSave = archives.some((archive) => !archive.requested);
+      patchJob(id, { status: needsSave ? "ready" : "success", etaMs: null });
+      if (!needsSave && archives.length > 0) {
+        void recordLibraryHandoff(spec);
+      }
       // Keep loose-file checkpoints too: a reload can rebuild these archives
       // without fetching everything again. Explicit dismiss owns cleanup.
       await rememberCompletedJob(spec);
@@ -1450,6 +1452,11 @@ export const useDownloadsStore = create<DownloadsState>((set, get) => {
     if (!selection || selection.completedJobIds.includes(spec.id)) return;
     batchSelections.delete(selection.id);
     void enqueueSelectionWrite(selection.id, () => deleteBatchSelection(selection.id));
+  };
+
+  const recordLibraryHandoff = (spec: PersistedJob): Promise<void> => {
+    const skipped = new Set(get().jobs.find((job) => job.id === spec.id)?.skippedFiles.map((file) => file.name));
+    return recordLibraryDownload({ ...spec, files: spec.files.filter((file) => !skipped.has(file.name)) });
   };
 
   const rememberCompletedJob = async (spec: PersistedJob): Promise<void> => {
@@ -2270,6 +2277,10 @@ export const useDownloadsStore = create<DownloadsState>((set, get) => {
           status: archives.every((entry) => entry.requested) ? "success" as const : "ready" as const,
         } : {}),
       });
+      if (requested && !archive.requested && job.status === "ready" && archives.every((entry) => entry.requested)) {
+        const spec = jobSpecs.get(id);
+        if (spec) void recordLibraryHandoff(spec);
+      }
       return requested;
     },
 

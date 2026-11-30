@@ -1,8 +1,10 @@
 "use client";
 
-import { RotateCwIcon, Trash2Icon } from "lucide-react";
+import Link from "next/link";
+import { FolderOpenIcon, RotateCwIcon, Trash2Icon } from "lucide-react";
 
-import { getDictionary, type Locale } from "@/lib/i18n";
+import { buildLocalePath, getDictionary, type Locale } from "@/lib/i18n";
+import { chartLibraryCopy, CHART_LIBRARY_PATH } from "@/lib/chart-library/copy";
 import { cn } from "@astrodx/ui/lib/utils";
 import { useDownloadsStore } from "./downloads-store";
 
@@ -21,6 +23,10 @@ export function DownloadHistoryList({
 
   return (
     <div className={cn("flex flex-col gap-2", className)}>
+      <Link href={buildLocalePath(CHART_LIBRARY_PATH, locale)} className="inline-flex min-h-11 w-fit items-center gap-2 rounded-md px-1.5 text-sm font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring">
+        <FolderOpenIcon aria-hidden="true" className="size-4" />
+        {chartLibraryCopy(locale).title}
+      </Link>
       {history.length === 0 ? (
         <p className="text-xs text-muted-foreground">{copy.historyEmpty}</p>
       ) : (

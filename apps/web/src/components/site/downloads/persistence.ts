@@ -1,3 +1,6 @@
+import { LIBRARY_CHANGED_EVENT } from "@/lib/chart-library/copy";
+import { libraryChartsFromJob, mergeLibraryChart, type LibraryChart, type LibraryChartPatch } from "@/lib/chart-library/model";
+
 /**
  * Device-local checkpoints for archive jobs kept until explicit dismissal. Only whole loose files
  * are durable: an interrupted file is discarded and fetched from byte zero on
@@ -92,12 +95,13 @@ export type DownloadsPersistenceAdapter = {
 };
 
 const DB_NAME = "astrodx-downloads";
-// v3 adds whole-selection progress without duplicating any file Blobs.
-const DB_VERSION = 3;
+// v4 retains individual charts independently of the capped download history.
+const DB_VERSION = 4;
 const JOBS = "jobs";
 const FILES = "files";
 const HISTORY = "history";
 const SELECTIONS = "selections";
+const LIBRARY = "chart-library";
 
 /**
  * Newest-first cap. The list exists to repeat "the batch I just did", not to be
@@ -176,6 +180,22 @@ export function createDownloadsDatabaseOpener(
         }
         if (!db.objectStoreNames.contains(HISTORY)) db.createObjectStore(HISTORY, { keyPath: "key" });
         if (!db.objectStoreNames.contains(SELECTIONS)) db.createObjectStore(SELECTIONS, { keyPath: "id" });
+        if (!db.objectStoreNames.contains(LIBRARY)) {
+          const store = db.createObjectStore(LIBRARY, { keyPath: "id" });
+          const requestHistory = request.transaction!.objectStore(HISTORY).getAll();
+          requestHistory.onsuccess = () => {
+            const rows = new Map<string, LibraryChart>();
+            const history = (requestHistory.result as DownloadHistoryEntry[])
+              .filter((entry) => Array.isArray(entry?.job?.files))
+              .sort((a, b) => a.finishedAt - b.finishedAt);
+            for (const entry of history) {
+              for (const row of libraryChartsFromJob(entry.job, entry.finishedAt)) {
+                rows.set(row.id, mergeLibraryChart(rows.get(row.id), row));
+              }
+            }
+            for (const row of rows.values()) store.put(row);
+          };
+        }
       };
       request.onsuccess = () => {
         const connection = request.result;
@@ -366,6 +386,62 @@ async function indexedDbPersistFile(file: PersistedFile): Promise<void> {
     // promise that a reload can resume from here no longer holds — say so.
     reportCheckpointFailure(error);
   }
+}
+
+function notifyLibraryChanged(): void {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(LIBRARY_CHANGED_EVENT));
+}
+
+export async function readChartLibrary(): Promise<LibraryChart[]> {
+  const db = await openDb();
+  if (!db) throw new Error("Chart library storage is unavailable");
+  return promisifyRequest(db.transaction(LIBRARY, "readonly").objectStore(LIBRARY).getAll());
+}
+
+export async function recordLibraryDownload(job: PersistedJob): Promise<void> {
+  const db = await openDb();
+  if (!db) return;
+  try {
+    const rows = new Map<string, LibraryChart>();
+    for (const chart of libraryChartsFromJob(job, Date.now())) {
+      rows.set(chart.id, mergeLibraryChart(rows.get(chart.id), chart));
+    }
+    if (!rows.size) return;
+    const tx = db.transaction(LIBRARY, "readwrite");
+    const store = tx.objectStore(LIBRARY);
+    for (const row of rows.values()) {
+      const previous = store.get(row.id);
+      previous.onsuccess = () => store.put(mergeLibraryChart(previous.result, row));
+    }
+    await promisifyTx(tx);
+    notifyLibraryChanged();
+  } catch (error) {
+    reportCheckpointFailure(error);
+  }
+}
+
+export async function updateChartLibrary(patches: readonly LibraryChartPatch[]): Promise<void> {
+  const db = await openDb();
+  if (!db) throw new Error("Chart library storage is unavailable");
+  const tx = db.transaction(LIBRARY, "readwrite");
+  const store = tx.objectStore(LIBRARY);
+  for (const patch of patches) {
+    const request = store.get(patch.id);
+    request.onsuccess = () => {
+      if (request.result) store.put({ ...request.result, ...patch });
+    };
+  }
+  await promisifyTx(tx);
+  notifyLibraryChanged();
+}
+
+export async function removeFromChartLibrary(ids: readonly string[]): Promise<void> {
+  const db = await openDb();
+  if (!db) throw new Error("Chart library storage is unavailable");
+  const tx = db.transaction(LIBRARY, "readwrite");
+  for (const id of ids) tx.objectStore(LIBRARY).delete(id);
+  await promisifyTx(tx);
+  notifyLibraryChanged();
 }
 
 async function indexedDbLoadHistory(): Promise<DownloadHistoryEntry[]> {
