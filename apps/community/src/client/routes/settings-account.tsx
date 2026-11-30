@@ -17,7 +17,7 @@ import { apiContext, queryClientContext } from "@/shared/router-context";
 
 import { SettingsNavigation } from "../components/settings-navigation";
 import { PageTitle, textLinkClass } from "../components/page-title";
-import { EmailLoginForm, TotpEnrollment } from "../components/local-login-form";
+import { EmailLoginForm, PasswordSettingsForm, TotpEnrollment } from "../components/local-login-form";
 import { isReauthError, QqCodeForm } from "../components/qq-code-form";
 import { accountErrorRedirect } from "../lib/account-errors";
 import { clearUploadRecords } from "../lib/file-upload";
@@ -178,6 +178,7 @@ function SettingsContent({ userId }: { userId: string }) {
   if (!me || me.id !== userId || me.status !== "active" || !logins || !sessions || !options) {
     return null;
   }
+  const passwordLogin = logins.accounts.find(item => item.provider === "password");
   // 登录方式、登录设备、注销账号各一张卡片，注销那一张用警示色（spec 第 7.5 节）。
   return (
     <main className="community-settings-page space-y-6">
@@ -215,7 +216,9 @@ function SettingsContent({ userId }: { userId: string }) {
                       ? m.settings_login_email({ email: item.email })
                       : item.provider === "totp"
                         ? m.login_totp_heading()
-                        : item.nickname
+                        : item.provider === "password"
+                          ? m.settings_password_label({ username: item.username })
+                          : item.nickname
                     ? m.settings_login_qq({ nickname: item.nickname, number: item.maskedQq })
                     : m.settings_login_qq_number({ number: item.maskedQq })}</span>
                 <Button
@@ -295,6 +298,18 @@ function SettingsContent({ userId }: { userId: string }) {
               ) : (
                 <p className="text-sm text-muted-foreground">{m.login_qq_unavailable()}</p>
               )}
+            </div>
+          </details>
+          <details className="rounded-lg border px-3 py-2">
+            <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">
+              {passwordLogin ? m.settings_password_change() : m.settings_password_bind()}
+            </summary>
+            <div className="pt-3">
+              <PasswordSettingsForm username={passwordLogin?.username} reauthHref={loginHref(here, { reauth: "1" })}
+                onSaved={() => {
+                  toast.success(m.settings_password_saved());
+                  void queryClient.invalidateQueries({ queryKey: ["me"] });
+                }} />
             </div>
           </details>
           {options.email?.available ? <details className="rounded-lg border px-3 py-2">

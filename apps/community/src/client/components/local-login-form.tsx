@@ -138,6 +138,110 @@ export function TotpLoginForm({ siteKey, onVerified }: { siteKey: string; onVeri
   </form>;
 }
 
+function UsernameInput() {
+  const id = useId();
+  return <div className="space-y-2">
+    <Label htmlFor={id}>{m.login_password_username()}</Label>
+    <Input id={id} name="username" required autoComplete="username" autoCapitalize="none" spellCheck={false}
+      minLength={3} maxLength={32} pattern="[A-Za-z0-9][A-Za-z0-9._\-]{2,31}" />
+  </div>;
+}
+
+function PasswordInput({ label, name = "password", newPassword = false }: {
+  label: string; name?: string; newPassword?: boolean;
+}) {
+  const id = useId();
+  return <div className="space-y-2">
+    <Label htmlFor={id}>{label}</Label>
+    <Input id={id} name={name} type="password" required minLength={newPassword ? 15 : undefined} maxLength={128}
+      autoComplete={newPassword ? "new-password" : "current-password"} />
+  </div>;
+}
+
+export function PasswordLoginForm({ siteKey, onVerified }: { siteKey: string; onVerified(): void }) {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const turnstile = useTurnstile(siteKey, TURNSTILE_ACTIONS.passwordLogin);
+
+  async function signIn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending || !turnstile.token) return;
+    const form = new FormData(event.currentTarget);
+    setPending(true);
+    setError(null);
+    try {
+      const result = await authClient.passwordLogin.signIn({
+        username: String(form.get("username") ?? ""),
+        password: String(form.get("password") ?? ""),
+        turnstileToken: turnstile.token,
+      });
+      if (result.error) setError(result.error);
+      else onVerified();
+    } catch (error) {
+      setError(error);
+    } finally {
+      setPending(false);
+      turnstile.reset();
+    }
+  }
+
+  return <form className="space-y-3" onSubmit={signIn}>
+    <UsernameInput />
+    <PasswordInput label={m.login_password_label()} />
+    <div ref={turnstile.ref} />
+    {turnstile.failed ? <Alert variant="destructive">{m.login_turnstile_failed()}</Alert> : null}
+    <Button type="submit" disabled={pending || !turnstile.token}>{pending ? m.login_working() : m.login_password_submit()}</Button>
+    <LocalLoginError error={error} />
+  </form>;
+}
+
+export function PasswordSettingsForm({ username, reauthHref, onSaved }: {
+  username?: string; reauthHref: string; onSaved(): void;
+}) {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    const form = event.currentTarget;
+    const fields = new FormData(form);
+    const password = String(fields.get("password") ?? "");
+    if (password !== fields.get("confirmation")) {
+      setError("PASSWORD_CONFIRMATION_MISMATCH");
+      return;
+    }
+    setPending(true);
+    setError(null);
+    try {
+      const result = username
+        ? await authClient.passwordLogin.changePassword({ password })
+        : await authClient.passwordLogin.bind({ username: String(fields.get("username") ?? ""), password });
+      if (result.error) setError(result.error);
+      else {
+        form.reset();
+        onSaved();
+      }
+    } catch (error) {
+      setError(error);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return <form className="space-y-3" onSubmit={save}>
+    {username
+      ? <input type="hidden" name="username" autoComplete="username" value={username} />
+      : <><UsernameInput /><p className="text-sm text-muted-foreground">{m.settings_password_username_hint()}</p></>}
+    <PasswordInput label={m.login_password_new()} newPassword />
+    <PasswordInput label={m.login_password_confirm()} name="confirmation" newPassword />
+    <p className="text-sm text-muted-foreground">{m.settings_password_requirements()}</p>
+    {username ? <p className="text-sm text-muted-foreground">{m.settings_password_sessions_hint()}</p> : null}
+    <Button type="submit" disabled={pending}>{pending ? m.login_working() : username ? m.settings_password_change() : m.settings_password_bind()}</Button>
+    <LocalLoginError error={error} reauthHref={reauthHref} />
+  </form>;
+}
+
 export function TotpEnrollment({ reauthHref, onEnabled }: { reauthHref: string; onEnabled(): void }) {
   const [setup, setSetup] = useState<{ setupKey: string; uri: string } | null>(null);
   const [pending, setPending] = useState(false);

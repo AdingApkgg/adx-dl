@@ -27,12 +27,12 @@ describe("登录统计：落地页上报 # 后面带来的登录方式", () => {
   test("认不出的标记：不上报，地址不动", () => {
     const track = vi.fn();
     page.umami = { track };
-    window.history.replaceState(null, "", "/#login=password");
+    window.history.replaceState(null, "", "/#login=unknown");
 
     render(<LoginEvent />);
 
     expect(track).not.toHaveBeenCalled();
-    expect(window.location.hash).toBe("#login=password");
+    expect(window.location.hash).toBe("#login=unknown");
   });
 
   test("没开统计（没有 tracker）：照样去掉标记，不报错", () => {

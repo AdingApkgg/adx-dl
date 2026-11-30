@@ -9,6 +9,7 @@ export type LoginAccount =
   | { id: string; provider: "google"; email: string | null; createdAt: Date }
   | { id: string; provider: "awmc"; createdAt: Date }
   | { id: string; provider: "totp"; createdAt: Date }
+  | { id: string; provider: "password"; username: string; createdAt: Date }
   | { id: string; provider: "email-otp"; email: string; createdAt: Date }
   | { id: string; provider: "qq"; nickname: string | null; maskedQq: string; createdAt: Date };
 
@@ -40,6 +41,7 @@ export async function listLogins(db: Db, userId: string): Promise<{ accounts: Lo
       return [{ id: row.id, provider: "google", email: row.providerEmail, createdAt: row.createdAt }];
     }
     if (row.providerId === "awmc" || row.providerId === "totp") return [{ id: row.id, provider: row.providerId, createdAt: row.createdAt }];
+    if (row.providerId === "password") return [{ id: row.id, provider: "password", username: row.accountId, createdAt: row.createdAt }];
     if (row.providerId === "email-otp") return [{ id: row.id, provider: "email-otp", email: row.accountId, createdAt: row.createdAt }];
     if (row.providerId === "qq") {
       return [

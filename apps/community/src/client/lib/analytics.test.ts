@@ -50,7 +50,8 @@ describe("登录方式的标记", () => {
     expect(loginMarkerIn("#login=passkey")).toBe("passkey");
     expect(loginMarkerIn("#login=email")).toBe("email");
     expect(loginMarkerIn("#login=totp")).toBe("totp");
-    for (const hash of ["", "#", "#login=", "#login=password", "#login=qq&x=1", "#xlogin=qq"]) {
+    expect(loginMarkerIn("#login=password")).toBe("password");
+    for (const hash of ["", "#", "#login=", "#login=unknown", "#login=qq&x=1", "#xlogin=qq"]) {
       expect(loginMarkerIn(hash), hash).toBeNull();
     }
   });
