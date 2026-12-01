@@ -16,6 +16,7 @@ type TeamCopy = {
   nav: string;
   title: string;
   intro: string;
+  join: string;
   members: string;
   groups: Record<typeof teamMembers[number]["group"], string>;
   profiles: Record<typeof teamMembers[number]["id"], string>;
@@ -33,6 +34,7 @@ const copy: Record<Locale, TeamCopy> = {
     nav: "团队",
     title: "团队与治理",
     intro: "认识维护 INOTE 谱面资源的人、参与协作的 AI 助手，以及本站如何做决定。",
+    join: "加入我们",
     members: "团队成员",
     groups: { people: "维护者与协作者", assistants: "AI 协作助手" },
     profiles: {
@@ -59,6 +61,7 @@ const copy: Record<Locale, TeamCopy> = {
     nav: "Team",
     title: "Team and governance",
     intro: "Meet the people and AI assistants behind the INOTE chart archive, and see how the project makes decisions.",
+    join: "Join us",
     members: "Team members",
     groups: { people: "Maintainers and contributors", assistants: "AI assistants" },
     profiles: {
@@ -85,6 +88,7 @@ const copy: Record<Locale, TeamCopy> = {
     nav: "チーム",
     title: "チームと運営方針",
     intro: "INOTE 譜面アーカイブを支えるメンバーと AI アシスタント、プロジェクトの意思決定の進め方を紹介します。",
+    join: "参加する",
     members: "チームメンバー",
     groups: { people: "運営・協力メンバー", assistants: "AI アシスタント" },
     profiles: {

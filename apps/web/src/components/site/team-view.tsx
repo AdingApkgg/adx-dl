@@ -1,8 +1,9 @@
 import Image from "next/image";
-import { ArrowDownIcon, ArrowUpRightIcon, GitPullRequestIcon } from "lucide-react";
+import Link from "next/link";
+import { ArrowDownIcon, ArrowRightIcon, ArrowUpRightIcon, GitPullRequestIcon } from "lucide-react";
 import { cn } from "@astrodx/ui/lib/utils";
 
-import type { Locale } from "@/lib/i18n";
+import { buildLocalePath, type Locale } from "@/lib/i18n";
 import { GOVERNANCE_REFERENCE, teamCopy, teamMembers } from "@/lib/team-content";
 
 export function TeamView({ locale }: { locale: Locale }) {
@@ -15,7 +16,10 @@ export function TeamView({ locale }: { locale: Locale }) {
         <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">{copy.title}</h1>
         <p className="mt-4 max-w-2xl text-base leading-relaxed text-muted-foreground">{copy.intro}</p>
         <nav aria-label={copy.title} className="mt-6 flex flex-wrap gap-3">
-          <a href="#members" className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+          <Link href={buildLocalePath("/community", locale)} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+            {copy.join}<ArrowRightIcon aria-hidden="true" className="size-4" />
+          </Link>
+          <a href="#members" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
             {copy.members}<ArrowDownIcon aria-hidden="true" className="size-4" />
           </a>
           <a href="#governance" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
