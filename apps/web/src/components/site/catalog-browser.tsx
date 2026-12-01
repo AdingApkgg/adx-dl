@@ -49,8 +49,9 @@ import {
   clampRange,
   collectChartDesigners,
   collectDifficultyLevels,
+  DIFFICULTY_TONE_CLASS,
   entryHasDesigner,
-  entryHasLevelInRange,
+  entryMatchesDifficulty,
   type FilterRange,
   formatRangeParam,
   GENRES,
@@ -61,6 +62,7 @@ import {
   parseLevelParam,
   resolveGenreId,
   resolveVersionIndex,
+  SEARCH_DIFFICULTIES,
   uniqueChartDesigners,
   UTAGE_CABINET,
   UTAGE_GENRE_ID,
@@ -258,6 +260,7 @@ export function CatalogBrowser({
   const [versionSet, setVersionSet] = React.useState<ReadonlySet<string>>(new Set());
   const [versionMode, setVersionMode] = React.useState<VersionFilterMode>("include");
   const [danSet, setDanSet] = React.useState<ReadonlySet<string>>(new Set());
+  const [difficultySet, setDifficultySet] = React.useState<ReadonlySet<string>>(new Set());
   const [genreIds, setGenreIds] = React.useState<ReadonlySet<string>>(new Set());
   const [areaIds, setAreaIds] = React.useState<ReadonlySet<string>>(new Set());
   const [cabinetSet, setCabinetSet] = React.useState<ReadonlySet<string>>(new Set());
@@ -427,6 +430,9 @@ export function CatalogBrowser({
     setVersionMode(versionModeFromUrl);
     const danIds = parseDanIds(params.get("dan"));
     if (danIds.size > 0) setDanSet(danIds);
+    const difficultyParam = readSet("difficulty");
+    const difficultyIds = new Set(SEARCH_DIFFICULTIES.filter(({ id }) => difficultyParam?.has(id)).map(({ id }) => id));
+    if (difficultyIds.size > 0) setDifficultySet(difficultyIds);
     // Level and BPM are ranges now; both readers still accept the chip-list form
     // they replaced (`level=13,14+`, `bpm=1,2`), collapsing a list to its span.
     const level = params.get("level");
@@ -454,6 +460,7 @@ export function CatalogBrowser({
       (versionIds && versionIds.size > 0) ||
       versionModeFromUrl === "exclude" ||
       danIds.size > 0 ||
+      difficultyIds.size > 0 ||
       level ||
       genreSet ||
       areaFromUrl.size > 0 ||
@@ -634,14 +641,15 @@ export function CatalogBrowser({
     return options;
   }, [entries, dictionary.assetHasPv, dictionary.assetNoPv]);
 
-  // One predicate per dimension, each `null` when that dimension filters nothing.
-  // Keeping them separate is what lets the chip rows below ask "how many results
-  // would survive if this dimension were dropped" without re-deriving the query.
+  const levelSpan = React.useMemo(
+    () => levelRange && levelScale.length > 0 && !isFullRange(levelRange, levelBounds)
+      ? ([levelScale[levelRange[0]], levelScale[levelRange[1]]] as const)
+      : null,
+    [levelRange, levelScale, levelBounds]
+  );
+  // Difficulty and level share a predicate so both must match the same chart.
+  // Other dimensions can be dropped independently for their facet counts.
   const dimensionTests = React.useMemo(() => {
-    const levelSpan =
-      levelRange && levelScale.length > 0 && !isFullRange(levelRange, levelBounds)
-        ? ([levelScale[levelRange[0]], levelScale[levelRange[1]]] as const)
-        : null;
     return {
       version:
         versionSet.size > 0
@@ -652,9 +660,6 @@ export function CatalogBrowser({
         danSet.size > 0
           ? (entry: CatalogCardEntry) => (danIdsByEntry.get(entry.id) ?? []).some((id) => danSet.has(id))
           : null,
-      level: levelSpan
-        ? (entry: CatalogCardEntry) => entryHasLevelInRange(entry, levelSpan[0], levelSpan[1])
-        : null,
       genre:
         genreIds.size > 0
           ? (entry: CatalogCardEntry) => genreIds.has(String(resolveGenreId(entry)))
@@ -689,9 +694,6 @@ export function CatalogBrowser({
     versionMode,
     danSet,
     danIdsByEntry,
-    levelRange,
-    levelScale,
-    levelBounds,
     genreIds,
     areaIds,
     cabinetSet,
@@ -701,6 +703,18 @@ export function CatalogBrowser({
     designerSet,
   ]);
 
+  const predicatesFor = React.useCallback((skip?: keyof typeof dimensionTests | "level" | "difficulty") => {
+    const tests = Object.entries(dimensionTests)
+      .filter(([key]) => key !== skip)
+      .flatMap(([, test]) => test ? [test] : []);
+    const levels = skip === "level" ? null : levelSpan;
+    const tiers = skip === "difficulty" ? undefined : difficultySet;
+    if (tiers?.size || levels) {
+      tests.push((entry) => entryMatchesDifficulty(entry, tiers, levels));
+    }
+    return tests;
+  }, [dimensionTests, difficultySet, levelSpan]);
+
   // Entries passing the search + category scope, before any dimension applies.
   const scopedEntries = React.useMemo(
     () => applyCatalogFilters(baseEntries, effectiveCategory, ALL_SUBCATEGORIES),
@@ -708,12 +722,12 @@ export function CatalogBrowser({
   );
 
   const visibleEntries = React.useMemo(() => {
-    const tests = Object.values(dimensionTests).filter((test) => test !== null);
+    const tests = predicatesFor();
     // OR within each dimension (inside its own predicate), AND across dimensions.
     return tests.length === 0
       ? scopedEntries
       : scopedEntries.filter((entry) => tests.every((test) => test(entry)));
-  }, [scopedEntries, dimensionTests]);
+  }, [scopedEntries, predicatesFor]);
 
   /**
    * How many results each chip would still leave, judged against every *other*
@@ -728,10 +742,8 @@ export function CatalogBrowser({
    * selected chip never zeroes itself out and stays clickable to undo.
    */
   const chipCounts = React.useMemo(() => {
-    const withoutDimension = (skip: keyof typeof dimensionTests) => {
-      const tests = Object.entries(dimensionTests)
-        .filter(([key, test]) => key !== skip && test !== null)
-        .map(([, test]) => test as (entry: CatalogCardEntry) => boolean);
+    const withoutDimension = (skip: NonNullable<Parameters<typeof predicatesFor>[0]>) => {
+      const tests = predicatesFor(skip);
       return tests.length === 0
         ? scopedEntries
         : scopedEntries.filter((entry) => tests.every((test) => test(entry)));
@@ -751,6 +763,7 @@ export function CatalogBrowser({
     const bases = {
       version: withoutDimension("version"),
       dan: withoutDimension("dan"),
+      difficulty: withoutDimension("difficulty"),
       genre: withoutDimension("genre"),
       area: withoutDimension("area"),
       cabinet: withoutDimension("cabinet"),
@@ -763,6 +776,10 @@ export function CatalogBrowser({
       options: {
         version: tally(bases.version, (entry) => [catalogVersionFilterId(entry)]),
         dan: tally(bases.dan, (entry) => danIdsByEntry.get(entry.id) ?? []),
+        difficulty: new Map<string, number>(SEARCH_DIFFICULTIES.map(({ id }) => {
+          const tier = new Set([id]);
+          return [id, bases.difficulty.filter((entry) => entryMatchesDifficulty(entry, tier, levelSpan)).length];
+        })),
         genre: tally(bases.genre, (entry) => [String(resolveGenreId(entry))]),
         area: tally(bases.area, (entry) => entry.area ? [entry.area.id] : []),
         cabinet: tally(bases.cabinet, (entry) => [cabinetBucket(entry.cabinet)]),
@@ -782,6 +799,7 @@ export function CatalogBrowser({
       withoutDimension: {
         version: bases.version.length,
         dan: bases.dan.length,
+        difficulty: bases.difficulty.length,
         genre: bases.genre.length,
         area: bases.area.length,
         cabinet: bases.cabinet.length,
@@ -791,7 +809,7 @@ export function CatalogBrowser({
         bpm: bases.bpm.length,
       },
     };
-  }, [scopedEntries, dimensionTests, danIdsByEntry]);
+  }, [scopedEntries, predicatesFor, danIdsByEntry, levelSpan]);
 
   /** A chip is a dead end when nothing would survive picking it — unless it is
    *  already picked, in which case it has to stay clickable to be undone. */
@@ -833,11 +851,12 @@ export function CatalogBrowser({
 
   // Number of applied dimension filters, shown as a badge on the panel toggle.
   // A narrowed range counts as one filter, however wide it is.
-  const levelFiltered = dimensionTests.level !== null;
+  const levelFiltered = levelSpan !== null;
   const bpmFiltered = dimensionTests.bpm !== null;
   const dimensionFilterCount =
     versionSet.size +
     danSet.size +
+    difficultySet.size +
     genreIds.size +
     areaIds.size +
     cabinetSet.size +
@@ -877,6 +896,7 @@ export function CatalogBrowser({
     setCurrentPage(1);
   };
   const toggleDan = toggleIn(setDanSet);
+  const toggleDifficulty = toggleIn(setDifficultySet);
   const toggleGenre = toggleIn(setGenreIds);
   const toggleArea = toggleIn(setAreaIds);
   const toggleCabinet = toggleIn(setCabinetSet);
@@ -908,6 +928,7 @@ export function CatalogBrowser({
     setVersionSet(new Set());
     setVersionMode("include");
     setDanSet(new Set());
+    setDifficultySet(new Set());
     setGenreIds(new Set());
     setAreaIds(new Set());
     setCabinetSet(new Set());
@@ -941,6 +962,7 @@ export function CatalogBrowser({
     apply("version", joinSet(versionSet));
     apply("version_mode", versionMode === "exclude" ? "exclude" : null);
     apply("dan", joinSet(danSet));
+    apply("difficulty", joinSet(difficultySet));
     // Levels go out as labels ("8-13+") rather than indices, so a shared link
     // survives the scale growing a level.
     apply(
@@ -972,6 +994,7 @@ export function CatalogBrowser({
     versionSet,
     versionMode,
     danSet,
+    difficultySet,
     levelRange,
     levelScale,
     genreIds,
@@ -1077,12 +1100,12 @@ export function CatalogBrowser({
     if (visibleEntries.length > 0 || !hasDeferredQuery) {
       return 0;
     }
-    const tests = Object.values(dimensionTests).filter((test) => test !== null);
+    const tests = predicatesFor();
     const scoped = applyCatalogFilters(entries, effectiveCategory, ALL_SUBCATEGORIES);
     return tests.length === 0
       ? scoped.length
       : scoped.filter((entry) => tests.every((test) => test(entry))).length;
-  }, [visibleEntries.length, hasDeferredQuery, dimensionTests, entries, effectiveCategory]);
+  }, [visibleEntries.length, hasDeferredQuery, predicatesFor, entries, effectiveCategory]);
 
   // "去掉『版本』筛选 → 87 首" — one per condition that is both applied and
   // actually blocking, best payoff first. Plain data (no handlers): the button
@@ -1105,6 +1128,12 @@ export function CatalogBrowser({
               label: dictionary.filterDan,
               active: dimensionTests.dan !== null,
               count: chipCounts.withoutDimension.dan,
+            },
+            {
+              key: "difficulty",
+              label: dictionary.filterDifficulty,
+              active: difficultySet.size > 0,
+              count: chipCounts.withoutDimension.difficulty,
             },
             {
               key: "level",
@@ -1177,6 +1206,8 @@ export function CatalogBrowser({
         return clearSet(setAssetSet)();
       case "designer":
         return clearSet(setDesignerSet)();
+      case "difficulty":
+        return clearSet(setDifficultySet)();
       case "level":
         setLevelRange(null);
         return setCurrentPage(1);
@@ -1434,6 +1465,29 @@ export function CatalogBrowser({
           })}
         </ChipFilterRow>
 
+        <ChipFilterRow label={dictionary.filterDifficulty}>
+          <AllChip active={difficultySet.size === 0} onClick={clearSet(setDifficultySet)}>
+            {dictionary.filterAll}
+          </AllChip>
+          {SEARCH_DIFFICULTIES.map(({ id, label }) => {
+            const active = difficultySet.has(id);
+            const count = chipCount("difficulty", id);
+            return (
+              <ToggleChip
+                key={id}
+                active={active}
+                disabled={isChipDisabled("difficulty", id, active)}
+                tone={DIFFICULTY_TONE_CLASS[id]}
+                onClick={() => toggleDifficulty(id)}
+                count={count}
+                ariaLabel={dictionary.chipCountLabel(label, count)}
+              >
+                {label}
+              </ToggleChip>
+            );
+          })}
+        </ChipFilterRow>
+
         {levelScale.length > 1 ? (
           <RangeFilterRow
             label={dictionary.filterLevel}
@@ -1673,6 +1727,16 @@ export function CatalogBrowser({
               </FilterChip>
             );
           })}
+          {SEARCH_DIFFICULTIES.filter(({ id }) => difficultySet.has(id)).map(({ id, label }) => (
+            <FilterChip
+              key={`difficulty-${id}`}
+              className={DIFFICULTY_TONE_CLASS[id]}
+              onRemove={() => toggleDifficulty(id)}
+              removeLabel={dictionary.removeFilter(label)}
+            >
+              {label}
+            </FilterChip>
+          ))}
           {levelFiltered ? (
             <FilterChip
               key="level"

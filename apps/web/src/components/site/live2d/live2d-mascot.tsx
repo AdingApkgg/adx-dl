@@ -283,6 +283,8 @@ export default function Live2DMascot({ locale, placement, className }: Live2DMas
       const r = canvas.getBoundingClientRect();
       engineRef.current?.tap(e.clientX - r.left, e.clientY - r.top, r.width, r.height);
     };
+    const onLeaveWindow = () => engineRef.current?.pointerLeftWindow();
+    document.documentElement.addEventListener("pointerleave", onLeaveWindow);
     window.addEventListener("mousemove", onMove, { passive: true });
     window.addEventListener("resize", onResize, { passive: true });
     window.addEventListener("scroll", onResize, { passive: true });
@@ -292,6 +294,7 @@ export default function Live2DMascot({ locale, placement, className }: Live2DMas
     return () => {
       unsubscribeActivity();
       resizeObserver.disconnect();
+      document.documentElement.removeEventListener("pointerleave", onLeaveWindow);
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("resize", onResize);
       window.removeEventListener("scroll", onResize);

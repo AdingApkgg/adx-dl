@@ -1010,6 +1010,22 @@ export function collectDifficultyLevels(
   return [...levels].sort((a, b) => levelSortValue(a) - levelSortValue(b));
 }
 
+export const SEARCH_DIFFICULTIES = [6, 5, 4, 3, 2].map((slot) => ({
+  id: difficultyTone({ slot }),
+  label: difficultySlotLabel({ slot }),
+}));
+
+export function entryMatchesDifficulty(
+  entry: Pick<CatalogEntry, "difficulties">,
+  tiers?: ReadonlySet<string>,
+  levelSpan?: readonly [string, string] | null
+): boolean {
+  if (levelSpan) {
+    return entryHasLevelInRange(entry, ...levelSpan, tiers);
+  }
+  return !tiers?.size || entry.difficulties.some((difficulty) => tiers.has(difficultyTone(difficulty)));
+}
+
 /**
  * True when any difficulty overlaps the display-level range [low, high].
  *
@@ -1023,11 +1039,13 @@ export function collectDifficultyLevels(
 export function entryHasLevelInRange(
   entry: Pick<CatalogEntry, "difficulties">,
   low: string,
-  high: string
+  high: string,
+  tiers?: ReadonlySet<string>
 ): boolean {
   const lowValue = levelSortValue(low);
   const highValue = levelSortValue(high);
   return entry.difficulties.some((difficulty) => {
+    if (tiers?.size && !tiers.has(difficultyTone(difficulty))) return false;
     const spanned = difficultyDisplayLevels(difficulty.level ?? "");
     if (spanned.length === 0) {
       return false;

@@ -11,6 +11,7 @@ import {
   difficultyDisplayLevel,
   entryHasDesigner,
   entryHasLevelInRange,
+  entryMatchesDifficulty,
   formatChartDuration,
   formatRangeParam,
   isFullRange,
@@ -736,3 +737,19 @@ describe("isOptionalChartAssetFile", () => {
   });
 });
 
+
+test("difficulty filters match any selected tier and apply level to the same chart", () => {
+  const entry = {
+    difficulties: [
+      { slot: 2, level: "5", designer: "" },
+      { slot: 5, level: "13.8", designer: "" },
+      { slot: 6, level: "14", designer: "" },
+    ],
+  };
+  expect(entryMatchesDifficulty(entry, new Set(["basic", "expert"]))).toBe(true);
+  expect(entryMatchesDifficulty(entry, new Set(["expert"]))).toBe(false);
+  expect(entryMatchesDifficulty(entry, new Set(["master"]), ["13+", "13+"])).toBe(true);
+  expect(entryMatchesDifficulty(entry, new Set(["master"]), ["14", "14"])).toBe(false);
+  expect(entryMatchesDifficulty(entry, new Set(), ["14", "14"])).toBe(true);
+  expect(entryMatchesDifficulty({ difficulties: [{ slot: 7, level: "13?", designer: "" }] }, new Set(["remaster"]))).toBe(false);
+});

@@ -232,6 +232,7 @@ export type SiteDictionary = {
     danOutsideCatalog: string;
     danCourseName: (id: string, name: string) => string;
     filterLevel: string;
+    filterDifficulty: string;
     filterGenre: string;
     filterArea: string;
     areaSearchPlaceholder: string;
@@ -1073,6 +1074,7 @@ const dictionaries: Record<Locale, SiteDictionary> = {
       danOutsideCatalog: "不在当前曲库范围",
       danCourseName: (_id, name) => name,
       filterLevel: "等级",
+      filterDifficulty: "难度",
       filterGenre: "曲风",
       filterArea: "联动区域",
       areaSearchPlaceholder: "搜索区域…",
@@ -1899,6 +1901,7 @@ const dictionaries: Record<Locale, SiteDictionary> = {
         return rank <= 10 ? `Dan ${rank}` : rank <= 20 ? `True Dan ${rank - 10}` : rank === 21 ? "True Kaiden" : "Ura Kaiden";
       },
       filterLevel: "Level",
+      filterDifficulty: "Difficulty",
       filterGenre: "Genre",
       filterArea: "Collaboration area",
       areaSearchPlaceholder: "Search areas…",
@@ -2754,6 +2757,7 @@ const dictionaries: Record<Locale, SiteDictionary> = {
       danOutsideCatalog: "この曲庫の範囲外",
       danCourseName: (_id, name) => name.replaceAll("传", "伝").replaceAll("里", "裏"),
       filterLevel: "レベル",
+      filterDifficulty: "難易度",
       filterGenre: "ジャンル",
       filterArea: "コラボちほー",
       areaSearchPlaceholder: "ちほーを検索…",

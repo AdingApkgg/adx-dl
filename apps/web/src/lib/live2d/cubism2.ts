@@ -4,7 +4,7 @@
  *
  *  - 模型加载：index.json → .moc / 贴图 / .mtn 动作 / physics.json
  *  - 渲染循环：动作队列(空闲随机 idle、点击插播) → 注视叠加 → 物理 → draw
- *  - 交互：全页注视 setGaze()、点击 tap()（命中区检测 + 随机动作）
+ *  - 交互：全页注视、按头部与身体命中区切换表情或动作
  *
  * 完全掌控每一帧的参数管线，不再受第三方 adapter 的 loadParam 顺序约束。
  *
@@ -17,6 +17,7 @@ interface CoreGlobals {
   Live2D: any;
   Live2DModelWebGL: any;
   Live2DMotion: any;
+  AMotion: any;
   MotionQueueManager: any;
   PhysicsHair: any;
   UtSystem: any;
@@ -50,10 +51,35 @@ interface ModelJson {
   textures: string[];
   physics?: string;
   motions?: Record<string, { file: string; fade_in?: number; fade_out?: number }[]>;
+  expressions?: { file: string }[];
   hit_areas?: { name: string; id: string }[];
-  /** 自定义命中矩形（bilibili-22/33、少前等模型），逻辑视图坐标(≈clip, y 朝上)。 */
+  /** head_x/body_x 是左上角，head_y/body_y 是右下角。自定义命中矩形（bilibili-22/33、少前等模型），逻辑视图坐标(≈clip, y 朝上)。 */
   hit_areas_custom?: Record<string, [number, number]>;
   layout?: Record<string, number>;
+}
+
+type HitArea = { name: "head" | "body"; custom: boolean };
+
+interface ExpressionJson {
+  fade_in?: number;
+  fade_out?: number;
+  params?: { id: string; calc?: "add" | "mult" | "set"; val: number; def?: number }[];
+}
+
+/** Use the core's own motion fading for Cubism 2 expression parameter blends. */
+function createExpression({ fade_in, fade_out, params }: ExpressionJson) {
+  const motion = new (core().AMotion)();
+  motion.setFadeIn(fade_in && fade_in > 0 ? fade_in : 1000);
+  motion.setFadeOut(fade_out && fade_out > 0 ? fade_out : 1000);
+  const parameters = [...(params ?? [])].reverse();
+  motion.updateParamExe = (model: any, _time: number, weight: number) => {
+    for (const { id, calc, val, def } of parameters) {
+      if (calc === "set") model.setParamFloat(id, val, weight);
+      else if (calc === "mult") model.multParamFloat(id, val / (def || 1), weight);
+      else model.addToParamFloat(id, val - (def ?? 0), weight);
+    }
+  };
+  return motion;
 }
 
 interface PhysicsJson {
@@ -121,6 +147,10 @@ export class Cubism2Mascot {
   private settings: ModelJson | null = null;
   private base = "";
   private motionMgr: any = null;
+  private expressionMgr: any = null;
+  private expressionCache = new Map<string, Promise<any>>();
+  private expressionRequest = 0;
+  private pointerLeftAt: number | null = null;
   /** url → Promise<motion>：并发未命中也只 fetch 一次。 */
   private motionCache = new Map<string, Promise<any>>();
   /** Motion files that failed once: skipped for the rest of the session instead of refetched every frame. */
@@ -136,8 +166,9 @@ export class Cubism2Mascot {
   private dead = false;
   /** Loop stopped on purpose (see setSuspended); distinct from dead. */
   private suspended = false;
-  /** 防止 isFinished 期间每帧重复触发动作加载。 */
-  private motionPending = false;
+  /** An interactive request may supersede pending idle, but not another tap. */
+  private pendingMotion: { interactive: boolean } | null = null;
+  private interactiveMotion = false;
   /** 注视目标与当前值（-1..1），loop 内做平滑插值。 */
   private gazeTarget = { x: 0, y: 0 };
   private gazeNow = { x: 0, y: 0 };
@@ -208,7 +239,6 @@ export class Cubism2Mascot {
     if (!loaded) return;
     for (const t of this.textures) this.gl.deleteTexture(t);
     this.motionCache.clear();
-    this.motionPending = false;
     this.commit(loaded);
   }
 
@@ -219,6 +249,10 @@ export class Cubism2Mascot {
     this.textures = loaded.textures;
     this.physics = loaded.physics;
     this.motionMgr = loaded.motionMgr;
+    this.pendingMotion = null;
+    this.interactiveMotion = false;
+    this.expressionMgr = new (core().MotionQueueManager)();
+    this.expressionCache.clear();
     this.fitModel();
   }
 
@@ -345,102 +379,127 @@ export class Cubism2Mascot {
     return { model, settings, base, textures, physics, motionMgr: new w.MotionQueueManager() };
   }
 
-  /** 播放某组里的随机动作（不存在则忽略）。 */
-  async startRandomMotion(group: string): Promise<void> {
-    // Keyed by full URL: models reuse file names like motions/idle_01.mtn.
-    const entries = this.settings?.motions?.[group]?.filter(
-      (m) => !this.failedMotions.has(this.base + m.file)
+  private async startRandomMotion(group: string, interactive = false): Promise<void> {
+    const groups = this.settings?.motions;
+    const entries = (groups?.[group] ?? (interactive ? groups?.[""] : undefined))?.filter(
+      (motion) => !this.failedMotions.has(this.base + motion.file)
     );
-    if (!entries?.length || this.dead || this.motionPending) return;
-    this.motionPending = true;
-    const e = entries[Math.floor(Math.random() * entries.length)]!;
+    if (!entries?.length || this.dead) return;
+    if (this.pendingMotion && (!interactive || this.pendingMotion.interactive)) return;
+    if (interactive && this.interactiveMotion && !this.motionMgr.isFinished()) return;
+
+    const request = { interactive };
+    this.pendingMotion = request;
+    const entry = entries[Math.floor(Math.random() * entries.length)]!;
     const motionMgr = this.motionMgr;
-    const url = this.base + e.file;
+    const url = this.base + entry.file;
     try {
-      let motionP = this.motionCache.get(url);
-      if (!motionP) {
-        motionP = fetchBuf(url).then((buf) => {
-          const m = core().Live2DMotion.loadMotion(buf);
-          m.setFadeIn(e.fade_in ?? 500);
-          m.setFadeOut(e.fade_out ?? 500);
-          return m;
-        });
-        this.motionCache.set(url, motionP);
+      let motionPromise = this.motionCache.get(url);
+      if (!motionPromise) {
+        motionPromise = fetchBuf(url).then((bytes) => core().Live2DMotion.loadMotion(bytes));
+        this.motionCache.set(url, motionPromise);
       }
-      const motion = await motionP;
-      // Skip if the model was switched while this motion loaded.
-      if (!this.dead && this.motionMgr === motionMgr) motionMgr.startMotion(motion, false);
+      const motion = await motionPromise;
+      if (!this.dead && this.pendingMotion === request) {
+        motion.setFadeIn(entry.fade_in ?? 500);
+        motion.setFadeOut(entry.fade_out ?? 500);
+        motionMgr.startMotion(motion, false);
+        this.interactiveMotion = interactive;
+      }
     } catch {
-      // 单个动作失败不致命 — but retrying it would refetch on every frame.
-      this.failedMotions.add(url);
-      this.motionCache.delete(url);
+      if (this.motionMgr === motionMgr) {
+        this.failedMotions.add(url);
+        this.motionCache.delete(url);
+      }
     } finally {
-      this.motionPending = false;
+      if (this.pendingMotion === request) this.pendingMotion = null;
+    }
+  }
+
+  private async startRandomExpression(): Promise<void> {
+    const expressions = this.settings?.expressions;
+    if (!expressions?.length || this.dead) return;
+    const entry = expressions[Math.floor(Math.random() * expressions.length)]!;
+    const url = this.base + entry.file;
+    const manager = this.expressionMgr;
+    const request = ++this.expressionRequest;
+    try {
+      let expression = this.expressionCache.get(url);
+      if (!expression) {
+        expression = fetch(url).then(async (response) => {
+          if (!response.ok) throw new Error(`expression ${response.status}`);
+          return createExpression(await response.json() as ExpressionJson);
+        });
+        this.expressionCache.set(url, expression);
+      }
+      const motion = await expression;
+      if (!this.dead && this.expressionMgr === manager && this.expressionRequest === request) {
+        manager.startMotion(motion, false);
+      }
+    } catch {
+      if (this.expressionMgr === manager) this.expressionCache.delete(url);
     }
   }
 
   /** 全页注视目标（-1..1，y 朝上）。 */
   setGaze(x: number, y: number): void {
+    this.pointerLeftAt = null;
     this.gazeTarget.x = Math.max(-1, Math.min(1, x));
     this.gazeTarget.y = Math.max(-1, Math.min(1, y));
   }
 
-  /** 点击：命中区检测 + 插播随机点击动作。坐标为相对 canvas 的 CSS 像素。 */
-  tap(px: number, py: number, cssW: number, cssH: number): TapResult {
-    const hit = this.hitTest(px, py, cssW, cssH);
-    void this.startRandomMotion("");
-    return { hitArea: hit };
+  pointerLeftWindow(): void {
+    this.setGaze(0, 0);
+    this.pointerLeftAt = performance.now();
   }
 
-  private hitTest(px: number, py: number, cssW: number, cssH: number): string | null {
-    const m = this.model;
-    // hit_areas_custom：clip 坐标(y 朝上)矩形，键形如 head_x/head_y/body_x/body_y
-    const custom = this.settings?.hit_areas_custom;
-    if (custom) {
-      const cx = (px / cssW) * 2 - 1;
-      const cy = 1 - (py / cssH) * 2;
-      for (const name of ["head", "body"]) {
-        const rx = custom[`${name}_x`];
-        const ry = custom[`${name}_y`];
-        if (!rx || !ry) continue;
-        if (
-          cx >= Math.min(rx[0], rx[1]) &&
-          cx <= Math.max(rx[0], rx[1]) &&
-          cy >= Math.min(ry[0], ry[1]) &&
-          cy <= Math.max(ry[0], ry[1])
-        )
-          return name;
-      }
-      return null;
+  /** Hit areas decide whether the model plays a motion or changes expression. */
+  tap(px: number, py: number, cssW: number, cssH: number): TapResult {
+    const hit = this.hitTest(px, py, cssW, cssH);
+    if (hit?.name === "body") void this.startRandomMotion("tap_body", true);
+    if (hit?.name === "head") {
+      if (hit.custom) void this.startRandomMotion("flick_head", true);
+      else void this.startRandomExpression();
     }
-    const areas = this.settings?.hit_areas;
-    if (!m || !areas?.length) return null;
-    // CSS px → clip → 模型画布坐标（矩阵逆变换，x/y 缩放各自独立）
+    return { hitArea: hit?.name ?? null };
+  }
+
+  private hitTest(px: number, py: number, cssW: number, cssH: number): HitArea | null {
+    if (cssW <= 0 || cssH <= 0) return null;
     const clipX = (px / cssW) * 2 - 1;
     const clipY = 1 - (py / cssH) * 2;
-    const sx = this.matrix[0]!;
-    const sy = -this.matrix[5]!;
-    const tx = this.matrix[12]!;
-    const ty = this.matrix[13]!;
-    const mx = (clipX - tx) / sx;
-    const my = (clipY - ty) / -sy;
-    for (const a of areas) {
-      const idx = m.getDrawDataIndex(a.id);
-      if (idx < 0) continue;
-      const pts: number[] = m.getTransformedPoints(idx);
+    const areas = this.settings?.hit_areas;
+    const custom = this.settings?.hit_areas_custom;
+    const model = this.model;
+    const mx = (clipX - this.matrix[12]!) / this.matrix[0]!;
+    const my = (clipY - this.matrix[13]!) / this.matrix[5]!;
+
+    for (const name of ["head", "body"] as const) {
+      const area = areas?.find((item) => item.name === name);
+      const index = area && model ? model.getDrawDataIndex(area.id) : -1;
+      if (index < 0) continue;
+      const points: ArrayLike<number> = model.getTransformedPoints(index);
       let minX = Infinity;
       let minY = Infinity;
       let maxX = -Infinity;
       let maxY = -Infinity;
-      for (let i = 0; i < pts.length; i += 2) {
-        const x = pts[i]!;
-        const y = pts[i + 1]!;
-        if (x < minX) minX = x;
-        if (x > maxX) maxX = x;
-        if (y < minY) minY = y;
-        if (y > maxY) maxY = y;
+      for (let i = 0; i < points.length; i += 2) {
+        minX = Math.min(minX, points[i]!);
+        maxX = Math.max(maxX, points[i]!);
+        minY = Math.min(minY, points[i + 1]!);
+        maxY = Math.max(maxY, points[i + 1]!);
       }
-      if (mx >= minX && mx <= maxX && my >= minY && my <= maxY) return a.name;
+      if (mx >= minX && mx <= maxX && my >= minY && my <= maxY) return { name, custom: false };
+    }
+
+    for (const name of ["head", "body"] as const) {
+      const topLeft = custom?.[`${name}_x`];
+      const bottomRight = custom?.[`${name}_y`];
+      if (
+        topLeft && bottomRight &&
+        clipX >= topLeft[0] && clipX <= bottomRight[0] &&
+        clipY <= topLeft[1] && clipY >= bottomRight[1]
+      ) return { name, custom: true };
     }
     return null;
   }
@@ -473,11 +532,14 @@ export class Cubism2Mascot {
       // 1) 动作管线（自有快照语义）
       m.loadParam();
       if (this.motionMgr.isFinished()) {
-        void this.startRandomMotion("idle");
+        const sleepy = this.pointerLeftAt !== null && now - this.pointerLeftAt >= 50_000 &&
+          this.settings?.motions?.sleepy?.some((motion) => !this.failedMotions.has(this.base + motion.file));
+        void this.startRandomMotion(sleepy ? "sleepy" : "idle");
       } else {
         this.motionMgr.updateParam(m);
       }
       m.saveParam();
+      this.expressionMgr.updateParam(m);
 
       // 2) 注视叠加（加法混合，动作与跟随共存）
       const g = this.gazeNow;
@@ -534,6 +596,7 @@ export class Cubism2Mascot {
     this.deleteTextures(this.textures);
     this.textures = [];
     this.motionCache.clear();
+    this.expressionCache.clear();
     this.model = null;
     // Free the context now: hiding and re-showing the mascot creates a new
     // canvas each time, and browsers cap live WebGL contexts per page.

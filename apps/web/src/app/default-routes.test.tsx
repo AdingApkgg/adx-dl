@@ -314,7 +314,7 @@ test("preview routes render crawlable content and link back to chart details", a
   expect(html).toContain("曲目 1");
   expect(html).toContain("谱面预览");
   expect(html).toContain('href="/charts/song-1"');
-  expect(html).toContain('href="/preview/song-1?diff=1"');
+  expect(html).not.toContain('href="/preview/song-1?diff=1"');
   expect(await route.generateStaticParams()).toContainEqual({ slug: "song-1" });
   await expect(route.default({ params: Promise.resolve({ slug: "missing" }) })).rejects.toThrow("NEXT_NOT_FOUND");
 });
@@ -332,5 +332,5 @@ test("preview routes omit charts without maidata and provide localized pages", a
   const html = renderToStaticMarkup(await localized.default({ params: Promise.resolve({ locale: "en", slug: "song-1" }) }));
   expect(html).toContain("Chart preview");
   expect(html).toContain('href="/en/charts/song-1"');
-  expect(html).toContain('href="/en/preview/song-1?diff=1"');
+  expect(html).not.toContain('href="/en/preview/song-1?diff=1"');
 });

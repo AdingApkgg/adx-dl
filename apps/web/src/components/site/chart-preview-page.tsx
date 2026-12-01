@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { ChartPreviewRoutePlayer } from "@/components/chart-preview/chart-preview-route-player";
-import { formatEntryTitle, formatEntryArtist, difficultySlotLabel, type CatalogEntry } from "@/lib/catalog-shared";
+import { formatEntryTitle, formatEntryArtist, type CatalogEntry } from "@/lib/catalog-shared";
 import { buildLocalePath, getDictionary, type Locale } from "@/lib/i18n";
-import { buildPreviewHref, getChartPreviewAssets } from "@/lib/chart-preview-route";
+import { getChartPreviewAssets } from "@/lib/chart-preview-route";
 import { chartPreviewDescription } from "@/lib/chart-preview-copy";
 import { entrySlug } from "@/lib/route-slug";
 
@@ -26,15 +26,14 @@ export function ChartPreviewPageView({ entry, locale }: { entry: CatalogEntry; l
         <p className="text-muted-foreground">{formatEntryArtist(entry, locale)}</p>
         <p className="max-w-4xl text-sm leading-relaxed text-muted-foreground">{chartPreviewDescription(entry, locale)}</p>
       </header>
-      <nav aria-label={dictionary.detail.difficulties} className="flex flex-wrap gap-2">
-        {entry.difficulties.map((difficulty) => (
-          <Link key={difficulty.slot} href={buildPreviewHref(entry, locale, difficulty.slot)} className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-sm hover:bg-muted">
-            {difficultySlotLabel(difficulty)} {difficulty.level}
-          </Link>
-        ))}
-      </nav>
       <Suspense fallback={<div className="mx-auto aspect-square w-full max-w-[600px] animate-pulse rounded-lg bg-muted" />}>
-      <ChartPreviewRoutePlayer {...getChartPreviewAssets(entry)} chartName={`${entry.short_id || entry.id}-${title}`} locale={locale} levels={Object.fromEntries(entry.difficulties.map((d) => [d.slot, d.level]))} defaultDifficulty={highestDifficulty} />
+        <ChartPreviewRoutePlayer
+          {...getChartPreviewAssets(entry)}
+          chartName={`${entry.short_id || entry.id}-${title}`}
+          locale={locale}
+          levels={Object.fromEntries(entry.difficulties.map((difficulty) => [difficulty.slot, difficulty.level]))}
+          defaultDifficulty={highestDifficulty}
+        />
       </Suspense>
     </main>
   );

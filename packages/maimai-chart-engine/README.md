@@ -10,6 +10,9 @@ Vendored from **Lxns-Network/maimai-prober-frontend** (`packages/maimai-chart-en
 MIT licensed — see `LICENSE`. Copy taken verbatim; keep changes minimal so it can
 be re-synced from upstream. If you patch it, note the change here.
 
+**Last checked:** upstream main `6c6322ac4` (2026-12-01). The package tree and
+all runtime asset blobs match the last sync, so there is no engine update to import.
+
 **Last synced:** upstream commit `6c8195b95` (2026-09-25, full sync). Pulled
 everything since `8ef0d710e`: the rebuilt hit effects (new `src/effects/` —
 Tap/Touch hit effects, Touch fireworks, Hold effect), the Touch rendering

@@ -4,6 +4,7 @@ import type { Variants } from "framer-motion";
 import { ArrowUpRightIcon } from "lucide-react";
 import Image from "next/image";
 
+import { cn } from "@astrodx/ui/lib/utils";
 import { motion, springSoft } from "@astrodx/ui/motion";
 import { Card, CardDescription, CardHeader, CardTitle } from "@astrodx/ui/components/card";
 
@@ -25,6 +26,7 @@ type FriendLinkCardProps = {
   description?: string;
   caption: string;
   iconSrc?: string;
+  iconStyle?: "icon" | "portrait";
   ariaLabel: string;
 };
 
@@ -39,6 +41,7 @@ export function FriendLinkCard({
   description,
   caption,
   iconSrc,
+  iconStyle = "icon",
   ariaLabel,
 }: FriendLinkCardProps) {
   return (
@@ -58,9 +61,15 @@ export function FriendLinkCard({
         <CardHeader className={iconSrc ? "grid-cols-[auto_minmax(0,1fr)] gap-x-3" : undefined}>
           {iconSrc ? (
             <span
-              className={`grid size-10 place-items-center rounded-lg bg-muted/60 ${description ? "row-span-3" : "row-span-2"}`}
+              className={cn("grid size-10 place-items-center overflow-hidden rounded-lg bg-muted/60", description ? "row-span-3" : "row-span-2")}
             >
-              <Image src={iconSrc} alt="" width={24} height={24} />
+              <Image
+                src={iconSrc}
+                alt=""
+                width={iconStyle === "portrait" ? 40 : 24}
+                height={iconStyle === "portrait" ? 40 : 24}
+                className={iconStyle === "portrait" ? "size-full object-cover" : undefined}
+              />
             </span>
           ) : null}
           <CardTitle className="flex items-center gap-1.5">
