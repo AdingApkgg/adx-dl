@@ -1,5 +1,6 @@
 "use client";
 
+import { TEAM_PATH, teamCopy } from "@/lib/team-content";
 import Link from "next/link";
 import { HeartHandshakeIcon } from "lucide-react";
 
@@ -130,6 +131,9 @@ export function SiteFooter({
           </Link>
           <Link className="text-muted-foreground hover:text-foreground" href={buildLocalePath("/about", locale)}>
             {dictionary.about.navLabel}
+          </Link>
+          <Link className="text-muted-foreground hover:text-foreground" href={buildLocalePath(TEAM_PATH, locale)}>
+            {teamCopy(locale).nav}
           </Link>
           <Link className="text-muted-foreground hover:text-foreground" href={buildLocalePath("/license", locale)}>
             {dictionary.license.navLabel}

@@ -1,5 +1,6 @@
 "use client";
 
+import { TEAM_PATH, teamCopy } from "@/lib/team-content";
 import "./site-navigation.css";
 
 import * as React from "react";
@@ -278,6 +279,11 @@ export function SiteHeader({ totalEntries }: SiteHeaderProps) {
         href: switchLocale("/about", locale),
         label: dictionary.about.navLabel,
         icon: <InfoIcon />,
+      },
+      {
+        href: switchLocale(TEAM_PATH, locale),
+        label: teamCopy(locale).nav,
+        icon: <UsersIcon />,
       },
       {
         href: switchLocale("/license", locale),

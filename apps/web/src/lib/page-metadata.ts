@@ -1,3 +1,4 @@
+import { TEAM_PATH, teamCopy } from "@/lib/team-content";
 import type { Metadata } from "next";
 import { chartPreviewDescription, chartPreviewSeoTitle } from "./chart-preview-copy";
 
@@ -363,6 +364,17 @@ export function buildDonatePageMetadata(locale: Locale): Metadata {
     title: buildDonateSeoTitle(locale),
     description: dictionary.seo.donate,
     keywords: ["AstroDX", siteName(locale), donate.title, "爱发电", "Patreon", "USDT", "donate"],
+  });
+}
+
+export function buildTeamPageMetadata(locale: Locale): Metadata {
+  const copy = teamCopy(locale);
+  return buildPageMetadata({
+    locale,
+    pathname: TEAM_PATH,
+    title: copy.title,
+    description: copy.intro,
+    keywords: ["AstroDX", siteName(locale), copy.nav, copy.consensus],
   });
 }
 

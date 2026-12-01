@@ -25,6 +25,7 @@ const staticPaths = [
   "/links",
   "/donate",
   "/about",
+  "/teams",
   "/license",
 ] as const;
 
