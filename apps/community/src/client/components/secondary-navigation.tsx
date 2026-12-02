@@ -1,4 +1,4 @@
-import { BarChart3Icon, BookOpenIcon, CompassIcon, DownloadIcon, MegaphoneIcon, MessageSquarePlusIcon, ShieldCheckIcon, TagsIcon, UsersIcon } from "lucide-react";
+import { BarChart3Icon, BookOpenIcon, CompassIcon, DownloadIcon, MegaphoneIcon, MessageSquarePlusIcon, ShieldCheckIcon, TagsIcon, TrophyIcon, UsersIcon } from "lucide-react";
 import { NavLink } from "react-router";
 import { SheetClose } from "@astrodx/ui/components/sheet";
 import { m } from "@/paraglide/messages.js";
@@ -10,6 +10,7 @@ export function SecondaryNavigation({ closeOnSelect = false, workspace = false }
   const groups = [
     { label: m.ui_group_explore(), items: [
       { href: "/discover", label: m.discovery_title(), icon: CompassIcon },
+      { href: "/leaderboard", label: m.leaderboard_title(), icon: TrophyIcon },
       { href: "/authors", label: m.discovery_authors(), icon: UsersIcon },
       { href: "/tags", label: m.discovery_tags(), icon: TagsIcon },
     ] },

@@ -1462,5 +1462,9 @@
   "stats_period_ranking": "期间谱面排行",
   "stats_public_totals": "当前公开谱面累计",
   "stats_privacy": "站内谱面浏览和下载按谱面与日期汇总，统计表不保存访客 IP 或账号 ID。点赞和收藏与账号关联，公开页面只显示汇总数量。",
-  "feedback_privacy": "反馈工单公开显示昵称和提交内容。问卷用账号区分答卷，其他用户只能看到汇总结果。"
+  "feedback_privacy": "反馈工单公开显示昵称和提交内容。问卷用账号区分答卷，其他用户只能看到汇总结果。",
+  "leaderboard_title": "谱面排行榜",
+  "leaderboard_hint": "按时段和指标查看当前的热门公开谱面。",
+  "leaderboard_all_time": "累计",
+  "leaderboard_rank": "排名"
 }

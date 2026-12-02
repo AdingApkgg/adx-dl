@@ -1,4 +1,6 @@
-import { data } from "react-router";
+import { Button } from "@astrodx/ui/components/button";
+import { localizeHref } from "@/paraglide/runtime.js";
+import { data, Link } from "react-router";
 import { m } from "@/paraglide/messages.js";
 import { apiContext } from "@/shared/router-context";
 import { ApiError } from "@/shared/api-client";
@@ -22,7 +24,10 @@ export default function CommunityStatsPage({ loaderData }: Route.ComponentProps)
     <PageTitle description={m.stats_public_hint()}>{m.stats_title()}</PageTitle>
     <StatTiles stats={loaderData} charts={loaderData.charts} />
     <section className="space-y-3">
-      <h2 className="text-lg font-semibold">{m.stats_public_ranking()}</h2>
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-semibold">{m.stats_public_ranking()}</h2>
+        <Button asChild variant="outline" size="sm"><Link to={localizeHref("/leaderboard")}>{m.leaderboard_title()}</Link></Button>
+      </header>
       <StatsRankingTable items={loaderData.top} />
     </section>
     <p className="text-sm text-muted-foreground">{m.stats_scope_hint()}</p>

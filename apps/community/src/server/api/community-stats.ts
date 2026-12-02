@@ -1,11 +1,11 @@
 import { Hono } from "hono";
 import { validator } from "hono/validator";
 import { HTTPException } from "hono/http-exception";
-import { chartActivityInput } from "@/shared/community-stats";
+import { chartActivityInput, leaderboardFilters } from "@/shared/community-stats";
 import { isPublicChartId } from "@/shared/chart-public-id";
 import type { AppEnv } from "../app-env";
 import { currentAuth } from "../auth/mount";
-import { chartStats, publicCommunityStats, recordChartActivity, setChartLike } from "../services/community-stats";
+import { chartStats, publicCommunityStats, publicLeaderboard, recordChartActivity, setChartLike } from "../services/community-stats";
 
 function chartId(value: string) {
   if (!isPublicChartId(value)) throw new HTTPException(404);
@@ -14,6 +14,14 @@ function chartId(value: string) {
 export const statsRoutes = new Hono<AppEnv>()
   .use(async (c, next) => { c.header("cache-control", "private, no-store"); await next(); })
   .get("/", async c => c.json(await publicCommunityStats(c.get("services").db)))
+  .get("/leaderboard", validator("query", value => {
+    const parsed = leaderboardFilters.safeParse(value);
+    if (!parsed.success) throw new HTTPException(400);
+    return parsed.data;
+  }), async c => {
+    const { days = "7", sort = "downloads" } = c.req.valid("query");
+    return c.json({ items: await publicLeaderboard(c.get("services").db, days === "all" ? days : Number(days), sort) });
+  })
   .post("/activity", validator("json", value => {
     const parsed = chartActivityInput.safeParse(value);
     if (!parsed.success) throw new HTTPException(400);

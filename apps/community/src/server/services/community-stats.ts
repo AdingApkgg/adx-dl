@@ -1,5 +1,5 @@
 import { and, eq, inArray, sql, type SQL } from "drizzle-orm";
-import type { ChartStats, CommunityStats, DashStats, StatMetric } from "@/shared/community-stats";
+import type { ChartStats, CommunityStats, DashStats, StatMetric, StatsRanking } from "@/shared/community-stats";
 import { statMetrics } from "@/shared/community-stats";
 import type { Db } from "../db/client";
 import { chartPublications, chartPublicIds, charts } from "../db/schema";
@@ -83,7 +83,7 @@ export async function setChartLike(db: Db, actor: string, publicId: string, like
   });
 }
 
-function totalsQuery(db: Db) {
+function chartTotals(db: Db) {
   return sql`
     with published as materialized (${catalog(db)}),
     d as (select chart_id, sum(views) as views, sum(downloads) as downloads
@@ -94,6 +94,12 @@ function totalsQuery(db: Db) {
       select p.chart_id, p.public_id, p.title, ${measured} from published p
       left join d using (chart_id) left join l using (chart_id) left join f using (chart_id)
     )
+  `;
+}
+
+function totalsQuery(db: Db) {
+  return sql`
+    ${chartTotals(db)}
     select count(*)::int as charts, coalesce(sum(views), 0) as views, coalesce(sum(downloads), 0) as downloads,
       coalesce(sum(likes), 0) as likes, coalesce(sum(favorites), 0) as favorites,
       coalesce((select jsonb_agg(r) from (
@@ -119,7 +125,7 @@ function trendSeries(days: number) {
     group by s.day order by s.day
   `;
 }
-function periodRanking(db: Db, days: number, sort: StatMetric): SQL {
+function periodRanking(db: Db, days: number, sort: StatMetric, limit = 15): SQL {
   return sql`
     with published as materialized (${catalog(db)})
     select p.public_id::text as "publicId", p.title,
@@ -129,8 +135,17 @@ function periodRanking(db: Db, days: number, sort: StatMetric): SQL {
     where d.day between ${today} - ${days - 1}::int and ${today}
     group by p.public_id, p.title
     having sum(d.${metricColumn(sort)}) > 0
-    order by ${metricColumn(sort)} desc, p.public_id limit 15
+    order by ${metricColumn(sort)} desc, p.public_id limit ${limit}
   `;
+}
+export async function publicLeaderboard(db: Db, days: number | "all", sort: StatMetric): Promise<StatsRanking[]> {
+  const metric = metricColumn(sort);
+  const query = days === "all" ? sql`
+    ${chartTotals(db)}
+    select public_id::text as "publicId", title, views, downloads, likes, favorites from chart_totals
+    where ${metric} > 0 order by ${metric} desc, public_id limit 25
+  ` : periodRanking(db, days, sort, 25);
+  return (await db.execute<StatsRanking>(query)).rows;
 }
 export async function dashboardStats(db: Db, days: number, sort: StatMetric): Promise<DashStats> {
   return dashQueryRows<{ payload: DashStats }>(db, sql`

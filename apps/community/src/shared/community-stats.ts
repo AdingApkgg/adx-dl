@@ -19,6 +19,8 @@ export const statsFilters = z.object({
   sort: z.enum(statMetrics).optional(),
 }).strict();
 export type StatsFilters = z.infer<typeof statsFilters>;
+export const leaderboardFilters = statsFilters.extend({ days: z.enum(["7", "30", "90", "all"]).optional() });
+export type LeaderboardFilters = z.infer<typeof leaderboardFilters>;
 export const chartActivityInput = z.object({
   metric: z.enum(["views", "downloads"]),
   publicIds: z.array(z.string().refine(isPublicChartId)).min(1).max(DOWNLOAD_BATCH_LIMIT),

@@ -1462,5 +1462,9 @@
   "stats_period_ranking": "Chart ranking for this period",
   "stats_public_totals": "Totals for currently public charts",
   "stats_privacy": "Chart views and downloads are aggregated by chart and date. The statistics table stores no visitor IP addresses or account IDs. Likes and bookmarks are linked to your account and are shown publicly as totals.",
-  "feedback_privacy": "Feedback tickets publicly show your display name and message. Survey responses are tied to your account. Other users see the aggregate results."
+  "feedback_privacy": "Feedback tickets publicly show your display name and message. Survey responses are tied to your account. Other users see the aggregate results.",
+  "leaderboard_title": "Chart leaderboard",
+  "leaderboard_hint": "See which public charts are most popular by period and metric.",
+  "leaderboard_all_time": "All time",
+  "leaderboard_rank": "Rank"
 }

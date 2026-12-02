@@ -80,15 +80,24 @@ export function StatTiles({ stats, charts }: { stats: Engagement; charts?: numbe
   </dl>;
 }
 
-export function StatsRankingTable({ items }: { items: StatsRanking[] }) {
+export function StatsRankingTable({ items, rankedBy }: { items: StatsRanking[]; rankedBy?: StatMetric }) {
   if (!items.length) return <p className="community-empty">{m.stats_empty()}</p>;
   return <div className="overflow-x-auto rounded-xl border">
     <table className="w-full min-w-[31rem] text-sm">
-      <thead className="bg-muted/60"><tr><th scope="col" className="px-3 py-2.5 text-start font-medium">{m.stats_chart()}</th>
-        {statMetrics.map(metric => <th key={metric} scope="col" className="px-3 py-2.5 text-end font-medium">{metricName(metric)}</th>)}</tr></thead>
-      <tbody>{items.map(item => <tr key={item.publicId} className="border-t">
+      <thead className="bg-muted/60"><tr>
+        {rankedBy ? <th scope="col" className="px-3 py-2.5 text-center font-medium">{m.leaderboard_rank()}</th> : null}
+        <th scope="col" className="px-3 py-2.5 text-start font-medium">{m.stats_chart()}</th>
+        {statMetrics.map(metric => <th key={metric} scope="col" aria-sort={metric === rankedBy ? "descending" : undefined}
+          className="px-3 py-2.5 text-end font-medium">{metricName(metric)}</th>)}</tr></thead>
+      <tbody>{items.map((item, index) => <tr key={item.publicId} className="border-t">
+        {rankedBy ? <td className="px-3 py-2.5 text-center tabular-nums">
+          <span className={index < 3 ? "inline-flex size-7 items-center justify-center rounded-full bg-primary/15 font-semibold text-primary" : "text-muted-foreground"}>
+            {index + 1}
+          </span>
+        </td> : null}
         <th scope="row" className="max-w-64 break-words px-3 py-2.5 text-start font-medium"><Link className={textLinkClass} to={localizeHref("/charts/" + item.publicId)}>{item.title}</Link></th>
-        {statMetrics.map(metric => <td className="px-3 py-2.5 text-end tabular-nums" key={metric}>{statNumber(item[metric])}</td>)}
+        {statMetrics.map(metric => <td className={"px-3 py-2.5 text-end tabular-nums" + (metric === rankedBy ? " font-semibold" : "")}
+          key={metric}>{statNumber(item[metric])}</td>)}
       </tr>)}</tbody>
     </table>
   </div>;

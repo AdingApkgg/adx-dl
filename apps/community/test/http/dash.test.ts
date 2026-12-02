@@ -367,13 +367,26 @@ test("chart statistics count views, save actions, current likes and bookmarks an
     expect(trend.series).toHaveLength(7);
     expect(trend.top.find(row => row.publicId === id)).toMatchObject({ likes: 1, favorites: 1 });
     expect(trend.series.at(-1)?.day).toBe(new Date().toISOString().slice(0, 10));
-    for (const [path, cookie, label] of [["/en/stats", undefined, "Site statistics"], ["/en/dash/stats", admin.cookie, "Daily trends"]]) {
+    const readRanking = async (query: string) => {
+      const response = await fetch(server.url(base + "/leaderboard?" + query));
+      expect(response.status).toBe(200);
+      return (await response.json() as { items: Array<{ publicId: string; likes: number; favorites: number }> }).items;
+    };
+    expect((await readRanking("days=7&sort=likes")).find(row => row.publicId === id)?.likes).toBe(1);
+    expect((await readRanking("days=all&sort=likes")).some(row => row.publicId === id)).toBe(false);
+    expect((await readRanking("days=all&sort=favorites")).find(row => row.publicId === id)?.favorites).toBe(1);
+    for (const [path, cookie, label] of [
+      ["/en/stats", undefined, "Site statistics"],
+      ["/en/dash/stats", admin.cookie, "Daily trends"],
+      ["/en/leaderboard?days=all&sort=favorites", undefined, title],
+    ]) {
       const response = await fetch(server.url(path!), { headers: cookie ? { cookie } : {} });
       expect(response.status, path).toBe(200);
       expect(await response.text()).toContain(label!);
     }
     await db.update(charts).set({ deletedAt: new Date() }).where(eq(charts.id, chart.id));
     expect((await fetch(server.url(item))).status).toBe(404);
+    expect((await readRanking("days=7&sort=downloads")).some(row => row.publicId === id)).toBe(false);
   } finally {
     await db.execute(sql`delete from chart_favorites where chart_id = ${chart.id}::uuid`);
     await db.delete(chartPublications).where(eq(chartPublications.chartId, chart.id));
