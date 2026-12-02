@@ -1,5 +1,6 @@
 import {afterEach,beforeEach,expect,test,vi} from 'vitest';
 import {waitFor} from '@testing-library/react';
+import type {DownloadPlanItem} from '@/shared/downloads';
 const fixture=vi.hoisted(()=>({persistent:true,leaseValid:true,items:[] as any[],files:new Map<string,Blob>(),jobs:new Map<string,any>(),identity:{scope:'a',epoch:'epoch'}}));
 vi.mock('@/client/downloads/persistence',()=>({
  fileKey:(scope:string,item:any)=>`${scope}/${item.publicId}`,
@@ -9,7 +10,7 @@ vi.mock('@/client/downloads/persistence',()=>({
  forgetDownloadJob:async(_scope:any,job:any,retain=false)=>{fixture.jobs.delete(job.id);if(!retain)for(const item of job.items)fixture.files.delete(`a/${item.publicId}`);},releaseDownloadFiles:async(_scope:any,job:any)=>{for(const item of job.items)fixture.files.delete(`a/${item.publicId}`);},addDownloadHistory:async()=>{},
  executorLease:async()=>{if(!fixture.persistent)throw Error('PERSISTENCE');return true;},checkExecutor:async()=>fixture.leaseValid,
 }));
-vi.mock('@/client/downloads/transfer',async original=>{const module=await original<any>();return {...module,downloadPlan:vi.fn(async(ids:string[])=>({items:fixture.items.filter(item=>ids.includes(item.publicId))})),reauthorize:vi.fn(async()=>{}),fetchOriginal:vi.fn(async(item:any)=>({size:item.size} as Blob))};});
+vi.mock('@/client/downloads/transfer',async original=>{const module=await original<any>();return {...module,downloadPlan:vi.fn(async(ids:string[])=>({items:fixture.items.filter(item=>ids.includes(item.publicId))})),reauthorize:vi.fn(async(items: DownloadPlanItem[])=>({items,totalBytes:items.reduce((sum,item)=>sum+item.size,0)})),fetchOriginal:vi.fn(async(item:any)=>({size:item.size} as Blob))};});
 vi.mock('@/client/downloads/worker-client',()=>({hashDownloadBlob:async()=> 'a'.repeat(64),DownloadWorker:class{async hash(){return 'a'.repeat(64);}async collection(){return new Blob(['archive']);}async startHash(){}async chunk(){}async endHash(){return 'a'.repeat(64);}close(){}}}));
 import {DownloadStore,type DirectoryHandle} from '@/client/downloads/store';
 import {activateDownloadScope} from '@/client/downloads/persistence';

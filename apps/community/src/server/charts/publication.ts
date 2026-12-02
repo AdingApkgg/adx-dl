@@ -1,4 +1,4 @@
-import {downloadPlanInput,type DownloadPlan} from "@/shared/downloads";
+import {downloadPlanInput,publicB2ZipUrl,type DownloadPlan} from "@/shared/downloads";
 import { recordPublicationEvent } from "../following/events";
 import { createHash } from "node:crypto";
 import { and, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
@@ -324,4 +324,29 @@ export async function relatedPublicCharts(ctx: StorageContext, id: string): Prom
 }
 
 /** One bounded current authorization query; no object keys or stale file-version path is returned. */
-export async function createPublicDownloadPlan(ctx:StorageContext,publicIds:string[]):Promise<DownloadPlan>{const parsed=downloadPlanInput.safeParse({publicIds});if(!parsed.success)throw invalid();const rr=await publicChartQuery(ctx).where(and(publicChartAllowed(),inArray(chartPublicIds.publicId,publicIds.map(BigInt))));const byNumber=new Map(rr.map(r=>[r.publicId.toString(),r]));const items=publicIds.map(publicId=>{const r=byNumber.get(publicId);if(!r)throw missing();const manifest=validateChartPreviewManifest(r.output.properties.chartPreview,r.output.size);if(manifest.summary.maidataMd5Base64!==r.v.maidataMd5Base64)throw missing();return {publicId,versionId:r.p.versionId,size:r.blob.size,sha256:r.blob.sha256,url:`/api/v1/charts/${publicId}/download?expectedVersion=${r.p.versionId}`};});return {items,totalBytes:items.reduce((sum,i)=>sum+i.size,0)};}
+export async function createPublicDownloadPlan(
+  ctx: StorageContext,
+  publicIds: string[],
+  verifiedArchives?: ReadonlySet<string>,
+): Promise<DownloadPlan> {
+  const parsed = downloadPlanInput.safeParse({ publicIds });
+  if (!parsed.success) throw invalid();
+  const results = await publicChartQuery(ctx).where(
+    and(publicChartAllowed(), inArray(chartPublicIds.publicId, publicIds.map(BigInt))),
+  );
+  const byNumber = new Map(results.map(row => [row.publicId.toString(), row]));
+  const items = publicIds.map(publicId => {
+    const row = byNumber.get(publicId);
+    if (!row) throw missing();
+    const preview = validateChartPreviewManifest(row.output.properties.chartPreview, row.output.size);
+    if (preview.summary.maidataMd5Base64 !== row.v.maidataMd5Base64) throw missing();
+    const { sha256, size } = row.blob;
+    const versionId = row.p.versionId;
+    return {
+      publicId, versionId, size, sha256,
+      url: `/api/v1/charts/${publicId}/download?expectedVersion=${versionId}`,
+      ...(verifiedArchives?.has(sha256) ? { cdnUrl: publicB2ZipUrl(sha256) } : {}),
+    };
+  });
+  return { items, totalBytes: items.reduce((size, item) => size + item.size, 0) };
+}

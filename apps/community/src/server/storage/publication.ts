@@ -105,6 +105,9 @@ async function boundedTransaction<T>(
     return result;
   } catch (error) {
     destroy();
+    // PostgreSQL's transaction timer can win the same deadline as the client timer.
+    if (typeof error === "object" && error !== null && "code" in error && error.code === "25P04")
+      throw new MediaPurgeError("MEDIA_ATTEMPT_DEADLINE");
     throw error;
   } finally {
     clearTimeout(timer);
