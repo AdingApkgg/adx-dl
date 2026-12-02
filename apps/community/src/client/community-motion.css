@@ -25,6 +25,6 @@
   transform: none;
 }
 
-html[data-reduced-motion] :is(.community-motion-hover, .community-primary-link, .community-side-link, .community-bottom-link, .community-content-nav a, .community-library-tab) {
+html[data-reduced-motion] :is(.community-motion-hover, .community-primary-link, .community-side-link, .community-bottom-link, .community-content-nav a, .community-library-tab, .fui-ProgressBar__bar) {
   transition: none;
 }
