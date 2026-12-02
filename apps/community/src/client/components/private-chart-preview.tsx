@@ -15,6 +15,7 @@ import { accountErrorRedirect } from "../lib/account-errors";
 import { PREVIEW_RATES } from "../lib/chart-preview-controls";
 import { createPreviewPlayer, type PreviewPlayer } from "../lib/chart-preview-player";
 import { gifFrameCount, initialPreviewRange, normalizePreviewRange, type PreviewRange } from "../lib/chart-preview-practice";
+import { useMotionEnabled } from "./motion-preference";
 import { PreviewTimeline } from "./preview-timeline";
 import { chartAssetUrl } from "../queries/charts";
 import { hardestDifficulties, publicDifficultyName } from "./public-chart-card";
@@ -27,6 +28,7 @@ export function PrivateChartPreview(props: Props) {
   return <ChartPreview key={`${props.id}/${props.versionId}`} {...props} />;
 }
 function ChartPreview({ id, versionId, summary, assetUrl = chartAssetUrl, sectionId, enableShare=false, initialDifficulty, controlledDifficulty, externalSeek, initialPosition = 0, onPosition }: Props) {
+  const motionEnabled = useMotionEnabled();
   const previewTitle = assetUrl === chartAssetUrl ? m.chart_preview() : m.public_chart_preview();
   // SSR controls must wait for their client event handlers before accepting input.
   const [interactive, setInteractive] = useState(false);
@@ -88,7 +90,8 @@ function ChartPreview({ id, versionId, summary, assetUrl = chartAssetUrl, sectio
       if (opened && ready && difficulty === detail.difficulty && player.current) {
         player.current.seek(detail.ms / 1000); discussionSeek.current = null;
       } else { discussionSeek.current = { difficulty: detail.difficulty, ms: detail.ms }; setReady(false); setDifficulty(detail.difficulty); setOpened(true); }
-      section.current?.scrollIntoView({ block: "start", behavior: "smooth" }); section.current?.focus({ preventScroll: true });
+      section.current?.scrollIntoView({ block: "start", behavior: motionEnabled ? "smooth" : "auto" });
+      section.current?.focus({ preventScroll: true });
     };
     const positionRequest = (event: Event) => {
       const detail = (event as CustomEvent<{ id: string; versionId: string; difficulty: ChartDifficulty; requestId: string }>).detail;
@@ -100,7 +103,7 @@ function ChartPreview({ id, versionId, summary, assetUrl = chartAssetUrl, sectio
     };
     window.addEventListener("community-preview-seek", seek); window.addEventListener("community-preview-position-request", positionRequest);
     return () => { window.removeEventListener("community-preview-seek", seek); window.removeEventListener("community-preview-position-request", positionRequest); };
-  }, [id, versionId, summary, assetUrl, difficulty, exporting, opened, ready]);
+  }, [id, versionId, summary, assetUrl, difficulty, exporting, opened, ready, motionEnabled]);
 
   useEffect(() => {
     const element = section.current;

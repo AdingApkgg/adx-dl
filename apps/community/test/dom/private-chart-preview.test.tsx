@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, expect, test, vi } from "vitest";
 import { m } from "@/paraglide/messages.js";
+import { MotionPreferenceProvider } from "@/client/components/motion-preference-provider";
 import { PrivateChartPreview } from "@/client/components/private-chart-preview";
 import type { ChartImportSummary } from "@/shared/charts";
 import { parseSimaiChart as realParseSimaiChart } from "@lxns-network/maimai-chart-engine/parser";
@@ -184,6 +185,33 @@ test("public cover/audio/maidata all stay on the explicit public version and sta
   ]);
   rerender(<PrivateChartPreview id="public" versionId="selected" summary={publicSummary} assetUrl={publicChartAssetUrl} />);
   expect(fetcher).toHaveBeenCalledTimes(3);
+});
+
+test.each([
+  ["off", "auto"],
+  ["on", "smooth"],
+] as const)("public discussion seek respects motion preference %s when scrolling", async (mode, behavior) => {
+  fixture();
+  localStorage.setItem("adx-reduce-motion", mode);
+  vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+  vi.stubGlobal("fetch", vi.fn(async () => new Response("&inote_4=(120){4}1,2,3,E")));
+  const { publicChartAssetUrl } = await import("@/client/queries/public-charts");
+  render(
+    <MotionPreferenceProvider>
+      <PrivateChartPreview id="42" versionId="selected" summary={{ ...summary, audio: null }} assetUrl={publicChartAssetUrl} />
+    </MotionPreferenceProvider>
+  );
+  const section = screen.getByRole("region", { name: m.public_chart_preview() });
+  const scrollIntoView = vi.spyOn(section, "scrollIntoView").mockImplementation(() => {});
+
+  fireEvent(window, new CustomEvent("community-preview-seek", {
+    detail: { id: "42", versionId: "selected", difficulty: 4, ms: 1500 },
+  }));
+
+  expect(scrollIntoView).toHaveBeenCalledTimes(1);
+  expect(scrollIntoView).toHaveBeenCalledWith({ block: "start", behavior });
+  expect(document.activeElement).toBe(section);
+  await waitFor(() => expect(screen.getByRole<HTMLInputElement>("slider", { name: m.chart_seek() }).value).toBe("1.5"));
 });
 
 test("controls changed during maidata loading become the actual playback settings", async () => {

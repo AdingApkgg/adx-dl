@@ -12,7 +12,8 @@
 
 .community-drawer-layout .community-drawer-close {
   position: absolute;
-  z-index: 1;
+  /* Fluent DrawerHeader is at layer 2. Keep the close target above its hit area. */
+  z-index: 3;
   inset-inline-end: var(--spacingHorizontalM);
   inset-block-start: max(var(--spacingVerticalM), env(safe-area-inset-top));
   min-inline-size: 2.75rem;

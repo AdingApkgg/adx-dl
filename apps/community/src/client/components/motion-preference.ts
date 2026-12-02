@@ -1,13 +1,19 @@
-import { useMotionPreference, useReducedMotion } from "@astrodx/ui/motion";
-import { useSyncExternalStore } from "react";
+import { createContext, useContext, useSyncExternalStore } from "react";
 
-/** The boot script can settle the preference before the Provider hydrates. */
-function motionBlocked(reduced: boolean) {
-  if (typeof document === "undefined" || reduced) return true;
-  const mode = document.documentElement.dataset.motion;
-  if (mode === "off") return true;
-  if (mode === "on") return false;
-  return Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+// Keep the same values as the shared first-paint theme script.
+export const MOTION_STORAGE_KEY = "adx-reduce-motion";
+export const MOTION_MODES = ["system", "on", "off"] as const;
+export type MotionMode = (typeof MOTION_MODES)[number];
+
+export const MotionPreferenceContext = createContext({
+  mode: "system" as MotionMode,
+  ready: false,
+  reduced: false,
+  setMode: (_mode: MotionMode) => {},
+});
+
+export function useMotionPreference() {
+  return useContext(MotionPreferenceContext);
 }
 
 const visibilityListeners = new Set<() => void>();
@@ -23,12 +29,9 @@ function subscribeVisibility(notify: () => void) {
 const visible = () => document.visibilityState === "visible";
 const serverFalse = () => false;
 
-/** No motion-valued styles are attached until hydration and boot preference agree. */
+/** Wait for hydration and settle animations when the tab leaves the foreground. */
 export function useMotionEnabled() {
-  const reduced = useReducedMotion();
-  const { ready, hasProvider } = useMotionPreference();
+  const { ready, reduced } = useMotionPreference();
   const foreground = useSyncExternalStore(subscribeVisibility, visible, serverFalse);
-  // React preference is authoritative after sync. Reading data-motion here
-  // would observe the previous mode because the Provider writes it in an effect.
-  return ready && foreground && (hasProvider ? !reduced : !motionBlocked(reduced));
+  return ready && foreground && !reduced;
 }

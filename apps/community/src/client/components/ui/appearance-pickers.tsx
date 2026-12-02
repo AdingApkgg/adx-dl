@@ -1,6 +1,7 @@
 import { ToggleButton } from "@fluentui/react-components";
-import { MOTION_MODES, type MotionMode, useMotionPreference } from "@astrodx/ui/motion";
 import { ACCENT_COLORS, type AccentColor, type ThemePreference, useTheme } from "@astrodx/ui/theme";
+
+import { MOTION_MODES, type MotionMode, useMotionPreference } from "../motion-preference";
 
 const themeOptions = ["system", "light", "dark"] as const;
 

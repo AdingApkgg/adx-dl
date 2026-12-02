@@ -126,18 +126,10 @@ html.dark body.community-fluent {
   min-block-size: 2.75rem;
 }
 
-html[data-motion="off"] .community-fluent .fui-NavItem,
-html[data-motion="off"] .community-fluent .fui-NavItem::after {
+html[data-reduced-motion] .community-fluent .fui-NavItem,
+html[data-reduced-motion] .community-fluent .fui-NavItem::after {
   animation: none;
   transition: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html:not([data-motion="on"]) .community-fluent .fui-NavItem,
-  html:not([data-motion="on"]) .community-fluent .fui-NavItem::after {
-    animation: none;
-    transition: none;
-  }
 }
 
 @media (width >= 40rem) {

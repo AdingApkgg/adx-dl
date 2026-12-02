@@ -1,10 +1,11 @@
-import { MotionProvider, useMotionPreference } from "@astrodx/ui/motion";
 import { motionTokens } from "@fluentui/react-motion";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { renderToString } from "react-dom/server";
 import { createMemoryRouter, RouterProvider, StaticRouter } from "react-router";
 import { beforeEach, expect, test, vi } from "vitest";
+import { useMotionPreference } from "@/client/components/motion-preference";
+import { MotionPreferenceProvider } from "@/client/components/motion-preference-provider";
 import { MotionGroup, MotionSurface, MotionSuccess, RouteMotion } from "@/client/components/motion-ui";
 
 // 只替换浏览器动画调度器；组件、列表 key、路由、偏好 Provider 和 DOM 都使用真实实现。
@@ -45,7 +46,7 @@ function SaveFeedback() {
 }
 function editorRouter(provider = true) {
   const content = <><Preferences /><RouteMotion><Editor /></RouteMotion></>;
-  const router = createMemoryRouter([{ path: "*", element: provider ? <MotionProvider>{content}</MotionProvider> : content }], { initialEntries: ["/draft"] });
+  const router = createMemoryRouter([{ path: "*", element: provider ? <MotionPreferenceProvider>{content}</MotionPreferenceProvider> : content }], { initialEntries: ["/draft"] });
   render(<RouterProvider router={router} />);
   return router;
 }
@@ -173,7 +174,7 @@ test("backgrounding cancels entry without replaying it when the page returns", a
 test("disabled success feedback uses a static decorative icon", () => {
   document.documentElement.dataset.motion = "off";
   localStorage.setItem("adx-reduce-motion", "off");
-  const view = render(<MotionProvider><MotionSuccess /></MotionProvider>);
+  const view = render(<MotionPreferenceProvider><MotionSuccess /></MotionPreferenceProvider>);
   expect(view.container.querySelector('[data-slot="success-icon"] path')).not.toBeNull();
   expect(view.container.firstElementChild?.getAttribute("aria-hidden")).toBe("true");
   expect(view.container.querySelector('[style*="opacity:0"]')).toBeNull();
@@ -207,7 +208,7 @@ test("system preference changes settle an active entry, while explicit on overri
 
 test("success feedback stays on the original mark when preferences change", () => {
   localStorage.setItem("adx-reduce-motion", "on");
-  const view = render(<MotionProvider><Preferences /><SaveFeedback /></MotionProvider>);
+  const view = render(<MotionPreferenceProvider><Preferences /><SaveFeedback /></MotionPreferenceProvider>);
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
   expect(animate).toHaveBeenCalledTimes(1);
   const mark = view.container.querySelector('[data-slot="success-icon"]');

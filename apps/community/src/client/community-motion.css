@@ -1,6 +1,6 @@
 .community-motion-hover {
-  transition: border-color var(--durationFaster) var(--curveEasyEase),
-    box-shadow var(--durationFaster) var(--curveEasyEase);
+  transition: border-color var(--inote-durationFaster) var(--inote-curveEasyEase),
+    box-shadow var(--inote-durationFaster) var(--inote-curveEasyEase);
 }
 
 .community-primary-link,
@@ -8,8 +8,8 @@
 .community-bottom-link,
 .community-content-nav a,
 .community-library-tab {
-  transition: background-color var(--durationFaster) var(--curveEasyEase),
-    color var(--durationFaster) var(--curveEasyEase);
+  transition: background-color var(--inote-durationFaster) var(--inote-curveEasyEase),
+    color var(--inote-durationFaster) var(--inote-curveEasyEase);
 }
 
 .community-route-progress {
@@ -25,6 +25,6 @@
   transform: none;
 }
 
-html[data-reduced-motion] :is(.community-motion-hover, .community-primary-link, .community-side-link, .community-bottom-link, .community-content-nav a, .community-library-tab, .fui-ProgressBar__bar) {
+html[data-reduced-motion] :is(.community-motion-hover, .community-primary-link, .community-side-link, .community-bottom-link, .community-content-nav a, .community-library-tab, .community-chart-card, .community-list-card, .fui-ProgressBar__bar) {
   transition: none;
 }

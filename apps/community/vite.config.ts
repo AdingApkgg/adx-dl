@@ -6,6 +6,8 @@ import tailwindcss from "@tailwindcss/vite";
 import { reactRouterHonoServer } from "react-router-hono-server/dev";
 import { defineConfig } from "vite";
 
+const legacyMotionPackage = /(?:^|[/\\]node_modules[/\\])(?:framer-motion|motion-dom|motion-utils)(?:$|[/\\])/;
+
 export default defineConfig({
   plugins: [
     // CSS 入口是 src/client/app.css，类名从哪里找也写在那里。
@@ -26,6 +28,20 @@ export default defineConfig({
     // 放在 src/server 里，路径不要加 "./" 前缀（插件按子串匹配它）。
     reactRouterHonoServer({ runtime: "node", serverEntryPoint: "src/server/index.ts" }),
     reactRouter(),
+    {
+      name: "community-no-legacy-motion",
+      apply: "build",
+      // 浏览器和 SSR 构建分别调用。检查最终保留的模块和外置 import，忽略构建时已移除的代码。
+      generateBundle(_, bundle) {
+        for (const chunk of Object.values(bundle)) {
+          if (chunk.type !== "chunk") continue;
+          const bundled = Object.entries(chunk.modules).find(([id, module]) => legacyMotionPackage.test(id) && module.renderedLength > 0)?.[0];
+          const external = [...chunk.imports, ...chunk.dynamicImports].find(id => legacyMotionPackage.test(id));
+          const forbidden = bundled ?? external;
+          if (forbidden) this.error(`Community chunk ${chunk.fileName} contains legacy motion dependency: ${forbidden}`);
+        }
+      },
+    },
   ],
   resolve: {
     // Vite 默认不读 tsconfig 的 paths（Bun 跑测试、worker 时会读）。dash 没配也没事，
