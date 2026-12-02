@@ -73,7 +73,12 @@ export function ChartDownloadAction({ publicId, versionId, size, title, directDo
       received: formatDownloadBytes(view.received), total: formatDownloadBytes(view.total),
     }) : view?.stage === "paused" ? m.download_paused() : view?.needsAttention ? m.download_failed() : "";
 
-  let action = { label: m.ui_download_chart(), Icon: DownloadIcon, disabled: !scope || Boolean(job) || pending, activate: () => void run("starting") };
+  let action = {
+    label: m.ui_download_chart(),
+    Icon: DownloadIcon,
+    disabled: !scope || Boolean(job) || pending,
+    activate: (): void => { void run("starting"); },
+  };
   if (scope && downloads && job) {
     if (view?.active) {
       action = { label: m.download_pause(), Icon: PauseIcon, disabled: false, activate: () => downloads.store.pause(job.id) };

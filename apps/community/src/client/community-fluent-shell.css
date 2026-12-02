@@ -1,12 +1,27 @@
+body.community-fluent {
+  --community-chrome: var(--inote-colorNeutralBackground2);
+  --community-mica-tint: 12%;
+  --community-mica-highlight: 21%;
+  --community-mica-base: color-mix(in oklab, var(--community-chrome), var(--inote-colorBrandBackground) var(--community-mica-tint));
+  --community-mica-lit: color-mix(in oklab, var(--inote-colorNeutralBackground1), var(--inote-colorBrandBackground) var(--community-mica-highlight));
+}
+
+html.dark body.community-fluent {
+  --community-mica-tint: 18%;
+  --community-mica-highlight: 29%;
+}
+
 .community-fluent .community-shell {
   --community-app-bar-height: 3.5rem;
   --community-header-height: calc(var(--community-app-bar-height) + env(safe-area-inset-top, 0px));
   --community-sidebar-width: 14rem;
-  --community-chrome: var(--inote-colorNeutralBackground2);
 }
 
 .community-fluent .community-header {
-  background: var(--community-chrome);
+  background-color: var(--community-chrome);
+  background-image:
+    radial-gradient(ellipse 60% 250% at 12% -80%, var(--community-mica-lit), transparent 85%),
+    linear-gradient(105deg, var(--community-mica-base), var(--community-chrome) 78%);
   border-block-end: 1px solid var(--border);
 }
 
@@ -61,6 +76,11 @@
   flex: 1;
   flex-direction: column;
   background: var(--card);
+}
+
+.community-fluent .community-bottom-nav {
+  background-color: var(--community-chrome);
+  background-image: linear-gradient(110deg, var(--community-mica-base), var(--community-chrome) 80%);
 }
 
 .community-fluent :is(.community-site-navigation, .community-navigation-drawer, .community-mobile-sections) .fui-Nav {
@@ -159,7 +179,10 @@ html[data-motion="off"] .community-fluent .fui-NavItem::after {
     scrollbar-gutter: stable;
     border-inline-end: 1px solid var(--border);
     padding: .75rem .5rem max(1rem, env(safe-area-inset-bottom, 0px));
-    background: var(--community-chrome);
+    background-color: var(--community-chrome);
+    background-image:
+      radial-gradient(ellipse 145% 74% at 0% 0%, var(--community-mica-lit), transparent 85%),
+      linear-gradient(160deg, var(--community-mica-base), var(--community-chrome) 86%);
   }
 
   .community-fluent .community-app-canvas {
@@ -181,4 +204,16 @@ html[data-motion="off"] .community-fluent .fui-NavItem::after {
     padding-inline: 0;
   }
   .community-fluent .community-primary-navigation.is-compact .fui-NavItem__icon { margin-inline: 0; }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .community-fluent :is(.community-header, .community-site-navigation, .community-bottom-nav) {
+    background-image: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .community-fluent :is(.community-header, .community-site-navigation, .community-bottom-nav) {
+    background: Canvas;
+  }
 }

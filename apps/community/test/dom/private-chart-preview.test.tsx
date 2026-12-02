@@ -50,7 +50,7 @@ test("SSR preview waits for hydration and the first enabled click loads resource
   const view = render(preview, { container, hydrate: true });
   const load = view.getByRole("button", { name: "加载预览" }) as HTMLButtonElement;
   await waitFor(() => expect(load.disabled).toBe(false));
-  const difficulty = view.getByRole<HTMLSelectElement>("combobox", { name: "难度" });
+  const difficulty = view.getByRole("combobox", { name: "难度" }) as HTMLSelectElement;
   expect(difficulty.disabled).toBe(false);
   fireEvent.click(load);
   await waitFor(() => expect((view.getByRole("button", { name: "播放" }) as HTMLButtonElement).disabled).toBe(false));

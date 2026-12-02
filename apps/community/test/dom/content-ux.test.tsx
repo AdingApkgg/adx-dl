@@ -1,6 +1,6 @@
 import type {ComponentType} from "react";
 import {QueryClientProvider,dehydrate} from "@tanstack/react-query";
-import {fireEvent,render,screen,within} from "@testing-library/react";
+import {render,screen,within} from "@testing-library/react";
 import {createMemoryRouter,RouterProvider} from "react-router";
 import {expect,test,vi} from "vitest";
 import {ChartSummary} from "@/client/components/chart-summary";
@@ -15,10 +15,17 @@ const WorkbenchPage=Workbench as unknown as ComponentType<{loaderData:{actor:str
 const api=createApiClient("https://community.test");
 vi.mock("@/client/lib/browser",()=>({getRenderApi:()=>api,getBrowserApi:()=>api}));
 const summary:ChartImportSummary={title:"Chart",artist:"Artist",maidataMd5Base64:"hash",audio:null,hasCover:false,warnings:[],difficulties:[{difficulty:6,level:"14+",noteCount:10,durationMs:2000,previewSupported:true},{difficulty:7,level:null,noteCount:null,durationMs:null,previewSupported:false}]};
-test("difficulty actions target the exact supported slot and preserve unknown unsupported data",()=>{
- const preview=vi.fn();render(<ChartSummary summary={summary} onPreview={preview}/>);
- fireEvent.click(screen.getByRole("button",{name:m.ui_preview_difficulty({name:"Re:MASTER"})}));expect(preview).toHaveBeenCalledWith(6);
- expect(screen.getAllByRole("button")).toHaveLength(1);expect(screen.getByText(m.chart_metadata_unknown(),{exact:false})).toBeTruthy();
+test("difficulty details show harder known levels first and preserve unknown unsupported data", () => {
+  render(<ChartSummary summary={{ ...summary, difficulties: [...summary.difficulties].reverse() }} />);
+  const [supported, unsupported] = screen.getAllByRole("listitem");
+
+  expect(supported?.textContent).toContain("Re:MASTER");
+  expect(supported?.textContent).toContain("14+");
+  expect(supported?.textContent).toContain(m.chart_notes({ count: "10" }));
+  expect(unsupported?.textContent).toContain(m.chart_metadata_unknown());
+  expect(unsupported?.textContent).toContain(m.chart_unsupported());
+  expect(screen.queryAllByRole("button")).toHaveLength(0);
+  expect(screen.queryAllByRole("combobox")).toHaveLength(0);
 });
 test("forum board navigation preserves filters, clears pagination and exposes a full reset",()=>{
  const router=createMemoryRouter([{path:"*",element:<Forum loaderData={{userId:null,page:{boards:[{id:"first",name:"First board",description:"Description",order:1,readOnly:false,revision:1,topicCount:0,replyCount:0},{id:"second",name:"Second board",description:"Readonly",order:2,readOnly:true,revision:1,topicCount:0,replyCount:0}],topics:{items:[],pinned:[],nextCursor:null}}}} params={{}} matches={[] as never}/>}],{initialEntries:["/forum?q=星&sort=published&chart=1&unanswered=true&cursor=old"]});render(<RouterProvider router={router}/>);
