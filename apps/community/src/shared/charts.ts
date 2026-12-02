@@ -1,4 +1,7 @@
 /** Private chart contracts. All timestamps are ISO strings; no storage keys leave the server. */
+export const CHART_GIB = 1024 ** 3;
+export const DEFAULT_CHART_QUOTA_BYTES = 10 * CHART_GIB;
+
 export type ChartDifficulty = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 export type ChartDiagnostic = { code: string; difficulty?: ChartDifficulty; line?: number };
 export type ChartDifficultySummary = {

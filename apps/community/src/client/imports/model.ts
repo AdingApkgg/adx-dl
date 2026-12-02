@@ -7,12 +7,12 @@ export type ImportRow=z.infer<typeof importRowSchema>;
 export type ImportSelection={file:File}|{folder:File[]}|{parts:ChartParts};
 export function selectionInfo(selection:ImportSelection){const files="file" in selection?[selection.file]:"folder" in selection?selection.folder:Object.values(selection.parts).filter((f):f is File=>!!f);return {inputKind:"file" in selection?"archive" as const:"folder" in selection?"folder" as const:"parts" as const,name:("file" in selection?selection.file.name:"folder" in selection?selection.folder[0]?.webkitRelativePath.split("/")[0]:selection.parts.maidata?.name)??"chart.zip",rawSize:files.reduce((n,f)=>n+f.size,0),size:"file" in selection?selection.file.size:0};}
 export function validatePlan(rows:ImportRow[]){
- if(!rows.length||rows.length>10||rows.reduce((n,r)=>n+r.rawSize,0)>IMPORT_BYTES)throw Error("BATCH_LIMIT");
+ if(!rows.length||rows.reduce((n,r)=>n+r.rawSize,0)>IMPORT_BYTES)throw Error("BATCH_LIMIT");
  const hashes=new Set<string>(),targets=new Set<string>();
  for(const row of rows){if(row.rawSize<=0||row.size>67108864)throw Error("BATCH_LIMIT");if(row.hash){const key=`${row.hash}/${row.size}`;if(hashes.has(key))throw Error("DUPLICATE_BYTES");hashes.add(key);}if(row.target){if(targets.has(row.target.id))throw Error("DUPLICATE_TARGET");targets.add(row.target.id);}}
 }
 export function restorePlan(value:unknown,now=Date.now()):ImportRow[]{
- if(!Array.isArray(value)||value.length>10)return [];
+ if(!Array.isArray(value))return [];
  const rows:ImportRow[]=[];
  for(const raw of value){const parsed=importRowSchema.safeParse(raw);if(!parsed.success||parsed.data.createdAt>now+60000||parsed.data.expiresAt<=now||parsed.data.expiresAt-parsed.data.createdAt>IMPORT_TTL)continue;const row=parsed.data;rows.push({...row,phase:row.phase==="cancelled"?"cancelled":row.fileId?"uncertain":"paused",progress:0});}
  try{if(rows.length)validatePlan(rows);return rows;}catch{return [];}

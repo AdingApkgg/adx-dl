@@ -7,7 +7,7 @@ import type {StorageContext} from "../storage/contracts";
 import {StorageError} from "../storage/errors";
 import {UUID_PATTERN} from "../uuid";
 import {getChart,publicationDto} from "./service";
-import {chartUploadRule,usageByPurpose} from "./upload-rules";
+import {chartUsage} from "./upload-rules";
 import {verifiedCasManifest} from "./cas-manifest";
 import {resolveChartAsset} from "./assets";
 const missing=()=>new StorageError(404,"NOT_FOUND");
@@ -21,27 +21,67 @@ export async function listWorkbench(ctx:StorageContext,ownerId:string,input:Work
  return ctx.db.transaction(async tx=>{
   const [active]=await tx.select({id:user.id}).from(user).where(and(eq(user.id,ownerId),eq(user.status,"active")));
   if(!active)throw new StorageError(403,"ACCOUNT_INACTIVE");
-  // Existing admission caps each owner at50 charts/20 versions. No media read or per-chart parsing.
-  const rows=await tx.select({chart:charts,version:chartVersions,publication:chartPublications,identity:chartPublicIds,moderation:chartModerations,
-    publishedOrdinal:sql<number|null>`(select v.ordinal from chart_versions v where v.id=${chartPublications.versionId} and v.chart_id=${charts.id} and v.deleted_at is null)`,
-    versionCount:sql<number>`(select count(*)::integer from chart_versions v where v.chart_id=${charts.id} and v.deleted_at is null)`})
-   .from(charts).innerJoin(chartVersions,and(eq(chartVersions.id,charts.currentVersionId),eq(chartVersions.chartId,charts.id),isNull(chartVersions.deletedAt)))
-   .leftJoin(chartPublications,eq(chartPublications.chartId,charts.id)).leftJoin(chartPublicIds,eq(chartPublicIds.chartId,charts.id))
-   .leftJoin(chartModerations,eq(chartModerations.chartId,charts.id))
-   .where(and(eq(charts.ownerId,ownerId),isNull(charts.deletedAt))).orderBy(desc(charts.updatedAt),desc(charts.id)).limit(50);
   const [progress]=await tx.select().from(storageJournalProgress).where(eq(storageJournalProgress.id,"global"));
-  const items:WorkbenchItem[]=rows.map(({chart,version,publication,identity,moderation,versionCount,publishedOrdinal})=>{
-   const pub=publication?publicationDto(publication):null;
-   const changed=!!pub&&(pub.versionId!==chart.currentVersionId||pub.title!==chart.title||pub.artist!==chart.artist||pub.description!==chart.description||pub.credits!==chart.credits||JSON.stringify(pub.tags)!==JSON.stringify(chart.tags)||JSON.stringify(pub.aliases??[])!==JSON.stringify(chart.aliases)||pub.releaseNote!==version.releaseNote);
-   return {id:chart.id,title:chart.title,artist:chart.artist,description:chart.description,credits:chart.credits,tags:chart.tags,aliases:chart.aliases,revision:chart.revision,currentVersionId:chart.currentVersionId!,updatedAt:chart.updatedAt.toISOString(),publicId:identity?.publicId.toString()??null,
-    publication:pub,publicationPending:chart.publicationSequence>(progress?.exportedSequence??0),summary:version.summary,currentOrdinal:version.ordinal,publishedOrdinal:publishedOrdinal===null?null:Number(publishedOrdinal),versionCount:Number(versionCount),warningCount:version.summary.warnings.length,changed,moderated:!!moderation};
-  }).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)||b.id.localeCompare(a.id));
-  const counts={total:items.length,private:items.filter(i=>!i.publication).length,published:items.filter(i=>i.publication).length,changed:items.filter(i=>i.changed).length,warnings:items.filter(i=>i.warningCount).length,pending:items.filter(i=>i.publicationPending).length,hidden:items.filter(i=>i.moderated).length};
-  const filtered=items.filter(i=>(!q||`${i.title}\n${i.artist}`.toLocaleLowerCase().includes(q.toLocaleLowerCase()))&&(status==="all"||(status==="draft"&&!i.publication)||(status==="published"&&!!i.publication)||(status==="hidden"&&i.moderated))&&(!input.changed||i.changed)&&(!input.warnings||i.warningCount>0)&&(!input.pending||i.publicationPending));
-  const after=cursor?filtered.filter(i=>i.updatedAt<cursor!.at||(i.updatedAt===cursor!.at&&i.id<cursor!.id)):filtered;
-  const page=after.slice(0,20),last=page.at(-1);
-  return {items:page,nextCursor:after.length>20&&last?Buffer.from(JSON.stringify({id:last.id,at:last.updatedAt,key:filterKey})).toString("base64url"):null,counts,
-   targets:items.map(i=>({id:i.id,title:i.title,revision:i.revision,versionCount:i.versionCount})),usage:{...await usageByPurpose(tx,ownerId,"chart-source"),quotaBytes:chartUploadRule.quota}};
+  const currentVersion = and(eq(chartVersions.id, charts.currentVersionId), eq(chartVersions.chartId, charts.id), isNull(chartVersions.deletedAt));
+  const owned = and(eq(charts.ownerId, ownerId), isNull(charts.deletedAt));
+  const published = sql`${chartPublications.chartId} is not null`;
+  const hidden = sql`${chartModerations.chartId} is not null`;
+  const pending = sql`${charts.publicationSequence} > ${progress?.exportedSequence ?? 0}`;
+  const hasWarnings = sql`jsonb_array_length(${chartVersions.summary}->'warnings') > 0`;
+  const changed = sql<boolean>`(${published} and (
+    ${chartPublications.versionId} <> ${charts.currentVersionId}
+    or ${chartPublications.title} <> ${charts.title}
+    or ${chartPublications.artist} <> ${charts.artist}
+    or ${chartPublications.description} <> ${charts.description}
+    or ${chartPublications.credits} <> ${charts.credits}
+    or ${chartPublications.tags} <> ${charts.tags}
+    or ${chartPublications.aliases} <> ${charts.aliases}
+    or ${chartPublications.releaseNote} <> ${chartVersions.releaseNote}
+  ))`;
+  const versionCount = sql<number>`(select count(*)::int from chart_versions v where v.chart_id = ${charts.id} and v.deleted_at is null)`;
+  const [counts] = await tx.select({
+    total: sql<number>`count(*)::int`, private: sql<number>`(count(*) filter (where not (${published})))::int`,
+    published: sql<number>`(count(*) filter (where ${published}))::int`,
+    changed: sql<number>`(count(*) filter (where ${changed}))::int`,
+    warnings: sql<number>`(count(*) filter (where ${hasWarnings}))::int`,
+    pending: sql<number>`(count(*) filter (where ${pending}))::int`,
+    hidden: sql<number>`(count(*) filter (where ${hidden}))::int`,
+  }).from(charts).innerJoin(chartVersions, currentVersion)
+    .leftJoin(chartPublications, eq(chartPublications.chartId, charts.id))
+    .leftJoin(chartModerations, eq(chartModerations.chartId, charts.id)).where(owned);
+  const updatedAt = sql`date_trunc('milliseconds', ${charts.updatedAt})`;
+  const statusFilter = status === "draft" ? sql`not (${published})` : status === "published" ? published : status === "hidden" ? hidden : undefined;
+  const rows = await tx.select({
+    chart: charts, summary: chartVersions.summary, currentOrdinal: chartVersions.ordinal,
+    publication: chartPublications, publicId: chartPublicIds.publicId, moderated: sql<boolean>`${hidden}`,
+    changed, publicationPending: sql<boolean>`${pending}`, versionCount,
+    publishedOrdinal: sql<number | null>`(select v.ordinal from chart_versions v where v.id = ${chartPublications.versionId} and v.chart_id = ${charts.id} and v.deleted_at is null)`,
+  }).from(charts).innerJoin(chartVersions, currentVersion)
+    .leftJoin(chartPublications, eq(chartPublications.chartId, charts.id))
+    .leftJoin(chartPublicIds, eq(chartPublicIds.chartId, charts.id))
+    .leftJoin(chartModerations, eq(chartModerations.chartId, charts.id))
+    .where(and(owned, statusFilter, input.changed ? changed : undefined, input.warnings ? hasWarnings : undefined,
+      input.pending ? pending : undefined,
+      q ? sql`(strpos(lower(${charts.title}), lower(${q})) > 0 or strpos(lower(${charts.artist}), lower(${q})) > 0)` : undefined,
+      cursor ? sql`(${updatedAt}, ${charts.id}) < (${cursor.at}::timestamptz, ${cursor.id}::uuid)` : undefined))
+    .orderBy(desc(updatedAt), desc(charts.id)).limit(21);
+  const items: WorkbenchItem[] = rows.slice(0, 20).map(row => {
+    const { chart, publication, publicId, summary, currentOrdinal, versionCount, changed, publishedOrdinal, moderated, publicationPending } = row;
+    return {
+      id: chart.id, title: chart.title, artist: chart.artist, description: chart.description, credits: chart.credits,
+      tags: chart.tags, aliases: chart.aliases, revision: chart.revision, currentVersionId: chart.currentVersionId!,
+      updatedAt: chart.updatedAt.toISOString(), publicId: publicId?.toString() ?? null,
+      publication: publication ? publicationDto(publication) : null, publicationPending,
+      summary, currentOrdinal, versionCount, publishedOrdinal, warningCount: summary.warnings.length, changed, moderated,
+    };
+  });
+  const targets = await tx.select({ id: charts.id, title: charts.title, revision: charts.revision, versionCount })
+    .from(charts).innerJoin(chartVersions, currentVersion).where(owned).orderBy(desc(updatedAt), desc(charts.id));
+  const last = items.at(-1);
+  return { items, counts, targets, usage: await chartUsage(tx, ownerId, Boolean(ctx.publicCas)),
+    nextCursor: rows.length > 20 && last
+      ? Buffer.from(JSON.stringify({ id: last.id, at: last.updatedAt, key: filterKey })).toString("base64url") : null };
+
  },{isolationLevel:"repeatable read",accessMode:"read only"});
 }
 export async function versionFingerprint(ctx:StorageContext,ownerId:string,chartId:string,versionId:string):Promise<VersionFingerprint>{

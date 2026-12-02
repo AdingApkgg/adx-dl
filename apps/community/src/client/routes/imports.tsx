@@ -44,7 +44,7 @@ function ImportPlan({ actor }: { actor: string }) {
 
   async function add(selections: ImportSelection[]) {
     await run(async signal => {
-      if (drafts.length + selections.length > 10 || drafts.reduce((sum, draft) => sum + (draft.file?.size ?? 0), 0) + selections.reduce((sum, selection) => sum + selectionInfo(selection).rawSize, 0) > IMPORT_BYTES) {
+      if (drafts.reduce((sum, draft) => sum + (draft.file?.size ?? 0), 0) + selections.reduce((sum, selection) => sum + selectionInfo(selection).rawSize, 0) > IMPORT_BYTES) {
         throw Error("BATCH_LIMIT");
       }
       const next: LocalChartDraft[] = [];
@@ -85,7 +85,7 @@ function ImportPlan({ actor }: { actor: string }) {
       {drafts.length ? <ul className="space-y-2">{drafts.map(draft => <li className="flex items-center justify-between gap-2" key={draft.id}>
         <span className="break-all text-sm">{draft.file?.name}</span><Button type="button" variant="outline" disabled={busy} onClick={() => setDrafts(current => current.filter(row => row.id !== draft.id))}>{m.author_remove()}</Button>
       </li>)}</ul> : null}
-      <p className="text-xs text-muted-foreground">{m.author_total()}: {drafts.length} / 10 · {(drafts.reduce((sum, draft) => sum + (draft.file?.size ?? 0), 0) / 1048576).toFixed(2)} / 256 MiB</p>
+      <p className="text-xs text-muted-foreground">{m.author_total()}: {drafts.length} · {(drafts.reduce((sum, draft) => sum + (draft.file?.size ?? 0), 0) / 1048576).toFixed(2)} / 256 MiB</p>
       <Button type="button" disabled={busy || !drafts.length} onClick={() => void save()}>{m.local_chart_draft_save()}</Button>
     </section>
     <LocalDraftList actor={actor} />

@@ -66,7 +66,6 @@ export class ImportStore {
  private checkCapacity(row:Pick<ImportRow,"target"|"fileId"|"uploadId"|"size">,page:WorkbenchPage,all=false){
   const targets=this.snapshot.rows.filter(r=>!["saved","cancelled"].includes(r.phase));
   if(row.target){const target=page.targets.find(t=>t.id===row.target!.id);if(!target)throw Error("NOT_FOUND");if(target.revision!==row.target.revision)throw Error("CHART_CHANGED");if(target.versionCount>=20)throw Error("CHART_VERSION_LIMIT");}
-  else if(page.counts.total+(all?targets.filter(r=>!r.target).length:1)>50)throw Error("CHART_DRAFT_LIMIT");
   const bytes=all?targets.filter(r=>!r.uploadId&&!r.fileId).reduce((n,r)=>n+r.size,0):row.uploadId||row.fileId?0:row.size;
   if(page.usage.usedBytes+page.usage.reservedBytes+bytes>page.usage.quotaBytes)throw Error("QUOTA_EXCEEDED");
  }

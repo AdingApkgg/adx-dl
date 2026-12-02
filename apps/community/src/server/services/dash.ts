@@ -5,6 +5,7 @@ import { eq, sql, type SQL } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import type { DashChart, DashChartsPage, DashModerateInput, DashOverview, DashStatus, DashUsersPage } from "@/shared/dash";
 import { isPublicChartId } from "@/shared/chart-public-id";
+import { DEFAULT_CHART_QUOTA_BYTES } from "@/shared/charts";
 import { charts, chartModerations, chartPublications, chartPublicIds, storageJournalProgress, userPublicIds, user } from "../db/schema";
 import type { Db } from "../db/client";
 import type { StorageContext } from "../storage/contracts";
@@ -12,6 +13,7 @@ import { StorageError } from "../storage/errors";
 import { withStorageTransaction } from "../storage/transactions";
 import { lockUploadAccounting, storageTime } from "../storage/usage";
 import { publicationDto } from "../charts/service";
+import { currentChartSize } from "../charts/upload-rules";
 import { recordPermission, awaitChartJournal } from "../charts/publication-journal";
 import { UUID_PATTERN } from "../uuid";
 import { withTimeout } from "../with-timeout";
@@ -59,8 +61,16 @@ export async function dashOverview(db: Db): Promise<DashOverview> {
     coalesce((select derived_written::float8 from storage_budget where id='global'),0) as "derivedBytes"`);
   return { ...r, capturedAt: new Date().toISOString() };
 }
-export async function dashUsers(db: Db, page: ReturnType<typeof dashPage>): Promise<DashUsersPage> {
+export async function dashUsers(db: Db, page: ReturnType<typeof dashPage>, publicCas = false): Promise<DashUsersPage> {
+  const chartUsedBytes = publicCas ? sql`(select sum(${currentChartSize()})
+    from charts c join chart_versions on chart_versions.id = c.current_version_id
+    left join files on files.id = chart_versions.source_file_id
+    where c.owner_id = u.id and c.deleted_at is null and chart_versions.deleted_at is null)`
+    : sql`(select sum(size) from files where owner_id = u.id and purpose = 'chart-source' and state = 'ready' and deleted_at is null)`;
   const rows = await dashQueryRows<DashUsersPage["items"][number]>(db, sql`select i.public_id::text as "publicId",u.name,u.image,u.status,
+    q.quota_bytes::float8 as "chartQuotaOverrideBytes",
+    coalesce(q.quota_bytes, ${DEFAULT_CHART_QUOTA_BYTES})::float8 as "chartQuotaBytes",
+    coalesce(${chartUsedBytes}, 0)::float8 as "chartUsedBytes",
     to_char(u.created_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "createdAt",
     (select count(*)::float8 from charts c where c.owner_id=u.id and c.deleted_at is null) as charts,
     (select count(*)::float8 from charts c join chart_publications p on p.chart_id=c.id
@@ -68,9 +78,28 @@ export async function dashUsers(db: Db, page: ReturnType<typeof dashPage>): Prom
       and c.publication_sequence<=coalesce((select exported_sequence from storage_journal_progress where id='global'),0)
       and not exists(select 1 from chart_moderations m where m.chart_id=c.id)) as "publicCharts"
     from user_public_ids i join "user" u on u.id=i.user_id
+    left join chart_upload_quotas q on q.user_id = u.id
     where i.public_id>${page.cursor}::bigint and i.journal_sequence<=coalesce((select exported_sequence from storage_journal_progress where id='global'),0)
     order by i.public_id limit ${page.limit + 1}`);
   return { items: rows.slice(0, page.limit), nextCursor: rows.length > page.limit ? rows[page.limit - 1].publicId : null };
+}
+
+export async function setDashChartQuota(db: Db, publicId: string, quotaBytes: number | null) {
+  const mutation = quotaBytes === null
+    ? sql`delete from chart_upload_quotas where user_id in (select id from target)`
+    : sql`insert into chart_upload_quotas (user_id, quota_bytes) select id, ${quotaBytes}::bigint from target
+      on conflict (user_id) do update set quota_bytes = excluded.quota_bytes`;
+  // The same user lock serializes updates against active upload admission.
+  const [row] = await dashQueryRows<{ chartQuotaBytes: number; chartQuotaOverrideBytes: number | null }>(db, sql`
+    with target as materialized (
+      select u.id from "user" u join user_public_ids i on i.user_id = u.id
+      join storage_journal_progress j on j.id = 'global' and i.journal_sequence <= j.exported_sequence
+      where i.public_id = ${publicId}::bigint for update of u
+    ), updated as (${mutation})
+    select ${quotaBytes ?? DEFAULT_CHART_QUOTA_BYTES}::float8 as "chartQuotaBytes",
+      ${quotaBytes}::float8 as "chartQuotaOverrideBytes" from target
+  `);
+  return row ?? null;
 }
 const chartColumns = sql`i.chart_id as id,i.public_id::text as "publicId",coalesce(c.revision,m.revision) as revision,
   case when m.chart_id is not null then m.publication->>'title' else p.title end as title,

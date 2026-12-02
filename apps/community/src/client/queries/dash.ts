@@ -1,7 +1,7 @@
 import { type ApiClient, okJson } from "@/shared/api-client";
 import type { DashMediaDetail, DashMediaPage, DashMediaKind } from "@/shared/dash-media";
 import type { DashReportsPage, ReportResolutionInput, ReportResolutionResult } from "@/shared/community-social";
-import type { DashAccess, DashOverview, DashUsersPage, DashChartsPage, DashStatus, DashChart, DashModerateInput } from "@/shared/dash";
+import type { DashAccess, DashOverview, DashUsersPage, DashChartsPage, DashStatus, DashChart, DashModerateInput, DashUser } from "@/shared/dash";
 
 /** Never share/cache administrative data between navigations or accounts. */
 export function dashApi(api: ApiClient) {
@@ -11,6 +11,8 @@ export function dashApi(api: ApiClient) {
     access: async (): Promise<DashAccess> => okJson(await routes.access.$get(undefined, fresh)),
     overview: async (): Promise<DashOverview> => okJson(await routes.overview.$get(undefined, fresh)),
     users: async (cursor?: string): Promise<DashUsersPage> => okJson(await routes.users.$get({ query: { limit: "24", ...(cursor ? { cursor } : {}) } }, fresh)),
+    setUserQuota: async (publicId: string, quotaBytes: number | null): Promise<Pick<DashUser, "chartQuotaBytes" | "chartQuotaOverrideBytes">> =>
+      okJson(await routes.users[":publicId"].quota.$put({ param: { publicId }, json: { quotaBytes } }, fresh)),
     charts: async (cursor?: string): Promise<DashChartsPage> => okJson(await routes.charts.$get({ query: { limit: "24", ...(cursor ? { cursor } : {}) } }, fresh)),
     media: async (query: { q?: string; kind?: DashMediaKind; page?: string }): Promise<DashMediaPage> =>
       okJson(await routes.media.$get({ query }, fresh)),

@@ -8,6 +8,9 @@ export type DashOverview = {
 export type DashUser = {
   publicId: string; name: string; image: string | null;
   status: "active" | "pending_deletion"; createdAt: string; charts: number; publicCharts: number;
+  chartQuotaBytes: number;
+  chartQuotaOverrideBytes: number | null;
+  chartUsedBytes: number;
 };
 export type DashUsersPage = { items: DashUser[]; nextCursor: string | null };
 export type DashModeration = { reason: string; actorPublicId: string; createdAt: string };

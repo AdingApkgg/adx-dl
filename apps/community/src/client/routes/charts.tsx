@@ -7,6 +7,7 @@ import { m } from "@/paraglide/messages.js";
 import { localizeHref } from "@/paraglide/runtime.js";
 import { apiContext, queryClientContext } from "@/shared/router-context";
 import { PageTitle, textLinkClass } from "../components/page-title";
+import { dashBytes } from "../lib/dash";
 import { getRenderApi } from "../lib/browser";
 import { chartErrorMessage } from "../lib/chart-errors";
 import { accountErrorRedirect } from "../lib/account-errors";
@@ -52,7 +53,7 @@ function ChartList() {
     {error ? <Alert variant="destructive">{chartErrorMessage(error)}</Alert> : null}
     {data ? <>
       <div className="space-y-1 text-sm text-muted-foreground">
-        <p>{m.chart_usage({ used: (data.usage.usedBytes / (1024 * 1024)).toFixed(2), quota: String(data.usage.quotaBytes / (1024 * 1024)) })}</p>
+        <p>{m.chart_usage({ used: dashBytes(data.usage.usedBytes), quota: dashBytes(data.usage.quotaBytes) })}</p>
         {data.usage.reservedBytes ? <p>{m.chart_usage_reserved({ reserved: (data.usage.reservedBytes / (1024 * 1024)).toFixed(2) })}</p> : null}
       </div>
       {!data.items.length ? <p>{m.charts_empty()}</p> : <ul className="space-y-3">{data.items.map((chart) => <li key={chart.id} className="rounded-lg border p-4">

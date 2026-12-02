@@ -14,7 +14,7 @@ import { lockUploadAccounting, storageTime } from "../storage/usage";
 import { UUID_PATTERN } from "../uuid";
 import { validateChartPreviewManifest } from "./artifact";
 import { CHART_PREVIEW_MIME, recipeBuildFor } from "./recipe";
-import { chartUploadRule, usageByPurpose } from "./upload-rules";
+import { chartUsage } from "./upload-rules";
 
 const notFound = () => new StorageError(404, "NOT_FOUND");
 const invalid = () => new HTTPException(400, { message: "Invalid chart request" });
@@ -100,9 +100,6 @@ export async function createChart(ctx: StorageContext, userId: string, fileId: s
       return dto(tx, previous.chart);
     }
     const ready = await source(tx, ctx, userId, fileId);
-    const [{ count }] = await tx.select({ count: sql<number>`count(*)::integer` }).from(charts)
-      .where(and(eq(charts.ownerId, userId), isNull(charts.deletedAt)));
-    if (count >= 50) throw new StorageError(409, "CHART_DRAFT_LIMIT");
     const now = await storageTime(tx);
     const capped = (value: string) => Array.from(value.trim()).slice(0, 120).join("");
     const fallback = capped(ready.file.originalName.replace(/\.zip$/i, "")) || "Untitled";
@@ -162,10 +159,10 @@ export async function listCharts(ctx: StorageContext, userId: string, input: { c
     title: chart.title, artist: chart.artist, description: chart.description, credits: chart.credits, tags: chart.tags, aliases: chart.aliases, revision: chart.revision, currentVersionId: chart.currentVersionId!,
     summary, updatedAt: chart.updatedAt.toISOString() }));
   const last = page.at(-1)?.chart;
-  const usage = await usageByPurpose(tx, userId, "chart-source");
+  const usage = await chartUsage(tx, userId, Boolean(ctx.publicCas));
   return { items, nextCursor: rows.length > limit && last
     ? Buffer.from(JSON.stringify({ at: last.updatedAt.toISOString(), id: last.id, scope })).toString("base64url") : null,
-    usage: { ...usage, quotaBytes: chartUploadRule.quota } };
+    usage };
   }, { isolationLevel: "repeatable read", accessMode: "read only" });
 }
 export type ChartPatch = { expectedRevision: number; title?: string; artist?: string; description?: string; credits?: string; tags?: string[]; aliases?: string[]; releaseNote?: { versionId: string; text: string }; currentVersionId?: string };

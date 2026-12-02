@@ -2,12 +2,13 @@ import { Hono } from "hono";
 import { validator } from "hono/validator";
 import { z } from "zod";
 import { DASH_MEDIA_NOTE_LIMIT, dashMediaKinds } from "@/shared/dash-media";
+import { isPublicChartId } from "@/shared/chart-public-id";
 import { dashMedia, dashMediaDetail, saveDashMediaNote } from "../services/dash-media";
 import type { AppEnv } from "../app-env";
 import { currentAuth } from "../auth/mount";
 import { isRecentLogin } from "../auth/recent-login";
 import { jsonError } from "../errors";
-import { dashAccess, dashOverview, dashUsers, dashCharts, dashPage, dashStatus, moderateChart } from "../services/dash";
+import { dashAccess, dashOverview, dashUsers, dashCharts, dashPage, dashStatus, moderateChart, setDashChartQuota } from "../services/dash";
 import { publicCasMime } from "../storage/public-cas";
 
 import { listDashReports, reportFilter, resolveChartReport } from "../services/chart-reports";
@@ -41,6 +42,10 @@ const validateMediaNote = validator("json", (value, c) => {
   }).strict().safeParse(value);
   return parsed.success ? parsed.data : jsonError(c, 400, "BAD_REQUEST", "Invalid media note");
 });
+const validateQuota = validator("json", (value, c) => {
+  const parsed = z.object({ quotaBytes: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).nullable() }).strict().safeParse(value);
+  return parsed.success ? parsed.data : jsonError(c, 400, "BAD_REQUEST", "Invalid chart quota");
+});
 const moderation = z.object({
   expectedRevision: z.number().int().min(1).max(2147483647),
   reason: z.string().trim().refine(value => [...value].length >= 1 && [...value].length <= 500),
@@ -57,7 +62,16 @@ export const dashRoutes = new Hono<AppEnv>()
     return access ? c.json(access) : jsonError(c, 403, "FORBIDDEN", "Forbidden");
   })
   .get("/overview", async c => c.json(await dashOverview(c.get("services").db)))
-  .get("/users", validatePageQuery, async c => c.json(await dashUsers(c.get("services").db, dashPage(c.req.valid("query")))))
+  .get("/users", validatePageQuery, async c => {
+    const services = c.get("services");
+    return c.json(await dashUsers(services.db, dashPage(c.req.valid("query")), Boolean(services.storage?.publicCas)));
+  })
+  .put("/users/:publicId/quota", validateQuota, async c => {
+    const publicId = c.req.param("publicId");
+    if (!isPublicChartId(publicId)) return jsonError(c, 404, "NOT_FOUND", "User not found");
+    const row = await setDashChartQuota(c.get("services").db, publicId, c.req.valid("json").quotaBytes);
+    return row ? c.json(row) : jsonError(c, 404, "NOT_FOUND", "User not found");
+  })
   .get("/charts", validatePageQuery, async c => c.json(await dashCharts(c.get("services").db, dashPage(c.req.valid("query")))))
   .get("/media", validateMediaQuery, async c => {
     const { page, ...filter } = c.req.valid("query");

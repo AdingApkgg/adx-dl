@@ -13,7 +13,7 @@ vi.mock("@/client/lib/browser", () => ({ getBrowserApi: () => api, getRenderApi:
 const Page = Charts as unknown as ComponentType<{ loaderData: { dehydratedState: ReturnType<typeof dehydrate> } }>;
 const item = (id: string): ChartListItemDto => ({ id, title: id, artist: "", description:"", credits:"", tags:[], revision: 1, currentVersionId: `${id}-version`,
   updatedAt: "2026-10-11T00:00:00.000Z", summary: { title: id, artist: "", maidataMd5Base64: "md5", difficulties: [], warnings: [], audio: null, hasCover: false } });
-const usage = { usedBytes: 32 * 1024 * 1024, reservedBytes: 4 * 1024 * 1024, quotaBytes: 256 * 1024 * 1024 };
+const usage = { usedBytes: 32 * 1024 * 1024, reservedBytes: 4 * 1024 * 1024, quotaBytes: 10 * 1024 ** 3 };
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 function setup(data: ChartsPageDto) {
   const client = makeQueryClient(); client.setQueryData(chartsQuery(api, undefined, {q:"",status:"all"}).queryKey, data);
@@ -25,7 +25,7 @@ test("an empty private chart list offers upload without fake items or pagination
   expect(screen.getByText("还没有私有草稿。")).toBeTruthy();
   expect(screen.getByRole("link", { name: "上传谱面" }).getAttribute("href")).toBe("/me/charts/new");
   expect(screen.queryByRole("button", { name: "下一页" })).toBeNull();
-  expect(screen.getByText("谱面配额已用 32.00 / 256 MiB（包含历史版本）。")).toBeTruthy();
+  expect(screen.getByText("谱面配额已用 32.0 MiB / 10.0 GiB。")).toBeTruthy();
   expect(screen.getByText("进行中的上传另占用同一配额的 4.00 MiB。")).toBeTruthy();
   expect(fetcher).not.toHaveBeenCalled();
 });

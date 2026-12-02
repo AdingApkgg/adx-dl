@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { Client } from "pg";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { ChartImportSummary, ChartPreviewManifest } from "@/shared/charts";
+import { DEFAULT_CHART_QUOTA_BYTES } from "@/shared/charts";
 import { blobBlocks, blobs, blobDerivatives, chartVersions, charts, derivedObjects, files, storageBudget, storageTombstones, storageUsage, uploadSessions, user } from "../db/schema";
 import { resetTestDatabase } from "../testing/test-db";
 import { prepareTestQueues } from "../testing/test-boss";
@@ -73,13 +74,13 @@ test("private save owns the ready recipe, references it, and retries one logical
   expect(await createChart(ctx, id, source.file.id)).toEqual(chart);
   const page = await listCharts(ctx, id);
   expect(page.items).toHaveLength(1);
-  expect(page.usage).toEqual({ usedBytes: source.file.size, reservedBytes: 0, quotaBytes: 268435456 });
+  expect(page.usage).toEqual({ usedBytes: source.file.size, reservedBytes: 0, quotaBytes: DEFAULT_CHART_QUOTA_BYTES });
   await ctx.db.insert(uploadSessions).values({ ownerId: other, purpose: "chart-source", originalName: "capacity.zip",
     expectedSha256: "2".repeat(64), expectedSize: 17, partSize: 4194304, partCount: 1,
     expiresAt: new Date(Date.now() + 86400000), reservedBytes: 17, idempotencyKey: crypto.randomUUID(), requestDigest: "3".repeat(64) });
   await ctx.db.insert(storageUsage).values({ userId: other, reservedBytes: 17, activeUploads: 1 })
     .onConflictDoUpdate({ target: storageUsage.userId, set: { reservedBytes: 17, activeUploads: 1 } });
-  expect((await listCharts(ctx, other)).usage).toEqual({ usedBytes: 0, reservedBytes: 17, quotaBytes: 268435456 });
+  expect((await listCharts(ctx, other)).usage).toEqual({ usedBytes: 0, reservedBytes: 17, quotaBytes: DEFAULT_CHART_QUOTA_BYTES });
   expect((await listCharts(ctx, id)).usage.reservedBytes).toBe(0);
   expect(await getFile(ctx, id, source.file.id)).toMatchObject({ chart: source.summary });
   expect(await hasFileReferences(ctx.db, source.file.id)).toBe(true);
@@ -203,7 +204,7 @@ test("offline file tombstones hide an exclusive version, choose surviving histor
     expect((await listCharts(ctx, id)).items).toHaveLength(0);
   } finally { await connection.end(); }
 });
-test("draft/active-version caps reject before binding another File; cursor pages do not repeat and ordinals never recycle", async () => {
+test("chart creation has no count cap; legacy versions remain bounded and ordinals never recycle", async () => {
   const { ctx } = fixture, id = await owner();
   const a = await chartFile(id), b = await chartFile(id), c = await chartFile(id);
   let chart = await createChart(ctx, id, a.file.id);
@@ -215,9 +216,10 @@ test("draft/active-version caps reject before binding another File; cursor pages
   expect(new Set([...first.items, ...second.items].map(item => item.id)).size).toBe(3);
   await expect(listCharts(ctx, id, { cursor: "invalid", limit: 2 })).rejects.toMatchObject({ status: 400 });
   const candidate = await chartFile(id);
-  // Small metadata-only fixtures exercise the transaction cap without uploading 50 actual packages.
+  // Reach the previous cap without having to upload 50 separate packages.
   await ctx.db.insert(charts).values(Array.from({ length: 47 }, () => ({ ownerId: id, title: "cap fixture" })));
-  await expect(createChart(ctx, id, candidate.file.id)).rejects.toMatchObject({ code: "CHART_DRAFT_LIMIT" });
+  const extra = await chartFile(id);
+  expect((await createChart(ctx, id, extra.file.id)).currentVersionId).toBeTruthy();
   expect(await ctx.db.select().from(chartVersions).where(eq(chartVersions.sourceFileId, candidate.file.id))).toHaveLength(0);
   // One real ready logical File per synthetic history still preserves the exclusive File invariant.
   for (let ordinal = 2; ordinal <= 20; ordinal++) {

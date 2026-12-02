@@ -592,7 +592,7 @@ try {
     });
     await step('production_author_workbench_and_imports', async () => {
       await visit('/me/workbench');await page.getByRole('heading',{level:1,name:'创作者工作台',exact:true}).waitFor();
-      const mine=await json('/api/v1/me/charts/workbench');assert.ok(Array.isArray(mine.items)&&mine.items.length<=20);assert.ok(mine.counts.total<=50);authorCoverage.workbench=true;
+      const mine=await json('/api/v1/me/charts/workbench');assert.ok(Array.isArray(mine.items)&&mine.items.length<=20);assert.ok(mine.counts.total>=mine.items.length);authorCoverage.workbench=true;
       await visit('/me/imports');await page.getByRole('heading',{level:1,name:'批量导入',exact:true}).waitFor();await page.getByLabel('添加 ADX / ZIP（可多选）',{exact:true}).waitFor();authorCoverage.imports=true;
       for(const prefix of ['/en','/ja'])for(const path of ['/me/workbench','/me/imports'])await visit(prefix+path);
       for(const path of ['/me/workbench','/me/imports']){await visit(path);for(const width of [320,390]){await page.setViewportSize({width,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);}}

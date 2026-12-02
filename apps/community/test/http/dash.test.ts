@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { makeSignature } from "better-auth/crypto";
 import { eq, sql } from "drizzle-orm";
+import { CHART_GIB, DEFAULT_CHART_QUOTA_BYTES } from "../../src/shared/charts";
 
 import { shortId } from "../../src/server/auth/short-id";
 import {
@@ -94,6 +95,34 @@ test("authorized users read localized dashboard documents and data with no-store
         expect(body).toContain(`${prefix}/dash/media`);
       }
     }
+  }
+});
+
+test("only the administrator can set an individual chart quota and reset it to 10 GiB", async () => {
+  const endpoint = server.url(`/api/v1/dash/users/${ordinary.publicId}/quota`);
+  const update = (quotaBytes: number | null, cookie = admin.cookie, origin = server.origin) => fetch(endpoint, {
+    method: "PUT", headers: { cookie, origin, "content-type": "application/json" }, body: JSON.stringify({ quotaBytes }),
+  });
+  const read = async () => {
+    const response = await fetch(server.url("/api/v1/dash/users?limit=50"), { headers: { cookie: admin.cookie } });
+    expect(response.status).toBe(200);
+    return (await response.json() as { items: Array<{ publicId: string }> }).items.find(item => item.publicId === ordinary.publicId);
+  };
+  try {
+    expect(await read()).toMatchObject({ chartQuotaBytes: DEFAULT_CHART_QUOTA_BYTES, chartQuotaOverrideBytes: null });
+    expect((await update(CHART_GIB, ordinary.cookie)).status).toBe(403);
+    expect((await update(CHART_GIB, admin.cookie, "https://foreign.example.test")).status).toBe(403);
+    expect((await update(-1)).status).toBe(400);
+    const paused = await update(0);
+    expect(paused.status).toBe(200);
+    expect(await paused.json()).toEqual({ chartQuotaBytes: 0, chartQuotaOverrideBytes: 0 });
+    const set = await update(2 * CHART_GIB);
+    expect(set.status).toBe(200);
+    expect(await read()).toMatchObject({ chartQuotaBytes: 2 * CHART_GIB, chartQuotaOverrideBytes: 2 * CHART_GIB });
+  } finally {
+    const reset = await update(null);
+    expect(reset.status).toBe(200);
+    expect(await reset.json()).toEqual({ chartQuotaBytes: DEFAULT_CHART_QUOTA_BYTES, chartQuotaOverrideBytes: null });
   }
 });
 

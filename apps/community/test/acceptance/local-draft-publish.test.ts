@@ -3,11 +3,12 @@ import { createHash } from "node:crypto";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { zipSync } from "fflate";
 import { exportJournal, initializeJournal } from "../../ops/backup/journal";
 import { createApp } from "../../src/server/app";
-import { charts, files, uploadSessions } from "../../src/server/db/schema";
+import { charts, chartVersions, files, uploadSessions } from "../../src/server/db/schema";
+import { DEFAULT_CHART_QUOTA_BYTES } from "../../src/shared/charts";
 import type { ObjectDriver, StorageContext } from "../../src/server/storage/contracts";
 import { ObjectMissingError } from "../../src/server/storage/errors";
 import { publicCasKey, type PublicCasObject, type PublicCasStore, publicCasUrl } from "../../src/server/storage/public-cas";
@@ -92,7 +93,12 @@ test("explicit multipart publication creates one CAS chart, replays it, replaces
     expect((await post({ actor: "other-user" })).status).toBe(403);
     expect((await post({ origin: "https://foreign.example.test" })).status).toBe(403);
     expect((await post({ fetchSite: "cross-site" })).status).toBe(403);
+    await storage.db.execute(sql`insert into chart_upload_quotas (user_id, quota_bytes) values (${ownerId}, ${archive.size - 1})`);
+    const declined = await post();
+    expect(declined.status).toBe(409);
+    expect(await declined.json()).toMatchObject({ error: { code: "QUOTA_EXCEEDED" } });
     expect(objects.size).toBe(0);
+    await storage.db.execute(sql`delete from chart_upload_quotas where user_id = ${ownerId}`);
     const created = await post();
     expect(created.status).toBe(201);
     const first = await created.json() as { id: string; publicId: string; revision: number };
@@ -102,6 +108,9 @@ test("explicit multipart publication creates one CAS chart, replays it, replaces
     expect(await storage.db.select().from(charts).where(eq(charts.ownerId, ownerId))).toHaveLength(1);
     expect(await storage.db.select().from(uploadSessions).where(eq(uploadSessions.ownerId, ownerId))).toHaveLength(0);
     expect(await storage.db.select().from(files).where(eq(files.ownerId, ownerId))).toHaveLength(0);
+    const initialWorkbench = await browser.request("GET", "/api/v1/me/charts/workbench");
+    expect(initialWorkbench.status).toBe(200);
+    expect(initialWorkbench.json.usage).toEqual({ usedBytes: archive.size, reservedBytes: 0, quotaBytes: DEFAULT_CHART_QUOTA_BYTES });
     let detail = await browser.request("GET", `/api/v1/me/charts/${first.id}`);
     expect(detail.status).toBe(200);
     const publicDetail = await anonymous.request("GET", `/api/v1/charts/${first.publicId}`);
@@ -124,6 +133,31 @@ test("explicit multipart publication creates one CAS chart, replays it, replaces
     expect(plan.status).toBe(200);
     expect(JSON.stringify(plan.json)).toContain("Nested/maidata.txt");
     expect([...objects.keys()].every(key => !/\.(zip|adx)$/u.test(key))).toBe(true);
+    const [template] = await storage.db.select().from(chartVersions).where(eq(chartVersions.id, detail.json.currentVersionId));
+    const additional = await storage.db.insert(charts).values(Array.from({ length: 50 }, (_, index) => ({
+      ownerId, title: `Pagination fixture ${index}`,
+    }))).returning({ id: charts.id });
+    await storage.db.insert(chartVersions).values(additional.map(({ id }) => ({
+      chartId: id, ordinal: 1, summary: template.summary, maidataMd5Base64: template.maidataMd5Base64,
+      casManifest: template.casManifest,
+    })));
+    await storage.db.execute(sql`update charts c set current_version_id = v.id from chart_versions v
+      where v.chart_id = c.id and c.owner_id = ${ownerId} and c.current_version_id is null`);
+    const extra = await post({ details: { ...input, draftId: crypto.randomUUID(), title: "Over fifty" } });
+    expect(extra.status).toBe(201);
+    const seen = new Set<string>();
+    let cursor = "";
+    for (const size of [20, 20, 12]) {
+      const path = `/api/v1/me/charts/workbench${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`;
+      const page = await browser.request("GET", path);
+      expect(page.status).toBe(200);
+      expect(page.json.counts.total).toBe(52);
+      expect(page.json.items).toHaveLength(size);
+      for (const item of page.json.items) seen.add(item.id);
+      cursor = page.json.nextCursor;
+    }
+    expect(seen.size).toBe(52);
+    expect(cursor).toBeNull();
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

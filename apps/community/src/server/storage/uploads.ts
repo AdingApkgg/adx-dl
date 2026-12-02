@@ -10,7 +10,7 @@ import type { DbTransaction, StorageContext, StorageJobData } from "./contracts"
 import { StorageError } from "./errors";
 import { normalizeOriginalName } from "./keys";
 import { purposeRule, STORAGE_LIMITS } from "./rules";
-import { usageByPurpose } from "../charts/upload-rules";
+import { chartQuota, usageByPurpose } from "../charts/upload-rules";
 import { withStorageTransaction } from "./transactions";
 import { checkStorageDisk, lockUploadAccounting, storageTime } from "./usage";
 import { cancelStorageFlow } from "./deletion";
@@ -127,7 +127,8 @@ export async function initUpload(
     if ((await tx.select().from(blobBlocks).where(eq(blobBlocks.sha256, input.sha256))).length)
       throw new StorageError(400, "HASH_BLOCKED");
     const purposeUsage = await usageByPurpose(tx,userId,input.purpose);
-    if (purposeUsage.usedBytes + purposeUsage.reservedBytes + input.size > rule.quota)
+    const quota = input.purpose === "chart-source" ? await chartQuota(tx, userId) : rule.quota;
+    if (purposeUsage.usedBytes + purposeUsage.reservedBytes + input.size > quota)
       throw new StorageError(409, "QUOTA_EXCEEDED");
     const active = await tx.execute<{ n: string }>(
       sql`select count(*) as n from upload_sessions where state in ('receiving','processing')`,
