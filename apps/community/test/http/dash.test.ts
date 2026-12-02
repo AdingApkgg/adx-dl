@@ -160,12 +160,13 @@ test("media library finds B2 chart files, previews and avatars and lists a share
     expect(await page.text()).toContain(`${origin}/${audio}.mp3`);
 
     const textDetail = await fetch(server.url(`/api/v1/dash/media/${text}.txt`), { headers: { cookie: admin.cookie } });
+    expect(textDetail.status).toBe(200);
     const textData = await textDetail.json();
-    expect(textData).toMatchObject({
-      referenceCount: 1, references: [{ kind: "chart", name: title,
-        uses: expect.arrayContaining([{ kind: "preview", label: "maidata" }, { kind: "chart-file", label: "Nested/maidata.txt" }]) }],
-    });
-    expect(textData.references[0].uses).toHaveLength(2);
+    expect(textData).toMatchObject({ referenceCount: 1, references: [{ kind: "chart", name: title }] });
+    const textUses = textData.references[0].uses;
+    expect(textUses).toHaveLength(2);
+    expect(textUses).toContainEqual({ kind: "preview", label: "maidata" });
+    expect(textUses).toContainEqual({ kind: "chart-file", label: "Nested/maidata.txt" });
     const detailPath = `/api/v1/dash/media/${webp}.webp`;
     const detail = async () => {
       const response = await fetch(server.url(detailPath), { headers: { cookie: admin.cookie } });
