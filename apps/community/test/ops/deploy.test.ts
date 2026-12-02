@@ -101,9 +101,7 @@ describe("deploy.sh", () => {
       "docker compose run --rm --pull never migrate",
       "docker compose run --rm --no-deps --pull never storage-config",
       "docker compose up -d --no-build seaweedfs",
-      "docker compose run --rm --no-deps --pull never backup bun ops/backup/preflight.ts",
       "docker compose up -d --pull never --no-build --no-deps web worker media-worker",
-      "docker image tag astrodx-community-backup:release-bbbbbbb astrodx-community-backup:latest",
       "docker compose exec -T media-worker bun src/server/storage/health.ts media",
     ]);
     expect(await commands(["curl"])).toEqual(Array(3).fill("curl -fsS --max-time 5 http://127.0.0.1:12703/readyz"));

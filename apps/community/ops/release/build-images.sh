@@ -47,26 +47,16 @@ echo '== 构建限额：2 个 CPU 核心、3 GiB 内存、无额外 swap，串�
 
 build() {
   local dockerfile="$1" image="$2"
-  shift 2
   timeout --signal=INT --kill-after=30s 16m docker buildx build \
     --builder "$builder" --load \
     --build-arg HTTP_PROXY --build-arg HTTPS_PROXY --build-arg NO_PROXY \
     --build-arg http_proxy --build-arg https_proxy --build-arg no_proxy \
     --label "org.opencontainers.image.revision=$revision" \
-    --file "$dockerfile" --tag "$image" "$@" .
+    --file "$dockerfile" --tag "$image" .
 }
 web_image="astrodx-community:release-$revision"
 build apps/community/Dockerfile "$web_image"
 
-translations="$(mktemp -d)"
-trap 'rm -rf -- "$translations"' EXIT
-docker run --rm --pull never --network none --cpus 0.25 --memory 128m --memory-swap 128m \
-  --entrypoint tar "$web_image" -C /repo/apps/community/src/paraglide -cf - . |
-  tar -xf - -C "$translations"
-test -s "$translations/runtime.js"
-build apps/community/ops/backup/Dockerfile "astrodx-community-backup:release-$revision" \
-  --build-context "community_translations=$translations" \
-  --build-arg BACKUP_TRANSLATIONS_STAGE=prepared-translations
 if [ "$legacy_offline" = 0 ]; then
   build apps/community/ops/seaweed/Dockerfile astrodx-community-seaweed:latest
 fi

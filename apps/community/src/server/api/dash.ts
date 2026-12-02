@@ -1,6 +1,8 @@
 import { Hono } from "hono";
 import { validator } from "hono/validator";
 import { z } from "zod";
+import { dashMediaKinds } from "@/shared/dash-media";
+import { dashMedia } from "../services/dash-media";
 import type { AppEnv } from "../app-env";
 import { currentAuth } from "../auth/mount";
 import { isRecentLogin } from "../auth/recent-login";
@@ -15,6 +17,15 @@ const validatePageQuery = validator("query", (value, c) => {
   if (!parsed.success) return jsonError(c, 400, "BAD_REQUEST", "Invalid page");
   dashPage(parsed.data);
   return parsed.data;
+});
+const mediaQuery = z.object({
+  q: z.string().trim().max(160).optional(),
+  kind: z.enum(dashMediaKinds).optional(),
+  page: z.string().regex(/^[1-9][0-9]{0,7}$/u).optional(),
+}).strict();
+const validateMediaQuery = validator("query", (value, c) => {
+  const parsed = mediaQuery.safeParse(value);
+  return parsed.success ? parsed.data : jsonError(c, 400, "BAD_REQUEST", "Invalid media filter");
 });
 const moderation = z.object({
   expectedRevision: z.number().int().min(1).max(2147483647),
@@ -34,6 +45,10 @@ export const dashRoutes = new Hono<AppEnv>()
   .get("/overview", async c => c.json(await dashOverview(c.get("services").db)))
   .get("/users", validatePageQuery, async c => c.json(await dashUsers(c.get("services").db, dashPage(c.req.valid("query")))))
   .get("/charts", validatePageQuery, async c => c.json(await dashCharts(c.get("services").db, dashPage(c.req.valid("query")))))
+  .get("/media", validateMediaQuery, async c => {
+    const { page, ...filter } = c.req.valid("query");
+    return c.json(await dashMedia(c.get("services").db, { ...filter, page: Number(page ?? 1) }));
+  })
   .get("/status", async c => c.json(await dashStatus(c.get("services"))))
   .get("/reports", async c => { const ticket=c.req.query("ticket");if(ticket&&!z.string().uuid().safeParse(ticket).success)return jsonError(c,400,"BAD_REQUEST","Invalid report");return c.json(await listDashReports(socialStorage(c), reportFilter(c.req.query("status")), {
     cursor: c.req.query("cursor"), ...(c.req.query("limit") !== undefined ? { limit: Number(c.req.query("limit")) } : {}),

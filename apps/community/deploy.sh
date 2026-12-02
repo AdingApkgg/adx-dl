@@ -110,7 +110,6 @@ fi
 echo "== 在生产机限额构建镜像 $current"
 bash ops/release/build-images.sh "$current" "$legacy_offline"
 web_image="astrodx-community:release-$current"
-backup_image="astrodx-community-backup:release-$current"
 docker image tag "$web_image" astrodx-community:latest
 
 echo "== 迁移"
@@ -119,17 +118,13 @@ if ! docker compose run --rm --pull never migrate; then
   exit 1
 fi
 
-echo "== 存储预检"
 if [ "$legacy_offline" = 0 ]; then
+  echo "== 存储预检"
   docker compose run --rm --no-deps --pull never storage-config
   docker compose up -d --no-build seaweedfs
 fi
-# Existing state must be explicitly initialized by the first-install runbook; never auto-adopt it.
-COMMUNITY_BACKUP_IMAGE="$backup_image" docker compose run --rm --no-deps --pull never backup bun ops/backup/preflight.ts
-
 echo "== 重启 web、worker 和 media-worker"
 docker compose up -d --pull never --no-build --no-deps web worker media-worker
-docker image tag "$backup_image" astrodx-community-backup:latest
 
 fi
 

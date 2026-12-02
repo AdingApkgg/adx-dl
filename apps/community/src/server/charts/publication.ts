@@ -211,8 +211,8 @@ export function publicChartVisibilityQuery<T extends PgSelect>(selection: T) {
     )
     .leftJoin(derivedObjects, eq(derivedObjects.id, blobDerivatives.derivedObjectId));
 }
-export function publicChartAllowed() {
-  const nativeCas = and(
+function nativeCasChartAllowed() {
+  return and(
     sql`${chartVersions.casManifest} is not null`,
     sql`not exists (
       select 1 from ${blobBlocks} blocked where blocked.sha256 = ${chartVersions.casManifest}->>'archiveSha256'
@@ -220,6 +220,22 @@ export function publicChartAllowed() {
         or exists (select 1 from jsonb_array_elements(${chartVersions.casManifest}->'preview') f where f->>'sha256'=blocked.sha256)
     )`,
   );
+}
+
+function publicChartCurrent() {
+  return and(
+    isNull(charts.deletedAt), isNull(chartVersions.deletedAt),
+    sql`not exists(select 1 from ${chartModerations} where chart_id=${charts.id})`,
+    or(isNull(charts.ownerId), eq(user.status, "active")),
+    sql`${charts.publicationSequence}<=(select exported_sequence from storage_journal_progress where id='global')`,
+  );
+}
+
+export function publicCasChartAllowed() {
+  return and(publicChartCurrent(), nativeCasChartAllowed());
+}
+
+export function publicChartAllowed() {
   const legacy = and(
     isNull(chartVersions.casManifest),
     sql`adxc_manifest_valid(${derivedObjects.properties}->'chartPreview', ${derivedObjects.size}, ${derivedObjects.properties}->'chartPreview'->'summary'->>'maidataMd5Base64')`,
@@ -233,13 +249,7 @@ export function publicChartAllowed() {
     sql`${files.ownerId} is not distinct from ${charts.ownerId}`,
     sql`not exists(select 1 from ${blobBlocks} where sha256 in (${blobs.sha256},${derivedObjects.outputSha256}))`,
   );
-  return and(
-    isNull(charts.deletedAt), isNull(chartVersions.deletedAt),
-    sql`not exists(select 1 from ${chartModerations} where chart_id=${charts.id})`,
-    or(isNull(charts.ownerId), eq(user.status, "active")),
-    sql`${charts.publicationSequence}<=(select exported_sequence from storage_journal_progress where id='global')`,
-    or(nativeCas, legacy),
-  );
+  return and(publicChartCurrent(), or(nativeCasChartAllowed(), legacy));
 }
 type Row = Awaited<ReturnType<typeof publicChartQuery>>[number];
 export function publicChartDto(r: Row): PublicChartDto {

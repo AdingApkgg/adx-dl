@@ -271,7 +271,8 @@ pg-boss 的表和队列还没建好时，web 的 `jobs` 就绪检查不过，`/r
   Cloudflare，还能自己带 `CF-Connecting-IP` 冒充访客的 IP（限流和登录设备都认这个头）。g510 上给 astrbot 用的 napcat
   容器（WebUI 在宿主机的 6099）和这里的 `napcat` 互不相干。
 - **正式部署**：在仓库根目录检出要发布的 `main` 提交，执行 `python3 scripts/remote/community-deploy.py`。
-  协调器通过 SSH 启动可断线续跑的任务。生产机拉取源码，用专用 BuildKit 串行构建 Web 和备份镜像，再迁移、预检和切换。
+  协调器通过 SSH 启动可断线续跑的任务。生产机拉取源码，用专用 BuildKit 构建应用镜像，再迁移和切换。
+  备份由独立定时任务运行，备份镜像单独维护。
   BuildKit 限用 2 个 CPU 核心、3 GiB 内存，不分配 swap，并保留自己的缓存。在限额无效或启动余量不足时停止发布。
   Git、BuildKit 和构建步骤使用生产主机已有的出站代理。默认 `http://127.0.0.1:20171`，可在生产主机的发布环境用
   `COMMUNITY_BUILD_PROXY` 覆盖。发布检查本机 `/readyz`、工作进程、公开首页和 API。

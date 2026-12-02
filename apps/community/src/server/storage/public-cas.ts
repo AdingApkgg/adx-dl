@@ -6,7 +6,8 @@ import { sql } from "drizzle-orm";
 import type { DbTransaction, ObjectRead, StorageContext } from "./contracts";
 import { ObjectMissingError, StorageUnavailableError } from "./errors";
 
-const bucket = "adxc-files";
+export const PUBLIC_CAS_BUCKET = "adxc-files";
+const bucket = PUBLIC_CAS_BUCKET;
 const hashPattern = /^[0-9a-f]{64}$/u;
 const maxObjectSize = 128 * 1024 * 1024;
 const extensions = {
@@ -31,6 +32,11 @@ const extensions = {
   "image/gif": "gif",
 } as const;
 const allowedExtensions = new Set<string>(Object.values(extensions));
+const mimeByExtension = new Map<string, string>(Object.entries(extensions).map(([mime, extension]) => [extension, mime]));
+
+export function publicCasMime(key: string): string | null {
+  return mimeByExtension.get(key.split(".")[1]) ?? null;
+}
 
 export type PublicCasObject = {
   key: string;
