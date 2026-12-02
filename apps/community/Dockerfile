@@ -12,7 +12,8 @@ COPY packages/ui/package.json packages/ui/
 COPY packages/tsconfig/package.json packages/tsconfig/
 COPY packages/maimai-chart-engine/package.json packages/maimai-chart-engine/
 COPY patches/ patches/
-RUN bun install --frozen-lockfile --filter community
+RUN --mount=type=cache,id=community-bun-packages,target=/var/cache/bun-packages,sharing=locked \
+    BUN_CONFIG_HTTP_IDLE_TIMEOUT=20 bun install --frozen-lockfile --network-concurrency 8 --cache-dir /var/cache/bun-packages --filter community
 # 只按白名单复制源码，不整目录复制，避免把 .env 带进镜像层。
 COPY apps/community/tsconfig.json apps/community/react-router.config.ts apps/community/vite.config.ts apps/community/
 COPY apps/community/project.inlang/settings.json apps/community/project.inlang/
@@ -45,7 +46,8 @@ COPY packages/ui/package.json packages/ui/
 COPY packages/tsconfig/package.json packages/tsconfig/
 COPY packages/maimai-chart-engine/package.json packages/maimai-chart-engine/
 COPY patches/ patches/
-RUN bun install --frozen-lockfile --production --filter community
+RUN --mount=type=cache,id=community-bun-packages,target=/var/cache/bun-packages,sharing=locked \
+    BUN_CONFIG_HTTP_IDLE_TIMEOUT=20 bun install --frozen-lockfile --network-concurrency 8 --cache-dir /var/cache/bun-packages --production --filter community
 COPY --from=builder /repo/apps/community/build apps/community/build
 # worker 和迁移直接用 Bun 跑 TypeScript 源码：需要 src（SQL 迁移文件在里面）和
 # tsconfig（@/ 路径别名）。src 从构建阶段复制，因为编译好的文案 src/paraglide/
