@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { fromDrizzle } from "pg-boss";
 import type { AvatarDto } from "@/shared/storage";
+import { avatarCas, avatarCasObjects } from "../db/schema/avatar-cas";
+import { compactAvatarUrl } from "@/shared/avatar";
 import {
   avatarMutations,
   blobs,
@@ -24,10 +26,25 @@ import { withStorageTransaction } from "./transactions";
 import { lockUploadAccounting, storageTime } from "./usage";
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export type MediaPurgeJobData = { hash: string; generation: number };
+type AvatarSelection = {
+  fileId: string | null;
+  expectedRevision: number;
+  compact?: {
+    objectId: string;
+    sourceSha256: string;
+    migration?: { fileId: string; derivativeId: string; legacySha256: string };
+  };
+};
+
+export function avatarMutationDigest(input: AvatarSelection): string {
+  return createHash("sha256").update(JSON.stringify(input.compact
+    ? ["COMPACT", input.compact.sourceSha256, input.expectedRevision, input.compact.migration ?? null]
+    : [input.fileId === null ? "DELETE" : "PUT", input.fileId, input.expectedRevision])).digest("hex");
+}
 export async function setAvatar(
   ctx: StorageContext,
   userId: string,
-  input: { fileId: string | null; expectedRevision: number },
+  input: AvatarSelection,
   idempotencyKey: string,
 ): Promise<AvatarDto> {
   if (
@@ -37,15 +54,7 @@ export async function setAvatar(
     (input.fileId !== null && !uuid.test(input.fileId))
   )
     throw new StorageError(400, "INVALID_UPLOAD");
-  const digest = createHash("sha256")
-    .update(
-      JSON.stringify([
-        input.fileId === null ? "DELETE" : "PUT",
-        input.fileId,
-        input.expectedRevision,
-      ]),
-    )
-    .digest("hex");
+  const digest = avatarMutationDigest(input);
   const boss = await ctx.boss();
   const result = await withStorageTransaction(ctx.db, async (tx) => {
     await lockUploadAccounting(tx, userId);
@@ -66,6 +75,16 @@ export async function setAvatar(
       .for("update");
     const revision = current?.revision ?? 0;
     if (revision !== input.expectedRevision) throw new StorageError(409, "AVATAR_CHANGED");
+    const [currentCompact] = current && !current.fileId
+      ? await tx.select().from(avatarCas).where(eq(avatarCas.userId, userId)).for("update")
+      : [];
+    if (input.compact) {
+      const [pair] = await tx.select().from(avatarCasObjects).where(eq(avatarCasObjects.id, input.compact.objectId)).for("update");
+      if (!pair) throw new StorageError(503, "STORAGE_INCONSISTENT");
+      if ((await tx.select().from(blobBlocks).where(inArray(blobBlocks.sha256, [
+        input.compact.sourceSha256, pair.webpSha256, pair.avifSha256,
+      ]))).length) throw new StorageError(400, "HASH_BLOCKED");
+    }
     const ids = [current?.fileId, input.fileId].filter((id): id is string => !!id).sort();
     const lockedFiles = ids.length
       ? await tx.select().from(files).where(inArray(files.id, ids)).orderBy(files.id).for("update")
@@ -139,8 +158,21 @@ export async function setAvatar(
       ? recipes.find((r) => r.id === current.derivativeId)
       : null;
     const oldOutput = oldRecipe ? outputs.find((o) => o.id === oldRecipe.derivedObjectId) : null;
+    const migration = input.compact?.migration;
+    if (migration) {
+      const priorFile = lockedFiles.find((f) => f.id === migration.fileId);
+      const priorBlob = originals.find((blob) => blob.id === priorFile?.blobId);
+      if (current?.fileId !== migration.fileId || current.derivativeId !== migration.derivativeId || current.suspendedAt ||
+          priorFile?.state !== "ready" || priorFile.purpose !== "avatar" || priorFile.ownerId !== userId ||
+          priorBlob?.state !== "ready" || priorBlob.sha256 !== input.compact?.sourceSha256 ||
+          oldRecipe?.state !== "ready" || oldOutput?.outputSha256 !== migration.legacySha256 || oldOutput.state !== "ready")
+        throw new StorageError(409, "AVATAR_CHANGED");
+      if ((await tx.select().from(blobBlocks).where(eq(blobBlocks.sha256, migration.legacySha256))).length)
+        throw new StorageError(400, "HASH_BLOCKED");
+    }
+    const oldHash = oldOutput?.outputSha256 ?? currentCompact?.legacySha256;
     const hashes = [
-      ...new Set([output?.outputSha256, oldOutput?.outputSha256].filter((h): h is string => !!h)),
+      ...new Set([output?.outputSha256, oldHash].filter((h): h is string => !!h)),
     ].sort();
     for (const hash of hashes)
       await tx.insert(mediaPublications).values({ outputSha256: hash }).onConflictDoNothing();
@@ -153,15 +185,36 @@ export async function setAvatar(
           .for("update")
       : [];
     const pub = output ? pubs.find((p) => p.outputSha256 === output.outputSha256) : null;
+    if (migration && pubs.find((p) => p.outputSha256 === migration.legacySha256)?.state !== "public")
+      throw new StorageError(409, "MEDIA_REVOCATION_PENDING");
     if (pub?.state === "revoking") throw new StorageError(409, "MEDIA_REVOCATION_PENDING");
     if (pub?.state === "blocked") throw new StorageError(404, "NOT_FOUND");
-    const same = input.fileId !== null && current?.fileId === input.fileId;
+    const same = input.compact
+      ? currentCompact?.objectId === input.compact.objectId &&
+        currentCompact.sourceSha256 === input.compact.sourceSha256 && !current?.suspendedAt
+      : input.fileId !== null && current?.fileId === input.fileId;
     const now = await storageTime(tx);
     const result = {
-      image: output ? `/media/${output.outputSha256}.jpg` : null,
+      image: input.compact ? compactAvatarUrl(input.compact.objectId) : output ? `/media/${output.outputSha256}.jpg` : null,
       avatarRevision: revision + (same ? 0 : 1),
     };
     if (!same) {
+      if (input.compact) {
+        const selection = {
+          objectId: input.compact.objectId,
+          sourceSha256: input.compact.sourceSha256,
+          legacySha256: migration?.legacySha256 ?? null,
+        };
+        await tx.insert(avatarCas).values({ userId, ...selection }).onConflictDoUpdate({
+          target: avatarCas.userId, set: selection,
+        });
+      } else if (currentCompact) {
+        await tx.delete(avatarCas).where(eq(avatarCas.userId, userId));
+      }
+      if (currentCompact) await tx.insert(storageTombstones).values({
+        kind: "avatar_cas_revoked", userId, sha256: currentCompact.objectId,
+        generation: result.avatarRevision, createdAt: now,
+      });
       // Individual withdrawal remains durable even when another account keeps this hash public.
       if (current?.fileId && oldOutput)
         await tx
@@ -204,28 +257,28 @@ export async function setAvatar(
           .set({ state: "public", generation: pub.generation + 1, updatedAt: now })
           .where(eq(mediaPublications.outputSha256, pub.outputSha256));
       if (
-        oldOutput &&
-        oldOutput.outputSha256 !== output?.outputSha256 &&
-        !(await hasPublicRepresentation(tx, oldOutput.outputSha256))
+        oldHash &&
+        oldHash !== output?.outputSha256 &&
+        !(await hasPublicRepresentation(tx, oldHash))
       ) {
-        const oldPub = pubs.find((p) => p.outputSha256 === oldOutput.outputSha256)!;
+        const oldPub = pubs.find((p) => p.outputSha256 === oldHash)!;
         if (oldPub.state === "public") {
           const generation = oldPub.generation + 1;
           await tx
             .update(mediaPublications)
             .set({ state: "revoking", generation, updatedAt: now })
-            .where(eq(mediaPublications.outputSha256, oldOutput.outputSha256));
+            .where(eq(mediaPublications.outputSha256, oldHash));
           await tx
             .insert(mediaPurgeRequests)
-            .values({ outputSha256: oldOutput.outputSha256, generation })
+            .values({ outputSha256: oldHash, generation })
             .onConflictDoNothing();
           await tx
             .insert(storageTombstones)
-            .values({ kind: "media_revoked", sha256: oldOutput.outputSha256, generation });
+            .values({ kind: "media_revoked", sha256: oldHash, generation });
           await boss.send(
             MEDIA_PURGE_QUEUE,
-            { hash: oldOutput.outputSha256, generation } satisfies MediaPurgeJobData,
-            { singletonKey: `${oldOutput.outputSha256}:${generation}`, db: fromDrizzle(tx, sql) },
+            { hash: oldHash, generation } satisfies MediaPurgeJobData,
+            { singletonKey: `${oldHash}:${generation}`, db: fromDrizzle(tx, sql) },
           );
         }
       }
@@ -240,7 +293,7 @@ export async function setAvatar(
     });
     return result;
   });
-  if (result.image) await notifyPublicMedia(ctx, result.image.slice(7, -4));
+  if (result.image?.endsWith(".jpg")) await notifyPublicMedia(ctx, result.image.slice(7, -4));
   return result;
 }
 /** Task8 restores call this only after their outer transaction commits. Old replay is a no-op. */

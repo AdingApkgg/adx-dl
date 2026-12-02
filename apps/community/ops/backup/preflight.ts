@@ -4,6 +4,8 @@ import { mkdir } from "node:fs/promises";
 import { createDb } from "../../src/server/db/client";
 import { createStorageContext } from "../../src/server/storage/runtime";
 import { createLogger } from "../../src/shared/log";
+import { readPublicCasManifest } from "./public-cas-bundle";
+import { assertLegacyStorageCanStop } from "../../src/server/storage/legacy-offline";
 import { assertMediaScratch } from "../../src/server/storage/health";
 import { assertNormalStorageStartup } from "./restore";
 import { preflightSpace, readOriginalManifest, backupCapacityRequirements } from "./export";
@@ -41,14 +43,18 @@ export async function preflightStorage() {
       repo = process.env.RESTIC_REPOSITORY;
     if (!stage || !bundle || !repo) throw new Error("STORAGE_BACKUP_PATH_INVALID");
     for (const path of [stage, bundle]) await mkdir(path, { recursive: true, mode: 0o700 });
-    await assertMediaScratch("/media-tmp");
-    await ctx.driver.ready(AbortSignal.timeout(5000));
+    if (ctx.legacyOffline) await assertLegacyStorageCanStop(db);
+    else {
+      await assertMediaScratch("/media-tmp");
+      await ctx.driver.ready(AbortSignal.timeout(5000));
+    }
     await c.connect();
     const budget = (await c.query("select * from storage_budget where id='global'")).rows[0];
     if (!budget) throw new Error("STORAGE_BUDGET_MISSING");
-    const originals = await readOriginalManifest(c);
-    await preflightSpace(await backupCapacityRequirements(originals, {
-      objects: ctx.config.capacityDir!, stage, bundle, repo,
+    const originals = ctx.legacyOffline ? [] : await readOriginalManifest(c);
+    const publicCas = await readPublicCasManifest(c);
+    await preflightSpace(await backupCapacityRequirements([...originals, ...publicCas], {
+      ...(ctx.legacyOffline ? {} : { objects: ctx.config.capacityDir! }), stage, bundle, repo,
     }, dump));
     console.log("STORAGE_PREFLIGHT_OK");
   } finally {

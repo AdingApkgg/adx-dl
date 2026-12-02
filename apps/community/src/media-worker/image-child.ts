@@ -1,6 +1,7 @@
 import { open, writeFile } from "node:fs/promises";
 import sharp from "sharp";
 import { StorageError } from "../server/storage/errors";
+import { CHILD_ERRORS } from "./avatar-process";
 
 sharp.concurrency(1);
 sharp.cache(false);
@@ -82,39 +83,36 @@ export async function inspectContainer(
     await file.close();
   }
 }
-export async function renderAvatar(
-  inputPath: string,
-  outputPath: string,
-): Promise<void> {
+async function prepareAvatar(inputPath: string) {
   const format = await inspectContainer(inputPath);
+  const image = sharp(inputPath, { failOn: "warning", limitInputPixels: 16_000_000 });
+  const meta = await image.metadata();
+  if (meta.format !== format || (format === "heif" && meta.compression !== "av1"))
+    throw new StorageError(400, "TYPE_NOT_ALLOWED");
+  if ((meta.pages ?? 1) !== 1) throw animated();
+  if (!meta.width || !meta.height) throw invalid();
+  if (meta.width > 8192 || meta.height > 8192 || meta.width * meta.height > 16_000_000)
+    throw new StorageError(400, "IMAGE_TOO_LARGE");
+  return image.rotate().toColourspace("srgb")
+    .resize(512, 512, { fit: "cover", position: "centre" })
+    .flatten({ background: "#ffffff" });
+}
+
+export async function renderAvatar(inputPath: string, outputPath: string, avifPath?: string) {
   let output: Buffer;
+  let avif: Buffer | undefined;
   try {
-    const image = sharp(inputPath, {
-      failOn: "warning",
-      limitInputPixels: 16000000,
-    });
-    const meta = await image.metadata();
-    if (
-      meta.format !== format ||
-      (format === "heif" && meta.compression !== "av1")
-    )
-      throw new StorageError(400, "TYPE_NOT_ALLOWED");
-    if ((meta.pages ?? 1) !== 1) throw animated();
-    if (!meta.width || !meta.height) throw invalid();
-    if (
-      meta.width > 8192 ||
-      meta.height > 8192 ||
-      meta.width * meta.height > 16000000
-    )
-      throw new StorageError(400, "IMAGE_TOO_LARGE");
-    output = await image
-      .rotate()
-      .toColourspace("srgb")
-      .resize(512, 512, { fit: "cover", position: "centre" })
-      .flatten({ background: "#ffffff" })
-      .jpeg({ quality: 85, progressive: false })
-      .toBuffer();
-    if (output.length > 524288)
+    const image = await prepareAvatar(inputPath);
+    if (avifPath) {
+      // Decode once into a bounded 512×512 raster. Re-encode both variants without input metadata.
+      const { data, info } = await image.raw().toBuffer({ resolveWithObject: true });
+      const raster = () => sharp(data, { raw: { width: info.width, height: info.height, channels: info.channels } });
+      output = await raster().webp({ quality: 82 }).toBuffer();
+      avif = await raster().avif({ quality: 55, effort: 4 }).toBuffer();
+    } else {
+      output = await image.jpeg({ quality: 85, progressive: false }).toBuffer();
+    }
+    if (output.length > 524288 || (avif && avif.length > 524288))
       throw new StorageError(400, "IMAGE_TOO_LARGE");
   } catch (error) {
     if (error instanceof StorageError) throw error;
@@ -122,21 +120,14 @@ export async function renderAvatar(
       throw new StorageError(400, "IMAGE_TOO_LARGE");
     throw invalid();
   }
-  // The child encodes only a fixed 512×512 RGB raster. General originals stay
-  // disk-backed; this small derived buffer is checked before any disk write.
   // Filesystem failures escape separately and become retryable PROCESSING_FAILED.
-  await writeFile(outputPath, output, {mode: 0o600});
+  await writeFile(outputPath, output, { mode: 0o600 });
+  if (avifPath && avif) await writeFile(avifPath, avif, { mode: 0o600 });
 }
-export const CHILD_ERRORS = [
-  "IMAGE_INVALID",
-  "IMAGE_TOO_LARGE",
-  "ANIMATED_IMAGE_NOT_ALLOWED",
-  "TYPE_NOT_ALLOWED",
-  "FILE_TOO_LARGE",
-] as const;
+
 if (import.meta.main) {
   try {
-    await renderAvatar(process.argv[2], process.argv[3]);
+    await renderAvatar(process.argv[2], process.argv[3], process.argv[4]);
   } catch (error) {
     const index =
       error instanceof StorageError

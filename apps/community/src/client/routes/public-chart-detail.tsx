@@ -99,7 +99,7 @@ export default function PublicChartDetail({ loaderData: chart }: Route.Component
         </div>
         <section className="community-chart-download-panel" aria-labelledby="chart-download-heading">
           <h2 id="chart-download-heading" className="community-section-title">{m.ui_download_chart()}</h2>
-          <ChartDownloadAction key={`${chart.publicId}/${chart.versionId}`} publicId={chart.publicId} versionId={chart.versionId} size={chart.sourceSize} title={chart.title} />
+          <ChartDownloadAction directDownload={!chart.casDownload} key={`${chart.publicId}/${chart.versionId}`} publicId={chart.publicId} versionId={chart.versionId} size={chart.sourceSize} title={chart.title} />
           <details className="community-source-details">
             <summary>{m.ui_source_details()}</summary>
             <p>{m.chart_publication_version_id({id:chart.versionId})}</p>

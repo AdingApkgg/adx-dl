@@ -19,6 +19,7 @@ import {
   MEDIA_CHART_CAS_QUEUE,
   STORAGE_FINALIZE_QUEUE,
 } from "../server/jobs/queues";
+import { assertLegacyStorageCanStop } from "../server/storage/legacy-offline";
 import { createStorageContext } from "../server/storage/runtime";
 import { createLogger } from "../shared/log";
 import { describeError } from "../shared/describe-error";
@@ -79,7 +80,8 @@ if (import.meta.main) {
     log,
     role: "media",
   });
-  await assertMediaScratch(ctx.config.tempDir);
+  if (ctx.legacyOffline) await assertLegacyStorageCanStop(db);
+  else await assertMediaScratch(ctx.config.tempDir);
   const role = await startStorageRole({databaseUrl:url,role:"media",tracker});
   let stopping: Promise<void> | undefined;
   let rebuilding: Promise<unknown> | undefined;
@@ -100,11 +102,13 @@ if (import.meta.main) {
   };
   superviseStorageRole(role.failure, stop, 130000);
   await boss.start();
-  await registerMediaWorkers(ctx);
-  repairTimer = setInterval(() => {
+  if (!ctx.legacyOffline) {
+    await registerMediaWorkers(ctx);
+    repairTimer = setInterval(() => {
     if(stopping || rebuilding || tracker.status().paused || tracker.status().active) return;
     rebuilding=tracker.run(() => rebuildMissingDerived(ctx,1)).catch(error=>log.error("storage_rebuild_failed",describeError(error))).finally(()=>{rebuilding=undefined;});
-  },1000);
+    },1000);
+  }
   process.on("SIGTERM", () => void stop());
   process.on("SIGINT", () => void stop());
   log.info("media_worker_started", { recipeBuild: RECIPE_BUILD });

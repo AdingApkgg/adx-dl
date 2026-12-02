@@ -1,4 +1,4 @@
-import type {DownloadItem} from "@/shared/downloads";
+import {downloadArchiveSize,downloadTransferSize,type DownloadItem} from "@/shared/downloads";
 import type {DownloadJob} from "./persistence";
 
 export const formatDownloadBytes=(n:number)=>n<1024?`${n} B`:n<1024*1024?`${(n/1024).toFixed(1)} KiB`:`${(n/1024/1024).toFixed(2)} MiB`;
@@ -9,10 +9,11 @@ export function downloadJobView(job:DownloadJob){
  const allReady=job.items.length>0&&job.items.every(i=>i.status==='ready');
  const unfinished=job.items.some(i=>!['save_requested','written','cancelled'].includes(i.status));
  const failed=job.items.some(i=>['changed','unavailable','failed'].includes(i.status));
- const total=job.items.reduce((n,i)=>n+i.size,0);
- const received=job.items.reduce((n,i)=>n+Math.max(0,Math.min(i.size,i.received)),0);
+ const total=job.items.reduce((n,i)=>n+downloadTransferSize(i),0);
+ const archiveBytes=job.items.reduce((n,i)=>n+downloadArchiveSize(i),0);
+ const received=job.items.reduce((n,i)=>n+Math.max(0,Math.min(downloadTransferSize(i),i.received)),0);
  const stage=allReady?'ready':active?job.state==='running'?'fetching':'queued':failed||job.state==='failed'?'failed':job.state==='cancelled'?'cancelled':'paused';
- return {total,received,allReady,active,readyCount:job.items.filter(i=>i.status==='ready').length,needsAttention:failed||!active&&!allReady&&unfinished,canResume:!active&&!allReady&&unfinished,stage} as const;
+ return {total,archiveBytes,received,allReady,active,readyCount:job.items.filter(i=>i.status==='ready').length,needsAttention:failed||!active&&!allReady&&unfinished,canResume:!active&&!allReady&&unfinished,stage} as const;
 }
 
 export function canSaveDownloadItem(item:DownloadItem,job:DownloadJob,persistent:boolean,hasLocks:boolean){

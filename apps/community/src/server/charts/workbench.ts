@@ -8,6 +8,7 @@ import {StorageError} from "../storage/errors";
 import {UUID_PATTERN} from "../uuid";
 import {getChart,publicationDto} from "./service";
 import {chartUploadRule,usageByPurpose} from "./upload-rules";
+import {verifiedCasManifest} from "./cas-manifest";
 import {resolveChartAsset} from "./assets";
 const missing=()=>new StorageError(404,"NOT_FOUND");
 const invalid=()=>new HTTPException(400,{message:"Invalid workbench request"});
@@ -47,6 +48,14 @@ export async function versionFingerprint(ctx:StorageContext,ownerId:string,chart
  if(!UUID_PATTERN.test(versionId))throw missing();
  const chart=await getChart(ctx,ownerId,chartId),version=chart.versions.find(v=>v.id===versionId);
  if(!version)throw missing();
+ const [cas]=await ctx.db.select({manifest:chartVersions.casManifest}).from(chartVersions)
+  .where(and(eq(chartVersions.id,version.id),eq(chartVersions.chartId,chart.id),isNull(chartVersions.deletedAt)));
+ if(cas?.manifest){
+  const manifest=verifiedCasManifest(cas.manifest),assets:VersionFingerprint["assets"]={};
+  for(const {role,sha256,size,mime} of manifest.preview)assets[role]={sha256,size,mime};
+  return {versionId,source:{sha256:manifest.archiveSha256,size:manifest.sourceSize},assets};
+ }
+ if(!version.sourceFileId)throw missing();
  const [source]=await ctx.db.select({sha256:blobs.sha256,size:files.size}).from(files).innerJoin(blobs,eq(blobs.id,files.blobId))
   .where(and(eq(files.id,version.sourceFileId),eq(files.ownerId,ownerId),eq(files.state,"ready"),isNull(files.deletedAt),eq(blobs.state,"ready")));
  if(!source)throw missing();

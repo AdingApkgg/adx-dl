@@ -13,7 +13,7 @@ export type JournalConfig = { directory: string; keyFile: string; databaseUrl: s
 export type JournalHead = { sequence: number; hash: string; capturedAt: string };
 export type JournalRecord = {
   sequence: number;
-  kind: "user_deleted" | "file_deleted" | "hash_blocked" | "media_revoked" | "chart_permission" | "user_public_id" | "community_content" | "private_social" | "private_library";
+  kind: "user_deleted" | "file_deleted" | "hash_blocked" | "media_revoked" | "avatar_cas_revoked" | "chart_permission" | "user_public_id" | "community_content" | "private_social" | "private_library";
   payload?: ChartJournalPayload | UserPublicIdFact | CommunityContentFact | PrivateSocialFact | PrivateLibraryFact;
   userId: string | null;
   fileId: string | null;
@@ -51,6 +51,9 @@ export function validJournalRecord(r: JournalRecord): boolean {
   if (r.payload !== undefined) return false;
   if (r.kind === "file_deleted") return fileId;
   if (r.kind === "hash_blocked") return hash;
+  if (r.kind === "avatar_cas_revoked")
+    return userId && r.fileId === null && hash && r.generation !== null &&
+      Number.isSafeInteger(r.generation) && r.generation > 0;
   if (
     r.kind !== "media_revoked" ||
     !hash ||

@@ -21,7 +21,7 @@ import { jsonError } from "./errors";
 import { isInProcessRequest } from "./in-process-api";
 import { bodyLimitWhenDeclared } from "./middleware/body-limit";
 import { clientIp, rateLimitKeyForIp } from "./middleware/client-ip";
-import { csrfGuard } from "./middleware/csrf";
+import { csrfGuard, isMultipartUploadRequest } from "./middleware/csrf";
 import { pendingDeletionGuard } from "./middleware/pending-deletion";
 import { rateLimit, uploadRateLimits, type RateLimitStore } from "./middleware/rate-limit";
 import { requestLog } from "./middleware/request-log";
@@ -251,7 +251,8 @@ export function createApp(deps: AppDeps) {
   });
   app.use("/api/v1/*", async (c, next) => {
     // Exact parts read their bounded stream after authentication and concurrency admission.
-    if (isUploadPartRequest(c.req.method, c.req.path)) return next();
+    if (isUploadPartRequest(c.req.method, c.req.path) ||
+        isMultipartUploadRequest(c.req.method, c.req.path)) return next();
     return jsonBodyLimit(c, next);
   });
   // spec 第 10.2 节：改数据的接口按用户每分钟 60 次。读请求和未登录的请求不算。

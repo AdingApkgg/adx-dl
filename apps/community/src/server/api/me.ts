@@ -72,7 +72,7 @@ export const meRoutes = new Hono<AppEnv>()
     if (!profile) {
       return jsonError(c, 404, "NOT_FOUND", "User not found");
     }
-    return c.json(profile);
+    return c.json({ ...profile, ...(c.get("services").storage?.publicCas ? { compactAvatar: true } : {}) });
   })
   // 改昵称、简介，或者记下"引导页看过了"（spec 第 10.5 节、第 10.3 节）。没给的字段不动。
   .patch(
@@ -110,7 +110,7 @@ export const meRoutes = new Hono<AppEnv>()
       if (!profile) {
         return jsonError(c, 404, "NOT_FOUND", "User not found");
       }
-      return c.json(profile);
+      return c.json({ ...profile, ...(c.get("services").storage?.publicCas ? { compactAvatar: true } : {}) });
     }
   )
   // 发起注销（spec 第 10.6 节）：敏感操作，要求 10 分钟内刚登录过；还要照着输入自己的用户 id。

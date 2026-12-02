@@ -1,4 +1,5 @@
 import type { Context, Env, MiddlewareHandler } from "hono";
+import { COMPACT_AVATAR_UPLOAD_PATH } from "@/shared/avatar";
 
 import type { AppEnv } from "../app-env";
 import { isUploadPartRequest } from "../storage/parts";
@@ -104,7 +105,7 @@ export function uploadRateLimits(
   options: Pick<RateLimitOptions<AppEnv>, "store" | "onStoreError">,
 ): MiddlewareHandler<AppEnv>[] {
   const isInit = (c: Context<AppEnv>) =>
-    c.req.method === "POST" && c.req.path === "/api/v1/uploads";
+    c.req.method === "POST" && (c.req.path === "/api/v1/uploads" || c.req.path === COMPACT_AVATAR_UPLOAD_PATH);
   return [
     rateLimit<AppEnv>({
       ...options,

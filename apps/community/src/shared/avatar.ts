@@ -39,3 +39,10 @@ export function avatarInitial(name: string): string {
   }
   return /^[a-z]$/.test(first) ? first.toUpperCase() : first;
 }
+
+export const COMPACT_AVATAR_PATH = /^\/media\/([0-9a-f]{64})\.(webp|avif)$/;
+export function compactAvatarUrl(id: string, format: "webp" | "avif" = "webp"): string {
+  return `/media/${id}.${format}`;
+}
+
+export const COMPACT_AVATAR_UPLOAD_PATH = "/api/v1/me/avatar/upload";

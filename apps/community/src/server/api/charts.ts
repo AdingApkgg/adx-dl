@@ -1,24 +1,43 @@
 import { Hono, type Context } from "hono";
+import { and, eq } from "drizzle-orm";
+import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import type { AppEnv } from "../app-env";
 import { currentAuth } from "../auth/mount";
 import { chartAssetResponse, resolveChartAsset } from "../charts/assets";
-import { appendChartVersion, createChart, deleteChart, deleteChartVersion, getChart, listCharts, updateChart } from "../charts/service";
+import { appendChartVersion, createChart, deleteChart, deleteChartVersion, getChart, listCharts, ownChart, updateChart } from "../charts/service";
+import { chartVersions } from "../db/schema";
+import { UUID_PATTERN } from "../uuid";
 import { StorageUnavailableError } from "../storage/errors";
+import { publishBrowserDraft } from "../charts/cas-publish";
+import { runStorageWork } from "../storage/runtime";
+import { createStorageGate } from "../storage/gate";
 
 import { listWorkbench, sourceBinding, versionFingerprint } from "../charts/workbench";
-import { publishChart, withdrawChart } from "../charts/publication";
+import { publishChart, resolvePublicChartAsset, withdrawChart } from "../charts/publication";
 const expected = z.number().int().min(1).max(2147483647);
 const create = z.object({ fileId: z.string() }).strict();
 const append = create.extend({ expectedRevision: expected }).strict();
 const remove = z.object({ expectedRevision: expected }).strict();
+const publishGate = createStorageGate({ limit: 2 });
+const browserPublishInput = z.object({
+  draftId: z.uuid(), title: z.string().max(240), artist: z.string().max(240).optional(),
+  description: z.string().max(4000).optional(), credits: z.string().max(2000).optional(),
+  tags: z.array(z.string()).max(64).optional(), aliases: z.array(z.string()).max(64).optional(),
+  releaseNote: z.string().max(2000).optional(), chartId: z.uuid().optional(), expectedRevision: expected.optional(),
+}).strict().refine(input => Boolean(input.chartId) === (input.expectedRevision !== undefined));
+
 const patch = z.object({ expectedRevision: expected, title: z.string().optional(), artist: z.string().optional(),
   description: z.string().optional(), credits: z.string().optional(), tags: z.array(z.string()).max(64).optional(), aliases: z.array(z.string()).max(64).optional(),
   releaseNote: z.object({ versionId: z.string(), text: z.string() }).strict().optional(), currentVersionId: z.string().optional() }).strict();
 function storage(c: Context<AppEnv>) {
   const ctx = c.get("services").storage;
   if (!ctx) throw new StorageUnavailableError();
+  return ctx;
+}
+function requireLegacyChartWrites(ctx: ReturnType<typeof storage>) {
+  if (ctx.publicCas) throw new HTTPException(410);
   return ctx;
 }
 async function body<T>(c: Context<AppEnv>, schema: z.ZodType<T>): Promise<T> {
@@ -46,25 +65,68 @@ export const chartRoutes = new Hono<AppEnv>()
   .delete("/:id/publication", async c => c.json(await withdrawChart(
     storage(c), currentAuth(c).user.id, c.req.param("id"), (await body(c, remove)).expectedRevision,
   )))
-  .post("/", async c => c.json(await createChart(storage(c), currentAuth(c).user.id, (await body(c, create)).fileId), 201))
+  .post("/publish", bodyLimit({ maxSize: 64 * 1024 * 1024 + 64 * 1024 }), async c => {
+    const actor = currentAuth(c).user.id;
+    if (c.req.header("x-astrodx-actor") !== actor) throw new HTTPException(403);
+    const ctx = storage(c);
+    if (!ctx.publicCas) throw new StorageUnavailableError();
+    if (!c.req.header("content-type")?.toLowerCase().startsWith("multipart/form-data;"))
+      throw new HTTPException(415);
+    const release = publishGate.acquire();
+    try {
+      let form: FormData;
+      try { form = await c.req.formData(); }
+      catch { throw new HTTPException(400, { message: "Invalid chart form" }); }
+      const files = form.getAll("archive"), inputs = form.getAll("input");
+      if (files.length !== 1 || !(files[0] instanceof File) || inputs.length !== 1 || typeof inputs[0] !== "string")
+        throw new HTTPException(400, { message: "Invalid chart form" });
+      let input: unknown;
+      try { input = JSON.parse(inputs[0]); }
+      catch { throw new HTTPException(400, { message: "Invalid chart metadata" }); }
+      const parsed = browserPublishInput.safeParse(input);
+      if (!parsed.success) throw new HTTPException(400, { message: "Invalid chart metadata" });
+      const archive = files[0];
+      const publishInput = parsed.data;
+      return c.json(await runStorageWork(ctx, () => publishBrowserDraft(ctx, actor, publishInput, archive, c.req.raw.signal)), 201);
+    } finally {
+      release();
+    }
+  })
+  .post("/", async c => c.json(await createChart(requireLegacyChartWrites(storage(c)), currentAuth(c).user.id, (await body(c, create)).fileId), 201))
   .get("/", async c => {
     const raw = c.req.query("limit");
     return c.json(await listCharts(storage(c), currentAuth(c).user.id,
       { q: c.req.query("q"), status: c.req.query("status"), cursor: c.req.query("cursor"), ...(raw !== undefined ? { limit: Number(raw) } : {}) }));
   })
   .get("/:id", async c => c.json(await getChart(storage(c), currentAuth(c).user.id, c.req.param("id"))))
-  .patch("/:id", async c => c.json(await updateChart(storage(c), currentAuth(c).user.id, c.req.param("id"), await body(c, patch))))
-  .post("/:id/versions", async c => c.json(await appendChartVersion(storage(c), currentAuth(c).user.id, c.req.param("id"), await body(c, append)), 201))
+  .patch("/:id", async c => {
+    const ctx = storage(c), input = await body(c, patch);
+    if (ctx.publicCas && (input.releaseNote !== undefined || input.currentVersionId !== undefined))
+      throw new HTTPException(410);
+    return c.json(await updateChart(ctx, currentAuth(c).user.id, c.req.param("id"), input));
+  })
+  .post("/:id/versions", async c => c.json(await appendChartVersion(requireLegacyChartWrites(storage(c)), currentAuth(c).user.id, c.req.param("id"), await body(c, append)), 201))
   .delete("/:id", async c => {
     await deleteChart(storage(c), currentAuth(c).user.id, c.req.param("id"), (await body(c, remove)).expectedRevision);
     return c.body(null, 204);
   })
   .delete("/:id/versions/:versionId", async c => {
-    await deleteChartVersion(storage(c), currentAuth(c).user.id, c.req.param("id"), c.req.param("versionId"), (await body(c, remove)).expectedRevision);
+    await deleteChartVersion(requireLegacyChartWrites(storage(c)), currentAuth(c).user.id, c.req.param("id"), c.req.param("versionId"), (await body(c, remove)).expectedRevision);
     return c.body(null, 204);
   })
   .on(["GET", "HEAD"], "/:id/versions/:versionId/assets/:role", async c => {
     const ctx = storage(c);
-    const asset = await resolveChartAsset(ctx, currentAuth(c).user.id, c.req.param("id"), c.req.param("versionId"), c.req.param("role"));
+    const ownerId = currentAuth(c).user.id;
+    const id = c.req.param("id"), versionId = c.req.param("versionId"), role = c.req.param("role");
+    if (ctx.publicCas && UUID_PATTERN.test(versionId)) {
+      const chart = await ownChart(ctx.db, ownerId, id);
+      const [version] = await ctx.db.select({ manifest: chartVersions.casManifest }).from(chartVersions)
+        .where(and(eq(chartVersions.chartId, chart.id), eq(chartVersions.id, versionId)));
+      if (version?.manifest) {
+        const asset = await resolvePublicChartAsset(ctx, id, versionId, role);
+        if ("cdnUrl" in asset) return c.redirect(asset.cdnUrl, 307);
+      }
+    }
+    const asset = await resolveChartAsset(ctx, ownerId, id, versionId, role);
     return chartAssetResponse(ctx, asset, c.req.raw, c.req.raw.signal);
   });

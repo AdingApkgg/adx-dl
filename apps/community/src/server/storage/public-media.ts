@@ -1,4 +1,7 @@
 import { and, eq } from "drizzle-orm";
+import { COMPACT_AVATAR_PATH, compactAvatarUrl } from "@/shared/avatar";
+import { readCompactAvatar } from "./avatar-cas";
+import { publishedCompactAvatar } from "./avatar-cas-queries";
 import { derivedObjects, mediaPublications } from "../db/schema";
 import type { StorageContext } from "./contracts";
 import type { MediaDrain, MediaRegistration } from "./drain";
@@ -32,6 +35,8 @@ export function isMediaRequest(request: Request, rawTarget?: string): boolean {
 }
 export function createPublicMediaHandler(ctx: StorageContext, drain: MediaDrain) {
   return async (request: Request, rawTarget?: string): Promise<Response> => {
+    const raw = rawTarget ?? request.url.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]+/i, "");
+    if (COMPACT_AVATAR_PATH.test(raw)) return readCompactAvatar(ctx, drain, request, raw);
     const hash = canonicalMediaHash(request, rawTarget);
     if (!hash) return mediaDenial();
     // Registration precedes every asynchronous permission lookup.
@@ -45,6 +50,18 @@ export function createPublicMediaHandler(ctx: StorageContext, drain: MediaDrain)
     const signal = AbortSignal.any([request.signal, ticket.signal]);
     let stream = false;
     try {
+      if (ctx.publicCas) {
+        const alias = await publishedCompactAvatar(ctx.db, { legacySha256: hash });
+        if (alias) {
+          const [state] = await ctx.db.select({ state: mediaPublications.state }).from(mediaPublications)
+            .where(eq(mediaPublications.outputSha256, hash));
+          if (signal.aborted || state?.state !== "public") return mediaDenial();
+          return new Response(null, { status: 302, headers: {
+            location: compactAvatarUrl(alias.id), "cache-control": "private, no-store",
+          } });
+        }
+      }
+      if (ctx.legacyOffline) return mediaDenial();
       const [row] = await ctx.db
         .select({ output: derivedObjects })
         .from(mediaPublications)

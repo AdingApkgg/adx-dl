@@ -3,6 +3,8 @@ import { mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promise
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deflateRawSync } from "node:zlib";
+import { sha256Blob, stageCasChart } from "./cas-manifest";
+import { publicCasKey, publicCasUrl, type PublicCasStore } from "../storage/public-cas";
 import { inspectChartPackage } from "./package-validation";
 import { readChartArtifactManifest, validateChartPreviewManifest } from "./artifact";
 
@@ -95,5 +97,56 @@ describe("bounded private chart ZIP", () => {
   });
   test("rejects the central disk-start field even when the EOCD claims a single disk", async () => {
     await reject([{ name: "maidata.txt", bytes: maidata, disk: 1 }], "CHART_ARCHIVE_UNSUPPORTED");
+  });
+});
+
+describe("chart CAS staging", () => {
+  async function stage(entries: ZipFixture[], allowDigests = async (_hashes: string[]) => {}) {
+    const { input } = await fixture(entries);
+    const puts: string[] = [];
+    const unavailable = async () => { throw new Error("Unexpected store operation"); };
+    const store: PublicCasStore = {
+      get: unavailable, head: unavailable, remove: unavailable,
+      async put({ body, sha256, mime }) {
+        expect(await sha256Blob(body)).toBe(sha256);
+        const key = publicCasKey(sha256, mime);
+        puts.push(key);
+        return { key, sha256, mime, size: body.size, url: publicCasUrl(key) };
+      },
+    };
+    const source = Bun.file(input);
+    const result = stageCasChart({
+      archivePath: input, directory: join(input, ".."), archiveSha256: await sha256Blob(source),
+      sourceSize: source.size, store, allowDigests,
+    });
+    return { puts, result, input };
+  }
+
+  test("persists individual bytes, preserves paths and reuses the maidata object for preview", async () => {
+    const { result, puts, input } = await stage([
+      { name: "谱面/maidata.txt", bytes: maidata },
+      { name: "谱面/使用说明.bin", bytes: Buffer.from("readme") },
+      { name: "谱面/空白.txt", bytes: Buffer.alloc(0) },
+    ]);
+    const { manifest } = await result;
+    expect(manifest.files.map(file => file.path)).toEqual(["谱面/maidata.txt", "谱面/使用说明.bin", "谱面/空白.txt"]);
+    expect(manifest.files[2].key).toBeNull();
+    expect(manifest.preview[0].key).toBe(manifest.files[0].key!);
+    expect(puts).toEqual([manifest.preview[0].key, manifest.files[1].key!]);
+    expect(await readdir(join(input, ".."))).toEqual(["input.zip"]);
+  });
+
+  test("denies nested package bytes and blocked digests before any PUT", async () => {
+    const { result, puts } = await stage([
+      { name: "maidata.txt", bytes: maidata },
+      { name: "hidden.bin", bytes: zip([{ name: "x", bytes: Buffer.from("x") }]) },
+    ]);
+    await expect(result).rejects.toMatchObject({ code: "CHART_ARCHIVE_UNSUPPORTED" });
+    const blocked = await stage([{ name: "maidata.txt", bytes: maidata }], async hashes => {
+      expect(hashes).toContain(await sha256Blob(new Blob([maidata])));
+      throw new Error("blocked");
+    });
+    await expect(blocked.result).rejects.toThrow("blocked");
+    expect([...puts, ...blocked.puts]).toEqual([]);
   });
 });

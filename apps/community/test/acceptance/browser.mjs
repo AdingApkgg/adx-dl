@@ -4,6 +4,7 @@ import {exerciseUiLayout} from "./ui-layout-browser.mjs";
 import { exerciseGovernance } from "./governance-browser.mjs";
 import {exerciseDiscovery} from "./discovery-browser.mjs";
 import {exerciseAuthor} from "./author-browser.mjs";
+import {exerciseLocalChartDrafts} from "./local-draft-browser.mjs";
 import {exerciseLibrary} from "./library-browser.mjs";
 import { exerciseFollowing } from "./following-browser.mjs";
 // Run only on a remote Linux runner against the isolated acceptance Compose project.
@@ -159,6 +160,12 @@ async function acceptance() {
     assert.equal(first.publicId, "1"); assert.equal(first.isAdmin, true); assert.equal(second.isAdmin, false);
     assert.equal((await json(owner, "/api/v1/me/charts")).items.length, 0);
   });
+  if (process.env.ACCEPTANCE_BROWSER_CASE === "local-chart-drafts") {
+    await exerciseLocalChartDrafts({ owner, other, anonymous, origin, step, evidenceDirectory,
+      zip: (label, replacement = false) => storedZip([["maidata.txt", Buffer.from(`&title=${label}\n&artist=Creator browser\n&inote_4=(120){4}${replacement ? "1,(240)3,4" : "1,2"},E\n`)]]),
+    });
+    return;
+  }
   await step("numeric_user_profiles_and_legacy_redirects", async () => {
     const first = await json(owner, "/api/v1/me"), second = await json(other, "/api/v1/me");
     assert.equal(first.publicId, "1"); assert.equal(second.publicId, "2");

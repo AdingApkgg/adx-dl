@@ -4,11 +4,12 @@ import { expect, test } from "vitest";
 import { m } from "@/paraglide/messages.js";
 import { AuthorNavigation } from "@/client/components/author-navigation";
 
-test("the active comparison retains both selected versions while review keeps the current difficulty", () => {
-  render(<MemoryRouter initialEntries={["/me/charts/chart-a/compare?left=v1&right=v2&difficulty=6"]}><AuthorNavigation id="chart-a" view="compare" version="v2" difficulty={6}/></MemoryRouter>);
+test("current chart review retains its difficulty and there is no version comparison navigation", () => {
+  render(<MemoryRouter initialEntries={["/me/charts/chart-a/review?difficulty=6"]}><AuthorNavigation id="chart-a" view="review" difficulty={6}/></MemoryRouter>);
   const nav = screen.getByRole("navigation", { name: m.ui_author_navigation() }), active = nav.querySelector('[aria-current="page"]');
-  expect(active?.getAttribute("href")).toBe("/me/charts/chart-a/compare?left=v1&right=v2&difficulty=6");
-  expect(within(nav).getByRole("link", { name: m.author_review() }).getAttribute("href")).toBe("/me/charts/chart-a/review?version=v2&difficulty=6");
+  expect(active?.getAttribute("href")).toBe("/me/charts/chart-a/review?difficulty=6");
+  expect(within(nav).getByRole("link", { name: m.chart_detail() }).getAttribute("href")).toBe("/me/charts/chart-a");
+  expect(within(nav).queryByRole("link", { name: m.author_compare() })).toBeNull();
 });
 test("new uploads show one current workflow step and an explicit help destination", () => {
   render(<MemoryRouter initialEntries={["/me/charts/new"]}><AuthorNavigation view="new"/></MemoryRouter>);

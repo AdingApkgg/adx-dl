@@ -1,4 +1,5 @@
 import { parseDumpBounds } from "./dump-bounds";
+import { assertLegacyStorageCanStop } from "../../src/server/storage/legacy-offline";
 import { storageFilesystemBytes } from "../../src/server/storage/disk";
 import { createHash } from "node:crypto";
 import { chmod, lstat, mkdir, open, rename, rm, stat, statfs, link } from "node:fs/promises";
@@ -12,6 +13,9 @@ import {
   type MaintenanceLease,
 } from "../../src/server/storage/maintenance";
 import { exportJournal, durableFile, type JournalConfig, type JournalHead } from "./journal";
+import { openPublicCasBackup, readPublicCasManifest, type StoredPublicCasEntry } from "./public-cas-bundle";
+import type { ObjectRead } from "../../src/server/storage/contracts";
+
 export type OriginalEntry = {
   id: string;
   sha256: string;
@@ -32,6 +36,7 @@ export type FullManifest = {
   createdAt: string;
   journal: JournalHead;
   originals: OriginalEntry[];
+  publicCas?: StoredPublicCasEntry[];
   dumps: { community: { size: number; sha256: string }; umami: { size: number; sha256: string } };
 };
 const FLOOR = 5 * 1024 ** 3;
@@ -67,6 +72,11 @@ export async function stageOriginal(
     entry.policy.originalBucket !== ctx.config.originalBucket
   )
     throw new Error("STORAGE_NAMESPACE_MISMATCH");
+  return stageVerifiedObject(entry, directory, signal, () => ctx.driver.get({ bucket: "original", key: entry.key, signal }));
+}
+async function stageVerifiedObject(
+  entry: Pick<OriginalEntry, "size" | "sha256">, directory: string, signal: AbortSignal, read: () => Promise<Pick<ObjectRead, "body">>,
+) {
   const path = join(directory, entry.sha256);
   signal.throwIfAborted();
   const reused = await verifiedStaging(path, entry);
@@ -78,7 +88,7 @@ export async function stageOriginal(
   let size = 0;
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
   try {
-    const source = await ctx.driver.get({ bucket: "original", key: entry.key, signal });
+    const source = await read();
     reader = source.body.getReader();
     for (;;) {
       signal.throwIfAborted();
@@ -317,13 +327,14 @@ export async function backupOriginals(
   await mkdir(bundle, { recursive: true, mode: 0o700 });
   // A bound is mandatory even for an empty DB; never assume unknown dump size is zero.
   const { total: dumpBytes } = parseDumpBounds(options.dumpBounds.community, options.dumpBounds.umami);
+  if (ctx.legacyOffline) await assertLegacyStorageCanStop(ctx.db);
   const projected = await withBackupReadClient(
     options.databaseUrl,
     job,
     started + jobMs,
-    readOriginalManifest,
+    async db => [...(ctx.legacyOffline ? [] : await readOriginalManifest(db)), ...await readPublicCasManifest(db)],
   );
-  async function capacity(entries: OriginalEntry[]) {
+  async function capacity(entries: Pick<OriginalEntry, "size" | "sha256">[]) {
     await preflightSpace(await backupCapacityRequirements(entries, {
       stage, bundle, repo: options.repositoryDirectory,
     }, dumpBytes));
@@ -381,8 +392,9 @@ export async function backupOriginals(
       async (c, snapshot, snapshotSignal) => {
         const bounded = AbortSignal.any([signal, snapshotSignal]);
         await assertStorageDrained(c);
-        const originals = await readOriginalManifest(c);
-        await capacity(originals);
+        const originals = ctx.legacyOffline ? [] : await readOriginalManifest(c);
+        const publicEntries = await readPublicCasManifest(c);
+        await capacity([...originals, ...publicEntries]);
         bounded.throwIfAborted();
         await rm(join(bundle, "manifest.json"), { force: true });
         await rm(join(bundle, "originals"), { recursive: true, force: true });
@@ -414,6 +426,22 @@ export async function backupOriginals(
           await link(staged.path, join(bundle, "originals", e.sha256));
           await preflightSpace([{ path: stage, additional: 0 }]);
         }
+        const publicCas: StoredPublicCasEntry[] = [];
+        if (publicEntries.length) {
+          const directory = join(bundle, "public-cas");
+          await rm(directory, { recursive: true, force: true });
+          await mkdir(directory, { mode: 0o700 });
+          for (const entry of publicEntries) {
+            const object = await openPublicCasBackup(entry, bounded);
+            try {
+              const staged = await stageVerifiedObject(entry, stage, bounded, async () => object);
+              await link(staged.path, join(directory, entry.key));
+              publicCas.push({ ...entry, mime: object.mime });
+            } finally {
+              await object.body.cancel().catch(() => {});
+            }
+          }
+        }
         const dumps = {
           community: await fileDigest(join(bundle, "community.dump")),
           umami: await fileDigest(join(bundle, "umami.dump")),
@@ -423,6 +451,7 @@ export async function backupOriginals(
           createdAt: new Date().toISOString(),
           journal,
           originals,
+          ...(publicCas.length ? { publicCas } : {}),
           dumps,
         };
         bounded.throwIfAborted();
@@ -443,10 +472,10 @@ export async function backupOriginals(
     {
       path: options.repositoryDirectory,
       additional:
-        manifest.originals.reduce((n, e) => n + e.size, 0) +
+        [...manifest.originals, ...manifest.publicCas ?? []].reduce((n, e) => n + e.size, 0) +
         manifest.dumps.community.size +
         manifest.dumps.umami.size +
-        1024 * 1024 * (manifest.originals.length + 20) +
+        1024 * 1024 * (manifest.originals.length + (manifest.publicCas?.length ?? 0) + 20) +
         256 * 1024 * 1024,
     },
   ]);

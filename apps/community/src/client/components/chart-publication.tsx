@@ -47,10 +47,7 @@ export function ChartPublication({ chart, busy, metadataUnsaved = false, setBusy
     const target = accountErrorRedirect(error, `${location.pathname}${location.search}`);
     if (target) window.location.assign(target);
   };
-  const [choice, setChoice] = useState<{ versionId: string; currentVersionId: string } | null>(null);
-  const chosenVersionId = choice?.currentVersionId === chart.currentVersionId ? choice.versionId : chart.currentVersionId;
-  const selected = chart.versions.find((version) => version.id === chosenVersionId)
-    ?? chart.versions.find((version) => version.id === chart.currentVersionId);
+  const selected = chart.versions.find((version) => version.id === chart.currentVersionId);
   const versionId = selected?.id ?? "";
   const confirmationKey = publicationConfirmationKey(chart,versionId);
   const [reviewKey, setReviewKey] = useState<string | null>(null);
@@ -78,7 +75,7 @@ export function ChartPublication({ chart, busy, metadataUnsaved = false, setBusy
   const privateChanges = !uncertain && chart.publication && (chart.currentVersionId !== chart.publication.versionId || chart.title !== chart.publication.title || chart.artist !== chart.publication.artist || chart.description !== chart.publication.description || chart.credits !== chart.publication.credits || JSON.stringify(chart.tags) !== JSON.stringify(chart.publication.tags) || JSON.stringify(chart.aliases??[])!==JSON.stringify(chart.publication.aliases??[]) || publishedVersion?.releaseNote !== chart.publication.releaseNote);
   const publicId = !uncertain && chart.publication ? chart.publicId ?? chart.id : null;
   const reviewHref = selected
-    ? localizeHref(`/me/charts/${chart.id}/review?version=${selected.id}`)
+    ? localizeHref(`/me/charts/${chart.id}/review`)
     : null;
   const warning = selected?.summary.warnings[0];
   const api = chartsApi(getRenderApi());
@@ -139,22 +136,6 @@ export function ChartPublication({ chart, busy, metadataUnsaved = false, setBusy
           <p className="break-words text-xl font-semibold leading-snug">{chart.title}</p>
           {chart.artist ? <p className="break-words text-sm text-muted-foreground">{chart.artist}</p> : null}
         </div>
-        <label className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
-          {m.chart_publication_version()}
-          <select
-            value={versionId}
-            disabled={!interactive || busy || uncertain}
-            onChange={(event) => {
-              setChoice({ versionId: event.target.value, currentVersionId: chart.currentVersionId });
-              setReviewKey(publicationConfirmationKey(chart, event.target.value));
-              setStatus("");
-            }}
-            className="community-publication-version min-h-11 max-w-full rounded-md border px-2"
-          >
-            {!selected ? <option value="" disabled>{m.chart_publication_choose()}</option> : null}
-            {chart.versions.map((version) => <option key={version.id} value={version.id}>{m.chart_version({ number: String(version.ordinal) })}</option>)}
-          </select>
-        </label>
       </div>
       {selected ? <>
         <ul aria-label={m.chart_difficulties()} className="flex flex-wrap gap-1.5">

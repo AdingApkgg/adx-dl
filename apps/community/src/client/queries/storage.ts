@@ -98,3 +98,11 @@ export const fileQuery = (api: StorageApi, id: string) =>
     queryKey: ["me", "files", id] as const,
     queryFn: ({ signal }) => api.file(id, signal),
   });
+
+export function saveCompactAvatar(api: ApiClient, file: File, revision: number, key: string, signal: AbortSignal) {
+  const body = new FormData();
+  body.set("file", file);
+  return replayRequest(async () => okJson(await api.api.v1.me.avatar.upload.$post(undefined, {
+    init: { body, headers: { "Idempotency-Key": key, "X-Avatar-Revision": String(revision) }, signal },
+  })), signal);
+}

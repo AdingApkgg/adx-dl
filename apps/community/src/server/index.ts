@@ -1,6 +1,8 @@
 import { serve, type ServerType } from "@hono/node-server";
 import type { Socket } from "node:net";
 import { createStorageContext } from "./storage/runtime";
+import { assertLegacyStorageCanStop } from "./storage/legacy-offline";
+import { publicCasFromEnv } from "./storage/public-cas";
 import { createStorageIOTracker } from "./storage/maintenance";
 import { startStorageRole, assertMediaProcess } from "./storage/runtime-role";
 import { superviseStorageRole } from "./storage/process-supervision";
@@ -87,7 +89,12 @@ await limitGoogleTokenExchange(auth);
 
 const tracker = createStorageIOTracker();
 const controller = new AbortController();
-const storage = createStorageContext({db,boss:getBoss,log,role:"web",tracker,signal:controller.signal});
+const publicCas = publicCasFromEnv(process.env, db);
+const storage = { ...createStorageContext({db,boss:getBoss,log,role:"web",tracker,signal:controller.signal}), publicCas };
+if (storage.legacyOffline) {
+  if (!publicCas) throw new Error("STORAGE_PUBLIC_CAS_CONFIG_REQUIRED");
+  await assertLegacyStorageCanStop(db);
+}
 if(storage.config.role!=="web") throw new Error("STORAGE_WEB_REQUIRED");
 const mediaDrain = createMediaDrain({db,secret:storage.config.internalMediaSecret});
 const role = await startStorageRole({databaseUrl:env.databaseUrl,role:"web",tracker});
@@ -121,7 +128,7 @@ const app = createApp({
   umamiInternalUrl: env.umami?.internalUrl ?? null,
   checks: {
     db: () => pingDb(db),
-    storage: () => storage.driver.ready(AbortSignal.timeout(1800)),
+    storage: () => storage.legacyOffline ? assertLegacyStorageCanStop(db) : storage.driver.ready(AbortSignal.timeout(1800)),
     media: () => assertMediaProcess(env.databaseUrl),
     runtime: async () => role.ready(),
     redis: () => pingRedis(redis),
@@ -138,6 +145,7 @@ const app = createApp({
   services: {
     adminPublicIds: env.adminPublicIds,
     publicB2VerifiedArchives: env.publicB2VerifiedArchives,
+    publicCas,
     storage,
     db,
     boss: getBoss,

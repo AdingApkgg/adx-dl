@@ -58,6 +58,7 @@ export const publicChartRoutes = new Hono<AppEnv>()
         c.req.param("versionId"),
         c.req.param("role"),
       );
+    if ("cdnUrl" in asset) return c.redirect(asset.cdnUrl, 307);
     return assets(rateLimitKeyForIp(c.get("clientIp") ?? "unknown"), c.req.raw, () =>
       chartAssetResponse(ctx, asset, c.req.raw),
     );

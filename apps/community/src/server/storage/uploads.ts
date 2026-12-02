@@ -123,6 +123,7 @@ export async function initUpload(
       const parts = await readyParts(tx, prior.id);
       return uploadDto(prior, parts, now);
     }
+    if (ctx.publicCas) throw new StorageError(409, "PURPOSE_NOT_AVAILABLE");
     if ((await tx.select().from(blobBlocks).where(eq(blobBlocks.sha256, input.sha256))).length)
       throw new StorageError(400, "HASH_BLOCKED");
     const purposeUsage = await usageByPurpose(tx,userId,input.purpose);

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { avatarColor, avatarInitial } from "@/shared/avatar";
+import { avatarColor, avatarInitial, COMPACT_AVATAR_PATH, compactAvatarUrl } from "@/shared/avatar";
 
 export type AvatarProps = { id: string; name: string; size?: number; image?: string | null };
 
@@ -7,7 +7,7 @@ export type AvatarProps = { id: string; name: string; size?: number; image?: str
 export function Avatar({ id, name, size = 40, image = null }: AvatarProps) {
   const [failedImage, setFailedImage] = useState<string | null>(null);
   if (image && failedImage !== image) {
-    return (
+    const img = (
       <img
         src={image}
         width={size}
@@ -18,6 +18,16 @@ export function Avatar({ id, name, size = 40, image = null }: AvatarProps) {
         onError={() => setFailedImage(image)}
       />
     );
+    const match = COMPACT_AVATAR_PATH.exec(image);
+    if (match?.[2] === "webp") {
+      return (
+        <picture className="shrink-0">
+          <source srcSet={compactAvatarUrl(match[1], "avif")} type="image/avif" />
+          {img}
+        </picture>
+      );
+    }
+    return img;
   }
   return (
     <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true" focusable="false">

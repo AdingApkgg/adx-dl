@@ -1,8 +1,10 @@
 import {downloadPlanInput,publicB2ZipUrl,type DownloadPlan} from "@/shared/downloads";
+import type { ChartAssetRepresentation } from "./assets";
+import { chartCasUrls, verifiedCasManifest } from "./cas-manifest";
+import { publicCasUrl } from "../storage/public-cas";
 import { recordPublicationEvent } from "../following/events";
-import { createHash } from "node:crypto";
-import { and, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
-import { parsePublicChartFilters, type PublicChartSearchInput } from "@/shared/public-chart-search";
+import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import type { PublicChartSearchInput } from "@/shared/public-chart-search";
 import type { PgSelect } from "drizzle-orm/pg-core";
 import { HTTPException } from "hono/http-exception";
 import type { PublicChartDto, PublicChartsPageDto } from "@/shared/charts";
@@ -74,28 +76,39 @@ export async function publishChart(
       )
       .for("update");
     if (!version) throw missing();
-    const source = await verifyHistoricalSource(tx, userId, version);
-    if (source.file.size !== source.blob.size || source.blob.detectedMime !== "application/zip")
-      throw new StorageError(409, "CHART_FILE_NOT_READY");
-    try {
-      const signal = AbortSignal.timeout(10000);
-      const [original, preview] = await Promise.all([
-        ctx.driver.head({ bucket: "original", key: source.blob.key, signal }),
-        ctx.driver.head({ bucket: "derived", key: source.output.key, signal }),
-      ]);
-      if (
-        !original ||
-        original.size !== source.blob.size ||
-        original.sha256 !== source.blob.sha256 ||
-        original.mime !== "application/zip" ||
-        !preview ||
-        preview.size !== source.output.size ||
-        preview.sha256 !== source.output.outputSha256 ||
-        preview.mime !== source.output.mime
-      )
+    if (version.casManifest) {
+      if (!ctx.publicCas) throw new StorageUnavailableError();
+      const manifest = verifiedCasManifest(version.casManifest);
+      const entries = new Map([...manifest.files, ...manifest.preview].flatMap(entry => entry.key ? [[entry.key, entry] as const] : []));
+      const signal = AbortSignal.timeout(10_000);
+      for (const [key, entry] of entries) {
+        const object = await ctx.publicCas.head({ key, signal });
+        if (object?.size !== entry.size || object.sha256 !== entry.sha256) throw new StorageUnavailableError();
+      }
+    } else {
+      const source = await verifyHistoricalSource(tx, userId, version);
+      if (source.file.size !== source.blob.size || source.blob.detectedMime !== "application/zip")
+        throw new StorageError(409, "CHART_FILE_NOT_READY");
+      try {
+        const signal = AbortSignal.timeout(10000);
+        const [original, preview] = await Promise.all([
+          ctx.driver.head({ bucket: "original", key: source.blob.key, signal }),
+          ctx.driver.head({ bucket: "derived", key: source.output.key, signal }),
+        ]);
+        if (
+          !original ||
+          original.size !== source.blob.size ||
+          original.sha256 !== source.blob.sha256 ||
+          original.mime !== "application/zip" ||
+          !preview ||
+          preview.size !== source.output.size ||
+          preview.sha256 !== source.output.outputSha256 ||
+          preview.mime !== source.output.mime
+        )
+          throw new StorageUnavailableError();
+      } catch {
         throw new StorageUnavailableError();
-    } catch {
-      throw new StorageUnavailableError();
+      }
     }
     // The locked chart serializes its first publication; no private operation allocates a number.
     if (!(await tx.select().from(chartPublicIds).where(eq(chartPublicIds.chartId, id))).length)
@@ -187,39 +200,45 @@ export function publicChartVisibilityQuery<T extends PgSelect>(selection: T) {
       chartVersions,
       and(eq(chartVersions.id, chartPublications.versionId), eq(chartVersions.chartId, charts.id)),
     )
-    .innerJoin(files, eq(files.id, chartVersions.sourceFileId))
-    .innerJoin(blobs, eq(blobs.id, files.blobId))
-    .innerJoin(
+    .leftJoin(files, eq(files.id, chartVersions.sourceFileId))
+    .leftJoin(blobs, eq(blobs.id, files.blobId))
+    .leftJoin(
       blobDerivatives,
       and(
         eq(blobDerivatives.id, chartVersions.previewDerivativeId),
         eq(blobDerivatives.sourceBlobId, blobs.id),
       ),
     )
-    .innerJoin(derivedObjects, eq(derivedObjects.id, blobDerivatives.derivedObjectId));
+    .leftJoin(derivedObjects, eq(derivedObjects.id, blobDerivatives.derivedObjectId));
 }
 export function publicChartAllowed() {
-  return and(
+  const nativeCas = and(
+    sql`${chartVersions.casManifest} is not null`,
+    sql`not exists (
+      select 1 from ${blobBlocks} blocked where blocked.sha256 = ${chartVersions.casManifest}->>'archiveSha256'
+        or exists (select 1 from jsonb_array_elements(${chartVersions.casManifest}->'files') f where f->>'sha256'=blocked.sha256)
+        or exists (select 1 from jsonb_array_elements(${chartVersions.casManifest}->'preview') f where f->>'sha256'=blocked.sha256)
+    )`,
+  );
+  const legacy = and(
+    isNull(chartVersions.casManifest),
     sql`adxc_manifest_valid(${derivedObjects.properties}->'chartPreview', ${derivedObjects.size}, ${derivedObjects.properties}->'chartPreview'->'summary'->>'maidataMd5Base64')`,
     sql`${derivedObjects.properties}->'chartPreview'->'summary'->>'maidataMd5Base64'=${chartVersions.maidataMd5Base64}`,
     sql`${chartVersions.summary}=${derivedObjects.properties}->'chartPreview'->'summary'`,
-    isNull(charts.deletedAt),
-    sql`not exists(select 1 from ${chartModerations} where chart_id=${charts.id})`,
-    isNull(chartVersions.deletedAt),
-    isNull(files.deletedAt),
-    eq(files.state, "ready"),
-    eq(files.purpose, "chart-source"),
-    eq(blobs.state, "ready"),
-    eq(blobDerivatives.state, "ready"),
-    eq(blobDerivatives.recipe, "chart-preview-v1"),
-    eq(derivedObjects.state, "ready"),
-    eq(derivedObjects.mime, CHART_PREVIEW_MIME),
+    isNull(files.deletedAt), eq(files.state, "ready"), eq(files.purpose, "chart-source"),
+    eq(blobs.state, "ready"), eq(blobDerivatives.state, "ready"), eq(blobDerivatives.recipe, "chart-preview-v1"),
+    eq(derivedObjects.state, "ready"), eq(derivedObjects.mime, CHART_PREVIEW_MIME),
     sql`${files.size}=${blobs.size}`,
     sql`${blobDerivatives.recipeBuild} is not null`,
     sql`${files.ownerId} is not distinct from ${charts.ownerId}`,
+    sql`not exists(select 1 from ${blobBlocks} where sha256 in (${blobs.sha256},${derivedObjects.outputSha256}))`,
+  );
+  return and(
+    isNull(charts.deletedAt), isNull(chartVersions.deletedAt),
+    sql`not exists(select 1 from ${chartModerations} where chart_id=${charts.id})`,
     or(isNull(charts.ownerId), eq(user.status, "active")),
     sql`${charts.publicationSequence}<=(select exported_sequence from storage_journal_progress where id='global')`,
-    sql`not exists(select 1 from ${blobBlocks} where sha256 in (${blobs.sha256},${derivedObjects.outputSha256}))`,
+    or(nativeCas, legacy),
   );
 }
 type Row = Awaited<ReturnType<typeof publicChartQuery>>[number];
@@ -230,7 +249,8 @@ export function publicChartDto(r: Row): PublicChartDto {
     ...publicationDto(r.p),
     ordinal: r.v.ordinal,
     summary: r.v.summary,
-    sourceSize: r.file.size,
+    sourceSize: r.v.casManifest?.sourceSize ?? r.file?.size ?? 0,
+    ...(r.v.casManifest ? { casDownload: true as const } : {}),
     author: r.authorId && r.authorPublicId ? { id: r.authorId, publicId: r.authorPublicId?.toString() ?? null, name: r.authorName!, image: r.authorImage } : null,
   };
 }
@@ -240,10 +260,12 @@ async function resolved(ctx: StorageContext, id: string) {
   if (!identity) throw missing();
   const [r] = await publicChartQuery(ctx).where(and(publicChartAllowed(), identity));
   if (!r) throw missing();
+  if (r.v.casManifest) return { r, m: null, cas: verifiedCasManifest(r.v.casManifest) } as const;
   try {
+    if (!r.output) throw missing();
     const m = validateChartPreviewManifest(r.output.properties.chartPreview, r.output.size);
     if (m.summary.maidataMd5Base64 !== r.v.maidataMd5Base64) throw missing();
-    return { r, m };
+    return { r, m, cas: null } as const;
   } catch {
     throw missing();
   }
@@ -269,9 +291,15 @@ export async function resolvePublicChartAsset(
   id: string,
   versionId: string,
   role: string,
-) {
-  const { r, m } = await resolved(ctx, id);
+): Promise<ChartAssetRepresentation | { cdnUrl: string }> {
+  const { r, m, cas } = await resolved(ctx, id);
   if (r.v.id !== versionId.toLowerCase()) throw missing();
+  if (cas) {
+    const asset = cas.preview.find(asset => asset.role === role);
+    if (!asset) throw missing();
+    return { cdnUrl: publicCasUrl(asset.key) } as const;
+  }
+  if (!m || !r.output) throw missing();
   const a = m.assets.find((a) => a.role === role);
   if (!a) throw missing();
   return {
@@ -287,8 +315,10 @@ export async function resolvePublicChartAsset(
 }
 export async function resolvePublicChartDownload(ctx: StorageContext, id: string, expectedVersion?: string) {
   if(expectedVersion!==undefined&&!UUID_PATTERN.test(expectedVersion))throw invalid();
-  const { r } = await resolved(ctx, id);
+  const { r, cas } = await resolved(ctx, id);
   if(expectedVersion!==undefined&&r.p.versionId!==expectedVersion)throw new StorageError(409,"CHART_VERSION_CHANGED");
+  if (cas) throw new StorageError(410, "NOT_FOUND");
+  if (!r.blob) throw missing();
   return {
     bucket: "original" as const,
     key: r.blob.key,
@@ -338,13 +368,21 @@ export async function createPublicDownloadPlan(
   const items = publicIds.map(publicId => {
     const row = byNumber.get(publicId);
     if (!row) throw missing();
+    const versionId = row.p.versionId;
+    const url = `/api/v1/charts/${publicId}/download?expectedVersion=${versionId}`;
+    if (row.v.casManifest) {
+      const manifest = verifiedCasManifest(row.v.casManifest);
+      return {
+        publicId, versionId, size: manifest.sourceSize, sha256: manifest.archiveSha256,
+        url, files: chartCasUrls(manifest),
+      };
+    }
+    if (!row.output || !row.blob) throw missing();
     const preview = validateChartPreviewManifest(row.output.properties.chartPreview, row.output.size);
     if (preview.summary.maidataMd5Base64 !== row.v.maidataMd5Base64) throw missing();
     const { sha256, size } = row.blob;
-    const versionId = row.p.versionId;
     return {
-      publicId, versionId, size, sha256,
-      url: `/api/v1/charts/${publicId}/download?expectedVersion=${versionId}`,
+      publicId, versionId, size, sha256, url,
       ...(verifiedArchives?.has(sha256) ? { cdnUrl: publicB2ZipUrl(sha256) } : {}),
     };
   });

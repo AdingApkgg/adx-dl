@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { processAvatar } from "./avatar";
+import { processAvatar, processCompactAvatar } from "./avatar-process";
 let dir: string;
 beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), "avatar-test-"));
@@ -359,4 +359,19 @@ test("valid large ancillary payload cannot hide APNG control beyond physical byt
     if(name==="animated-own.apng")await expect(processAvatar(path,`${path}.jpg`)).rejects.toMatchObject({code:"ANIMATED_IMAGE_NOT_ALLOWED"});
     else {expect(await inspectContainer(path)).toBe("png");await expect(processAvatar(path,`${path}.jpg`)).resolves.toMatchObject({width:512});}
   }
+});
+
+test("compact avatar encoder writes only bounded WebP and AVIF", async () => {
+  const sharp = (await import("sharp")).default;
+  const webp = join(dir, "compact.webp");
+  const avif = join(dir, "compact.avif");
+  const variants = await processCompactAvatar(fixture("oriented.jpg"), webp, avif);
+  expect(variants.map((variant) => variant.mime)).toEqual(["image/webp", "image/avif"]);
+  for (const [path, format] of [[webp, "webp"], [avif, "heif"]] as const) {
+    const metadata = await sharp(path).metadata();
+    expect(metadata).toMatchObject({ format, width: 512, height: 512, hasAlpha: false });
+    expect(metadata.exif).toBeUndefined();
+    expect(metadata.icc).toBeUndefined();
+  }
+  expect(variants.every((variant) => variant.size <= 524288)).toBe(true);
 });

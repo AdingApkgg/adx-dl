@@ -1,12 +1,14 @@
 import {afterEach,beforeEach,expect,test,vi} from 'vitest';
 import {waitFor} from '@testing-library/react';
+import { unzipSync } from 'fflate';
+import { publicB2FileUrl } from '@/shared/downloads';
 import type {DownloadPlanItem} from '@/shared/downloads';
-const fixture=vi.hoisted(()=>({persistent:true,leaseValid:true,items:[] as any[],files:new Map<string,Blob>(),jobs:new Map<string,any>(),identity:{scope:'a',epoch:'epoch'}}));
+const fixture=vi.hoisted(()=>({persistent:true,leaseValid:true,items:[] as any[],files:new Map<string,{blob:Blob;sha256:string}>(),jobs:new Map<string,any>(),identity:{scope:'a',epoch:'epoch'}}));
 vi.mock('@/client/downloads/persistence',()=>({
  fileKey:(scope:string,item:any)=>`${scope}/${item.publicId}`,
  activateDownloadScope:vi.fn(async(scope:string)=>{if(!fixture.persistent)throw Error('PERSISTENCE');return {...fixture.identity,scope,changed:false};}),
- loadDownloadState:async()=>({jobs:[],history:[]}),downloadCacheIndex:async()=>[...fixture.files].map(([key,blob])=>({key,size:blob.size})),
- saveDownloadJob:async(_scope:any,job:any)=>{fixture.jobs.set(job.id,job);},putDownloadFile:async(_scope:any,item:any,blob:Blob)=>{fixture.files.set(`a/${item.publicId}`,blob);},getDownloadFile:async(_scope:any,item:any)=>fixture.files.get(`a/${item.publicId}`)??null,
+ loadDownloadState:async()=>({jobs:[],history:[]}),downloadCacheIndex:async()=>[...fixture.files].map(([key,archive])=>({key,size:archive.blob.size})),
+ saveDownloadJob:async(_scope:any,job:any)=>{fixture.jobs.set(job.id,job);},putDownloadFile:async(_scope:any,item:any,archive:{blob:Blob;sha256:string})=>{fixture.files.set(`a/${item.publicId}`,archive);},discardDownloadFile:async(_scope:any,key:string)=>{fixture.files.delete(key);},getDownloadFile:async(_scope:any,item:any)=>fixture.files.get(`a/${item.publicId}`)??null,
  forgetDownloadJob:async(_scope:any,job:any,retain=false)=>{fixture.jobs.delete(job.id);if(!retain)for(const item of job.items)fixture.files.delete(`a/${item.publicId}`);},releaseDownloadFiles:async(_scope:any,job:any)=>{for(const item of job.items)fixture.files.delete(`a/${item.publicId}`);},addDownloadHistory:async()=>{},
  executorLease:async()=>{if(!fixture.persistent)throw Error('PERSISTENCE');return true;},checkExecutor:async()=>fixture.leaseValid,
 }));
@@ -62,4 +64,64 @@ test("managed controls are unavailable until the download scope is ready", async
   activate({ ...fixture.identity, changed: false });
   await activating;
   expect(store.getSnapshot().scope).toBe("a");
+});
+
+test("a CAS job saves a browser-generated ZIP without IndexedDB or Web Locks", async () => {
+  fixture.persistent = false;
+  Object.defineProperty(navigator, "locks", { value: undefined, configurable: true });
+  const sha256 = "039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81";
+  const url = publicB2FileUrl(sha256, "txt");
+  const job = await ready([{ ...item("1"), files: [{ path: "歌/maidata.txt", size: 3, sha256, url }] }]);
+  expect(job.items[0].status).toBe("ready");
+  expect(fetchOriginal).not.toHaveBeenCalled();
+  expect(fetch).toHaveBeenCalledWith(url, expect.objectContaining({ credentials: "omit", redirect: "error" }));
+  await store.saveItem(job.id, "1");
+  const zip = vi.mocked(URL.createObjectURL).mock.calls[0][0] as Blob;
+  expect(unzipSync(new Uint8Array(await zip.arrayBuffer()))).toEqual({ "歌/maidata.txt": new Uint8Array([1, 2, 3]) });
+  expect(store.getSnapshot().history).toHaveLength(1);
+});
+
+test("a restored legacy queue item upgrades to CAS on its fixed version", async () => {
+  const legacy = item("1");
+  const sha256 = "039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81";
+  const current = { ...legacy, files: [{ path: "maidata.txt", size: 3, sha256, url: publicB2FileUrl(sha256, "txt") }] };
+  vi.mocked(reauthorize).mockResolvedValueOnce({ items: [current], totalBytes: 3 });
+  const job = await ready([legacy]);
+  expect(job.items[0].status).toBe("ready");
+  expect(job.items[0].files).toEqual(current.files);
+  expect(fetchOriginal).not.toHaveBeenCalled();
+});
+
+test("directory saving writes a verified CAS ZIP and aborts before committing corrupt objects", async () => {
+  const sha256 = "039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81";
+  const url = publicB2FileUrl(sha256, "txt");
+  const job = await ready([
+    { ...item("1"), files: [{ path: "maidata.txt", size: 3, sha256, url }] },
+    { ...item("2"), files: [{ path: "歌/maidata.txt", size: 3, sha256, url }] },
+  ]);
+  const parts: Uint8Array<ArrayBuffer>[] = [];
+  const written = {
+    write: vi.fn(async (part: Uint8Array) => { parts.push(part.slice()); }),
+    close: vi.fn(async () => {}),
+    abort: vi.fn(async () => {}),
+  };
+  const rejected = {
+    write: vi.fn(async (_part: Uint8Array) => {}),
+    close: vi.fn(async () => {}),
+    abort: vi.fn(async () => {}),
+  };
+  const directory: DirectoryHandle = {
+    getDirectoryHandle: async () => directory,
+    getFileHandle: async name => ({ createWritable: async () => name.startsWith("1-") ? written : rejected }),
+  };
+  vi.mocked(fetch)
+    .mockResolvedValueOnce(new Response(new Uint8Array([1, 2, 3])))
+    .mockResolvedValueOnce(new Response(new Uint8Array([3, 2, 1])));
+  await expect(store.saveDirectory(job.id, directory)).rejects.toMatchObject({ code: "corrupt" });
+  expect(written.close).toHaveBeenCalledOnce();
+  const bytes = new Uint8Array(await new Blob(parts).arrayBuffer());
+  expect(unzipSync(bytes)).toEqual({ "maidata.txt": new Uint8Array([1, 2, 3]) });
+  expect(rejected.close).not.toHaveBeenCalled();
+  expect(rejected.abort).toHaveBeenCalledOnce();
+  expect(store.getSnapshot().history).toHaveLength(0);
 });

@@ -28,6 +28,9 @@ import { createStorageContext, runStorageWork } from "@/server/storage/runtime";
 import { createDeletionHandlers } from "@/server/storage/deletion";
 import { registerStorageWorkers } from "./storage-sweep";
 import { registerStorageJournalWorker } from "./storage-journal";
+import { assertLegacyStorageCanStop } from "@/server/storage/legacy-offline";
+import { publicCasFromEnv } from "@/server/storage/public-cas";
+import { sweepPublicCas } from "./public-cas-sweep";
 import { registerMediaPurgeWorker } from "./media-purge";
 
 import { startNapcatEvents } from "./napcat-events";
@@ -56,15 +59,23 @@ await boss.start();
 await ensureQueues(boss);
 const tracker = createStorageIOTracker();
 const controller = new AbortController();
-const storage = createStorageContext({ db, boss: async () => boss, log, role: "control", tracker, signal: controller.signal });
+const storage = { ...createStorageContext({ db, boss: async () => boss, log, role: "control", tracker, signal: controller.signal }),
+  publicCas: publicCasFromEnv(process.env, db) };
+if (storage.legacyOffline) {
+  if (!storage.publicCas) throw new Error("STORAGE_PUBLIC_CAS_CONFIG_REQUIRED");
+  await assertLegacyStorageCanStop(db);
+}
 const role = await startStorageRole({databaseUrl:env.databaseUrl,role:"control",tracker});
 let napcatEvents: { stop(): void } | null = null;
 let stopping: Promise<void> | undefined;
+let publicCasSweep: ReturnType<typeof setInterval> | undefined;
+let publicCasSweeping = false;
 function shutdown(signal: string): Promise<void> {
   if (stopping) return stopping;
   stopping = (async () => {
   log.info("worker_stopping", { signal });
   napcatEvents?.stop();
+  clearInterval(publicCasSweep);
   tracker.pause();
   controller.abort();
   // graceful：等正在执行的任务做完，最多 30 秒。
@@ -84,7 +95,17 @@ await registerDiscussionWorker(storage,boss);
 await registerFollowingWorker(storage,boss);
 const deletionHandlers = createDeletionHandlers(storage);
 await registerMediaPurgeWorker(storage, boss);
-await registerStorageWorkers(storage, boss);
+if (!storage.legacyOffline) await registerStorageWorkers(storage, boss);
+if (storage.publicCas) {
+  publicCasSweep = setInterval(() => {
+    if (publicCasSweeping || tracker.status().paused) return;
+    publicCasSweeping = true;
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(25_000)]);
+    void runStorageWork(storage, () => sweepPublicCas(storage, signal))
+      .catch(() => log.warn("public_cas_sweep_deferred"))
+      .finally(() => { publicCasSweeping = false; });
+  }, 60_000);
+}
 await registerStorageJournalWorker(storage, boss, async () => { await exportJournal(journal); await retainJournal(journal); });
 
 // 注销的最终清除（spec 第 10.6 节）、每天的补投和过期行清理，都和有没有 QQ 机器人无关。

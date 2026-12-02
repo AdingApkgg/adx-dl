@@ -294,9 +294,26 @@ try {
     await visit('/charts/1');
     await page.getByRole('heading', { level: 1, name: chart.title, exact: true }).waitFor();
     await page.getByRole('heading', { name: /^谱面评论(?:\s*·\s*\d+)?$/ }).waitFor();
-    const download = page.getByRole('link', { name: '下载原始 ZIP', exact: true });
-    assert.equal(new URL(await download.getAttribute('href'), origin).origin, origin);
-    await download.waitFor();
+    if (chart.casDownload) {
+      assert.equal(await page.getByRole('link', { name: '下载原始 ZIP', exact: true }).count(), 0);
+      await page.getByRole('button', { name: '下载谱面', exact: true }).click();
+      const format = page.getByRole('combobox', { name: '保存格式', exact: true });
+      for (const [extension, label] of [['adx', '保存 .adx'], ['zip', '保存 ZIP']]) {
+        await format.selectOption(extension, { timeout: 60000 });
+        const [download] = await Promise.all([
+          page.waitForEvent('download', { timeout: 60000 }),
+          page.getByRole('button', { name: label, exact: true }).click({ timeout: 60000 }),
+        ]);
+        assert.match(download.suggestedFilename(), new RegExp('\\.'+extension+'$'));
+        const archive = await readFile(await download.path());
+        assert.ok(archive.length > 22);
+        assert.equal(archive.readUInt32LE(0), 0x04034b50);
+      }
+    } else {
+      const download = page.getByRole('link', { name: '下载原始 ZIP', exact: true });
+      assert.equal(new URL(await download.getAttribute('href'), origin).origin, origin);
+      await download.waitFor();
+    }
   });
   await step('production_public_discovery_search',async()=>{
     const result=await json('/api/v1/search?type=charts&q=1');assert.equal(result.groups.charts.status,'ready');assert.ok(result.groups.charts.items.some(h=>h.publicId==='1'));
@@ -333,7 +350,7 @@ try {
     const maidataPath = `/api/v1/charts/${previewChart}/versions/${chart.versionId}/assets/maidata`;
     const maidataResponse = page.waitForResponse(response => new URL(response.url()).pathname === maidataPath, { timeout: 60000 });
     const [maidata] = await Promise.all([maidataResponse, preview.getByRole('button', { name: '加载预览', exact: true }).click()]);
-    assert.equal(maidata.status(), 200, 'PREVIEW_MAIDATA_LOAD_FAILED');
+    assert.equal(maidata.status(), chart.casDownload ? 307 : 200, 'PREVIEW_MAIDATA_LOAD_FAILED');
     // Chromium's inspector text-body transport can remove a UTF-8 BOM.
     // Hash the bytes fetch exposes to the application, not re-encoded inspector text.
     const rawSource = await page.evaluate(async path => {
@@ -487,8 +504,10 @@ try {
         const fingerprint=await json(`/api/v1/me/charts/${chart.id}/versions/${version.id}/fingerprint`);assert.match(fingerprint.source.sha256,/^[a-f0-9]{64}$/);assert.equal(Object.hasOwn(fingerprint.source,'key'),false);
         await visit(`/me/charts/${chart.id}/review?version=${version.id}`);await page.getByRole('heading',{level:2,name:'只读 Simai 源码',exact:true}).waitFor({timeout:30000});authorCoverage.review='existing-owned-version';
         await json(`/api/v1/me/charts/${chart.id}/versions/${missing}/fingerprint`,404);
-        if(chart.versions.length>=2){await visit(`/me/charts/${chart.id}/compare?left=${chart.versions[1].id}&right=${version.id}`);await page.getByRole('heading',{level:2,name:'只读 Simai 源码',exact:true}).first().waitFor({timeout:30000});authorCoverage.compare='existing-owned-pair';}
-        else{const denied=await page.goto(origin+`/me/charts/${chart.id}/compare?left=${missing}&right=${version.id}`,{waitUntil:'domcontentloaded'});assert.equal(denied.status(),404);authorCoverage.compare='no-second-version-valid-missing-id-denied';}
+        const redirected = await page.goto(origin+`/me/charts/${chart.id}/compare`,{waitUntil:"domcontentloaded"});
+        assert.equal(redirected.status(),200);
+        assert.equal(new URL(page.url()).pathname,`/me/charts/${chart.id}`);
+        authorCoverage.compare='legacy-link-redirects-to-current-chart';
       }else{for(const suffix of ['review','compare']){const denied=await page.goto(origin+`/me/charts/${missing}/${suffix}`,{waitUntil:'domcontentloaded'});assert.equal(denied.status(),404);}authorCoverage.review='no-owned-version-missing-id-denied';authorCoverage.compare='no-owned-pair-missing-id-denied';}
     });
     await step('production_dashboard_permissions_and_pages', async () => {

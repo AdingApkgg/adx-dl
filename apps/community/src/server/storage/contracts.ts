@@ -71,6 +71,8 @@ export type StorageContext = {
   db: Db;
   boss: () => Promise<PgBoss>;
   driver: ObjectDriver;
+  legacyOffline?: boolean;
+  publicCas?: import("./public-cas").PublicCasStore;
   config: StorageConfig;
   log: Logger;
   now?: () => Date;

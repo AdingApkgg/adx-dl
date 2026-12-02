@@ -2,6 +2,8 @@ import {libraryDeletionHandler} from "../library/deletion";
 import { followingDeletionHandler } from "../following/deletion";
 import {discussionDeletionHandler} from "../discussions/deletion";
 import { retentionFact } from "@/shared/chart-journal";
+import { COMPACT_AVATAR_PATH, compactAvatarUrl } from "@/shared/avatar";
+import { avatarCas, avatarCasObjects } from "../db/schema/avatar-cas";
 import { awaitChartJournal } from "../charts/publication-journal";
 import { publicationDto } from "../charts/service";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
@@ -182,7 +184,31 @@ export async function restoreStorageAvatar(
 ): Promise<string | null> {
   await lockDeletionAccounting(tx, userId);
   const a = await lockedAvatar(tx, userId);
-  if (!a?.avatar.suspendedAt) return null;
+  if (!a) {
+    const [compact] = await tx.select({ selection: avatarCas, object: avatarCasObjects, avatar: userAvatars })
+      .from(avatarCas).innerJoin(avatarCasObjects, eq(avatarCasObjects.id, avatarCas.objectId))
+      .innerJoin(userAvatars, eq(userAvatars.userId, avatarCas.userId))
+      .where(eq(avatarCas.userId, userId)).for("update");
+    if (!compact?.avatar.suspendedAt || compact.avatar.fileId) return null;
+    const [owner] = await tx.select({ status: user.status }).from(user).where(eq(user.id, userId));
+    const legacyHash = compact.selection.legacySha256;
+    const hashes = [compact.selection.sourceSha256, compact.object.webpSha256, compact.object.avifSha256];
+    if (legacyHash) hashes.push(legacyHash);
+    if (owner?.status !== "active" ||
+        (await tx.select().from(blobBlocks).where(inArray(blobBlocks.sha256, hashes))).length) return null;
+    const [legacy] = legacyHash ? await tx.select().from(mediaPublications)
+      .where(eq(mediaPublications.outputSha256, legacyHash)).for("update") : [];
+    if (legacyHash && (!legacy || legacy.state === "revoking" || legacy.state === "blocked")) return null;
+    const now = await storageTime(tx);
+    await tx.update(userAvatars).set({ suspendedAt: null, revision: compact.avatar.revision + 1, updatedAt: now })
+      .where(eq(userAvatars.userId, userId));
+    await tx.update(user).set({ image: compactAvatarUrl(compact.object.id), updatedAt: now }).where(eq(user.id, userId));
+    if (legacy && legacy.state !== "public")
+      await tx.update(mediaPublications).set({ state: "public", generation: legacy.generation + 1, updatedAt: now })
+        .where(eq(mediaPublications.outputSha256, legacy.outputSha256));
+    return legacyHash;
+  }
+  if (!a.avatar.suspendedAt) return null;
   const [owner] = await tx.select({ status: user.status }).from(user).where(eq(user.id, userId));
   if (
     owner?.status !== "active" ||
@@ -272,6 +298,18 @@ export function createStorageDeletionHandler(
           .set({ suspendedAt: a.avatar.suspendedAt ?? now, revision, updatedAt: now })
           .where(eq(userAvatars.userId, userId));
         await withdraw(tx, boss(), a.output.outputSha256, now, registry);
+      } else {
+        const [selection] = await tx.select().from(avatarCas).where(eq(avatarCas.userId, userId)).for("update");
+        if (selection) {
+          const [suspended] = await tx.update(userAvatars)
+            .set({ suspendedAt: now, revision: sql`${userAvatars.revision} + 1`, updatedAt: now })
+            .where(and(eq(userAvatars.userId, userId), isNull(userAvatars.suspendedAt))).returning();
+          if (suspended) await tx.insert(storageTombstones).values({
+            kind: "avatar_cas_revoked", userId, sha256: selection.objectId,
+            generation: suspended.revision, createdAt: now,
+          });
+          if (selection.legacySha256) await withdraw(tx, boss(), selection.legacySha256, now, registry);
+        }
       }
     },
     restore: async (userId, tx) => {
@@ -288,8 +326,10 @@ export function createStorageDeletionHandler(
         .orderBy(files.id)
         .for("update");
       const a = await lockedAvatar(tx, userId);
+      const [compact] = await tx.delete(avatarCas).where(eq(avatarCas.userId, userId)).returning();
       await tx.delete(userAvatars).where(eq(userAvatars.userId, userId));
-      if (a) await withdraw(tx, boss(), a.output.outputSha256, now, registry);
+      const hash = a?.output.outputSha256 ?? compact?.legacySha256;
+      if (hash) await withdraw(tx, boss(), hash, now, registry);
       for (const file of owned) {
         const retained =
           file.purpose !== "avatar" && (await hasFileReferences(tx, file.id, registry));
@@ -371,12 +411,16 @@ export async function notifyCurrentUserAvatar(ctx: StorageContext, userId: strin
     .where(eq(user.id, userId));
   if (row?.status !== "active" || !row.image) return;
   const match = /^\/media\/([a-f0-9]{64})\.jpg$/.exec(row.image);
-  if (!match) return;
+  const compact = COMPACT_AVATAR_PATH.exec(row.image);
+  const [alias] = compact ? await ctx.db.select({ hash: avatarCas.legacySha256 }).from(avatarCas)
+    .where(and(eq(avatarCas.userId, userId), eq(avatarCas.objectId, compact[1]))) : [];
+  const hash = match?.[1] ?? alias?.hash;
+  if (!hash) return;
   const [publication] = await ctx.db
     .select()
     .from(mediaPublications)
-    .where(eq(mediaPublications.outputSha256, match[1]));
-  if (publication?.state !== "public" || !(await hasPublicRepresentation(ctx.db, match[1]))) return;
-  await notifyPublicMedia(ctx, match[1]);
+    .where(eq(mediaPublications.outputSha256, hash));
+  if (publication?.state !== "public" || !(await hasPublicRepresentation(ctx.db, hash))) return;
+  await notifyPublicMedia(ctx, hash);
   if (!ctx.onMediaPublished) throw new StorageError(503, "STORAGE_UNAVAILABLE");
 }

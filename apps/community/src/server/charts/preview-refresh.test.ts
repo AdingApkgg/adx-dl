@@ -53,7 +53,7 @@ describe.skipIf(!process.env.STORAGE_TEST_FIXTURE_PATH && !process.env.STORAGE_T
     const chart = await createChart(f.ctx, owner, ready.fileId!); ids.push(chart.id);
     const [version] = await f.ctx.db.select().from(chartVersions).where(eq(chartVersions.id, chart.currentVersionId));
     // A valid immutable prior build; its bytes and summary stay consistent throughout the refresh.
-    await f.ctx.db.update(blobDerivatives).set({ recipeBuild: `historical-${crypto.randomUUID()}` }).where(eq(blobDerivatives.id, version.previewDerivativeId));
+    await f.ctx.db.update(blobDerivatives).set({ recipeBuild: `historical-${crypto.randomUUID()}` }).where(eq(blobDerivatives.id, version.previewDerivativeId!));
     return { owner, chart, version };
   }
   async function process(uploadId: string) {
@@ -80,7 +80,7 @@ describe.skipIf(!process.env.STORAGE_TEST_FIXTURE_PATH && !process.env.STORAGE_T
     expect((await f.ctx.db.select().from(files).where(and(eq(files.ownerId, h.owner), eq(files.state, "ready"))))).toHaveLength(1);
     const countApplied = await count(); expect((await applyPreviewRefresh(f.ctx, plan)).status).toBe("already-applied");
     expect(await count()).toBe(countApplied);
-    expect((await f.ctx.db.select().from(blobDerivatives).where(eq(blobDerivatives.id, h.version.previewDerivativeId)))[0].recipeBuild).toStartWith("historical-");
+    expect((await f.ctx.db.select().from(blobDerivatives).where(eq(blobDerivatives.id, h.version.previewDerivativeId!)))[0].recipeBuild).toStartWith("historical-");
     // Fresh derived storage must choose the executable build even when old/new recipes share bytes.
     const [recipe] = await f.ctx.db.select().from(blobDerivatives).where(eq(blobDerivatives.id, result.derivativeId));
     const [output] = await f.ctx.db.select().from(derivedObjects).where(eq(derivedObjects.id, recipe.derivedObjectId!));

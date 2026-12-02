@@ -1,9 +1,15 @@
-import {DOWNLOAD_CACHE_BYTES,DOWNLOAD_TTL_MS,DOWNLOAD_PENDING_LIMIT,DOWNLOAD_HISTORY_LIMIT,downloadPlanItem,type DownloadItem} from "@/shared/downloads";
+import { sha256 } from "@noble/hashes/sha2.js";
+import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
+import {DOWNLOAD_CACHE_BYTES,DOWNLOAD_TTL_MS,DOWNLOAD_PENDING_LIMIT,DOWNLOAD_HISTORY_LIMIT,downloadArchiveSize,downloadManifestIdentity,downloadPlanItem,type DownloadItem,type DownloadPlanItem} from "@/shared/downloads";
 export type DownloadJob={id:string;scope:string;createdAt:number;mode:'files'|'collection';items:DownloadItem[];state:'paused'|'queued'|'running'|'ready'|'cancelled'|'failed';warning?:string};
 export type DownloadHistory={id:string;scope:string;finishedAt:number;publicIds:string[]};
 export type Scope={scope:string;epoch:string};
-type SavedFile={key:string;scope:string;at:number;size:number;blob:Blob};
-const fileKey=(scope:string,item:{publicId:string;versionId:string;sha256:string})=>`${scope}/${item.publicId}/${item.versionId}/${item.sha256}`;
+export type DownloadArchive = { blob: Blob; sha256: string };
+type SavedFile={key:string;scope:string;at:number;size:number;blob:Blob;sha256?:string};
+const fileKey=(scope:string,item:DownloadPlanItem)=>{
+ const source=`${scope}/${item.publicId}/${item.versionId}/${item.sha256}`;
+ return item.files ? `${source}/${bytesToHex(sha256(utf8ToBytes(downloadManifestIdentity(item.files))))}` : source;
+};
 export {fileKey};
 let database:Promise<IDBDatabase>|undefined;
 function db(){database??=new Promise<IDBDatabase>((resolve,reject)=>{if(typeof indexedDB==='undefined'){reject(Error('PERSISTENCE'));return;}const request=indexedDB.open('adxc-downloads-v1',1);request.onupgradeneeded=()=>{const d=request.result;for(const name of ['jobs','files','history','meta'])d.createObjectStore(name,{keyPath:name==='meta'?'id':name==='files'?'key':'id'});};request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(Error('PERSISTENCE'));request.onblocked=()=>reject(Error('PERSISTENCE'));});return database;}
@@ -16,8 +22,8 @@ export async function saveDownloadJob(scope:Scope,job:DownloadJob){await transac
 export async function loadDownloadState(scope:Scope){return transaction(['meta','jobs','files','history'],async tx=>{await guard(tx,scope);const jobs:DownloadJob[]=[],history:DownloadHistory[]=[];for(const raw of await result(tx.objectStore('jobs').getAll())){const valid=raw.scope===scope.scope&&typeof raw.id==='string'&&/^[a-f0-9-]{36}$/.test(raw.id)&&Number.isFinite(raw.createdAt)&&Date.now()-raw.createdAt<DOWNLOAD_TTL_MS&&raw.createdAt<=Date.now()+60000&&Array.isArray(raw.items)&&raw.items.length<=50&&raw.items.every((i:unknown)=>{if(!i||typeof i!=='object')return false;const {status:_status,received:_received,failure:_failure,...item}=i as DownloadItem;return downloadPlanItem.safeParse(item).success;});if(valid&&jobs.length<DOWNLOAD_PENDING_LIMIT)jobs.push({...raw,state:'paused',items:raw.items.map((i:DownloadItem)=>({...i,status:['save_requested','written','cancelled'].includes(i.status)?i.status:'paused',received:0}))});else tx.objectStore('jobs').delete(raw.id);}
  let bytes=0;for(const f of await result(tx.objectStore('files').getAll()) as SavedFile[]){const keep=f.scope===scope.scope&&f.blob instanceof Blob&&f.size===f.blob.size&&Number.isFinite(f.at)&&Date.now()-f.at<DOWNLOAD_TTL_MS&&bytes+f.size<=DOWNLOAD_CACHE_BYTES;if(keep)bytes+=f.size;else tx.objectStore('files').delete(f.key);}
  for(const h of (await result(tx.objectStore('history').getAll())).sort((a,b)=>b.finishedAt-a.finishedAt)){if(h.scope===scope.scope&&Array.isArray(h.publicIds)&&h.publicIds.length<=50&&h.publicIds.every((id:unknown)=>typeof id==='string'&&/^[1-9][0-9]{0,18}$/.test(id))&&history.length<DOWNLOAD_HISTORY_LIMIT)history.push(h);else tx.objectStore('history').delete(h.id);}return {jobs,history};});}
-export async function putDownloadFile(scope:Scope,item:DownloadItem,blob:Blob){if(blob.size!==item.size||blob.size>DOWNLOAD_CACHE_BYTES)throw Error('BUDGET');await transaction(['meta','files'],async tx=>{await guard(tx,scope);const store=tx.objectStore('files'),key=fileKey(scope.scope,item),files=await result(store.getAll()) as SavedFile[];let size=blob.size;for(const f of files){if(Date.now()-f.at>=DOWNLOAD_TTL_MS)store.delete(f.key);else if(f.key!==key)size+=f.size;}if(size>DOWNLOAD_CACHE_BYTES)throw Error('BUDGET');store.put({key,scope:scope.scope,at:Date.now(),size:blob.size,blob});});}
-export async function getDownloadFile(scope:Scope,item:DownloadItem){return transaction(['meta','files'],async tx=>{await guard(tx,scope);const r=await result(tx.objectStore('files').get(fileKey(scope.scope,item))) as SavedFile|undefined;if(!r||!(r.blob instanceof Blob)||r.blob.size!==item.size||Date.now()-r.at>=DOWNLOAD_TTL_MS)return null;return r.blob;});}
+export async function putDownloadFile(scope:Scope,item:DownloadItem,{blob,sha256}:DownloadArchive){if(blob.size!==downloadArchiveSize(item)||blob.size>DOWNLOAD_CACHE_BYTES)throw Error('BUDGET');await transaction(['meta','files'],async tx=>{await guard(tx,scope);const store=tx.objectStore('files'),key=fileKey(scope.scope,item),files=await result(store.getAll()) as SavedFile[];let size=blob.size;for(const f of files){if(Date.now()-f.at>=DOWNLOAD_TTL_MS)store.delete(f.key);else if(f.key!==key)size+=f.size;}if(size>DOWNLOAD_CACHE_BYTES)throw Error('BUDGET');store.put({key,scope:scope.scope,at:Date.now(),size:blob.size,blob,sha256});});}
+export async function getDownloadFile(scope:Scope,item:DownloadItem):Promise<DownloadArchive|null>{return transaction(['meta','files'],async tx=>{await guard(tx,scope);const r=await result(tx.objectStore('files').get(fileKey(scope.scope,item))) as SavedFile|undefined;if(!r||!(r.blob instanceof Blob)||r.blob.size!==downloadArchiveSize(item)||Date.now()-r.at>=DOWNLOAD_TTL_MS)return null;const sha256=item.files?r.sha256:item.sha256;return sha256&&/^[a-f0-9]{64}$/.test(sha256)?{blob:r.blob,sha256}:null;});}
 export async function forgetDownloadJob(scope:Scope,job:DownloadJob,retainFiles=false){await transaction(['meta','jobs','files'],async tx=>{await guard(tx,scope);tx.objectStore('jobs').delete(job.id);if(retainFiles)return;const remaining=await result(tx.objectStore('jobs').getAll()) as DownloadJob[];for(const item of job.items){const key=fileKey(scope.scope,item);if(!remaining.some(j=>j.items.some(i=>fileKey(scope.scope,i)===key)))tx.objectStore('files').delete(key);}});}
 export async function addDownloadHistory(scope:Scope,job:DownloadJob){await transaction(['meta','history'],async tx=>{await guard(tx,scope);const store=tx.objectStore('history');store.put({id:crypto.randomUUID(),scope:scope.scope,finishedAt:Date.now(),publicIds:job.items.map(i=>i.publicId)});const all=(await result(store.getAll())).sort((a,b)=>b.finishedAt-a.finishedAt);for(const h of all.slice(DOWNLOAD_HISTORY_LIMIT))store.delete(h.id);});}
 /** Used only when navigator.locks is absent; the IDB transaction is the cross-tab compare-and-set. */
@@ -26,3 +32,11 @@ export async function downloadCacheIndex(scope:Scope){return transaction(['meta'
 
 export async function releaseDownloadFiles(scope:Scope,job:DownloadJob){await transaction(['meta','jobs','files'],async tx=>{await guard(tx,scope);const remaining=await result(tx.objectStore('jobs').getAll()) as DownloadJob[];for(const item of job.items){const key=fileKey(scope.scope,item);if(!remaining.some(j=>j.items.some(i=>fileKey(scope.scope,i)===key)))tx.objectStore('files').delete(key);}});}
 export async function checkExecutor(owner:string){return transaction(['meta'],async tx=>{const current=await result(tx.objectStore('meta').get('executor'));return current?.owner===owner&&current.expiresAt>Date.now();});}
+
+/** Remove the superseded ZIP checkpoint when an existing fixed-version job adopts a CAS manifest. */
+export async function discardDownloadFile(scope: Scope, key: string) {
+ await transaction(['meta','files'], async tx => {
+  await guard(tx, scope);
+  tx.objectStore('files').delete(key);
+ });
+}

@@ -16,7 +16,7 @@ self.onmessage=async(event:MessageEvent)=>{const {id,kind}=event.data;try{
   return;
  }
  if(kind!=='collection')throw Error('UNKNOWN_OPERATION');
- const files:{item:DownloadPlanItem;blob:Blob}[]=event.data.files;
+ const files:{item:DownloadPlanItem;blob:Blob;archiveSha256?:string}[]=event.data.files;
  const blob=await createZipCollection(files,undefined,(publicId,bytes)=>self.postMessage({id,progress:true,publicId,bytes}));self.postMessage({id,ok:true,blob});
 
  }catch(error){self.postMessage({id,ok:false,code:error instanceof Error&&['BUDGET','SIZE'].includes(error.message)?error.message:'WORKER_FAILED'});}};

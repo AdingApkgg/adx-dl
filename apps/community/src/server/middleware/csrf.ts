@@ -1,9 +1,14 @@
 import type { MiddlewareHandler } from "hono";
+import { COMPACT_AVATAR_UPLOAD_PATH } from "@/shared/avatar";
 
 import { isUploadPartRequest } from "../storage/parts";
 import { jsonError } from "../errors";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+export function isMultipartUploadRequest(method: string, path: string) {
+  return method === "POST" && (path === COMPACT_AVATAR_UPLOAD_PATH || path === "/api/v1/me/charts/publish");
+}
 
 // 不用 hono/csrf：它只检查表单类的 Content-Type，对 JSON 请求直接放行，也不看
 // Sec-Fetch-Site。这里的规则见 spec 第 8.1 节第 10 条。
@@ -19,16 +24,17 @@ export function csrfGuard({ publicOrigin }: { publicOrigin: string }): Middlewar
     }
 
     const contentType = c.req.header("content-type") ?? "";
-    const accepted = isUploadPartRequest(c.req.method, c.req.path)
-      ? /^application\/octet-stream(\s*;|$)/i
-      : /^application\/json(\s*;|$)/i;
+    const part = isUploadPartRequest(c.req.method, c.req.path);
+    const multipart = isMultipartUploadRequest(c.req.method, c.req.path);
+    const accepted = part ? /^application\/octet-stream(\s*;|$)/i
+      : multipart ? /^multipart\/form-data\s*;/i : /^application\/json(\s*;|$)/i;
     if (!accepted.test(contentType)) {
       return jsonError(
         c,
         415,
         "UNSUPPORTED_MEDIA_TYPE",
-        isUploadPartRequest(c.req.method, c.req.path)
-          ? "Parts require application/octet-stream"
+        part ? "Parts require application/octet-stream"
+          : multipart ? "Uploads require multipart/form-data"
           : "State-changing requests must send application/json",
       );
     }

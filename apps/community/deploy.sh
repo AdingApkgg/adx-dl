@@ -95,6 +95,8 @@ if [ "$verify_current" != 1 ]; then
 "$release_gate" --candidate "$current"
 # compose.yaml 里必填的变量写成 ${…:?}：缺了在这里就报出来，不用等到容器起不来。
 docker compose config --quiet
+legacy_offline="$(docker compose config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["services"]["web"]["environment"].get("STORAGE_LEGACY_OFFLINE", "0"))')"
+[[ "$legacy_offline" =~ ^[01]$ ]] || { echo "STORAGE_LEGACY_OFFLINE 必须为 0 或 1" >&2; exit 2; }
 
 echo "== 构建镜像"
 # Preserve the actual serving image; repeated failed attempts cannot overwrite this rollback tag.
@@ -105,7 +107,11 @@ if [ -n "$serving" ]; then
     docker image tag "$image_id" "astrodx-community:rollback-$previous"
   fi
 fi
-docker compose build web backup seaweedfs
+if [ "$legacy_offline" = 1 ]; then
+  docker compose build web backup
+else
+  docker compose build web backup seaweedfs
+fi
 
 echo "== 迁移"
 if ! docker compose run --rm migrate; then
@@ -114,8 +120,10 @@ if ! docker compose run --rm migrate; then
 fi
 
 echo "== 存储预检"
-docker compose run --rm --no-deps storage-config
-docker compose up -d seaweedfs
+if [ "$legacy_offline" = 0 ]; then
+  docker compose run --rm --no-deps storage-config
+  docker compose up -d seaweedfs
+fi
 # Existing state must be explicitly initialized by the first-install runbook; never auto-adopt it.
 docker compose run --rm --no-deps backup bun ops/backup/preflight.ts
 

@@ -155,6 +155,27 @@
       "when": 1795561800000,
       "tag": "0021_chart_source_entries",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796205600000,
+      "tag": "0022_chart_public_cas",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796205601000,
+      "tag": "0023_avatar_public_cas",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796205602000,
+      "tag": "0024_public_cas_lifecycle",
+      "breakpoints": true
     }
   ]
 }

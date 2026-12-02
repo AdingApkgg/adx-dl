@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { type AnyPgColumn, bigint, check, foreignKey, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import type { ChartImportSummary, ChartTag } from "@/shared/charts";
+import type { CasChartManifest } from "../../charts/cas-manifest";
 import { user } from "./auth";
 import { blobDerivatives, files } from "./storage";
 const tz = { withTimezone: true } as const;
@@ -38,18 +39,29 @@ export const chartVersions = pgTable("chart_versions", {
   // Deleted metadata keeps its ordinal when the existing 30-day logical File sweep removes the row.
   // The CHECK below forbids a missing source on any live version.
   sourceFileId: uuid().references(() => files.id, { onDelete: "set null" }),
-  previewDerivativeId: uuid().notNull().references(() => blobDerivatives.id, { onDelete: "restrict" }),
+  previewDerivativeId: uuid().references(() => blobDerivatives.id, { onDelete: "restrict" }),
+  casManifest: jsonb().$type<CasChartManifest>(),
+  browserDraftId: uuid(),
+  browserDraftOwnerId: text(),
+  browserDraftFingerprint: text(),
   maidataMd5Base64: text().notNull(),
   summary: jsonb().$type<ChartImportSummary>().notNull(),
   createdAt: timestamp(tz).notNull().defaultNow(),
   deletedAt: timestamp(tz),
 }, (t) => [
   uniqueIndex("chart_versions_source_file_uidx").on(t.sourceFileId),
+  uniqueIndex("chart_versions_browser_draft_uidx").on(t.browserDraftOwnerId, t.browserDraftId),
   uniqueIndex("chart_versions_chart_ordinal_uidx").on(t.chartId, t.ordinal),
   uniqueIndex("chart_versions_chart_id_uidx").on(t.chartId, t.id),
   check("chart_versions_release_note_check", sql`char_length(${t.releaseNote}) <= 1000`),
   check("chart_versions_ordinal_check", sql`${t.ordinal} > 0`),
-  check("chart_versions_live_source_check", sql`${t.deletedAt} is not null or ${t.sourceFileId} is not null`),
+  check("chart_versions_live_source_check", sql`${t.deletedAt} is not null or ${t.casManifest} is not null or (${t.sourceFileId} is not null and ${t.previewDerivativeId} is not null)`),
+  check("chart_versions_browser_draft_check", sql`(${t.browserDraftId} is null and ${t.browserDraftOwnerId} is null and ${t.browserDraftFingerprint} is null)
+    or (${t.browserDraftId} is not null and ${t.browserDraftOwnerId} is not null and ${t.browserDraftFingerprint} is not null and ${t.browserDraftFingerprint} ~ '^[a-f0-9]{64}$')`),
+  check("chart_versions_cas_manifest_shape_check", sql`${t.casManifest} is null or coalesce(
+    jsonb_typeof(${t.casManifest}) = 'object' and ${t.casManifest}->'format' = '1'::jsonb
+    and jsonb_typeof(${t.casManifest}->'files') = 'array'
+    and jsonb_typeof(${t.casManifest}->'preview') = 'array', false)`),
   check("chart_versions_md5_check", sql`${t.maidataMd5Base64} ~ '^[A-Za-z0-9+/]{22}==$'`),
 ]);
 

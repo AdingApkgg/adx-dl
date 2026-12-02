@@ -27,6 +27,8 @@ import {
   type JournalRecord,
 } from "./journal";
 import { fileDigest, type FullManifest, type OriginalEntry } from "./export";
+import { readPublicCasManifest, restorePublicCasBundle, validPublicCasEntry } from "./public-cas-bundle";
+import type { PublicCasStore } from "../../src/server/storage/public-cas";
 export type RestoreState = {
   version: 1;
   state: "open" | "closed";
@@ -236,6 +238,18 @@ export async function verifyRestoreBundle(directory: string): Promise<FullManife
     if (actual.size !== e.size || actual.sha256 !== e.sha256)
       throw new Error("STORAGE_ORIGINAL_INVALID");
   }
+  if (m.publicCas !== undefined && !Array.isArray(m.publicCas)) throw new Error("STORAGE_BUNDLE_INVALID");
+  const keys = new Set<string>();
+  for (const entry of m.publicCas ?? []) {
+    if (!validPublicCasEntry(entry) || keys.has(entry.key)) throw new Error("STORAGE_BUNDLE_INVALID");
+    keys.add(entry.key);
+    const path = join(directory, "public-cas", entry.key);
+    const metadata = await lstat(path);
+    if (!metadata.isFile() || metadata.mode & 0o222) throw new Error("STORAGE_PUBLIC_CAS_MISMATCH");
+    const actual = await fileDigest(path);
+    if (actual.size !== entry.size || actual.sha256 !== entry.sha256)
+      throw new Error("STORAGE_PUBLIC_CAS_MISMATCH");
+  }
   return m;
 }
 /** Replay minimum facts offline. Never run normal queue claims; current legitimate shared references survive. */
@@ -306,6 +320,13 @@ export async function replayJournal(
           from affected a where ch.id=a.id`, [r.fileId, r.createdAt]);
       } else if (r.kind === "hash_blocked") {
         await c.query(
+          `with blocked as (
+            update user_avatars a set suspended_at=coalesce(suspended_at,clock_timestamp())
+            from avatar_cas s join avatar_cas_objects o on o.id=s.object_id
+            where a.user_id=s.user_id and $1 in(s.source_sha256,s.legacy_sha256,o.webp_sha256,o.avif_sha256)
+            returning a.user_id
+          ) update "user" u set image=null where u.id in(select user_id from blocked)`, [r.sha256]);
+        await c.query(
           "insert into blob_blocks(sha256,reason_code) values($1,'RESTORED_BLOCK') on conflict do nothing",
           [r.sha256],
         );
@@ -317,6 +338,19 @@ export async function replayJournal(
           "update user_avatars a set suspended_at=coalesce(suspended_at,clock_timestamp()) from files f,blobs b,blob_derivatives br,derived_objects d where f.id=a.file_id and b.id=f.blob_id and br.id=a.derivative_id and d.id=br.derived_object_id and (b.sha256=$1 or d.output_sha256=$1)",
           [r.sha256],
         );
+      }
+      if (r.kind === "avatar_cas_revoked") {
+        await c.query(`with withdrawn as (
+          delete from avatar_cas s using user_avatars a
+          where s.user_id=$1 and s.object_id=$2 and a.user_id=s.user_id and a.revision<$3
+          returning s.user_id
+        ), versioned as (
+          update user_avatars a set revision=$3,suspended_at=null,updated_at=clock_timestamp()
+          where a.user_id in(select user_id from withdrawn) returning a.user_id
+        )
+        update "user" u set image=null,updated_at=clock_timestamp()
+        where u.id in(select user_id from versioned) and u.image=$4`,
+        [r.userId, r.sha256, r.generation, `/media/${r.sha256}.webp`]);
       }
       if (r.kind === "media_revoked" && !globalMediaRevocation(r)) {
         // Exact old association + revision fence: shared owners and later saves survive an older fact.
@@ -332,6 +366,7 @@ export async function replayJournal(
         );
         // This fact says the last public reference was withdrawn at this generation. Only older snapshot associations are stale.
         if (publication.rowCount && Number(publication.rows[0].generation) < Number(r.generation)) {
+          await c.query("update avatar_cas set legacy_sha256=null where legacy_sha256=$1", [r.sha256]);
           await c.query('update "user" set image=null where image=$1', [`/media/${r.sha256}.jpg`]);
           await c.query(
             "update user_avatars a set file_id=null,derivative_id=null,revision=revision+1,suspended_at=null,updated_at=clock_timestamp() from blob_derivatives br,derived_objects d where a.derivative_id=br.id and br.derived_object_id=d.id and d.output_sha256=$1",
@@ -395,7 +430,13 @@ export async function replayJournal(
     const affected: { hash: string; generation: number }[] = [];
     for (const p of pubs) {
       const valid = await c.query(
-        `select 1 from user_avatars a join "user" u on u.id=a.user_id join files f on f.id=a.file_id join blobs b on b.id=f.blob_id join blob_derivatives r on r.id=a.derivative_id and r.source_blob_id=b.id join derived_objects d on d.id=r.derived_object_id where d.output_sha256=$1 and u.status='active' and a.suspended_at is null and f.owner_id=u.id and f.state='ready' and f.purpose='avatar' and b.state='ready' and r.state='ready' and r.recipe='avatar-v1' and d.state='ready' and not exists(select 1 from blob_blocks where sha256 in(b.sha256,d.output_sha256)) limit 1`,
+        `select 1 from user_avatars a join "user" u on u.id=a.user_id join files f on f.id=a.file_id join blobs b on b.id=f.blob_id join blob_derivatives r on r.id=a.derivative_id and r.source_blob_id=b.id join derived_objects d on d.id=r.derived_object_id where d.output_sha256=$1 and u.status='active' and a.suspended_at is null and f.owner_id=u.id and f.state='ready' and f.purpose='avatar' and b.state='ready' and r.state='ready' and r.recipe='avatar-v1' and d.state='ready' and not exists(select 1 from blob_blocks where sha256 in(b.sha256,d.output_sha256))
+         union all
+         select 1 from avatar_cas s join avatar_cas_objects o on o.id=s.object_id
+         join user_avatars a on a.user_id=s.user_id join "user" u on u.id=s.user_id
+         where s.legacy_sha256=$1 and u.status='active' and a.file_id is null and a.suspended_at is null
+         and not exists(select 1 from blob_blocks where sha256 in(s.source_sha256,s.legacy_sha256,o.webp_sha256,o.avif_sha256))
+         limit 1`,
         [p.output_sha256],
       );
       if (valid.rowCount && p.state !== "blocked") continue;
@@ -496,6 +537,7 @@ export type RestoreOptions = {
   stopAndConfirmNormal: () => Promise<void>;
   replaceDatabases: (manifest: FullManifest) => Promise<void>;
   restoreOriginals: (entries: OriginalEntry[], directory: string) => Promise<void>;
+  publicCas?: PublicCasStore;
   rebuild: () => Promise<void>;
   startRecovery: () => Promise<{ stopAndConfirm(): Promise<void> }>;
   revoke: (data: { hash: string; generation: number }) => Promise<void>;
@@ -565,6 +607,7 @@ export async function restoreOriginals(options: RestoreOptions) {
         // New restored numbers are permission facts too: export from the TARGET database before OPEN.
         restoreHead = await exportJournal({ ...options.journal, databaseUrl: options.databaseUrl });
       }
+      await restorePublicCasBundle(options.publicCas, await readPublicCasManifest(c), manifest.publicCas ?? [], options.bundleDirectory);
       await options.rebuild();
       const targets = await currentRestoreRevocations(c);
       const recovery = await options.startRecovery();

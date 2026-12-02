@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { Hono } from "hono";
+import { COMPACT_AVATAR_UPLOAD_PATH } from "@/shared/avatar";
 
 import { csrfGuard } from "./csrf";
 
@@ -9,7 +10,8 @@ function probe() {
   return new Hono()
     .use("*", csrfGuard({ publicOrigin: ORIGIN }))
     .get("/x", (c) => c.text("read"))
-    .post("/x", (c) => c.text("written"));
+    .post("/x", (c) => c.text("written"))
+    .post(COMPACT_AVATAR_UPLOAD_PATH, (c) => c.text("avatar"));
 }
 
 function post(headers: Record<string, string>, body = "{}") {
@@ -37,6 +39,20 @@ describe("csrfGuard", () => {
   test("没有 Content-Type 也返回 415", async () => {
     const res = await probe().request("/x", { method: "POST", headers: { origin: ORIGIN } });
     expect(res.status).toBe(415);
+  });
+
+  test("头像 multipart 只允许发往指定接口且仍要求同源", async () => {
+    const request = (path: string, origin?: string, site = "same-origin") => {
+      const body = new FormData();
+      body.set("file", new File(["test"], "avatar.png", { type: "image/png" }));
+      return probe().request(path, {
+        method: "POST", body, headers: { ...(origin && { origin }), "sec-fetch-site": site },
+      });
+    };
+    expect((await request(COMPACT_AVATAR_UPLOAD_PATH, ORIGIN)).status).toBe(200);
+    expect((await request(COMPACT_AVATAR_UPLOAD_PATH)).status).toBe(403);
+    expect((await request(COMPACT_AVATAR_UPLOAD_PATH, ORIGIN, "cross-site")).status).toBe(403);
+    expect((await request("/x", ORIGIN)).status).toBe(415);
   });
 
   test("Origin 不对返回 403", async () => {

@@ -1,6 +1,7 @@
 import { trackStorageWrites, type createStorageIOTracker } from "./maintenance";
 import type { StorageConfig, StorageContext, StorageRole } from "./contracts";
 import { parseStorageEnv } from "./env";
+import { legacyStorageOffline } from "./legacy-offline";
 import { createS3Driver } from "./s3";
 
 /** Construction validates role config but does no IO; readiness is storage-route specific. */
@@ -22,6 +23,7 @@ export function createStorageContext(
     log: input.log,
     now: input.now,
     config,
+    legacyOffline: legacyStorageOffline(input.source ?? process.env),
     driver: input.tracker ? trackStorageWrites(driver, input.tracker) : driver,
     // Media never receives the internal bearer credential. The committed public row
     // remains the control worker's fair backfill intent; do not count immediate delivery.

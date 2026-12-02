@@ -61,7 +61,7 @@ function ProfileContent({ userId }: { userId: string }) {
       <div className="community-page-heading"><PageTitle description={m.ui_account_profile_hint()}>{m.settings_profile_title()}</PageTitle><Button asChild variant="outline" className="min-h-11"><Link to={localizeHref(`/u/${me.publicId ?? me.id}`)}>{m.profile_view_page()}</Link></Button></div>
       <SettingsNavigation view="profile" />
       <div className="community-panel flex min-w-0 items-center gap-4"><Avatar image={profile.image} id={me.id} name={profile.name} size={64} /><div className="min-w-0 space-y-1"><p className="break-words font-semibold">{profile.name}</p><p className="text-sm text-muted-foreground">{m.user_page_id({ id: me.publicId ?? me.id })}</p></div></div>
-      <section id="settings-avatar" aria-labelledby="settings-avatar-title" className="space-y-3"><h2 id="settings-avatar-title" className="community-section-title">{m.ui_account_avatar()}</h2><AvatarUpload userId={me.id} image={profile.image} revision={profile.avatarRevision} /></section>
+      <section id="settings-avatar" aria-labelledby="settings-avatar-title" className="space-y-3"><h2 id="settings-avatar-title" className="community-section-title">{m.ui_account_avatar()}</h2><AvatarUpload userId={me.id} image={profile.image} revision={profile.avatarRevision} compact={profile.compactAvatar} /></section>
       <ProfileForm key={me.id} initialName={profile.name} initialBio={profile.bio} />
     </main>
   );

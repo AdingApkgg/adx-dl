@@ -14,3 +14,4 @@ export * from "./following";
 export * from "./library";
 
 export * from "./governance";
+export * from "./avatar-cas";

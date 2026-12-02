@@ -18,6 +18,13 @@ import { cleanupStorageFixture, storageFixtureConfig } from "../../../test/stora
 import { createS3Driver } from "./s3";
 import { setAvatar } from "./avatars";
 import { deleteFile } from "./files";
+import { avatarCas, avatarCasObjects } from "../db/schema/avatar-cas";
+import { publishedCompactAvatar } from "./avatar-cas-queries";
+import { readCompactAvatarInput, saveCompactAvatar } from "./avatar-cas";
+import { createMediaDrain } from "./drain";
+import { ObjectMissingError } from "./errors";
+import { createPublicMediaHandler } from "./public-media";
+import { type PublicCasObject, publicCasKey, publicCasUrl } from "./public-cas";
 let fixture: Awaited<ReturnType<typeof readyContext>>;
 const owners: string[] = [];
 beforeAll(async () => {
@@ -221,4 +228,122 @@ test("explicit removal retains an avatar row and advances revision even when ima
   expect(
     (await ctx.db.select().from(userAvatars).where(eq(userAvatars.userId, id)))[0].revision,
   ).toBe(1);
+});
+
+test("compact publication follows active references and blocks without original storage rows", async () => {
+  const { ctx } = fixture;
+  const one = await own();
+  const two = await own();
+  const hash = () => crypto.randomUUID().replaceAll("-", "").repeat(2);
+  const objectId = hash();
+  const sourceSha256 = hash();
+  const webpSha256 = hash();
+  await ctx.db.insert(avatarCasObjects).values({
+    id: objectId, webpSha256, webpSize: 12, avifSha256: hash(), avifSize: 15,
+  });
+  try {
+    const compact = { objectId, sourceSha256 };
+    const save = { fileId: null, expectedRevision: 0, compact };
+    const key = crypto.randomUUID();
+    const result = await setAvatar(ctx, one, save, key);
+    expect(result).toEqual({ avatarRevision: 1, image: `/media/${objectId}.webp` });
+    expect(await setAvatar(ctx, one, save, key)).toEqual(result);
+    await setAvatar(ctx, two, { ...save, compact: { ...compact, sourceSha256: hash() } }, crypto.randomUUID());
+    expect(await ctx.db.select().from(files).where(eq(files.ownerId, one))).toEqual([]);
+    await setAvatar(ctx, one, { fileId: null, expectedRevision: 1 }, crypto.randomUUID());
+    expect(await publishedCompactAvatar(ctx.db, { id: objectId })).not.toBeNull();
+    await ctx.db.insert(blobBlocks).values({ sha256: webpSha256, reasonCode: "fixture" });
+    expect(await publishedCompactAvatar(ctx.db, { id: objectId })).toBeNull();
+    await ctx.db.delete(blobBlocks).where(eq(blobBlocks.sha256, webpSha256));
+    await setAvatar(ctx, two, { fileId: null, expectedRevision: 1 }, crypto.randomUUID());
+    expect(await publishedCompactAvatar(ctx.db, { id: objectId })).toBeNull();
+  } finally {
+    await ctx.db.delete(blobBlocks).where(eq(blobBlocks.sha256, webpSha256));
+    await ctx.db.delete(avatarCas).where(eq(avatarCas.objectId, objectId));
+    await ctx.db.delete(avatarCasObjects).where(eq(avatarCasObjects.id, objectId));
+  }
+});
+
+test("historical JPEG remains an active alias and enters the original purge on withdrawal", async () => {
+  const { ctx, policy } = fixture;
+  const userId = await own();
+  const legacy = await readyFile(ctx, policy.id, userId);
+  await setAvatar(ctx, userId, { fileId: legacy.file.id, expectedRevision: 0 }, crypto.randomUUID());
+  const [old] = await ctx.db.select().from(userAvatars).where(eq(userAvatars.userId, userId));
+  const hash = () => crypto.randomUUID().replaceAll("-", "").repeat(2);
+  const objectId = hash();
+  const legacySha256 = legacy.derived.outputSha256;
+  await ctx.db.insert(avatarCasObjects).values({
+    id: objectId, webpSha256: hash(), webpSize: 12, avifSha256: hash(), avifSize: 15,
+  });
+  try {
+    await setAvatar(ctx, userId, { fileId: null, expectedRevision: 1, compact: {
+      objectId, sourceSha256: legacy.blob.sha256,
+      migration: { fileId: legacy.file.id, derivativeId: old.derivativeId!, legacySha256 },
+    } }, crypto.randomUUID());
+    expect((await publishedCompactAvatar(ctx.db, { legacySha256 }))?.id).toBe(objectId);
+    const [live] = await ctx.db.select().from(mediaPublications)
+      .where(eq(mediaPublications.outputSha256, legacySha256));
+    expect(live.state).toBe("public");
+    await setAvatar(ctx, userId, { fileId: null, expectedRevision: 2 }, crypto.randomUUID());
+    expect(await publishedCompactAvatar(ctx.db, { legacySha256 })).toBeNull();
+    const [withdrawn] = await ctx.db.select().from(mediaPublications)
+      .where(eq(mediaPublications.outputSha256, legacySha256));
+    expect(withdrawn.state).toBe("revoking");
+  } finally {
+    await ctx.db.delete(avatarCas).where(eq(avatarCas.objectId, objectId));
+    await ctx.db.delete(avatarCasObjects).where(eq(avatarCasObjects.id, objectId));
+  }
+});
+
+test("multipart upload stores compressed variants only and both application URLs withdraw", async () => {
+  const { ctx } = fixture;
+  const userId = await own();
+  const form = new FormData();
+  form.set("file", Bun.file(new URL("../../../test/storage/images/safe.png", import.meta.url)), "safe.png");
+  const input = await readCompactAvatarInput(new Request("https://example.test/api/v1/me/avatar/upload", {
+    method: "POST", body: form,
+  }));
+  const stored = new Map<string, { object: PublicCasObject; body: Blob }>();
+  const compactContext = { ...ctx, publicCas: {
+    async put({ body, mime, sha256 }: Parameters<NonNullable<typeof ctx.publicCas>["put"]>[0]) {
+      const key = publicCasKey(sha256, mime);
+      const object = { key, url: publicCasUrl(key), sha256, mime, size: body.size };
+      stored.set(key, { object, body: new Blob([await body.arrayBuffer()]) });
+      return object;
+    },
+    async head({ key }: { key: string }) { return stored.get(key)?.object ?? null; },
+    async get({ key }: { key: string }) {
+      const result = stored.get(key);
+      if (!result) throw new ObjectMissingError();
+      return { ...result.object, body: result.body.stream() };
+    },
+    async remove() { throw new Error("Reconciliation is separate"); },
+  } };
+  const key = crypto.randomUUID();
+  const result = await saveCompactAvatar(compactContext, userId, input, 0, key, new AbortController().signal);
+  expect(await saveCompactAvatar(compactContext, userId, input, 0, key, new AbortController().signal)).toEqual(result);
+  expect([...stored.values()].map(({ object }) => object.mime)).toEqual(["image/webp", "image/avif"]);
+  const id = result.image!.slice(7, -5);
+  const drain = createMediaDrain({ db: ctx.db, secret: "test" });
+  const serve = createPublicMediaHandler(compactContext, drain);
+  try {
+    for (const [extension, mime] of [["webp", "image/webp"], ["avif", "image/avif"]] as const) {
+      const res = await serve(new Request(`https://example.test/media/${id}.${extension}`));
+      expect(res.status).toBe(307);
+      const object = [...stored.values()].find(({ object }) => object.mime === mime)!;
+      expect(res.headers.get("location")).toBe(object.object.url);
+      expect(res.headers.get("cache-control")).toBe("private, no-store");
+      expect(object.body.size).toBeGreaterThan(0);
+    }
+    await setAvatar(compactContext, userId, { fileId: null, expectedRevision: 1 }, crypto.randomUUID());
+    for (const extension of ["webp", "avif"]) {
+      const res = await serve(new Request(`https://example.test/media/${id}.${extension}`));
+      expect(res.status).toBe(404);
+    }
+  } finally {
+    drain.shutdown();
+    await ctx.db.delete(avatarCas).where(eq(avatarCas.objectId, id));
+    await ctx.db.delete(avatarCasObjects).where(eq(avatarCasObjects.id, id));
+  }
 });

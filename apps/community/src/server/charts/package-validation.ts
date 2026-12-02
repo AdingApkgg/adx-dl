@@ -191,7 +191,30 @@ export type ChartInspection = ChartPackageInspection & { entries?: ChartSourceEn
 export function chartEntryStagingPath(directory: string, index: number) {
   return join(directory, String(index));
 }
-export async function inspectChartPackage(inputPath: string, outputPath: string, signal?: AbortSignal, entriesDirectory?: string): Promise<ChartInspection> {
+export function inspectChartPackage(inputPath: string, outputPath: string, signal?: AbortSignal, entriesDirectory?: string): Promise<ChartInspection> {
+  return collectChartPackage(inputPath, dirname(outputPath), async (summary, assets, entries) => ({
+    ...await writeChartArtifact(outputPath, summary, assets, signal),
+    summary,
+    ...(entriesDirectory ? { entries } : {}),
+  }), signal, entriesDirectory);
+}
+
+export function inspectLooseChartPackage<T>(
+  inputPath: string,
+  directory: string,
+  consume: (summary: Awaited<ReturnType<typeof summarizeMaidata>>, assets: ChartArtifactInput[], entries: ChartSourceEntry[]) => Promise<T>,
+  signal?: AbortSignal,
+): Promise<T> {
+  return collectChartPackage(inputPath, directory, consume, signal, directory);
+}
+
+async function collectChartPackage<T>(
+  inputPath: string,
+  scratchParent: string,
+  consume: (summary: ReturnType<typeof summarizeMaidata>, assets: ChartArtifactInput[], entries: ChartSourceEntry[]) => Promise<T>,
+  signal?: AbortSignal,
+  entriesDirectory?: string,
+): Promise<T> {
   signal?.throwIfAborted();
   const inputSize = (await stat(inputPath)).size;
   if (inputSize < 1 || inputSize > MAX_SOURCE) fail("CHART_ASSET_TOO_LARGE");
@@ -202,7 +225,7 @@ export async function inspectChartPackage(inputPath: string, outputPath: string,
   const lateError = (error: Error) => active?.destroy(zipError(error));
   zip.on("error", lateError); signal?.addEventListener("abort", abort, { once: true });
   try {
-    scratch = await mkdtemp(join(dirname(outputPath), ".chart-selected-"));
+    scratch = await mkdtemp(join(scratchParent, ".chart-selected-"));
     const entries = await listEntries(zip, signal), files = entries.filter((entry) => !entry.directory && !entry.ignored);
     if (!files.length) fail("CHART_MAIDATA_MISSING");
     // Strip exactly one shared wrapping directory, never recursively guess a multi-song tree.
@@ -256,8 +279,7 @@ export async function inspectChartPackage(inputPath: string, outputPath: string,
     } else if (summary.warnings.length < 63) summary.warnings.push({ code: "AUDIO_MISSING" });
     if (cover) { const path = join(scratch, "cover.jpg"); await renderCover(selected.get(cover.entry)!.path, path); summary.hasCover = true; inputs.push({ role: "cover", path: cover.path.replace(/\.[^.]+$/, ".jpg"), mime: "image/jpeg", inputPath: path }); }
     if (candidates.some((entry) => /\.(mp4|avi|webm|mov|mkv)$/i.test(entry.path)) && summary.warnings.length < 63) summary.warnings.push({ code: "ASSET_NOT_PREVIEWED" });
-    const result = await writeChartArtifact(outputPath, summary, inputs, signal);
-    return { summary, ...result, ...(entriesDirectory ? { entries: loose } : {}) };
+    return await consume(summary, inputs, loose);
   } finally {
     active?.destroy(); signal?.removeEventListener("abort", abort); zip.close(); await closed; zip.removeListener("error", lateError);
     if (scratch) await rm(scratch, { recursive: true, force: true });

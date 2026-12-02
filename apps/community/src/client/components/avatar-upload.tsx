@@ -17,9 +17,11 @@ import {
   type UploadSnapshot,
 } from "../lib/file-upload";
 import { storageErrorMessage } from "../lib/storage-errors";
-import { storageApi } from "../queries/storage";
+import { saveCompactAvatar, storageApi } from "../queries/storage";
 
-export function AvatarUpload({ userId, image, revision }: { userId: string; image: string | null; revision: number }) {
+export function AvatarUpload({
+  userId, image, revision, compact = false,
+}: { userId: string; image: string | null; revision: number; compact?: boolean }) {
   const queryClient = useQueryClient();
   const location = useLocation();
   const inputId = useId();
@@ -32,6 +34,8 @@ export function AvatarUpload({ userId, image, revision }: { userId: string; imag
   const lifecycle = useRef(0);
   const controller = useRef<UploadController | null>(null);
   const previewUrl = useRef<string | null>(null);
+  const compactCandidate = useRef<File | null>(null);
+  const compactRequest = useRef<AbortController | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [state, setState] = useState<UploadSnapshot>({
     phase: "idle",
@@ -44,6 +48,7 @@ export function AvatarUpload({ userId, image, revision }: { userId: string; imag
   const operation = useRef<{
     key: string;
     fileId?: string;
+    kind: "delete" | "legacy" | "compact";
     uploadId?: string;
     revision: number;
   } | null>(null);
@@ -60,6 +65,15 @@ export function AvatarUpload({ userId, image, revision }: { userId: string; imag
   };
   useEffect(() => {
     lifecycle.current++;
+    if (compact) {
+      return () => {
+        lifecycle.current++;
+        compactRequest.current?.abort();
+        compactCandidate.current = null;
+        if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
+        previewUrl.current = null;
+      };
+    }
     let storage: Pick<Storage, "getItem" | "setItem" | "removeItem">;
     try {
       storage = localStorage;
@@ -89,7 +103,7 @@ export function AvatarUpload({ userId, image, revision }: { userId: string; imag
       if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
       previewUrl.current = null;
     };
-  }, [userId]);
+  }, [userId, compact]);
   const busy = ["hashing", "uploading", "processing"].includes(state.phase);
   async function choose(file: File) {
     setFailure(null);
@@ -106,6 +120,11 @@ export function AvatarUpload({ userId, image, revision }: { userId: string; imag
     if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
     previewUrl.current = URL.createObjectURL(file);
     setPreview(previewUrl.current);
+    if (compact) {
+      compactCandidate.current = file;
+      setState({ phase: "ready", progress: 1 });
+      return;
+    }
     const record = resume;
     setResume(null);
     if (record) await controller.current?.resume(file, record);
@@ -119,7 +138,10 @@ export function AvatarUpload({ userId, image, revision }: { userId: string; imag
     setFailure(null);
     setPending(true);
     try {
-      if (candidate.file) {
+      if (compact) {
+        compactCandidate.current = null;
+        setState({ phase: "idle", progress: 0 });
+      } else if (candidate.file) {
         await storageApi(getBrowserApi()).deleteFile(candidate.file.id);
         if (candidate.uploadId) uploadController?.forget(candidate.uploadId);
       } else await uploadController?.cancel();
@@ -138,12 +160,15 @@ export function AvatarUpload({ userId, image, revision }: { userId: string; imag
     }
   }
   async function save(remove = false) {
-    if (!remove && !state.file) return;
-    const fileId = remove ? undefined : state.file!.id;
+    const direct = compact && !remove ? compactCandidate.current : null;
+    if (!remove && !direct && !state.file) return;
+    const kind = remove ? "delete" : direct ? "compact" : "legacy";
+    const fileId = !remove ? state.file?.id : undefined;
     // Retain the same key/body after an ambiguous network failure, including another click.
-    if (!operation.current || operation.current.fileId !== fileId)
+    if (!operation.current || operation.current.kind !== kind || operation.current.fileId !== fileId)
       operation.current = {
         key: crypto.randomUUID(),
+        kind,
         fileId,
         uploadId: state.uploadId,
         revision,
@@ -155,15 +180,21 @@ export function AvatarUpload({ userId, image, revision }: { userId: string; imag
     setPending(true);
     setFailure(null);
     try {
-      const api = storageApi(getBrowserApi());
+      const browser = getBrowserApi();
+      const api = storageApi(browser);
       if (remove) await api.removeAvatar({ expectedRevision: op.revision }, op.key);
-      else await api.saveAvatar({ fileId: op.fileId!, expectedRevision: op.revision }, op.key);
+      else if (direct) {
+        const request = new AbortController();
+        compactRequest.current = request;
+        await saveCompactAvatar(browser, direct, op.revision, op.key, request.signal);
+      } else await api.saveAvatar({ fileId: op.fileId!, expectedRevision: op.revision }, op.key);
       await refresh(); // A replayed success DTO is historical; read current state from the server.
       if (owner !== lifecycle.current) return;
       if (operation.current === op) operation.current = null;
       if (!remove && op.uploadId) uploadController?.forget(op.uploadId);
       setRecords(readUploadRecords(recoveryStorage.current, userId));
       if (!remove && version === candidateVersion.current) {
+        compactCandidate.current = null;
         setState({ phase: "idle", progress: 0 });
         setPreview(null);
         if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
@@ -177,11 +208,16 @@ export function AvatarUpload({ userId, image, revision }: { userId: string; imag
       }
       handleError(error);
     } finally {
-      if (owner === lifecycle.current) setPending(false);
+      if (owner === lifecycle.current) {
+        compactRequest.current = null;
+        setPending(false);
+      }
     }
   }
   const status =
-    state.phase === "hashing"
+    pending && compactRequest.current
+      ? m.avatar_processing()
+      : state.phase === "hashing"
       ? m.avatar_hashing()
       : state.phase === "uploading"
         ? m.avatar_uploading()
@@ -222,7 +258,7 @@ export function AvatarUpload({ userId, image, revision }: { userId: string; imag
               }}
             />
           </div>
-          {records.length && !busy ? (
+          {!compact && records.length && !busy ? (
             <div className="flex flex-wrap gap-2">
               {records.map((record) => (
                 <Button key={record.uploadId} type="button" variant="outline" onClick={() => setResume(record)}>

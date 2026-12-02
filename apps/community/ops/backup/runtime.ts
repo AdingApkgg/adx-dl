@@ -77,11 +77,12 @@ export async function runBackup() {
       const manifest = await backupOriginals(ctx, { ...options, bundleDirectory });
       return { manifest, digest: (await fileDigest(join(bundleDirectory, "manifest.json"))).sha256 };
     });
-    const bytes = completed.manifest.originals.reduce((total, original) => total + original.size, 0)
+    const objects = [...completed.manifest.originals, ...completed.manifest.publicCas ?? []];
+    const bytes = objects.reduce((total, object) => total + object.size, 0)
       + completed.manifest.dumps.community.size + completed.manifest.dumps.umami.size;
     if (!Number.isSafeInteger(bytes)) throw new Error("STORAGE_BACKUP_BYTES_INVALID");
     const saved = await db.execute(sql`update storage_backup_status set status='succeeded',finished_at=clock_timestamp(),
-      last_success_at=clock_timestamp(),manifest_sha256=${completed.digest},original_count=${completed.manifest.originals.length},bytes=${bytes}
+      last_success_at=clock_timestamp(),manifest_sha256=${completed.digest},original_count=${objects.length},bytes=${bytes}
       where id='global' and run_id=${runId}::uuid and status='running' returning id`);
     if (saved.rows.length !== 1) throw new Error("STORAGE_BACKUP_RUN_LOST");
   } catch (error) {

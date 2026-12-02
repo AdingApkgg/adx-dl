@@ -122,3 +122,19 @@ test("a single chart starts, pauses, resumes and saves on its detail page", asyn
   page.rerender(view());
   expect(screen.queryByText(m.download_save_requested())).toBeNull();
 });
+
+test("chart details with CAS enabled keep downloads in the browser queue", async () => {
+  const versionId = job("1", "queued", "queued").items[0].versionId;
+  const view = () => (
+    <MemoryRouter><ChartDownloadAction publicId="1" versionId={versionId} size={100} title="Example" directDownload={false} /></MemoryRouter>
+  );
+  const page = render(view());
+  expect(screen.queryByRole("link", { name: m.public_chart_download() })).toBeNull();
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: m.ui_download_chart() })));
+  expect(fixture.store.enqueue).toHaveBeenCalledWith(["1"], "files", { expectedVersion: versionId });
+  const failed = job("1", "failed", "failed");
+  fixture.snapshot.jobs = [failed];
+  page.rerender(view());
+  expect(screen.queryByRole("link", { name: m.public_chart_download() })).toBeNull();
+  expect(screen.getByRole("button", { name: m.download_resume() })).toBeTruthy();
+});

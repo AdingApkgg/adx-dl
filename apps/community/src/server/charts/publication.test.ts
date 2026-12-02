@@ -1767,7 +1767,7 @@ test('live discovery matches aliases, same-slot dimensions and removes corrupted
  expect((await search({levels:'["78"]'})).groups.charts.total).toBe(0);
  expect((await suggestPublic(fixture.ctx,token)).map(h=>h.publicId)).toEqual([c.publicId!]);
  const [v]=await fixture.ctx.db.select().from(chartVersions).where(eq(chartVersions.id,c.currentVersionId));
- const [d]=await fixture.ctx.db.select().from(blobDerivatives).where(eq(blobDerivatives.id,v.previewDerivativeId));
+ const [d]=await fixture.ctx.db.select().from(blobDerivatives).where(eq(blobDerivatives.id,v.previewDerivativeId!));
  const [o]=await fixture.ctx.db.select().from(derivedObjects).where(eq(derivedObjects.id,d.derivedObjectId!));
  await fixture.ctx.db.update(derivedObjects).set({properties:{chartPreview:{...o.properties.chartPreview as object,unknown:true}}}).where(eq(derivedObjects.id,o.id));
  expect((await search()).groups.charts.total).toBe(0);expect(await suggestPublic(fixture.ctx,token)).toEqual([]);

@@ -12,6 +12,7 @@ import {
 import type { DbTransaction } from "./contracts";
 import type { Db } from "../db/client";
 import { chartFileReference } from "../charts/references";
+import { publishedCompactAvatar } from "./avatar-cas-queries";
 export type ReferenceDb = Db | DbTransaction;
 /** A module must pair all three decisions with its account-deletion registration. Task8 binds storage. */
 export type FileReference = {
@@ -66,6 +67,7 @@ export const FILE_REFERENCES = registerFileReferences([
     references: avatarReference,
     retention: avatarReference,
     async publicRepresentations(db, hash) {
+      if (await publishedCompactAvatar(db, { legacySha256: hash })) return true;
       const block = db
         .select({ one: sql`1` })
         .from(blobBlocks)

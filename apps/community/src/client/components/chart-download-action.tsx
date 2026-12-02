@@ -11,7 +11,7 @@ import { useDownloads } from "../downloads/provider";
 import { DownloadFailure } from "../downloads/transfer";
 import { publicChartDownloadUrl } from "../queries/public-charts";
 
-export function ChartDownloadAction({ publicId, versionId, size, title }: { publicId: string; versionId: string; size: number; title: string }) {
+export function ChartDownloadAction({ publicId, versionId, size, title, directDownload = true }: { publicId: string; versionId: string; size: number; title: string; directDownload?: boolean }) {
   const downloads = useDownloads();
   const snapshot = downloads?.snapshot;
   const scope = snapshot?.scope;
@@ -26,7 +26,8 @@ export function ChartDownloadAction({ publicId, versionId, size, title }: { publ
   const pending = current?.status === "starting" || current?.status === "saving";
   const needsLatest = item?.status === "changed" || item?.status === "unavailable";
   const hasLocks = typeof navigator !== "undefined" && Boolean(navigator.locks);
-  const canBuildAdx = Boolean((snapshot?.persistent || hasLocks) &&
+  const legacyLink = directDownload && !item?.files;
+  const canBuildAdx = Boolean((snapshot?.persistent || hasLocks || !legacyLink) &&
     (!job || item?.status === "ready" || job.warning !== "budget"));
   const archiveFormat = canBuildAdx ? format : "zip";
   const canSave = !!(job && item && snapshot && !needsLatest &&
@@ -75,7 +76,7 @@ export function ChartDownloadAction({ publicId, versionId, size, title }: { publ
         ) : canSave && job ? (
           <Button type="button" className="min-h-11" disabled={pending || snapshot?.busy} onClick={() => void run("saving")}>
             <DownloadIcon aria-hidden="true" />
-            {archiveFormat === "adx" ? m.ui_download_save_adx() : m.download_save_original()}
+            {archiveFormat === "adx" ? m.ui_download_save_adx() : legacyLink ? m.download_save_original() : m.ui_download_save_zip()}
           </Button>
         ) : job && view?.canResume && !needsLatest ? (
           <Button type="button" className="min-h-11" onClick={() => downloads.store.resume(job.id)}>
@@ -89,16 +90,18 @@ export function ChartDownloadAction({ publicId, versionId, size, title }: { publ
         {canBuildAdx && (!job || item?.status === "ready") ? (
           <DownloadFormat value={archiveFormat} disabled={pending} onChange={setFormat} />
         ) : null}
-        {!job && size > 0 ? <span className="text-xs tabular-nums text-muted-foreground">{formatDownloadBytes(size)}</span> : null}
-        {!job || view?.needsAttention ? (
+        {legacyLink && !job && size > 0 ? <span className="text-xs tabular-nums text-muted-foreground">{formatDownloadBytes(size)}</span> : null}
+        {legacyLink && (!job || view?.needsAttention) ? (
           <Button asChild variant="ghost" className="min-h-11">
             <a href={publicChartDownloadUrl(publicId)} download>{m.public_chart_download()}</a>
           </Button>
         ) : null}
-      </> : (
+      </> : legacyLink ? (
         <Button asChild className="min-h-11">
           <a href={publicChartDownloadUrl(publicId)} download><DownloadIcon aria-hidden="true" />{m.public_chart_download()}</a>
         </Button>
+      ) : (
+        <Button type="button" className="min-h-11" disabled><DownloadIcon aria-hidden="true" />{m.ui_download_chart()}</Button>
       )}
     </div>
     {view?.active ? <progress className="community-download-progress community-download-inline-progress" aria-label={m.download_progress()} max={view.total || 1} value={view.received} /> : null}

@@ -129,9 +129,15 @@ test("media withdrawal variants keep text account IDs and distinguish revision f
   expect(globalMediaRevocation(global)).toBe(true);
   expect(validJournalRecord(individual)).toBe(true);
   expect(globalMediaRevocation(individual)).toBe(false);
+  const compact = { ...individual, kind: "avatar_cas_revoked" as const, fileId: null };
+  expect(validJournalRecord(compact)).toBe(true);
+  expect(globalMediaRevocation(compact)).toBe(false);
   for (const invalid of [
     { ...individual, fileId: null },
     { ...individual, userId: null },
+    { ...compact, userId: null },
+    { ...compact, fileId: individual.fileId },
+    { ...compact, generation: 0 },
     { ...individual, userId: "" },
     { ...individual, fileId: "invalid" },
     { ...individual, generation: 0 },

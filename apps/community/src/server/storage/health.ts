@@ -1,6 +1,7 @@
 import { storageFilesystemBytes } from "./disk";
 import { statfs } from "node:fs/promises";
 import { createDb } from "../db/client";
+import { assertLegacyStorageCanStop } from "./legacy-offline";
 import { createStorageContext } from "./runtime";
 import { assertMediaProcess } from "./runtime-role";
 import { assertQueueExists, createBoss } from "../jobs/boss";
@@ -38,7 +39,8 @@ if (import.meta.main) {
         log: createLogger(),
         role: "control",
       });
-      await ctx.driver.ready(AbortSignal.timeout(2000));
+      if (ctx.legacyOffline) await assertLegacyStorageCanStop(handle.db);
+      else await ctx.driver.ready(AbortSignal.timeout(2000));
       for (const { name } of STORAGE_QUEUES) await assertQueueExists(boss, name);
       await assertMediaProcess(url);
       const counts = await pool.query(`select

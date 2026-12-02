@@ -16,85 +16,11 @@ import { rejectUpload } from "../server/storage/uploads";
 import { RECIPE_BUILD } from "./image-child";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import { mkdtemp, open, rm, stat } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
+import { mkdtemp, open, rm } from "node:fs/promises";
 import { StorageError } from "../server/storage/errors";
-import { CHILD_ERRORS } from "./image-child";
-import { withNativeSlot } from "./native-slot";
+import { processAvatar } from "./avatar-process";
+export { processAvatar } from "./avatar-process";
 import { watchProcessingUpload } from "./upload-cancellation";
-/** One owned process, hard wall deadline; capacity is held until SIGKILL has actually reaped it. */
-export async function processAvatar(
-  inputPath: string,
-  outputPath: string,
-  signal?: AbortSignal,
-  onChildState?: (state: "started" | "reaped") => void,
-): Promise<{
-  hash: string;
-  size: number;
-  width: 512;
-  height: 512;
-  mime: "image/jpeg";
-}> {
-  return withNativeSlot(async signal => {
-  let success = false;
-  let timedOut = false;
-  let child: ReturnType<typeof Bun.spawn> | undefined;
-  const kill = () => child?.kill("SIGKILL");
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    child = Bun.spawn({
-      cmd: [
-        process.execPath,
-        fileURLToPath(new URL("./image-child.ts", import.meta.url)),
-        inputPath,
-        outputPath,
-      ],
-      stdin: "ignore",
-      stdout: "ignore",
-      stderr: "ignore",
-    });
-    onChildState?.("started");
-    timer = setTimeout(() => {
-      timedOut = true;
-      kill();
-    }, 30000);
-    signal?.addEventListener("abort", kill, { once: true });
-    if (signal?.aborted) kill();
-    const code = await child.exited;
-    onChildState?.("reaped");
-    signal?.throwIfAborted();
-    if (timedOut) throw new StorageError(503, "PROCESSING_FAILED");
-    if (code !== 0)
-      throw new StorageError(
-        code >= 20 && code < 25 ? 400 : 503,
-        CHILD_ERRORS[code - 20] ?? "PROCESSING_FAILED",
-      );
-    const size = (await stat(outputPath)).size;
-    if (size < 1 || size > 524288)
-      throw new StorageError(400, "IMAGE_TOO_LARGE");
-    const hash = createHash("sha256");
-    for await (const bytes of Bun.file(outputPath).stream()) hash.update(bytes);
-    success = true;
-    return {
-      hash: hash.digest("hex"),
-      size,
-      width: 512,
-      height: 512,
-      mime: "image/jpeg",
-    };
-  } finally {
-    clearTimeout(timer);
-    signal?.removeEventListener("abort", kill);
-    if (child && child.exitCode === null) { kill(); await child.exited; }
-    try {
-      if (!success) await rm(outputPath, { force: true });
-    } finally {
-      // Capacity releases only after the child has actually exited.
-    }
-  }
-  },signal);
-}
-
 /** Reads bounded bytes to disk and authenticates the actual stream, including recovery after uncertain PUT. */
 export async function copyVerified(
   ctx: StorageContext,

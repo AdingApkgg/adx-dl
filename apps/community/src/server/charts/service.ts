@@ -40,12 +40,12 @@ export async function ownChart(db: ReferenceDb, userId: string, id: string, incl
 async function dto(db: DbTransaction, chart: Chart): Promise<ChartDto> {
   if (!chart.currentVersionId || chart.deletedAt) throw notFound();
   const rows = await db.select({ version: chartVersions, size: files.size }).from(chartVersions)
-    .innerJoin(files, eq(files.id, chartVersions.sourceFileId))
+    .leftJoin(files, eq(files.id, chartVersions.sourceFileId))
     .where(and(eq(chartVersions.chartId, chart.id), isNull(chartVersions.deletedAt)))
     .orderBy(desc(chartVersions.ordinal)).limit(20);
   const versions: ChartVersionDto[] = rows.map(({ version, size }) => ({
-    id: version.id, ordinal: version.ordinal, sourceFileId: version.sourceFileId!,
-    releaseNote: version.releaseNote, sourceSize: size, summary: version.summary, createdAt: version.createdAt.toISOString(),
+    id: version.id, ordinal: version.ordinal, sourceFileId: version.sourceFileId,
+    releaseNote: version.releaseNote, sourceSize: version.casManifest?.sourceSize ?? size ?? 0, summary: version.summary, createdAt: version.createdAt.toISOString(),
   }));
   if (!versions.some(v => v.id === chart.currentVersionId)) throw notFound();
   const [publication] = await db.select().from(chartPublications).where(eq(chartPublications.chartId, chart.id));
@@ -209,7 +209,7 @@ export async function updateChart(ctx: StorageContext, userId: string, id: strin
   });
 }
 export async function verifyHistoricalSource(tx: DbTransaction, userId: string, version: typeof chartVersions.$inferSelect) {
-  if (!version.sourceFileId) throw new StorageError(409, "CHART_FILE_NOT_READY");
+  if (!version.sourceFileId || !version.previewDerivativeId) throw new StorageError(409, "CHART_FILE_NOT_READY");
   const [row] = await tx.select({ file: files, blob: blobs, recipe: blobDerivatives, output: derivedObjects }).from(files)
     .innerJoin(blobs, eq(blobs.id, files.blobId))
     .innerJoin(blobDerivatives, eq(blobDerivatives.id, version.previewDerivativeId))
@@ -267,8 +267,8 @@ export async function deleteChartVersion(ctx: StorageContext, userId: string, id
     if (chart.currentVersionId === versionId) throw new StorageError(409, "CHART_CURRENT_VERSION");
     const now = await storageTime(tx);
     await tx.update(chartVersions).set({ deletedAt: now }).where(eq(chartVersions.id, versionId));
-    if (!version.sourceFileId) throw new StorageError(503, "STORAGE_INCONSISTENT");
-    await deleteFileInTransaction(tx, userId, version.sourceFileId);
+    if (version.sourceFileId) await deleteFileInTransaction(tx, userId, version.sourceFileId);
+    else if (!version.casManifest) throw new StorageError(503, "STORAGE_INCONSISTENT");
     await tx.update(charts).set({ revision: chart.revision + 1, updatedAt: now }).where(eq(charts.id, id));
   });
 }
@@ -289,8 +289,8 @@ export async function deleteChart(ctx: StorageContext, userId: string, id: strin
     await tx.update(charts).set({ deletedAt: now, revision: chart.revision + 1, updatedAt: now, publicationSequence: sequence }).where(eq(charts.id, id));
     await tx.update(chartVersions).set({ deletedAt: now }).where(and(eq(chartVersions.chartId, id), isNull(chartVersions.deletedAt)));
     for (const version of versions) {
-      if (!version.sourceFileId) throw new StorageError(503, "STORAGE_INCONSISTENT");
-      await deleteFileInTransaction(tx, userId, version.sourceFileId);
+      if (version.sourceFileId) await deleteFileInTransaction(tx, userId, version.sourceFileId);
+      else if (!version.casManifest) throw new StorageError(503, "STORAGE_INCONSISTENT");
     }
     return sequence;
   });

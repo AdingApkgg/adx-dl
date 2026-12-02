@@ -180,7 +180,7 @@ function disposition(name: string) {
 }
 /** No buffering: permissions have resolved, then storage existence precedes validators. */
 export async function representationResponse(
-  ctx: StorageContext,
+  ctx: { driver: Pick<StorageContext["driver"], "head" | "get">; legacyOffline?: boolean },
   file: FileRepresentation,
   request: Request,
   signal: AbortSignal,
@@ -189,6 +189,7 @@ export async function representationResponse(
 ): Promise<Response> {
   let streaming = false;
   try {
+    if (ctx.legacyOffline) return mediaDenial(410, "NOT_FOUND");
     signal.throwIfAborted();
     const head = await ctx.driver.head({ bucket: file.bucket, key: file.key, signal });
     signal.throwIfAborted();
