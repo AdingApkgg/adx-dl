@@ -1,5 +1,6 @@
-import { Button } from "@astrodx/ui/components/button";
-import { DownloadIcon, PauseIcon, PlayIcon } from "lucide-react";
+import { Button } from "@/client/components/ui/button";
+import { DownloadIcon, PauseIcon, PlayIcon } from "@/client/components/ui/icons";
+import { ProgressBar } from "@fluentui/react-components";
 import { useRef, useState } from "react";
 import { Link } from "react-router";
 import { m } from "@/paraglide/messages.js";
@@ -105,7 +106,7 @@ export function ChartDownloadAction({ publicId, versionId, size, title, directDo
         <Button type="button" className="min-h-11" disabled><DownloadIcon aria-hidden="true" />{m.ui_download_chart()}</Button>
       )}
     </div>
-    {view?.active ? <progress className="community-download-progress community-download-inline-progress" aria-label={m.download_progress()} max={view.total || 1} value={view.received} /> : null}
+    {view?.active ? <ProgressBar thickness="large" aria-label={m.download_progress()} max={view.total || 1} value={view.received} /> : null}
     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
       <span role="status" className="text-muted-foreground empty:sr-only">{status}</span>
       {job || current?.status === "error" ? <Link className="underline underline-offset-2" to={localizeHref("/downloads")}>{m.download_view_queue()}</Link> : null}

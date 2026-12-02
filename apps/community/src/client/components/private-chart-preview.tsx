@@ -1,8 +1,10 @@
+import { Select } from "@/client/components/ui/form-controls";
 import {ShareChartButton} from "./share-chart-button";
 import {previewShareParams} from "@/shared/discovery-search";
-import { Alert } from "@astrodx/ui/components/alert";
-import { Button } from "@astrodx/ui/components/button";
-import { ChevronLeftIcon, ChevronRightIcon, MaximizeIcon, MinimizeIcon, PauseIcon, PlayIcon, RotateCcwIcon, SkipBackIcon, SkipForwardIcon, Volume2Icon, VolumeXIcon } from "lucide-react";
+import { Alert } from "@/client/components/ui/alert";
+import { Button } from "@/client/components/ui/button";
+import { ChevronLeftIcon, ChevronRightIcon, MaximizeIcon, MinimizeIcon, PauseIcon, PlayIcon, RotateCcwIcon, SkipBackIcon, SkipForwardIcon, Volume2Icon, VolumeXIcon } from "@/client/components/ui/icons";
+import { ProgressBar } from "@fluentui/react-components";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { m } from "@/paraglide/messages.js";
 import type { MirrorMode, Note } from "@lxns-network/maimai-chart-engine";
@@ -277,14 +279,14 @@ function ChartPreview({ id, versionId, summary, assetUrl = chartAssetUrl, sectio
   }
   const difficultyPicker = <label className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
       {m.chart_difficulties()}
-      <select value={difficulty ?? ""} disabled={!interactive || exporting || controlledDifficulty !== undefined}
+      <Select value={difficulty ?? ""} disabled={!interactive || exporting || controlledDifficulty !== undefined}
         onChange={event => selectDifficulty(Number(event.target.value) as ChartDifficulty)}
         className="min-h-11 max-w-full rounded border bg-background px-2 py-1">
         {!difficulty ? <option value="">{m.chart_unsupported()}</option> : null}
         {summary.difficulties.map(row => <option key={row.difficulty} value={row.difficulty} disabled={!row.previewSupported}>
           {publicDifficultyName(row.difficulty)}{row.previewSupported ? "" : ` · ${m.chart_unsupported()}`}
         </option>)}
-      </select>
+      </Select>
     </label>;
   return (
     <section ref={section} id={sectionId} tabIndex={0} onKeyDown={shortcuts} aria-label={previewTitle}
@@ -340,14 +342,14 @@ function ChartPreview({ id, versionId, summary, assetUrl = chartAssetUrl, sectio
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <label className="flex min-w-0 flex-wrap items-center gap-2 text-sm">{m.chart_preview_rate()}
-          <select value={rate} disabled={exporting} onChange={event => changeRate(Number(event.target.value))} className="min-h-11 max-w-full rounded border bg-background px-2">
+          <Select value={rate} disabled={exporting} onChange={event => changeRate(Number(event.target.value))} className="min-h-11 max-w-full rounded border bg-background px-2">
             {PREVIEW_RATES.map(rate => <option key={rate} value={rate}>{rate}×</option>)}
-          </select>
+          </Select>
         </label>
         <label className="flex min-w-0 flex-wrap items-center gap-2 text-sm">{m.chart_preview_mirror()}
-          <select value={mirror} disabled={exporting} onChange={event => changeMirror(event.target.value as MirrorMode)} className="min-h-11 max-w-full rounded border bg-background px-2">
+          <Select value={mirror} disabled={exporting} onChange={event => changeMirror(event.target.value as MirrorMode)} className="min-h-11 max-w-full rounded border bg-background px-2">
             {mirrors.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
+          </Select>
         </label>
         <Button type="button" variant="outline" className="size-11" aria-pressed={muted} disabled={silent} onClick={toggleMuted} aria-label={muted ? m.chart_preview_unmute() : m.chart_preview_mute()}>
           {muted ? <VolumeXIcon aria-hidden="true" /> : <Volume2Icon aria-hidden="true" />}
@@ -376,7 +378,11 @@ function ChartPreview({ id, versionId, summary, assetUrl = chartAssetUrl, sectio
         {range && !gifAllowed ? <p role="status" className="text-sm">{m.chart_preview_export_range_hint()}</p> : null}
         {!range ? <p className="text-xs text-muted-foreground">{m.chart_preview_export_select()}</p> : null}
         {exporting ? <div className="flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-2 text-sm">{m.chart_preview_export_progress()}<progress max={1} value={exportProgress} />{Math.round(exportProgress * 100)}%</label>
+          <div className="flex items-center gap-2 text-sm">
+            <span>{m.chart_preview_export_progress()}</span>
+            <ProgressBar aria-label={m.chart_preview_export_progress()} max={1} value={exportProgress} thickness="large" className="min-w-20 max-w-28" />
+            <span className="tabular-nums">{Math.round(exportProgress * 100)}%</span>
+          </div>
           <Button type="button" variant="outline" className="min-h-11" onClick={cancelExport}>{m.chart_preview_export_cancel()}</Button>
         </div> : null}
         {exportState === "cancelled" ? <p role="status">{m.chart_preview_export_cancelled()}</p> : null}

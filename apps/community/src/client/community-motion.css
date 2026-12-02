@@ -1,7 +1,6 @@
-/* Route entry owns opacity only. Hover, selection and progress use the shared timing tokens. */
 .community-motion-hover {
-  transition: border-color var(--adx-motion-duration-fast) var(--adx-motion-easing-standard),
-    box-shadow var(--adx-motion-duration-fast) var(--adx-motion-easing-standard);
+  transition: border-color var(--durationFaster) var(--curveEasyEase),
+    box-shadow var(--durationFaster) var(--curveEasyEase);
 }
 
 .community-primary-link,
@@ -9,42 +8,23 @@
 .community-bottom-link,
 .community-content-nav a,
 .community-library-tab {
-  transition: background-color var(--adx-motion-duration-fast) var(--adx-motion-easing-standard),
-    color var(--adx-motion-duration-fast) var(--adx-motion-easing-standard);
-}
-
-.community-material [data-slot="button"][data-variant="default"]:active:not(:disabled):not([aria-disabled="true"]) {
-  background-color: color-mix(in oklch, var(--md-seed) 84%, var(--foreground));
-}
-
-.community-material [data-slot="button"]:is([data-variant="outline"], [data-variant="secondary"], [data-variant="ghost"]):active:not(:disabled):not([aria-disabled="true"]) {
-  background-color: color-mix(in oklch, var(--muted) 88%, var(--foreground));
+  transition: background-color var(--durationFaster) var(--curveEasyEase),
+    color var(--durationFaster) var(--curveEasyEase);
 }
 
 .community-route-progress {
   position: fixed;
   inset: 0 0 auto;
   z-index: 80;
-  height: 2px;
-  overflow: hidden;
   pointer-events: none;
-  background: color-mix(in srgb, var(--primary) 24%, transparent);
 }
 
-.community-route-progress > span {
-  display: block;
-  height: 100%;
-  width: 36%;
-  background: var(--primary);
-  animation: community-route-progress var(--adx-motion-ambient-sweep-duration) var(--adx-motion-easing-standard) infinite;
+.community-route-progress[data-motion-active="false"] .fui-ProgressBar__bar {
+  width: 33%;
+  background-image: none;
+  transform: none;
 }
 
-.community-route-progress[data-motion-active="false"] > span {
-  width: 100%;
-  animation: none;
-}
-
-@keyframes community-route-progress {
-  from { transform: translateX(-105%); }
-  to { transform: translateX(285%); }
+html[data-reduced-motion] :is(.community-motion-hover, .community-primary-link, .community-side-link, .community-bottom-link, .community-content-nav a, .community-library-tab) {
+  transition: none;
 }

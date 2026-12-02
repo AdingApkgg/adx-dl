@@ -1,7 +1,7 @@
 import {clearDeviceImports} from "../imports/provider";
-import { Alert } from "@astrodx/ui/components/alert";
-import { Button } from "@astrodx/ui/components/button";
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@astrodx/ui/components/card";
+import { Alert } from "@/client/components/ui/alert";
+import { Button } from "@/client/components/ui/button";
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/client/components/ui/card";
 import { dehydrate, HydrationBoundary, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { redirect, useLocation } from "react-router";

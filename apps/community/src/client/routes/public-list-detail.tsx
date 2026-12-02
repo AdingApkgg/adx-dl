@@ -1,7 +1,8 @@
+import { Select } from "@/client/components/ui/form-controls";
 import { MotionGroup } from "../components/motion-ui";
 import { data, Link, useNavigate } from "react-router";
-import { Button } from "@astrodx/ui/components/button";
-import { Textarea } from "@astrodx/ui/components/textarea";
+import { Button } from "@/client/components/ui/button";
+import { Textarea } from "@/client/components/ui/textarea";
 import { useState, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { m } from "@/paraglide/messages.js";
@@ -87,7 +88,7 @@ function SignedInListActions({ list }: { list: PublicList }) {
     {preview ? <div className="space-y-3 rounded-xl border bg-muted/30 p-4"><p className="text-sm leading-6">{m.library_copy_preview({ available: String(preview.ids.length), unavailable: String(preview.unavailable) })}</p><Button className="min-h-11" disabled={busy || !preview.ids.length} onClick={() => void copy()}>{m.library_confirm_copy()}</Button></div> : null}
     <div className="space-y-3 border-t pt-3"><Button className="min-h-11" variant="ghost" disabled={busy} aria-expanded={reporting} onClick={() => setReporting(value => !value)}>{m.library_report()}</Button>
       {reporting ? <form className="space-y-3 rounded-xl border p-4" onSubmit={event => { event.preventDefault(); void report(); }}>
-        <label className="grid gap-1 text-sm">{m.report_category()}<select className="min-h-11 rounded border bg-background px-2" value={category} onChange={event => setCategory(event.target.value as typeof category)}>{(["copyright", "inappropriate", "broken", "other"] as const).map(value => <option key={value} value={value}>{reportCategory(value)}</option>)}</select></label>
+        <label className="grid gap-1 text-sm">{m.report_category()}<Select className="min-h-11 rounded border bg-background px-2" value={category} onChange={event => setCategory(event.target.value as typeof category)}>{(["copyright", "inappropriate", "broken", "other"] as const).map(value => <option key={value} value={value}>{reportCategory(value)}</option>)}</Select></label>
         <label className="grid gap-1 text-sm">{m.report_details()}<Textarea required value={details} onChange={event => setDetails(event.target.value)} maxLength={1000} /></label>
         <Button className="min-h-11" disabled={busy || !details.trim() || [...details.trim()].length > 500}>{m.report_submit()}</Button>
       </form> : null}

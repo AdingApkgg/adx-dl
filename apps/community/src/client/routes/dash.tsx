@@ -1,12 +1,11 @@
+import { Toolbar, ToolbarButton, ToolbarDivider } from "@fluentui/react-components";
 import { useQuery } from "@tanstack/react-query";
 import { getRenderApi } from "../lib/browser";
 import { meQuery } from "../queries/me";
-import { Button } from "@astrodx/ui/components/button";
-import { RefreshCwIcon } from "lucide-react";
+import { LayoutDashboardIcon, RefreshCwIcon } from "@/client/components/ui/icons";
 import { Outlet, useRevalidator } from "react-router";
 import { m } from "@/paraglide/messages.js";
 import { DashboardNavigation } from "../components/dashboard-navigation";
-import { PageTitle } from "../components/page-title";
 import { DashError, DashTag } from "../components/dash-ui";
 import { loadDash } from "../lib/dash";
 import type { Route } from "./+types/dash";
@@ -19,18 +18,24 @@ export default function Dash({ loaderData }: Route.ComponentProps) {
   const refreshing = revalidator.state === "loading";
   return <main className="community-admin-page">
     <header className="dash-masthead">
-      <PageTitle>{m.dash_title()}</PageTitle>
-      <div className="dash-masthead-actions">
+      <h1 id="community-dash-title" className="dash-masthead-title">
+        <LayoutDashboardIcon aria-hidden="true" />
+        {m.dash_title()}
+      </h1>
+      <Toolbar aria-labelledby="community-dash-title" className="dash-masthead-actions">
         <DashTag>{m.dash_admin_identity({ id: loaderData.publicId })}</DashTag>
-        <Button type="button" className="min-h-11" variant="outline" disabled={refreshing}
+        <ToolbarDivider />
+        <ToolbarButton type="button" appearance="subtle" disabled={refreshing}
+          icon={<RefreshCwIcon className={refreshing ? "dash-refreshing" : undefined} aria-hidden="true" />}
           onClick={() => { void revalidator.revalidate(); }}>
-          <RefreshCwIcon className={refreshing ? "motion-safe:animate-spin" : undefined} aria-hidden="true" />
           {refreshing ? m.dash_refreshing() : m.dash_refresh()}
-        </Button>
-      </div>
+        </ToolbarButton>
+      </Toolbar>
     </header>
-    <DashboardNavigation />
-    <div className="community-dash-content" aria-busy={refreshing}><Outlet /></div>
+    <div className="dash-workspace">
+      <DashboardNavigation />
+      <div className="community-dash-content" aria-busy={refreshing}><Outlet /></div>
+    </div>
   </main>;
 }
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) { return <DashError error={error} />; }

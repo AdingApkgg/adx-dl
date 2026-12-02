@@ -1,0 +1,169 @@
+.community-fluent .community-shell {
+  --community-app-bar-height: 3.5rem;
+  --community-header-height: calc(var(--community-app-bar-height) + env(safe-area-inset-top, 0px));
+  --community-sidebar-width: 14rem;
+  --community-chrome: var(--inote-colorNeutralBackground2);
+}
+
+.community-fluent .community-header {
+  background: var(--community-chrome);
+  border-block-end: 1px solid var(--border);
+}
+
+.community-fluent .community-header-inner {
+  max-inline-size: none;
+  min-block-size: var(--community-header-height);
+  gap: .75rem;
+  padding-block: env(safe-area-inset-top, 0px) 0;
+  padding-inline: max(.75rem, env(safe-area-inset-left, 0px)) max(.75rem, env(safe-area-inset-right, 0px));
+}
+
+.community-fluent .community-brand {
+  gap: .5rem;
+}
+
+.community-fluent .community-brand-mark {
+  inline-size: 2rem;
+  block-size: 2rem;
+}
+
+.community-fluent .community-brand-subtitle {
+  display: none;
+}
+
+.community-fluent .community-header-actions {
+  flex: none;
+  gap: .25rem;
+  padding: 0;
+}
+
+.community-fluent .community-header-actions :is(.fui-Button, .community-navigation-upload) {
+  min-block-size: 2.75rem;
+}
+
+.community-fluent .community-header-actions :is(.fui-Button, .community-donation, .community-mobile-action, .community-desktop-action):not(.community-navigation-upload, .fui-ToolbarDivider) {
+  min-inline-size: 2.75rem;
+}
+
+.community-fluent .community-desktop-controls {
+  display: none;
+  align-items: center;
+  gap: .25rem;
+}
+
+.community-fluent .community-app-canvas {
+  display: flex;
+  min-inline-size: 0;
+  flex: 1;
+  flex-direction: column;
+  background: var(--card);
+}
+
+.community-fluent :is(.community-site-navigation, .community-navigation-drawer, .community-mobile-sections) .fui-Nav {
+  inline-size: 100%;
+  min-inline-size: 0;
+  max-inline-size: none;
+}
+
+.community-fluent .community-site-navigation {
+  color: var(--muted-foreground);
+}
+
+.community-fluent .community-nav-group .fui-NavSectionHeader {
+  min-block-size: 0;
+}
+
+.community-fluent :is(.community-site-navigation, .community-navigation-drawer, .community-mobile-sections) .fui-NavItem {
+  align-items: center;
+  gap: .625rem;
+  background-color: transparent;
+}
+
+.community-fluent :is(.community-site-navigation, .community-navigation-drawer, .community-mobile-sections) .fui-NavItem:hover {
+  background-color: var(--community-hover);
+}
+
+.community-fluent :is(.community-site-navigation, .community-navigation-drawer, .community-mobile-sections) .fui-NavItem[aria-current="page"] {
+  background-color: var(--card);
+  color: var(--foreground);
+}
+
+.community-fluent .community-rail-label {
+  display: flex;
+  min-inline-size: 0;
+  flex: 1;
+  align-items: center;
+  gap: .5rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.community-fluent :is(.community-navigation-drawer, .community-mobile-sections) .fui-NavItem {
+  min-block-size: 2.75rem;
+}
+
+html[data-motion="off"] .community-fluent .fui-NavItem,
+html[data-motion="off"] .community-fluent .fui-NavItem::after {
+  animation: none;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .community-fluent .fui-NavItem,
+  .community-fluent .fui-NavItem::after {
+    animation: none;
+    transition: none;
+  }
+}
+
+@media (width >= 40rem) {
+  .community-fluent .community-brand-subtitle {
+    display: block;
+  }
+
+  .community-fluent .community-desktop-controls {
+    display: flex;
+  }
+}
+
+@media (width >= 64rem) {
+  .community-fluent .community-shell {
+    display: grid;
+    grid-template: "bar bar" auto "rail canvas" minmax(0, 1fr) / var(--community-sidebar-width) minmax(0, 1fr);
+  }
+
+  .community-fluent .community-header {
+    grid-area: bar;
+    position: sticky;
+    inset: 0 0 auto;
+  }
+
+  .community-fluent .community-header-inner {
+    padding-inline: max(1.25rem, env(safe-area-inset-left, 0px)) max(1.25rem, env(safe-area-inset-right, 0px));
+  }
+
+  .community-fluent .community-site-navigation {
+    position: sticky;
+    inset-block-start: var(--community-header-height);
+    grid-area: rail;
+    align-self: start;
+    display: block;
+    box-sizing: border-box;
+    block-size: calc(100dvh - var(--community-header-height));
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scrollbar-gutter: stable;
+    border-inline-end: 1px solid var(--border);
+    padding: .75rem .5rem max(1rem, env(safe-area-inset-bottom, 0px));
+    background: var(--community-chrome);
+  }
+
+  .community-fluent .community-app-canvas {
+    grid-area: canvas;
+  }
+
+  .community-fluent .community-site-navigation .community-nav-group {
+    margin-block-start: .75rem;
+    padding-block-start: .5rem;
+  }
+}

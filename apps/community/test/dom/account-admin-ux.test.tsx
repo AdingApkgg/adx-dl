@@ -87,7 +87,7 @@ test("login mounts only the chosen form and honors existing method links", async
   expect(qq.getAttribute("aria-selected")).toBe("true");
   expect(screen.queryByLabelText(m.login_password_username())).toBeNull();
   expect(within(tabs).queryByRole("tab", { name: m.ui_login_email_method() })).toBeNull();
-  fireEvent.mouseDown(password, { button: 0, ctrlKey: false });
+  fireEvent.click(password);
   await screen.findByLabelText(m.login_password_username());
   expect(password.getAttribute("aria-selected")).toBe("true");
   expect(screen.queryByText(m.login_qq_unavailable())).toBeNull();

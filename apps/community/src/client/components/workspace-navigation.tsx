@@ -1,10 +1,12 @@
-import {BookOpenIcon,ChevronDownIcon,FileMusicIcon,FolderInputIcon,HeartIcon,LayoutDashboardIcon,LibraryIcon,MessageSquareIcon,SettingsIcon,ShieldCheckIcon,UserIcon,UsersIcon,BellIcon,RadioIcon,FlagIcon,type LucideIcon} from "lucide-react";
-import {SheetClose} from "@astrodx/ui/components/sheet";
-import {NavLink,useLocation} from "react-router";
+import { Nav, NavSectionHeader } from "@fluentui/react-components";
+import { BookOpenIcon,ChevronDownIcon,FileMusicIcon,FolderInputIcon,HeartIcon,LayoutDashboardIcon,LibraryIcon,MessageSquareIcon,SettingsIcon,ShieldCheckIcon,UserIcon,UsersIcon,BellIcon,RadioIcon,FlagIcon,type CommunityIcon } from "@/client/components/ui/icons";
+import {SheetClose} from "@/client/components/ui/sheet";
+import { currentNavHref, NavigationItem } from "@/client/components/ui/navigation-link";
+import {useLocation} from "react-router";
 import {m} from "@/paraglide/messages.js";
 import {deLocalizeHref,localizeHref} from "@/paraglide/runtime.js";
 import {workspaceSection} from "../lib/site-navigation";
-type Item={href:string;label:string;icon:LucideIcon;end?:boolean};
+type Item={href:string;label:string;icon:CommunityIcon;end?:boolean};
 function workspaceGroups(){
  const groups:{key:string;title:string;items:Item[]}[]=[
   {key:"library",title:m.ui_group_library(),items:[{href:"/me/library",label:m.library_title(),icon:LibraryIcon,end:true},{href:"/me/favorites",label:m.my_favorites(),icon:HeartIcon},{href:"/downloads",label:m.download_title(),icon:BookOpenIcon}]},
@@ -15,7 +17,24 @@ function workspaceGroups(){
  return groups;
 }
 export function WorkspaceLinks({closeOnSelect=false}:{closeOnSelect?:boolean}){
- return <>{workspaceGroups().map(group=><nav key={group.key} aria-label={group.title} className="community-nav-group"><p className="community-nav-label">{group.title}</p>{group.items.map(({href,label,icon:Icon,end})=>{const link=<NavLink key={href} end={end} to={localizeHref(href)} aria-label={`${label} · ${group.title}`} className="community-side-link"><Icon aria-hidden="true"/>{label}</NavLink>;return closeOnSelect?<SheetClose key={href} asChild>{link}</SheetClose>:link;})}</nav>)}</>;
+ const path = deLocalizeHref(useLocation().pathname);
+ return <>{workspaceGroups().map(group => (
+   <Nav key={group.key} role="navigation" aria-label={group.title} className="community-nav-group" density="small" selectedValue={currentNavHref(path, group.items)}>
+     <NavSectionHeader className="community-nav-label">{group.title}</NavSectionHeader>
+     {group.items.map(({ href, label, icon: Icon }) => {
+       const link = <NavigationItem
+         key={href}
+         value={href}
+         to={localizeHref(href)}
+         aria-label={`${label} · ${group.title}`}
+         icon={<Icon aria-hidden="true" />}
+       >
+         {label}
+       </NavigationItem>;
+       return closeOnSelect ? <SheetClose key={href} asChild>{link}</SheetClose> : link;
+     })}
+   </Nav>
+ ))}</>;
 }
 export function WorkspaceNavigation(){
  const path=deLocalizeHref(useLocation().pathname),section=workspaceSection(path),groups=workspaceGroups();

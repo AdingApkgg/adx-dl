@@ -1,5 +1,5 @@
-import {Alert} from "@astrodx/ui/components/alert";
-import {Button} from "@astrodx/ui/components/button";
+import {Alert} from "@/client/components/ui/alert";
+import {Button} from "@/client/components/ui/button";
 import {useEffect,useRef,useState} from "react";
 import {m} from "@/paraglide/messages.js";
 import {getLocale} from "@/paraglide/runtime.js";

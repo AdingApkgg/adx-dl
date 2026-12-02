@@ -1,42 +1,55 @@
-import { Card } from "@astrodx/ui/components/card";
-import { DrawnCheck, EASE_OUT, motionPresets } from "@astrodx/ui/motion";
-import { cn } from "@astrodx/ui/lib/utils";
-import { createElement, useEffect, useRef, type HTMLAttributes, type ReactNode } from "react";
+import { mergeClasses } from "@fluentui/react-components";
+import { Checkmark16Regular } from "@fluentui/react-icons";
+import { createPresenceComponent, motionTokens } from "@fluentui/react-motion";
+import { createElement, useEffect, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
 import { useLocation } from "react-router";
+import { Card } from "@/client/components/ui/card";
 import { useMotionEnabled } from "./motion-preference";
 
-const ROUTE_ENTRY = [{ opacity: 0.92 }, { opacity: 1 }];
-const ROUTE_TIMING = { duration: motionPresets.page.enter.durationMs, easing: `cubic-bezier(${EASE_OUT.join(",")})` };
+const RouteFade = createPresenceComponent<{ play: boolean }>(({ play }) => {
+  // The site preference has already resolved the OS setting and the user's override.
+  const fade = play ? [{
+    keyframes: [{ opacity: 0.92 }, { opacity: 1 }],
+    duration: motionTokens.durationNormal,
+    easing: motionTokens.curveDecelerateMin,
+    reducedMotion: {},
+  }] : [];
+  return { enter: fade, exit: fade };
+});
+
+const SuccessFade = createPresenceComponent({
+  enter: {
+    keyframes: [{ opacity: 0.65 }, { opacity: 1 }],
+    duration: motionTokens.durationFast,
+    easing: motionTokens.curveDecelerateMin,
+    reducedMotion: {},
+  },
+  exit: [],
+});
 
 /** Keep the live route mounted; a short opacity transition leaves scroll and controls in place. */
 export function RouteMotion({ children }: { children: ReactNode }) {
   const { pathname, hash } = useLocation();
   const enabled = useMotionEnabled();
-  const scope = useRef<HTMLDivElement>(null);
   const previous = useRef(pathname);
-  const animation = useRef<Animation | null>(null);
-
+  const running = useRef(false);
+  const [transition, setTransition] = useState({ phase: false, play: false });
   useEffect(() => {
-    if (!enabled) {
-      animation.current?.cancel();
-      animation.current = null;
-    }
-  }, [enabled]);
-  useEffect(() => () => { animation.current?.cancel(); }, []);
-  useEffect(() => {
-    if (previous.current === pathname) return;
+    const changed = previous.current !== pathname;
     previous.current = pathname;
+    if (!changed && enabled) return;
 
-    const outgoing = animation.current;
-    animation.current = null;
-    const interrupted = outgoing?.playState === "running" || outgoing?.pending;
-    outgoing?.cancel();
-    // If the user moved on before the effect ended, show the new page at once.
-    if (interrupted || !enabled || hash || !scope.current?.animate) return;
-    animation.current = scope.current.animate(ROUTE_ENTRY, ROUTE_TIMING);
+    const play = changed && enabled && !hash && !running.current;
+    if (!play && !running.current) return;
+    running.current = play;
+    // Fluent cancels the previous phase. An interruption settles without a new fade.
+    setTransition(current => ({ phase: !current.phase, play }));
   }, [enabled, hash, pathname]);
 
-  return <div ref={scope} className="min-w-0" data-community-motion="route">{children}</div>;
+  // Both phases keep the same visible DOM. They only trigger or clear its animation.
+  return <RouteFade visible={transition.phase} play={transition.play} onMotionFinish={() => { running.current = false; }}>
+    <div className="min-w-0" data-community-motion="route">{children}</div>
+  </RouteFade>;
 }
 
 type SurfaceProps = HTMLAttributes<HTMLDivElement> & {
@@ -49,7 +62,7 @@ type SurfaceProps = HTMLAttributes<HTMLDivElement> & {
 export function MotionSurface({ as = "div", hover = false, tone = "content", className, children, ...props }: SurfaceProps) {
   const attributes = {
     ...props,
-    className: cn(className, hover && "community-motion-hover"),
+    className: mergeClasses(className, hover && "community-motion-hover"),
     "data-community-motion": "surface",
     "data-motion-tone": tone,
   };
@@ -63,7 +76,13 @@ export function MotionGroup({ as = "div", children, ...props }: HTMLAttributes<H
 
 export function MotionSuccess() {
   const enabled = useMotionEnabled();
-  return <span className="community-motion-success inline-flex shrink-0 text-primary" aria-hidden="true">
-    <DrawnCheck size={16} withCircle={false} animateOnMount={enabled} />
-  </span>;
+  const [animateOnMount, setAnimateOnMount] = useState(enabled);
+  useEffect(() => {
+    if (!enabled) setAnimateOnMount(false);
+  }, [enabled]);
+  return <SuccessFade appear visible={enabled && animateOnMount}>
+    <span className="inline-flex shrink-0 text-primary" aria-hidden="true">
+      <Checkmark16Regular data-slot="success-icon" />
+    </span>
+  </SuccessFade>;
 }

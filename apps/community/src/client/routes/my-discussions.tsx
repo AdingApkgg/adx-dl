@@ -1,5 +1,5 @@
 import { EmptyState } from "../components/ui-states";
-import { Button } from "@astrodx/ui/components/button";
+import { Button } from "@/client/components/ui/button";
 import { Link, useLocation, useRevalidator } from "react-router";
 import { m } from "@/paraglide/messages.js";
 import { localizeHref } from "@/paraglide/runtime.js";

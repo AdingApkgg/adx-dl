@@ -86,21 +86,11 @@ bun run test:http    # 启动构建产物，做页面和接口的 HTTP 级测试
 
 ## 界面
 
-- 样式是 Tailwind 4（`@tailwindcss/vite`）加共享界面包 `@astrodx/ui`（`packages/ui`）。入口是 `src/client/app.css`：
-  先引 `tailwindcss` 和包的 `theme.css`，类名只从 `src/client` 里找（原因写在文件里）。
-- 明暗模式、强调色、减少动画和 web 是同一套（localStorage 的键也一样，两个站的域名不同，各存各的）。
-  防闪烁脚本带着本次请求的 nonce 内联在 `<head>` 里（`src/client/components/theme-boot-script.tsx`）。
-- 导航同步主站 `main` 的 Material 4px 小圆角、靛蓝配色和 14rem 固定左栏。桌面正文为左栏留出空间，
-  导航区独立滚动，当前项自动进入可视区域，工具区固定在下方；个人工作区链接并入全局左栏。
-  手机沿用顶部工具栏和底部导航，通过“更多导航”抽屉访问同一组入口；选中后关闭抽屉，Esc 关闭后恢复焦点。
-- 组件从 `@astrodx/ui/components/<名字>` 引入；toast 用同一个文件转出的 `toast`。包里不放文字，界面上的文字一律走 Paraglide。
-- 包里的类名也会进 web 的 CSS（`theme.css` 扫描整个包）。0b 加的 `Label`、`Alert` 只用了 web 已经有的类名；
-  以后加组件，web 的 CSS 会多出它的类名。
-- 加 shadcn 组件：在本目录跑 `../../packages/ui/node_modules/.bin/shadcn add <名字> --dry-run --view`，照它给出的内容
-  在 `packages/ui/src/components/` 里手写，引用改成包内相对路径（`cn` 用 `../lib/utils`）。不加 `--dry-run` 时 CLI 报
-  `lib`、`hooks` 两个别名解析不了，一个文件也不写。
-- 服务端产物里只有 `dependencies` 留给运行时 import，其余都打进产物（包括 `@astrodx/ui`）。社区站自己的某个 devDependency
-  要在服务端用到，就加进 `vite.config.ts` 的 `ssr.noExternal`；漏了的话 `test:http` 里的 `build-output.test.ts` 会报出来。
+- 社区使用 [Fluent 2](https://fluent2.microsoft.design/) 和官方 Fluent UI React v9。页面和弹层由 FluentProvider 提供主题，Tailwind 4 负责布局。界面入口是 `src/client/app.css`，扫描范围为 `src/client`。
+- 业务表单和弹层可复用 `src/client/components/ui/` 下的 Fluent 适配组件，保留浏览器的原生表单语义和 React Router 链接。文案通过 Paraglide 提供。
+- 深浅色、强调色和减少动效沿用原有的浏览器设置。服务端把 Griffel 首屏样式输出到 `<head>`。切页和成功反馈使用官方 Fluent Motion，减少动效设置也传给官方弹层。
+- 桌面左栏独立滚动，手机保留底部导航与更多菜单。菜单关闭后将键盘焦点交还入口。
+- 运行时外置依赖由 `dependencies` 提供，构建产物依赖由 `test/http/build-output.test.ts` 检查。
 
 ## 账号
 

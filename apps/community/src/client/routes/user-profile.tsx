@@ -1,6 +1,6 @@
 import {ShareChartButton} from "../components/share-chart-button";
 import { FollowAuthor } from "../components/follow-author";
-import { Button } from "@astrodx/ui/components/button";
+import { Button } from "@/client/components/ui/button";
 import { dehydrate, HydrationBoundary, useQuery } from "@tanstack/react-query";
 import { data, Link, redirect, useLocation } from "react-router";
 import { ApiError } from "@/shared/api-client";

@@ -1,5 +1,5 @@
-import { AccentPicker, MotionPicker, ThemePicker } from "@astrodx/ui/components/appearance-pickers";
-import { Button } from "@astrodx/ui/components/button";
+import { AccentPicker, MotionPicker, ThemePicker } from "@/client/components/ui/appearance-pickers";
+import { Button } from "@/client/components/ui/button";
 import {
   Sheet,
   SheetContent,
@@ -7,8 +7,8 @@ import {
   SheetHeader,
   SheetTitle,
   SheetTrigger,
-} from "@astrodx/ui/components/sheet";
-import { PaletteIcon, Settings2Icon } from "lucide-react";
+} from "@/client/components/ui/sheet";
+import { Settings2Icon } from "@/client/components/ui/icons";
 import { type ReactNode, useId } from "react";
 
 import { m } from "@/paraglide/messages.js";
@@ -29,10 +29,6 @@ export function SettingsSheet() {
           <SheetDescription>{m.appearance_description()}</SheetDescription>
         </SheetHeader>
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 py-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6">
-          <div className="flex items-start gap-3">
-            <span aria-hidden="true" className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded bg-primary/10 text-primary"><PaletteIcon className="size-4" /></span>
-            <div className="min-w-0"><h2 className="font-semibold">{m.appearance_section_title()}</h2><p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">{m.appearance_section_description()}</p></div>
-          </div>
           <SettingsGroup label={m.appearance_language()}><LanguageOptions /></SettingsGroup>
           <SettingsGroup label={m.appearance_theme()}>
             <ThemePicker

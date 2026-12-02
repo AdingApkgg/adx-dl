@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { ArrowUpToLineIcon } from "lucide-react";
+import { ArrowUpToLineIcon } from "@/client/components/ui/icons";
 import { m } from "@/paraglide/messages.js";
 
 function subscribeToScroll(callback: () => void) {

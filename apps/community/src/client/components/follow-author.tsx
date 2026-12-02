@@ -1,5 +1,6 @@
-import { Alert } from "@astrodx/ui/components/alert";
-import { Button } from "@astrodx/ui/components/button";
+import { Checkbox } from "@/client/components/ui/form-controls";
+import { Alert } from "@/client/components/ui/alert";
+import { Button } from "@/client/components/ui/button";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router";
 import { m } from "@/paraglide/messages.js";
@@ -31,5 +32,5 @@ export function FollowControls({publicId,state,onChanged}:{publicId:string;state
   }
  }
  return <div className="space-y-2"><div className="flex flex-wrap items-center gap-3"><Button size="sm" variant={state.following?"outline":"default"} disabled={task.pending} onClick={()=>{void save(!state.following,false);}}>{state.following?m.following_unfollow():m.following_follow()}</Button>
-  {state.following?<label className="inline-flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={state.notify} disabled={task.pending} onChange={event=>{void save(true,event.target.checked);}}/>{m.following_notify()}</label>:null}</div>{task.feedback}</div>;
+  {state.following?<label className="inline-flex min-h-11 items-center gap-2 text-sm"><Checkbox checked={state.notify} disabled={task.pending} onChange={event=>{void save(true,event.target.checked);}}/>{m.following_notify()}</label>:null}</div>{task.feedback}</div>;
 }

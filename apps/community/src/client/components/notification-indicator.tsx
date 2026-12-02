@@ -1,4 +1,4 @@
-import {BellIcon} from "lucide-react";
+import { BellIcon } from "@/client/components/ui/icons";
 import {useQuery} from "@tanstack/react-query";
 import {Link} from "react-router";
 import {m} from "@/paraglide/messages.js";

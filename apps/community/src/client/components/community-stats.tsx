@@ -1,6 +1,6 @@
-import { Button } from "@astrodx/ui/components/button";
+import { Button } from "@/client/components/ui/button";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BookmarkIcon, DownloadIcon, EyeIcon, HeartIcon } from "lucide-react";
+import { BookmarkIcon, DownloadIcon, EyeIcon, HeartIcon } from "@/client/components/ui/icons";
 import { useEffect } from "react";
 import { Link, useLocation } from "react-router";
 import { m } from "@/paraglide/messages.js";

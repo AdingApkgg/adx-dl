@@ -1,6 +1,7 @@
+import { ProgressBar } from "@fluentui/react-components";
+import { motionTokens } from "@fluentui/react-motion";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigation } from "react-router";
-import { motionTokens } from "@astrodx/ui/motion";
 import { m } from "@/paraglide/messages.js";
 import { useMotionEnabled } from "./motion-preference";
 
@@ -12,7 +13,7 @@ export function RouteFeedback() {
   const motionEnabled = useMotionEnabled();
   useEffect(() => {
     if (!pending) { setVisible(false); return; }
-    const timer = setTimeout(() => setVisible(true), motionTokens.duration.default);
+    const timer = setTimeout(() => setVisible(true), motionTokens.durationNormal);
     return () => clearTimeout(timer);
   }, [pending]);
   useEffect(() => {
@@ -39,8 +40,12 @@ export function RouteFeedback() {
   const showProgress = pending && visible;
   return <>
     <p role="status" className="sr-only" aria-atomic="true">{showProgress ? m.ui_route_loading() : ""}</p>
-    {showProgress ? <div role="progressbar" aria-label={m.ui_route_loading()} className="community-route-progress" data-motion-active={String(motionEnabled)}>
-      <span aria-hidden="true" />
-    </div> : null}
+    {showProgress ? <ProgressBar
+      aria-label={m.ui_route_loading()}
+      className="community-route-progress"
+      data-motion-active={String(motionEnabled)}
+      indeterminateMotion={motionEnabled ? undefined : null}
+      shape="square"
+    /> : null}
   </>;
 }

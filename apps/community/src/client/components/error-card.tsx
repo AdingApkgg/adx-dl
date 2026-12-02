@@ -1,5 +1,5 @@
-import { Button } from "@astrodx/ui/components/button";
-import { CompassIcon, CircleAlertIcon } from "lucide-react";
+import { Button } from "@/client/components/ui/button";
+import { CompassIcon, CircleAlertIcon } from "@/client/components/ui/icons";
 import { useId } from "react";
 import { Link, isRouteErrorResponse, useRevalidator, useRouteLoaderData } from "react-router";
 import { m } from "@/paraglide/messages.js";

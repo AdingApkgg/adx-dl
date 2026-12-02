@@ -1,6 +1,7 @@
-import { Button } from "@astrodx/ui/components/button";
-import { Input } from "@astrodx/ui/components/input";
-import { ChevronLeftIcon, ChevronRightIcon, FileIcon, MusicIcon } from "lucide-react";
+import { Select } from "@/client/components/ui/form-controls";
+import { Button } from "@/client/components/ui/button";
+import { Input } from "@/client/components/ui/input";
+import { ChevronLeftIcon, ChevronRightIcon, FileIcon, MusicIcon } from "@/client/components/ui/icons";
 import { Link, useLocation } from "react-router";
 import { m } from "@/paraglide/messages.js";
 import { localizeHref } from "@/paraglide/runtime.js";
@@ -114,24 +115,24 @@ export default function DashMedia({ loaderData }: Route.ComponentProps) {
             placeholder={m.dash_media_search_hint()} className="min-h-11" />
         </DashFilterField>
         <DashFilterField id="dash-media-kind" label={m.dash_media_kind()}>
-          <select id="dash-media-kind" name="kind" defaultValue={filters.kind ?? ""}>
+          <Select id="dash-media-kind" name="kind" defaultValue={filters.kind ?? ""}>
             <option value="">{m.dash_media_all_kinds()}</option>
             {dashMediaKinds.map(kind => <option key={kind} value={kind}>{kindLabel(kind)}</option>)}
-          </select>
+          </Select>
         </DashFilterField>
         <DashFilterField id="dash-media-notes" label={m.dash_media_notes_filter()}>
-          <select id="dash-media-notes" name="notes" defaultValue={filters.notes ?? ""}>
+          <Select id="dash-media-notes" name="notes" defaultValue={filters.notes ?? ""}>
             <option value="">{m.discussion_all()}</option>
             <option value="present">{m.dash_media_notes_present()}</option>
             <option value="absent">{m.dash_media_notes_absent()}</option>
-          </select>
+          </Select>
         </DashFilterField>
         <DashFilterField id="dash-media-sort" label={m.dash_media_sort()}>
-          <select id="dash-media-sort" name="sort" defaultValue={filters.sort ?? "recent"}>
+          <Select id="dash-media-sort" name="sort" defaultValue={filters.sort ?? "recent"}>
             <option value="recent">{m.dash_media_sort_recent()}</option>
             <option value="references">{m.dash_media_sort_references()}</option>
             <option value="size">{m.dash_media_sort_size()}</option>
-          </select>
+          </Select>
         </DashFilterField>
         <div className="dash-filter-actions">
           <Button type="submit" className="min-h-11">{m.dash_media_apply()}</Button>

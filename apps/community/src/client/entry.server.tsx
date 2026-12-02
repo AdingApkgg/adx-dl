@@ -1,7 +1,8 @@
+import { createDOMRenderer, RendererProvider, renderToStyleElements } from "@griffel/react";
 import { isbot } from "isbot";
 // 必须是 .edge：react-router-hono-server 在 Bun 下把 react-dom/server 换成 .browser，
 // 而 .browser 流式渲染时会丢掉 AsyncLocalStorage，晚到的 Suspense 内容会变成中文（Task 10）。
-import { renderToReadableStream } from "react-dom/server.edge";
+import { renderToReadableStream, renderToStaticMarkup } from "react-dom/server.edge";
 import type { EntryContext, HandleErrorFunction, RouterContextProvider } from "react-router";
 import { isRouteErrorResponse, ServerRouter } from "react-router";
 
@@ -36,9 +37,12 @@ export default async function handleRequest(
   let shellRendered = false;
   const userAgent = request.headers.get("user-agent");
 
+  const renderer = createDOMRenderer();
   const body = await renderToReadableStream(
     <NonceContext value={nonce}>
-      <ServerRouter context={routerContext} url={request.url} nonce={nonce} />
+      <RendererProvider renderer={renderer}>
+        <ServerRouter context={routerContext} url={request.url} nonce={nonce} />
+      </RendererProvider>
     </NonceContext>,
     {
       nonce,
@@ -60,7 +64,43 @@ export default async function handleRequest(
   }
 
   responseHeaders.set("Content-Type", "text/html; charset=utf-8");
-  return new Response(body, { headers: responseHeaders, status: responseStatusCode });
+  const styles = renderToStaticMarkup(<>{renderToStyleElements(renderer)}</>);
+  return new Response(insertHeadStyles(body, styles), { headers: responseHeaders, status: responseStatusCode });
+}
+
+// Keep the SSR styles in the head, before the first content paints. The
+// boundary may be split between chunks from the React stream.
+function insertHeadStyles(body: ReadableStream<Uint8Array>, styles: string) {
+  const boundary = "</head>";
+  const decoder = new TextDecoder();
+  const encoder = new TextEncoder();
+  let pending = "";
+  let inserted = false;
+  return body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, controller) {
+      const html = pending + decoder.decode(chunk, { stream: true });
+      if (inserted) {
+        controller.enqueue(encoder.encode(html));
+        return;
+      }
+      const position = html.indexOf(boundary);
+      if (position >= 0) {
+        inserted = true;
+        pending = "";
+        controller.enqueue(encoder.encode(html.slice(0, position) + styles + html.slice(position)));
+        return;
+      }
+      const lastTag = html.lastIndexOf("<");
+      const tail = lastTag < 0 ? "" : html.slice(lastTag);
+      const splitAt = tail && boundary.startsWith(tail) ? lastTag : html.length;
+      if (splitAt > 0) controller.enqueue(encoder.encode(html.slice(0, splitAt)));
+      pending = html.slice(splitAt);
+    },
+    flush(controller) {
+      const rest = pending + decoder.decode();
+      if (rest) controller.enqueue(encoder.encode(rest));
+    },
+  }));
 }
 
 // 站内切换页面时浏览器请求的 .data 响应，同样不缓存。

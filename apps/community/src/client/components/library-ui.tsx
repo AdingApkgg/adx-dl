@@ -1,7 +1,7 @@
 import { MotionSurface } from "./motion-ui";
-import { LibraryIcon } from "lucide-react";
+import { LibraryIcon } from "@/client/components/ui/icons";
 import { Link, useLocation } from "react-router";
-import { Button } from "@astrodx/ui/components/button";
+import { Button } from "@/client/components/ui/button";
 import { m } from "@/paraglide/messages.js";
 import { localizeHref } from "@/paraglide/runtime.js";
 import type { PublicListSummary } from "@/shared/library";

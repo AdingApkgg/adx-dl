@@ -1,4 +1,4 @@
-import { Button } from "@astrodx/ui/components/button";
+import { Button } from "@/client/components/ui/button";
 import { useId, useState } from "react";
 import { m } from "@/paraglide/messages.js";
 import type { ImportSelection } from "../imports/model";

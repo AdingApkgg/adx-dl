@@ -110,7 +110,16 @@
     {
       "includes": ["apps/community/**"],
       "linter": {
-        "domains": { "react": "recommended" }
+        "domains": { "react": "recommended" },
+        "rules": {
+          "a11y": {
+            // Fluent wrappers forward labeling attributes to native form controls.
+            "noLabelWithoutControl": {
+              "level": "error",
+              "options": { "inputComponents": ["Input", "Textarea", "Select", "Checkbox"] }
+            }
+          }
+        }
       }
     },
     {

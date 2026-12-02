@@ -5,7 +5,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 import type { HTMLMotionProps } from "framer-motion"
 import { Slot } from "radix-ui"
 
-import { motion, motionPresets, getMotionTransition, useMotionPreference, useReducedMotion } from "../motion"
+import { motion, motionPresets, getMotionTransition, useReducedMotion } from "../motion"
 import { cn } from "../lib/utils"
 
 const buttonVariants = cva(
@@ -58,7 +58,6 @@ function Button({
     asChild?: boolean
   }) {
   const reduced = useReducedMotion()
-  const { pressScale } = useMotionPreference()
   const sharedProps = {
     "data-slot": "button",
     "data-variant": variant,
@@ -69,13 +68,13 @@ function Button({
   // Slot merges onto an arbitrary child (links etc.), so that branch keeps the
   // CSS scale press instead of a Motion wrapper, with the same policy.
   if (asChild) {
-    return <Slot.Root {...sharedProps} data-motion-press={pressScale ? "css" : undefined} {...props} />
+    return <Slot.Root {...sharedProps} data-motion-press="css" {...props} />
   }
 
   return (
     <motion.button
       {...sharedProps}
-      whileTap={props.disabled || reduced || !pressScale ? undefined : { scale: motionPresets.press.start.scale }}
+      whileTap={props.disabled || reduced ? undefined : { scale: motionPresets.press.start.scale }}
       transition={getMotionTransition(motionPresets.press.scheme, motionPresets.press.tempo, reduced)}
       // React and framer type the drag/animation DOM handlers differently
       // (onDrag etc.); the runtime props are compatible, so cast the spread.

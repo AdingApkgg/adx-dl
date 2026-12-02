@@ -1,7 +1,7 @@
 import { EmptyState } from "./ui-states";
 import type { ReactNode } from "react";
-import { Button } from "@astrodx/ui/components/button";
-import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { Button } from "@/client/components/ui/button";
+import { ChevronLeftIcon, ChevronRightIcon } from "@/client/components/ui/icons";
 import { Form, Link, isRouteErrorResponse, useLocation } from "react-router";
 import { m } from "@/paraglide/messages.js";
 import { localizeHref } from "@/paraglide/runtime.js";
@@ -29,8 +29,8 @@ export function DashViewHeading({ title, description, count, id, actions }: {
   </header>;
 }
 export function DashEmpty({ children }: { children?: ReactNode }) { return <EmptyState title={typeof children === "string" ? children : m.dash_empty()}>{typeof children === "string" ? null : children}</EmptyState>; }
-export function DashSection({ title, children, id }: { title: string; children: ReactNode; id?: string }) {
-  return <section id={id} aria-label={title} className="dash-section">
+export function DashSection({ title, children, id, className }: { title: string; children: ReactNode; id?: string; className?: string }) {
+  return <section id={id} aria-label={title} className={className ? `dash-section ${className}` : "dash-section"}>
     <h3 className="dash-section-title">{title}</h3>
     {children}
   </section>;

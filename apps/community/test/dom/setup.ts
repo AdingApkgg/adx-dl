@@ -1,8 +1,8 @@
-import { toast } from "@astrodx/ui/components/sonner";
 import { ThemeProvider } from "@astrodx/ui/theme";
 import { act, cleanup, render } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, beforeEach, vi } from "vitest";
+import { toast } from "@/client/components/ui/sonner";
 
 // 不开 vitest 的 globals 时，Testing Library 不会自己打开 React 的 act 环境；不开的话，漏在 act() 外面的状态更新
 // 不会报警告。
@@ -36,10 +36,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-// 每个用例结束后把页面恢复原样（做法和 @astrodx/ui 的 vitest.setup.ts 一样，另外关掉 Sonner 的提示、换回地址）：设置面板和提示条会写 localStorage
+// 每个用例结束后把页面恢复原样：设置面板和提示条会写 localStorage
 // 和 <html>（dark 类、color-scheme、data-accent、data-motion、data-reduced-motion），用例还可能换过地址。
 afterEach(() => {
-  // Sonner 把提示记在模块里，新挂的 Toaster 会把还没消失的重放出来：每个用例结束时全部关掉。
   act(() => {
     toast.dismiss();
   });

@@ -1,8 +1,8 @@
 import { MotionSurface } from "../components/motion-ui";
-import { Alert } from "@astrodx/ui/components/alert";
-import { Button } from "@astrodx/ui/components/button";
-import { CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from "@astrodx/ui/components/card";
-import { toast } from "@astrodx/ui/components/sonner";
+import { Alert } from "@/client/components/ui/alert";
+import { Button } from "@/client/components/ui/button";
+import { CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from "@/client/components/ui/card";
+import { toast } from "@/client/components/ui/sonner";
 import { dehydrate, HydrationBoundary, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { Link, useLocation } from "react-router";

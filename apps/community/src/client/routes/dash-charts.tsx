@@ -1,8 +1,9 @@
-import { Alert } from "@astrodx/ui/components/alert";
-import { Button } from "@astrodx/ui/components/button";
-import { Input } from "@astrodx/ui/components/input";
-import { Textarea } from "@astrodx/ui/components/textarea";
-import { toast } from "@astrodx/ui/components/sonner";
+import { Select, Checkbox } from "@/client/components/ui/form-controls";
+import { Alert } from "@/client/components/ui/alert";
+import { Button } from "@/client/components/ui/button";
+import { Input } from "@/client/components/ui/input";
+import { Textarea } from "@/client/components/ui/textarea";
+import { toast } from "@/client/components/ui/sonner";
 import { type FormEvent, useState } from "react";
 import { Link, useLocation, useRevalidator, useSearchParams } from "react-router";
 import { m } from "@/paraglide/messages.js";
@@ -43,11 +44,11 @@ export default function DashCharts({ loaderData: page }: Route.ComponentProps) {
           placeholder={m.dash_chart_search_hint()} className="min-h-11" />
       </DashFilterField>
       <DashFilterField id="dash-charts-status" label={m.dash_chart_filter_status()}>
-        <select id="dash-charts-status" name="status" defaultValue={status ?? ""}>
+        <Select id="dash-charts-status" name="status" defaultValue={status ?? ""}>
           <option value="">{m.dash_chart_all_statuses()}</option>
           <option value="public">{m.dash_chart_public()}</option>
           <option value="moderated">{m.dash_chart_moderated()}</option>
-        </select>
+        </Select>
       </DashFilterField>
       <div className="dash-filter-actions">
         <Button type="submit" className="min-h-11">{m.library_search()}</Button>
@@ -108,7 +109,7 @@ export function ChartRow({ chart, instanceId }: { chart: DashChart; instanceId?:
         <Textarea id={`moderation-${fieldId}`} name="reason" value={reason} onChange={event => setReason(event.target.value)} maxLength={1000} rows={3} required disabled={pending} aria-describedby={`reason-count-${fieldId}`} />
       </label>
       <p id={`reason-count-${fieldId}`} className="text-xs text-muted-foreground">{count}/500</p>
-      <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} disabled={pending} className="mt-1 accent-destructive" />{m.dash_confirm_take_down({ id: chart.publicId })}</label>
+      <label className="flex items-start gap-2 text-sm"><Checkbox checked={confirmed} onChange={event => setConfirmed(event.target.checked)} disabled={pending} className="mt-1 accent-destructive" />{m.dash_confirm_take_down({ id: chart.publicId })}</label>
       <div className="dash-inline-actions"><Button type="submit" variant="destructive" disabled={pending || !confirmed || count < 1 || count > 500}>{pending ? m.dash_submitting() : m.dash_confirm()}</Button><Button type="button" variant="outline" disabled={pending} onClick={() => { setOpen(false); setReason(""); setConfirmed(false); setFailure(null); }}>{m.dash_cancel()}</Button></div>
     </form> : null}
     {failure ? <Alert variant="destructive"><p>{failure} {reauth ? <a href={loginHref(here, { reauth: "1" })} className={textLinkClass}>{m.settings_reauth()}</a> : null}</p></Alert> : null}

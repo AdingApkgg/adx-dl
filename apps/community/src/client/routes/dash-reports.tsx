@@ -1,7 +1,8 @@
-import { Alert } from "@astrodx/ui/components/alert";
-import { Button } from "@astrodx/ui/components/button";
-import { Textarea } from "@astrodx/ui/components/textarea";
-import { toast } from "@astrodx/ui/components/sonner";
+import { Select, Checkbox } from "@/client/components/ui/form-controls";
+import { Alert } from "@/client/components/ui/alert";
+import { Button } from "@/client/components/ui/button";
+import { Textarea } from "@/client/components/ui/textarea";
+import { toast } from "@/client/components/ui/sonner";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useRevalidator } from "react-router";
 import { m } from "@/paraglide/messages.js";
@@ -58,13 +59,13 @@ function ReportRow({ report }: { report: DashReport }) {
     </div>
     {report.chart ? <ChartRow chart={report.chart} instanceId={`report-${report.id}`} /> : <p className="text-sm text-muted-foreground">{m.report_target_unavailable()}</p>}
     {report.status === "open" ? <form onSubmit={submit} className="space-y-3 rounded-lg border p-3">
-      <label className="grid gap-1 text-sm">{m.report_resolution()}<select value={status} disabled={pending} onChange={event => setStatus(event.target.value as "dismissed" | "actioned")} className="min-h-11 rounded border bg-background px-3">
+      <label className="grid gap-1 text-sm">{m.report_resolution()}<Select value={status} disabled={pending} onChange={event => setStatus(event.target.value as "dismissed" | "actioned")} className="min-h-11 rounded border bg-background px-3">
         <option value="dismissed">{m.report_dismissed()}</option><option value="actioned" disabled={!canAction}>{m.report_actioned()}</option>
-      </select></label>
+      </Select></label>
       {!canAction ? <p className="text-xs text-muted-foreground">{m.report_action_hint()}</p> : null}
       <label className="grid gap-1 text-sm">{m.report_resolution_note()}<Textarea required disabled={pending} value={note} onChange={event => setNote(event.target.value)} maxLength={1000} rows={3} /></label>
       <p className="text-xs text-muted-foreground">{count}/500</p>
-      <label className="flex items-start gap-2 text-sm"><input type="checkbox" disabled={pending} checked={confirmed} onChange={event => setConfirmed(event.target.checked)} className="mt-1" />{m.report_resolve_confirm()}</label>
+      <label className="flex items-start gap-2 text-sm"><Checkbox disabled={pending} checked={confirmed} onChange={event => setConfirmed(event.target.checked)} className="mt-1" />{m.report_resolve_confirm()}</label>
       <Button type="submit" disabled={pending || !confirmed || count < 1 || count > 500 || status === "actioned" && !canAction}>{pending ? m.dash_submitting() : m.report_resolve()}</Button>
     </form> : <div className="space-y-1 rounded-lg bg-muted p-3 text-sm"><p className="whitespace-pre-wrap break-words">{report.resolutionNote}</p><p className="text-xs">{m.report_resolved_by({ id: report.resolverPublicId ?? "—" })} · {dashDate(report.resolvedAt)}</p></div>}
     {failure ? <Alert variant="destructive">{failure} {reauth ? <a href={loginHref(here, { reauth: "1" })} className={textLinkClass}>{m.settings_reauth()}</a> : null}</Alert> : null}

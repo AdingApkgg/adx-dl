@@ -1,0 +1,364 @@
+/* Utility roles used by the routes, resolved from the Fluent UI theme. */
+@custom-variant dark (&:is(.dark *));
+@theme inline {
+  --font-sans: var(--inote-fontFamilyBase), system-ui, sans-serif;
+  --font-mono: var(--inote-fontFamilyMonospace), monospace;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--card);
+  --color-popover-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--muted);
+  --color-secondary-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--foreground);
+  --color-border: var(--border);
+  --color-input: var(--field-stroke);
+  --color-ring: var(--ring);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --radius-sm: var(--inote-borderRadiusSmall);
+  --radius-md: var(--inote-borderRadiusMedium);
+  --radius-lg: var(--inote-borderRadiusLarge);
+  --radius-xl: var(--inote-borderRadiusXLarge);
+}
+body.community-fluent {
+  --background: var(--inote-colorNeutralBackground2);
+  --card: var(--inote-colorNeutralBackground1);
+  --foreground: var(--inote-colorNeutralForeground1);
+  --muted-foreground: var(--inote-colorNeutralForeground2);
+  --muted: var(--inote-colorNeutralBackground3);
+  --accent: var(--inote-colorNeutralBackground2Hover);
+  --border: var(--inote-colorNeutralStroke2);
+  --field: var(--inote-colorNeutralBackground1);
+  --field-stroke: var(--inote-colorNeutralStroke1);
+  --primary: var(--inote-colorBrandForeground1);
+  --primary-foreground: var(--inote-colorNeutralForegroundOnBrand);
+  --destructive: var(--inote-colorPaletteRedForeground1);
+  --destructive-foreground: var(--inote-colorNeutralForegroundInverted);
+  --ring: var(--inote-colorStrokeFocus2);
+  --community-selected: var(--inote-colorBrandBackground2);
+  --community-hover: var(--inote-colorNeutralBackground2Hover);
+  --community-gutter: clamp(1rem, 2.5vw, 1.5rem);
+  --community-panel-padding: clamp(1rem, 2vw, 1.5rem);
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--inote-fontFamilyBase), system-ui, sans-serif;
+  font-size: var(--inote-fontSizeBase300);
+  line-height: var(--inote-lineHeightBase300);
+}
+
+.community-fluent .community-fluent-provider { background: var(--background); }
+
+.community-fluent .community-header {
+  border-color: var(--border);
+  background: var(--background);
+  backdrop-filter: none;
+}
+
+.community-fluent .community-layout {
+  max-width: 52rem;
+  padding-inline: max(var(--community-gutter), env(safe-area-inset-left, 0px)) max(var(--community-gutter), env(safe-area-inset-right, 0px));
+}
+
+.community-fluent .community-layout.is-wide { max-width: 1200px; }
+.community-fluent .community-reading { max-width: 48rem; }
+
+.community-fluent .community-brand {
+  gap: .625rem;
+}
+
+.community-fluent .community-brand-mark {
+  width: 2.375rem;
+  height: 2.375rem;
+  border: 0;
+  border-radius: var(--inote-borderRadiusMedium);
+  background: transparent;
+  color: var(--primary);
+}
+
+.community-fluent .community-brand-name {
+  display: block;
+  font-size: .9375rem;
+  line-height: 1.225;
+  font-weight: 650;
+  letter-spacing: .025em;
+}
+
+.community-fluent .community-brand-subtitle {
+  display: block;
+  font-size: .75rem;
+  line-height: 1.4;
+  color: var(--muted-foreground);
+  margin-top: .125rem;
+}
+
+.community-fluent .community-primary-navigation {
+  display: flex;
+  flex-direction: column;
+  gap: .1875rem;
+}
+
+.community-fluent :is(.community-primary-link, .community-side-link) {
+  font-weight: 550;
+  color: var(--muted-foreground);
+  border-radius: var(--inote-borderRadiusMedium);
+}
+
+.community-fluent :is(.community-primary-link, .community-side-link):hover {
+  background: var(--community-hover);
+  color: var(--foreground);
+}
+
+.community-fluent :is(.community-primary-link, .community-side-link):is(.is-active, [aria-current="page"]) {
+  background: var(--community-selected);
+  color: var(--inote-colorBrandForeground2);
+  font-weight: 650;
+}
+
+.community-fluent .community-nav-group {
+  margin-top: .875rem;
+  padding-top: .75rem;
+  border-top: 1px solid var(--border);
+}
+
+.community-fluent .community-nav-label {
+  font-size: .75rem;
+  letter-spacing: .01em;
+}
+
+.community-fluent .community-site-navigation {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.community-fluent .community-bottom-nav {
+  border-color: var(--border);
+  background: var(--card);
+  backdrop-filter: none;
+  padding-inline: max(.5rem, env(safe-area-inset-left, 0px)) max(.5rem, env(safe-area-inset-right, 0px));
+}
+
+.community-fluent .community-bottom-link {
+  color: var(--muted-foreground);
+  min-height: 3.125rem;
+  padding: .2rem .125rem;
+  font-size: .75rem;
+  font-weight: 550;
+  line-height: 1.2;
+  text-align: center;
+  border-radius: var(--inote-borderRadiusMedium);
+}
+
+.community-fluent .community-bottom-link:is([aria-current="page"], [data-current="true"]) {
+  background: var(--community-selected);
+  color: var(--inote-colorBrandForeground2);
+  font-weight: 650;
+}
+
+.community-fluent .community-navigation-drawer {
+  width: min(90vw, 23rem);
+  gap: 0;
+  background: var(--card);
+}
+
+.community-fluent :is(.community-navigation-drawer, .community-settings-panel) > button {
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+}
+
+@media (pointer: coarse) {
+  .community-fluent :is(.community-navigation-drawer, .community-settings-panel) :is(button, a) {
+    min-height: 2.75rem;
+  }
+}
+
+@media (min-width: 64rem) {
+  .community-fluent .community-workspace-nav { display: none; }
+  .community-fluent .community-layout.is-workspace { display: block; }
+  .community-fluent :is(.community-forum-sidebar, .community-help-topics, .community-library-editor-sidebar) {
+    top: 1.5rem;
+    max-height: calc(100dvh - 3rem);
+  }
+}
+
+/* Keep one neutral surface per content group. Floating controls carry elevation. */
+.community-fluent :is(.community-panel, .community-filter, .community-chart-card, .community-board-card, .community-mobile-sections, .community-preview-panel) {
+  background: var(--card);
+  border-color: var(--border);
+  border-radius: var(--inote-borderRadiusMedium);
+  box-shadow: none;
+}
+
+.community-fluent :is(.community-panel, .community-filter) {
+  padding: var(--community-panel-padding);
+}
+
+.community-fluent .community-empty {
+  border-color: var(--border);
+  border-radius: var(--inote-borderRadiusMedium);
+  background: transparent;
+}
+
+.community-fluent :is(.community-list-card, .community-list-detail-header, .community-topic-list, .community-composer, .community-storage-panel, .community-notification, .community-admin-shortcut, .community-download-dock, .community-workbench-list > li, .community-upload-options > div, .community-stat-grid > div) {
+  border-radius: var(--inote-borderRadiusMedium);
+  border-color: var(--border);
+  background: var(--card);
+}
+
+.community-fluent :is(.community-source-details, .community-content-nav) {
+  border-radius: var(--inote-borderRadiusMedium);
+  border-color: var(--border);
+  background: var(--muted);
+}
+
+.community-fluent :is(.community-library-entry, .community-list-unavailable, .community-recovery, .community-danger-panel, .community-upload-options, .community-difficulty-card, .community-download-items, .community-state-icon, .community-list-icon, .community-status, .community-reply-count) {
+  border-color: var(--border);
+  border-radius: var(--inote-borderRadiusMedium);
+}
+
+.community-fluent :is(.community-content-nav a, .community-board-link, .community-inline-action, .community-library-tab) {
+  border-radius: var(--inote-borderRadiusMedium);
+}
+
+.community-fluent .community-page-heading-copy {
+  min-width: 0;
+  display: grid;
+  gap: .5rem;
+}
+
+.community-fluent .community-page-title {
+  margin: 0;
+  color: var(--foreground);
+  font-size: var(--inote-fontSizeBase600);
+  line-height: var(--inote-lineHeightBase600);
+  font-weight: var(--inote-fontWeightSemibold);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+@media (min-width: 48rem) {
+  .community-fluent .community-chart-detail-identity .community-page-title { font-size: var(--inote-fontSizeHero700); line-height: var(--inote-lineHeightHero700); }
+}
+
+.community-fluent .community-page-description {
+  max-width: 62ch;
+  color: var(--muted-foreground);
+  font-size: .9375rem;
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+
+.community-fluent .community-section-title {
+  color: var(--foreground);
+  font-size: var(--inote-fontSizeBase500);
+  line-height: var(--inote-lineHeightBase500);
+  font-weight: var(--inote-fontWeightSemibold);
+}
+
+.community-fluent .community-content [data-slot="select"] { min-height: 2.75rem; min-width: 0; }
+
+.community-fluent :is(.text-primary, .community-inline-action) { color: var(--primary); }
+.community-fluent .community-footer { border-color: var(--border); }
+
+.community-fluent .community-header-actions :is(a, button) {
+  transition-property: color, background-color, border-color, box-shadow, opacity;
+}
+
+/* The publication and download workflows share the same inset treatment. */
+.community-fluent .community-publication :is(.community-publication-header, .community-publication-actions) {
+  border-color: var(--border);
+}
+
+.community-fluent .community-publication :is(.community-publication-version, .community-publication-status, .community-publication-notice) {
+  background: var(--muted);
+  color: var(--foreground);
+  border-radius: var(--inote-borderRadiusMedium);
+}
+
+.community-fluent .community-publication-version { border-color: transparent; }
+.community-fluent .community-publication-notice { border-inline-start: 3px solid var(--primary); }
+
+
+@media (forced-colors: active) {
+  .community-fluent :is(.community-primary-link, .community-side-link, .community-bottom-link)[aria-current="page"] {
+    outline: 1px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+.community-stat-tiles, .community-ranking { container-type: inline-size; }
+.community-stat-values {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 1rem;
+  border-block: 1px solid var(--border);
+}
+.community-stat-tile { min-width: 0; padding-block: .875rem; }
+.community-stat-tile dd { overflow-wrap: anywhere; }
+.community-stat-tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
+
+.community-ranking {
+  --community-ranking-columns: minmax(12rem, 2fr) repeat(4, minmax(0, 1fr));
+}
+.community-ranking :is(ol, ul) { margin: 0; padding: 0; list-style: none; }
+.community-ranking-row {
+  display: grid;
+  align-items: center;
+  min-width: 0;
+  gap: .5rem;
+  padding-block: .875rem;
+  border-bottom: 1px solid var(--border);
+}
+.community-ranking-row dl,
+.community-ranking-labels {
+  display: grid;
+  gap: .75rem;
+  font-size: .8125rem;
+}
+.community-ranking-row dl { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.community-ranking-row dl div { min-width: 0; overflow-wrap: anywhere; }
+.community-ranking-row dt, .community-ranking-labels, .community-ranking-position { color: var(--muted-foreground); }
+.community-ranking-row dd, .community-ranking-position { font-variant-numeric: tabular-nums; }
+.community-ranking-row [data-ranked="true"] dd { color: var(--primary); font-weight: 650; }
+.community-ranking-labels { display: none; }
+
+@container (min-width: 34rem) {
+  .community-stat-values { grid-template-columns: repeat(auto-fit, minmax(5.75rem, 1fr)); }
+  .community-stat-tile:last-child:nth-child(odd) { grid-column: auto; }
+  .community-ranking-labels, .community-ranking-row {
+    grid-template-columns: var(--community-ranking-columns);
+    gap: .75rem;
+  }
+  .community-ranking-labels {
+    display: grid;
+    border-bottom: 1px solid var(--border);
+    padding-block: .5rem;
+  }
+  .community-ranking-row dl { grid-column: 2 / -1; }
+  .community-ranking-row dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .community-ranking-row dd, .community-ranking-labels span:not(:first-child) { text-align: end; }
+}
+
+.community-accent-swatch {
+  width: 1rem;
+  height: 1rem;
+  border-radius: var(--inote-borderRadiusCircular);
+  background: var(--accent-swatch, #0f6cbd);
+}
+.community-accent-swatch[data-swatch="violet"] { --accent-swatch: #7547ad; }
+.community-accent-swatch[data-swatch="teal"] { --accent-swatch: #087972; }
+.community-accent-swatch[data-swatch="orange"] { --accent-swatch: #ac501d; }
+.community-accent-swatch[data-swatch="rose"] { --accent-swatch: #ab3d62; }
+
+@media (width < 64rem) {
+  .community-fluent .community-header .community-desktop-action { display: none; }
+}
+@media (width >= 64rem) {
+  .community-fluent .community-header .community-mobile-action { display: none; }
+}

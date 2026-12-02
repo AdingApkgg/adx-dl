@@ -1,7 +1,7 @@
 import { EmptyState } from "../components/ui-states";
 import {data,Form,Link,useLocation} from 'react-router';
-import {Button} from '@astrodx/ui/components/button';
-import {Input} from '@astrodx/ui/components/input';
+import {Button} from '@/client/components/ui/button';
+import {Input} from '@/client/components/ui/input';
 import {m} from '@/paraglide/messages.js';
 import {localizeHref} from '@/paraglide/runtime.js';
 import {apiContext} from '@/shared/router-context';

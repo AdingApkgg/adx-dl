@@ -1,22 +1,21 @@
-/* 社区站的样式入口，根组件的 links 引入它。设计变量、字体、强调色、减少动画的开关，以及共享组件用到的类名，
-   都来自 @astrodx/ui；社区站自己的样式写在最后。 */
+/* Fluent surfaces and typography are scoped to the community app. */
 @import "tailwindcss" source(none);
-@import "@astrodx/ui/styles/theme.css";
-@import "@astrodx/ui/styles/material.css";
-@import "./community-material.css";
+@import "./community-fluent.css";
+@import "./community-fluent-shell.css";
 @import "./community-motion.css";
 @import "./community-catalog.css";
 @import "./styles/dashboard.css";
+@import "./components/ui/primitives.css";
+@import "./components/ui/overlay.css";
 
 /* 类名只从 src/client（这个文件所在的目录）里找，不让 Tailwind 自己探测：探测靠 .gitignore 排除生成的文件，
    Docker 的构建上下文里没有 .gitignore，它会把 build/ 里客户端构建的产物也扫进来，镜像里的 CSS 就和本机、CI 的
-   不一样。共享包的组件由 theme.css 里的 @source 负责。 */
+   不一样。 */
 @source "./";
 
-/* Community layout uses the same tokens as the main site. Keep responsive
-   navigation and task surfaces separate from shared component primitives. */
-.community-shell { --community-header-height:4.25rem; --community-bottom-space: calc(4rem + env(safe-area-inset-bottom, 0px)); min-height:100dvh; display:flex; flex-direction:column; padding-bottom:var(--community-bottom-space); background:var(--md-background); }
-.community-header { position:sticky; top:0; z-index:40; border-bottom:1px solid var(--md-outline); background:var(--md-background); }
+/* Page layout and task surfaces use Fluent roles from the community theme. */
+.community-shell { --community-header-height:4.25rem; --community-bottom-space: calc(4rem + env(safe-area-inset-bottom, 0px)); min-height:100dvh; display:flex; flex-direction:column; padding-bottom:var(--community-bottom-space); background:var(--background); }
+.community-header { position:sticky; top:0; z-index:40; border-bottom:1px solid var(--border); background:var(--background); }
 .community-header-inner { max-width:84rem; min-height:var(--community-header-height); padding:.4rem .75rem; margin:auto; display:flex; align-items:center; gap:.5rem; }
 .community-header button { min-height:2.75rem; min-width:2.75rem; }
 .community-brand { min-width:0; display:flex; align-items:center; gap:.5rem; margin-right:auto; }
@@ -48,7 +47,7 @@
 .community-mobile-sections summary::-webkit-details-marker { display:none; }
 .community-mobile-sections[open] summary svg { transform:rotate(180deg); }
 .community-mobile-sections .community-nav-group { margin:0; }
-.community-bottom-nav { position:fixed; z-index:40; inset:auto 0 0; padding:.3rem .5rem max(.3rem,env(safe-area-inset-bottom,0px)); border-top:1px solid var(--border); background:var(--md-surface); grid-template-columns:repeat(5,minmax(0,1fr)); }
+.community-bottom-nav { position:fixed; z-index:40; inset:auto 0 0; padding:.3rem .5rem max(.3rem,env(safe-area-inset-bottom,0px)); border-top:1px solid var(--border); background:var(--card); grid-template-columns:repeat(5,minmax(0,1fr)); }
 .community-bottom-link { position:relative; display:flex; min-height:3.1rem; flex-direction:column; align-items:center; justify-content:center; gap:.2rem; border-radius:.7rem; color:var(--muted-foreground); font-size:.65rem; font-weight:600; }
 .community-bottom-link svg { width:1.15rem; height:1.15rem; }
 .community-bottom-link[aria-current=page] { background:color-mix(in srgb,var(--primary) 9%,var(--background)); color:var(--primary); }
@@ -64,7 +63,7 @@
 .community-empty { border:1px dashed var(--border); border-radius:1rem; padding:2.5rem 1.25rem; color:var(--muted-foreground); text-align:center; font-size:.875rem; }
 .community-chart-card { height:100%; display:flex; flex-direction:column; overflow:hidden; border-radius:1rem; background:var(--card); transition:box-shadow .18s; }
 .community-chart-card:hover { box-shadow:0 8px 24px -12px #00000025; }
-.community-chart-cover-placeholder { display:flex; height:100%; align-items:center; justify-content:center; flex-direction:column; gap:.75rem; background:var(--md-container); color:var(--muted-foreground); padding:1rem; text-align:center; font-size:.75rem; }
+.community-chart-cover-placeholder { display:flex; height:100%; align-items:center; justify-content:center; flex-direction:column; gap:.75rem; background:var(--muted); color:var(--muted-foreground); padding:1rem; text-align:center; font-size:.75rem; }
 .community-stat-grid > div { border:1px solid var(--border); border-radius:1rem; background:var(--card); padding:1rem 1.25rem; }
 .community-stat-grid dt { font-size:.75rem; color:var(--muted-foreground); }
 .community-stat-grid dd { margin-top:.5rem; font-size:1.75rem; line-height:1.1; font-weight:700; letter-spacing:-.03em; font-variant-numeric:tabular-nums; }
@@ -217,10 +216,6 @@ html[data-motion=off] .community-chart-card { transition:none; }
 .community-library-editor-sidebar .community-toolbar > button { flex:1 1 auto; }
 .community-download-page .community-stat-grid > div { padding:1rem .75rem; overflow-wrap:anywhere; }
 .community-download-device { border-left:2px solid var(--border); padding:.25rem 1rem; }
-.community-download-progress { display:block; width:100%; height:.5rem; overflow:hidden; border:0; border-radius:1rem; background:var(--muted); accent-color:var(--primary); }
-.community-download-progress::-webkit-progress-bar { border-radius:1rem; background:var(--muted); }
-.community-download-progress::-webkit-progress-value { border-radius:1rem; background:var(--primary); }
-.community-download-progress::-moz-progress-bar { border-radius:1rem; background:var(--primary); }
 .community-download-items { list-style:none; padding:0; border:1px solid var(--border); border-radius:.75rem; }
 .community-download-items > li { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.75rem; padding:.75rem 1rem; }
 .community-download-items > li + li { border-top:1px solid var(--border); }

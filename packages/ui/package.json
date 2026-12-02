@@ -9,8 +9,7 @@
     "./lib/utils": "./src/lib/utils.ts",
     "./motion": "./src/motion/index.tsx",
     "./theme": "./src/theme/index.ts",
-    "./styles/theme.css": "./src/styles/theme.css",
-    "./styles/material.css": "./src/styles/material.css"
+    "./styles/theme.css": "./src/styles/theme.css"
   },
   "scripts": {
     "check": "bun ../../scripts/generate-motion-css.ts --check && tsc --noEmit && vitest run",

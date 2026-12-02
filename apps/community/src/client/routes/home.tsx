@@ -1,6 +1,6 @@
 import { MotionGroup } from "../components/motion-ui";
 import {DiscoverySearch} from "../components/discovery-search";
-import {DiscoverySections, RandomDiscovery} from "../components/discovery-ui";
+import {DiscoverySections, PublicCommandLink, RandomDiscovery} from "../components/discovery-ui";
 import {discoveryApi} from "../queries/discovery";
 import type {DiscoveryPage} from "@/shared/discovery-search";
 import {libraryApi} from "../queries/library";
@@ -10,6 +10,8 @@ import type {FeaturedState,NoticePage,PublicNotice} from "@/shared/community-sit
 import {siteApi} from "../queries/community-site";
 import {SiteNoticeList} from "../components/site-notice-list";
 import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
+import { Toolbar } from "@fluentui/react-components";
+import { AddRegular, GridRegular } from "@fluentui/react-icons";
 import { Link } from "react-router";
 
 import { m } from "@/paraglide/messages.js";
@@ -85,12 +87,11 @@ function HomeContent({ publicCharts,featured,notices,lists,discovery }: { public
       <div className="community-home-search">
         <PageTitle>{m.site_name()}</PageTitle>
         <DiscoverySearch compact />
-        <div className="community-home-actions">
-          <Link to={localizeHref("/charts")} className="community-inline-action">{m.public_charts_browse()}</Link>
-          <RandomDiscovery variant="ghost" />
-          <Link to={localizeHref("/me/charts/new")} className="community-inline-action">{m.chart_new()}</Link>
-          <Link to={localizeHref("/help")} className="community-inline-action">{m.site_help()}</Link>
-        </div>
+        <Toolbar aria-label={m.ui_group_explore()} className="community-public-commands">
+          <PublicCommandLink to={localizeHref("/charts")} icon={<GridRegular />}>{m.public_charts_browse()}</PublicCommandLink>
+          <RandomDiscovery command />
+          <PublicCommandLink to={localizeHref("/me/charts/new")} icon={<AddRegular />}>{m.chart_new()}</PublicCommandLink>
+        </Toolbar>
       </div>
       {daily ? <section className="community-home-daily" aria-labelledby="community-home-daily">
         <h2 id="community-home-daily">{m.discovery_daily()}</h2>
@@ -98,8 +99,8 @@ function HomeContent({ publicCharts,featured,notices,lists,discovery }: { public
       </section> : null}
     </header>
     {notices?.items.length?<section aria-label={m.site_notices()}><SiteNoticeList items={notices.items.slice(0,1)}/></section>:notices===null?<p role="status" className="text-sm text-muted-foreground">{m.site_notices_unavailable()}</p>:null}
-    {featured?.items.length?<section className="community-catalog-section"><header className="community-section-heading community-catalog-section-heading"><h2>{m.site_featured()}</h2><Link className="community-inline-action" to={localizeHref("/charts")}>{m.discovery_more()}</Link></header><MotionGroup as="ul" className={PUBLIC_CHART_GRID_CLASS}>{featured.items.map(chart=><li key={chart.id}><PublicChartCard chart={chart} headingLevel={3} selectable={false}/></li>)}</MotionGroup></section>:featured===null?<p role="status" className="text-sm text-muted-foreground">{m.site_featured_unavailable()}</p>:null}
     {discovery?<DiscoverySections value={discovery} home/>:<section className="community-catalog-section"><header className="community-section-heading community-catalog-section-heading"><h2>{m.ui_latest_charts()}</h2><Link className="community-inline-action" to={localizeHref("/charts")}>{m.discovery_more()}</Link></header>{publicCharts?.items.length?<MotionGroup as="ul" className={PUBLIC_CHART_GRID_CLASS}>{publicCharts.items.map(chart=><li key={chart.id}><PublicChartCard chart={chart} headingLevel={3} selectable={false}/></li>)}</MotionGroup>:<p className="community-empty">{publicCharts===null?m.public_charts_unavailable():m.public_charts_empty()}</p>}</section>}
+    {featured?.items.length?<section className="community-catalog-section"><header className="community-section-heading community-catalog-section-heading"><h2>{m.site_featured()}</h2><Link className="community-inline-action" to={localizeHref("/charts")}>{m.discovery_more()}</Link></header><MotionGroup as="ul" className={PUBLIC_CHART_GRID_CLASS}>{featured.items.map(chart=><li key={chart.id}><PublicChartCard chart={chart} headingLevel={3} selectable={false}/></li>)}</MotionGroup></section>:featured===null?<p role="status" className="text-sm text-muted-foreground">{m.site_featured_unavailable()}</p>:null}
     {!discovery&&lists?.length?<section className="space-y-4"><h2 className="text-xl font-semibold">{m.library_public_title()}</h2><MotionGroup as="ul" className="grid gap-4 sm:grid-cols-2">{lists.slice(0,4).map(list=><li key={list.publicId}><PublicListCard list={list}/></li>)}</MotionGroup></section>:null}
   </main>;
 }

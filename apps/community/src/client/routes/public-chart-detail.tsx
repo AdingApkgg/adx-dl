@@ -6,11 +6,11 @@ import { DownloadImportGuideLink } from "../components/download-actions";
 import { ChartDownloadAction } from "../components/chart-download-action";
 import { FollowAuthor } from "../components/follow-author";
 import {ChartDiscussion} from "../components/chart-discussion";
-import { ChevronRightIcon, PlayCircleIcon } from "lucide-react";
+import { ChevronRightIcon, PlayCircleIcon } from "@/client/components/ui/icons";
 import { ChartEngagement } from "../components/community-stats";
 import { ChartCommunityActions } from "../components/chart-community-actions";
 import { ShareChartButton } from "../components/share-chart-button";
-import { Button } from "@astrodx/ui/components/button";
+import { Toolbar, ToolbarButton } from "@fluentui/react-components";
 import { data, Link, redirect, useLocation } from "react-router";
 import { publicListBackState, publicListReturnState } from "../lib/public-chart-navigation";
 import { m } from "@/paraglide/messages.js";
@@ -104,8 +104,12 @@ export default function PublicChartDetail({ loaderData: chart }: Route.Component
             </ul> : null}
           </div>
         </div>
+        <Toolbar aria-label={m.public_chart_actions()} className="community-public-commands community-chart-detail-secondary-actions">
+          {canPreview ? <ToolbarButton as="a" href="#chart-preview" icon={<PlayCircleIcon aria-hidden="true" />}>{m.public_chart_preview_action()}</ToolbarButton> : null}
+          <ShareChartButton key={chart.id} title={chart.title} publicId={chart.publicId} />
+        </Toolbar>
         <section className="community-chart-download-panel" aria-labelledby="chart-download-heading">
-          <h2 id="chart-download-heading" className="community-section-title">{m.ui_download_chart()}</h2>
+          <h2 id="chart-download-heading" className="sr-only">{m.ui_download_chart()}</h2>
           <ChartDownloadAction directDownload={!chart.casDownload} key={`${chart.publicId}/${chart.versionId}`} publicId={chart.publicId} versionId={chart.versionId} size={chart.sourceSize} title={chart.title} />
           <details className="community-source-details">
             <summary>{m.ui_source_details()}</summary>
@@ -115,10 +119,6 @@ export default function PublicChartDetail({ loaderData: chart }: Route.Component
           <div className="community-chart-download-help"><DownloadImportGuideLink /></div>
           {!canPreview ? <p className="text-sm text-muted-foreground">{m.public_chart_preview_unavailable()}</p> : null}
         </section>
-        <div role="group" aria-label={m.public_chart_actions()} className="community-chart-detail-secondary-actions">
-          {canPreview ? <Button asChild variant="ghost" className="min-h-11"><a href="#chart-preview"><PlayCircleIcon aria-hidden="true" />{m.public_chart_preview_action()}</a></Button> : null}
-          <ShareChartButton key={chart.id} title={chart.title} publicId={chart.publicId} />
-        </div>
     </header>
     {chart.shareInvalid?<p role="status" className="text-sm text-muted-foreground">{m.discovery_share_invalid()}</p>:null}
     {canPreview ? <PrivateChartPreview enableShare initialDifficulty={chart.share?.difficulty} initialPosition={chart.share?.seconds??0} sectionId="chart-preview" key={`${chart.id}/${chart.versionId}/${chart.share?.difficulty??""}/${chart.share?.seconds??""}`} id={chart.publicId} versionId={chart.versionId} summary={chart.summary} assetUrl={publicChartAssetUrl} /> : null}

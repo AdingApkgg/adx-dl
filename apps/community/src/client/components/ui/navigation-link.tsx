@@ -1,0 +1,56 @@
+import { Link as FluentLink, NavItem, type SlotRenderFunction } from "@fluentui/react-components";
+import type { ComponentProps, ReactNode } from "react";
+import { Link as RouterLink, matchPath, NavLink as RouterNavLink } from "react-router";
+
+type AnchorProps = ComponentProps<"a">;
+type NavigationLinkProps = Omit<AnchorProps, "href"> & {
+  to: string;
+  trackCurrent?: boolean;
+  end?: boolean;
+};
+
+export function NavigationLink({ to, trackCurrent, end, children, ...props }: NavigationLinkProps) {
+  // Render Fluent's anchor slot through the router so navigation, prefetch,
+  // modified clicks and NavLink's aria-current continue to work.
+  const renderRoute: SlotRenderFunction<AnchorProps> = (_, { href: _href, ...anchor }) =>
+    trackCurrent
+      ? <RouterNavLink {...anchor} end={end} to={to}>{children}</RouterNavLink>
+      : <RouterLink {...anchor} to={to}>{children}</RouterLink>;
+
+  return (
+    <FluentLink {...props} as="a" href={to} appearance="subtle">
+      {renderRoute as unknown as ReactNode}
+    </FluentLink>
+  );
+}
+
+type NavigationItemProps = Omit<AnchorProps, "href" | "type"> & {
+  to: string;
+  value: string;
+  icon: ReactNode;
+};
+
+export function NavigationItem({ to, value, icon, children, ...props }: NavigationItemProps) {
+  const renderRoute: SlotRenderFunction<AnchorProps> = (_, {
+    href: _href,
+    type: _type,
+    onKeyDown: _onKeyDown,
+    onKeyUp: _onKeyUp,
+    children: iconSlot,
+    ...anchor
+  }) => (
+    <RouterLink {...anchor} to={to} onKeyDown={props.onKeyDown} onKeyUp={props.onKeyUp}>
+      {iconSlot}
+      <span className="community-rail-label">{children}</span>
+    </RouterLink>
+  );
+  return (
+    <NavItem {...props} as="a" href={to} value={value} icon={{ children: icon }}>
+      {renderRoute as unknown as ReactNode}
+    </NavItem>
+  );
+}
+
+export function currentNavHref(path: string, items: readonly { href: string; end?: boolean }[]) {
+  return items.find(({ href, end }) => matchPath({ path: href, end: end ?? false }, path))?.href ?? "";
+}

@@ -1,4 +1,4 @@
-import { Button } from "@astrodx/ui/components/button";
+import { Button } from "@/client/components/ui/button";
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router";
 

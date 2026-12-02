@@ -1,8 +1,9 @@
 import { MotionSurface, MotionSuccess } from "./motion-ui";
 import {downloadPlan} from "../downloads/transfer";
-import {Button} from "@astrodx/ui/components/button";
+import {Button} from "@/client/components/ui/button";
+import { ProgressBar } from "@fluentui/react-components";
 import {useId,useState} from "react";
-import {ChevronDownIcon, DownloadIcon, HistoryIcon} from "lucide-react";
+import { ChevronDownIcon, DownloadIcon, HistoryIcon } from "@/client/components/ui/icons";
 import {Link,useLocation} from "react-router";
 import {m} from "@/paraglide/messages.js";
 import {getLocale,localizeHref,deLocalizeHref} from "@/paraglide/runtime.js";
@@ -43,7 +44,7 @@ export function DownloadDock(){
        <p className="text-xs text-muted-foreground">{m.ui_download_dock_summary({active:String(queue.active),ready:String(queue.ready)})}</p>
        {queue.active ? <Button variant="outline" className="min-h-11" onClick={()=>downloads.store.pauseAll()}>{m.download_pause_all()}</Button> : null}
      </div>
-     {queue.active ? <progress className="community-download-progress" aria-label={m.ui_download_overall_progress()} max={queue.total||1} value={queue.received}/> : null}
+     {queue.active ? <ProgressBar thickness="large" aria-label={m.ui_download_overall_progress()} max={queue.total || 1} value={queue.received} /> : null}
    </div> : null}
  </MotionSurface>;
 }

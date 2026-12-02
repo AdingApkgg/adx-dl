@@ -1,11 +1,11 @@
-import { Button } from "@astrodx/ui/components/button";
+import { Button } from "@/client/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@astrodx/ui/components/dropdown-menu";
-import { CheckIcon, LanguagesIcon } from "lucide-react";
+} from "@/client/components/ui/dropdown-menu";
+import { CheckIcon, LanguagesIcon } from "@/client/components/ui/icons";
 import { useLocation } from "react-router";
 
 import { m } from "@/paraglide/messages.js";

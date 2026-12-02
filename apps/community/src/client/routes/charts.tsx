@@ -1,5 +1,6 @@
-import { Alert } from "@astrodx/ui/components/alert";
-import { Button } from "@astrodx/ui/components/button";
+import { Select } from "@/client/components/ui/form-controls";
+import { Alert } from "@/client/components/ui/alert";
+import { Button } from "@/client/components/ui/button";
 import { dehydrate, HydrationBoundary, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
@@ -46,9 +47,9 @@ function ChartList() {
       setCursors([undefined]); setParams({ q: String(values.get("q") ?? ""), status: String(values.get("status") ?? "all") });
     }}>
       <input key={filters.q} name="q" type="search" defaultValue={filters.q} maxLength={240} aria-label={m.public_charts_search()} className="min-h-11 flex-1 rounded border p-2" />
-      <select key={filters.status} name="status" defaultValue={filters.status} aria-label={m.chart_metadata_status()} className="rounded border p-2">
+      <Select key={filters.status} name="status" defaultValue={filters.status} aria-label={m.chart_metadata_status()} className="rounded border p-2">
         <option value="all">{m.chart_metadata_all()}</option><option value="draft">{m.chart_publication_status_private()}</option><option value="published">{m.chart_publication_status_public()}</option>
-      </select><Button type="submit">{m.public_charts_search()}</Button>
+      </Select><Button type="submit">{m.public_charts_search()}</Button>
     </form>
     {error ? <Alert variant="destructive">{chartErrorMessage(error)}</Alert> : null}
     {data ? <>

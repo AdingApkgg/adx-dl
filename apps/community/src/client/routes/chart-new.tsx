@@ -1,4 +1,4 @@
-import { Alert } from "@astrodx/ui/components/alert";
+import { Alert } from "@/client/components/ui/alert";
 import { dehydrate, HydrationBoundary, useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 import { m } from "@/paraglide/messages.js";

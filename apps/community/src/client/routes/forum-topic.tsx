@@ -1,5 +1,5 @@
 import {ShareChartButton} from "../components/share-chart-button";
-import { Button } from "@astrodx/ui/components/button";
+import { Button } from "@/client/components/ui/button";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useRevalidator } from "react-router";
 import { m } from "@/paraglide/messages.js";

@@ -1,4 +1,4 @@
-import { Alert } from "@astrodx/ui/components/alert";
+import { Alert } from "@/client/components/ui/alert";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { m } from "@/paraglide/messages.js";

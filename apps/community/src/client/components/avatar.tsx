@@ -1,40 +1,39 @@
-import { useState } from "react";
+import { Avatar as FluentAvatar, type AvatarProps as FluentAvatarProps, type SlotRenderFunction } from "@fluentui/react-components";
+import type { ComponentProps } from "react";
 import { avatarColor, avatarInitial, COMPACT_AVATAR_PATH, compactAvatarUrl } from "@/shared/avatar";
 
 export type AvatarProps = { id: string; name: string; size?: number; image?: string | null };
 
-// 默认头像：内联 SVG，不加依赖，也不用额外请求。旁边总会显示昵称，所以对读屏软件隐藏。
+const fluentAvatarSizes = [128, 120, 96, 72, 64, 56, 48, 40, 36, 32, 28, 24, 20, 16] as const;
+
+function imageSlot(src: string, size: number): FluentAvatarProps["image"] {
+  const match = COMPACT_AVATAR_PATH.exec(src);
+  const avifSource = match?.[2] === "webp" ? compactAvatarUrl(match[1], "avif") : null;
+
+  if (!avifSource) return { src, width: size, height: size };
+  const renderPicture: SlotRenderFunction<ComponentProps<"img">> = (Image, props) => (
+    <picture>
+      <source srcSet={avifSource} type="image/avif" />
+      <Image {...props} />
+    </picture>
+  );
+  // Griffel's JSX slots support custom rendering on native void elements.
+  return { src, width: size, height: size, children: renderPicture } as unknown as FluentAvatarProps["image"];
+}
+
+// 旁边已经显示昵称，头像只作装饰。图片加载失败时，Fluent 会显示定制首字。
 export function Avatar({ id, name, size = 40, image = null }: AvatarProps) {
-  const [failedImage, setFailedImage] = useState<string | null>(null);
-  if (image && failedImage !== image) {
-    const img = (
-      <img
-        src={image}
-        width={size}
-        height={size}
-        alt=""
-        aria-hidden="true"
-        className="shrink-0 rounded-full object-cover"
-        onError={() => setFailedImage(image)}
-      />
-    );
-    const match = COMPACT_AVATAR_PATH.exec(image);
-    if (match?.[2] === "webp") {
-      return (
-        <picture className="shrink-0">
-          <source srcSet={compactAvatarUrl(match[1], "avif")} type="image/avif" />
-          {img}
-        </picture>
-      );
-    }
-    return img;
-  }
+  const fluentSize = fluentAvatarSizes.find(candidate => candidate <= size) ?? 16;
+
   return (
-    <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true" focusable="false">
-      <circle cx="20" cy="20" r="20" fill={avatarColor(id)} />
-      <text x="20" y="20" dominantBaseline="central" textAnchor="middle" fontSize="18" fill="#ffffff">
-        {avatarInitial(name)}
-      </text>
-    </svg>
+    <FluentAvatar
+      key={image ?? undefined}
+      aria-hidden="true"
+      className="shrink-0"
+      size={fluentSize}
+      style={fluentSize === size ? undefined : { width: size, height: size }}
+      initials={{ children: avatarInitial(name), style: { backgroundColor: avatarColor(id), color: "#ffffff" } }}
+      image={image ? imageSlot(image, size) : undefined}
+    />
   );
 }

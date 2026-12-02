@@ -1,6 +1,7 @@
-import { Alert } from "@astrodx/ui/components/alert";
-import { Button } from "@astrodx/ui/components/button";
-import { Card, CardContent } from "@astrodx/ui/components/card";
+import { Alert } from "@/client/components/ui/alert";
+import { Button } from "@/client/components/ui/button";
+import { Card, CardContent } from "@/client/components/ui/card";
+import { ProgressBar } from "@fluentui/react-components";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { useLocation } from "react-router";
@@ -273,7 +274,7 @@ export function AvatarUpload({
             </p>
           ) : null}
           {state.phase === "hashing" || state.phase === "uploading" ? (
-            <progress aria-label={status ?? m.avatar_uploading()} value={state.progress} max={1} className="w-full" />
+            <ProgressBar aria-label={status ?? m.avatar_uploading()} value={state.progress} max={1} thickness="large" />
           ) : null}
           {failure || state.error ? (
             <Alert role="alert" variant="destructive">

@@ -1,5 +1,6 @@
-import { Button } from "@astrodx/ui/components/button";
-import { Input } from "@astrodx/ui/components/input";
+import { Select } from "@/client/components/ui/form-controls";
+import { Button } from "@/client/components/ui/button";
+import { Input } from "@/client/components/ui/input";
 import { type FormEvent, useState } from "react";
 import { Link, useRevalidator, useSearchParams } from "react-router";
 import { m } from "@/paraglide/messages.js";
@@ -66,16 +67,16 @@ export default function DashUsers({ loaderData: page }: Route.ComponentProps) {
           placeholder={m.dash_users_search_hint()} className="min-h-11" />
       </DashFilterField>
       <DashFilterField id="dash-users-status" label={m.dash_users_status()}>
-        <select id="dash-users-status" name="status" defaultValue={filters.status ?? ""}>
+        <Select id="dash-users-status" name="status" defaultValue={filters.status ?? ""}>
           <option value="">{m.dash_users_all_statuses()}</option>
           {dashUserStatuses.map(status => <option key={status} value={status}>{accountLabel(status)}</option>)}
-        </select>
+        </Select>
       </DashFilterField>
       <DashFilterField id="dash-users-quota" label={m.dash_users_quota_filter()}>
-        <select id="dash-users-quota" name="quota" defaultValue={filters.quota ?? ""}>
+        <Select id="dash-users-quota" name="quota" defaultValue={filters.quota ?? ""}>
           <option value="">{m.dash_users_all_quotas()}</option>
           {dashUserQuotaFilters.map(quota => <option key={quota} value={quota}>{quotaLabel(quota)}</option>)}
-        </select>
+        </Select>
       </DashFilterField>
       <div className="dash-filter-actions">
         <Button type="submit" className="min-h-11">{m.dash_users_apply()}</Button>

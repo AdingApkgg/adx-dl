@@ -1,7 +1,8 @@
-import { ConfirmationDialog } from "@astrodx/ui/components/confirmation-dialog";
-import { Alert } from "@astrodx/ui/components/alert";
-import { Button } from "@astrodx/ui/components/button";
-import { toast } from "@astrodx/ui/components/sonner";
+import { Select } from "@/client/components/ui/form-controls";
+import { ConfirmationDialog } from "@/client/components/ui/confirmation-dialog";
+import { Alert } from "@/client/components/ui/alert";
+import { Button } from "@/client/components/ui/button";
+import { toast } from "@/client/components/ui/sonner";
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { useBeforeUnload, useBlocker, useLocation } from "react-router";
 import { m } from "@/paraglide/messages.js";
@@ -80,7 +81,7 @@ export function ChartMetadataEditor({ chart, busy, setBusy, refresh, onDirty, is
     <label className="block">{m.chart_metadata_credits()}<textarea value={draft.credits} maxLength={2000} disabled={busy} onChange={input("credits")} rows={3} className="mt-1 block w-full rounded border p-2" /><span className="text-xs">{[...draft.credits].length}/1000</span></label>
     <label className="block">{m.discovery_aliases()}<textarea aria-label={m.discovery_aliases()} value={draft.aliases} maxLength={2048} disabled={busy} onChange={input("aliases")} rows={3} className="mt-1 block w-full rounded border p-2"/><span className="text-xs text-muted-foreground">{m.discovery_alias_hint()}</span></label>
     <label className="block">{m.chart_metadata_tags()}<textarea value={draft.tags} disabled={busy} onChange={input("tags")} rows={3} className="mt-1 block w-full rounded border p-2" /></label><p className="text-xs text-muted-foreground">{m.chart_metadata_tags_hint()}</p>
-    <label className="block">{m.chart_publication_version()}<select value={versionId} disabled={busy || dirty} onChange={event => setVersionId(event.target.value)} className="ml-2 rounded border p-2">{chart.versions.map(version => <option value={version.id} key={version.id}>{m.chart_version({ number: String(version.ordinal) })}</option>)}</select></label>
+    <label className="block">{m.chart_publication_version()}<Select value={versionId} disabled={busy || dirty} onChange={event => setVersionId(event.target.value)} className="ml-2 rounded border p-2">{chart.versions.map(version => <option value={version.id} key={version.id}>{m.chart_version({ number: String(version.ordinal) })}</option>)}</Select></label>
     <label className="block">{m.chart_metadata_release_note()}<textarea value={draft.releaseNote} maxLength={2000} disabled={busy} onChange={input("releaseNote")} rows={3} className="mt-1 block w-full rounded border p-2" /><span className="text-xs">{[...draft.releaseNote].length}/1000</span></label>
     {conflict ? <section role="alert" className="space-y-2 rounded border p-3">
       <p>{m.chart_metadata_conflict()}</p>

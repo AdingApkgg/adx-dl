@@ -1,6 +1,6 @@
-import { Input } from "@astrodx/ui/components/input";
-import { Label } from "@astrodx/ui/components/label";
-import { Textarea } from "@astrodx/ui/components/textarea";
+import { Input } from "@/client/components/ui/input";
+import { Label } from "@/client/components/ui/label";
+import { Textarea } from "@/client/components/ui/textarea";
 import { useId } from "react";
 
 import { m } from "@/paraglide/messages.js";

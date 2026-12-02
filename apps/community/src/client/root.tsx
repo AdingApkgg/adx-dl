@@ -1,3 +1,4 @@
+import { createDOMRenderer, RendererProvider } from "@griffel/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useState } from "react";
 import { Links, Meta, Outlet, Scripts, ScrollRestoration, useRouteLoaderData } from "react-router";
@@ -16,6 +17,7 @@ import { LoginEvent } from "./components/login-event";
 import { RouteFeedback } from "./components/route-feedback";
 import { ThemeBootScript } from "./components/theme-boot-script";
 import { getBrowserQueryClient } from "./lib/browser";
+import { themeCss } from "./lib/fluent-theme";
 
 // 页面请求都在 Paraglide 的中间件里处理，之后 getLocale()、m.xxx() 用的都是这个请求的语言。
 // 传 url 而不是用 request.url：站内跳转时 request.url 是 /ja.data 这样的地址，Paraglide 会认成中文。
@@ -40,6 +42,8 @@ export function Layout({ children }: { children: ReactNode }) {
   // 出错页面也用这个 Layout：那时可能拿不到根组件的 loader 数据。
   const root = useRouteLoaderData<typeof loader>("root");
   const analytics = root?.analytics;
+  const [renderer] = useState(() => typeof document === "undefined" ? null : createDOMRenderer(document));
+  const content = <AppProviders>{children}</AppProviders>;
   return (
     // 防闪烁脚本在 hydrate 之前就改了 <html> 的 class 和属性，所以这一层不比对。
     <html lang={htmlLang(getLocale())} className="antialiased" suppressHydrationWarning>
@@ -47,6 +51,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <ThemeBootScript />
+        <style id="inote-fluent-theme">{themeCss}</style>
         <Meta />
         {root?.origin ? <meta property="og:image" content={`${root.origin}/opengraph-image.png`} /> : null}
         {/* nonce 故意给空的：不传的话 React Router 会把这次请求的 nonce 抄到样式表的 <link> 上，浏览器里拿不到
@@ -68,8 +73,8 @@ export function Layout({ children }: { children: ReactNode }) {
           />
         ) : null}
       </head>
-      <body className="community-material">
-        {children}
+      <body className="community-fluent">
+        {renderer ? <RendererProvider renderer={renderer}>{content}</RendererProvider> : content}
         <ScrollRestoration />
         <Scripts />
       </body>
@@ -90,11 +95,9 @@ export default function App() {
   const [queryClient] = useState(() => (typeof window === "undefined" ? makeQueryClient() : getBrowserQueryClient()));
   return (
     <QueryClientProvider client={queryClient}>
-      <AppProviders>
-        <LoginEvent />
-        <RouteFeedback />
-        <Outlet />
-      </AppProviders>
+      <LoginEvent />
+      <RouteFeedback />
+      <Outlet />
     </QueryClientProvider>
   );
 }

@@ -711,7 +711,7 @@ async function exerciseMotion({page,origin,authenticated=false}){
   await page.evaluate(()=>{
    window.__motionObserver?.disconnect();window.__motionObserved=false;
    const root=document.querySelector('[data-community-motion="route"]');let frame;
-   // 同时观察WAAPI与JS驱动的实际样式，不依赖style属性是否被逐帧改写。
+   // 观察 Fluent 在浏览器实际提交的样式。
    const sample=()=>{const style=getComputedStyle(root),matrix=new DOMMatrixReadOnly(style.transform);if(Number(style.opacity)<0.999||Math.abs(matrix.m42)>0.01)window.__motionObserved=true;else frame=requestAnimationFrame(sample);};
    window.__motionObserver={disconnect:()=>cancelAnimationFrame(frame)};frame=requestAnimationFrame(sample);
   });
@@ -748,12 +748,12 @@ async function exerciseMotion({page,origin,authenticated=false}){
   await cover.hover();
   await assertStaticGeometry(card,"SYSTEM_REDUCED_CARD_STATIC");
   await choose("on");await cover.hover();
-  await assertStaticGeometry(card,"M2_CARD_HOVER_STAYS_STATIC");
-  await assertStaticGeometry(cover,"M2_COVER_HOVER_STAYS_STATIC");
+  await assertStaticGeometry(card,"FLUENT_CARD_HOVER_STAYS_STATIC");
+  await assertStaticGeometry(cover,"FLUENT_COVER_HOVER_STAYS_STATIC");
   assert.equal(await cover.evaluate(el=>{const img=el.querySelector("img");return !img||getComputedStyle(img).objectFit==="contain";}),true,"COVER_RETAINS_ORIGINAL_PROPORTIONS");
   const settingsTrigger=page.getByRole("button",{name:"Open settings",exact:true}).filter({visible:true});
   await settingsTrigger.hover();await page.mouse.down();
-  try{await assertStaticGeometry(settingsTrigger,"M2_PRESS_STAYS_STATIC");}
+  try{await assertStaticGeometry(settingsTrigger,"FLUENT_PRESS_STAYS_STATIC");}
   finally{await page.mouse.move(1,1);await page.mouse.up();}
   await page.emulateMedia({reducedMotion:"no-preference"});await choose("system");
   await page.evaluate(()=>{window.__motionRoute=document.querySelector('[data-community-motion="route"]');});await observeEntry();

@@ -1,7 +1,7 @@
-import { Alert } from "@astrodx/ui/components/alert";
-import { Button } from "@astrodx/ui/components/button";
-import { Textarea } from "@astrodx/ui/components/textarea";
-import { ChevronLeftIcon, ChevronRightIcon, FileIcon, UserRoundIcon } from "lucide-react";
+import { Alert } from "@/client/components/ui/alert";
+import { Button } from "@/client/components/ui/button";
+import { Textarea } from "@/client/components/ui/textarea";
+import { ChevronLeftIcon, ChevronRightIcon, FileIcon, UserRoundIcon } from "@/client/components/ui/icons";
 import { type FormEvent, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { m } from "@/paraglide/messages.js";

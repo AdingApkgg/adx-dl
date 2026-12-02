@@ -1,5 +1,6 @@
-import { Button } from "@astrodx/ui/components/button";
-import { Textarea } from "@astrodx/ui/components/textarea";
+import { Select } from "@/client/components/ui/form-controls";
+import { Button } from "@/client/components/ui/button";
+import { Textarea } from "@/client/components/ui/textarea";
 import { useEffect, useRef, useState } from "react";
 import { m } from "@/paraglide/messages.js";
 import type { DiscussionBoard, ForumTopic } from "@/shared/discussions";
@@ -15,7 +16,7 @@ export function DiscussionTopicEditor({ boards, topic, chart = "", onSave, onSav
   function changed() { key.current = null; setSaved(false); }
   return <form className="community-topic-editor community-panel space-y-5" onSubmit={async event => { event.preventDefault(); if (!valid || pending) return; setPending(true); key.current ??= crypto.randomUUID(); try { if (await onSave({ boardId, title: title.trim(), body: body.trim(), chartIds, idempotencyKey: key.current, expectedRevision })) setSaved(true); else if (topic) setNeedsComparison(true); } finally { setPending(false); } }}>
     <p className="text-xs text-muted-foreground">{m.discussion_topic_limits()}</p>
-    {!topic ? <label className="grid gap-1 text-sm">{m.discussion_board()}<select value={boardId} disabled={pending} className="min-h-11 rounded border bg-background px-3" onChange={event => { setBoardId(event.target.value); changed(); }}>{boards.map(board => <option key={board.id} value={board.id} disabled={board.readOnly}>{board.name}{board.readOnly ? ` · ${m.discussion_readonly()}` : ""}</option>)}</select></label> : null}
+    {!topic ? <label className="grid gap-1 text-sm">{m.discussion_board()}<Select value={boardId} disabled={pending} className="min-h-11 rounded border bg-background px-3" onChange={event => { setBoardId(event.target.value); changed(); }}>{boards.map(board => <option key={board.id} value={board.id} disabled={board.readOnly}>{board.name}{board.readOnly ? ` · ${m.discussion_readonly()}` : ""}</option>)}</Select></label> : null}
     <label className="grid gap-1 text-sm">{m.discussion_title()}<input className="min-h-11 rounded border bg-background px-3" required maxLength={200} disabled={pending} value={title} onChange={event => { setTitle(event.target.value); changed(); }} /></label><p className="text-right text-xs tabular-nums text-muted-foreground">{codepoints(title)}/100</p>
     <label className="grid gap-1 text-sm">{m.discussion_body()}<Textarea required maxLength={20000} rows={12} disabled={pending} value={body} onChange={event => { setBody(event.target.value); changed(); }} /></label><p className="text-xs text-muted-foreground">{codepoints(body)}/10000 · {m.discussion_markdown_hint()}</p>
     <label className="grid gap-1 text-sm">{m.discussion_chart_ids()}<input value={charts} maxLength={100} disabled={pending} onChange={event => { setCharts(event.target.value); changed(); }} className="min-h-11 rounded border bg-background px-3" /></label><p className="text-sm text-muted-foreground">{m.discussion_chart_link_hint()}</p>

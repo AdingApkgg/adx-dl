@@ -1,5 +1,5 @@
-import { MotionSurface } from "./motion-ui";
-import {Music2Icon} from "lucide-react";
+import { Card } from "@fluentui/react-components";
+import { Music2Icon } from "@/client/components/ui/icons";
 import {SearchText} from "./search-text";
 import {ChartSelection} from "./library-selection";
 import { cn } from "@astrodx/ui/lib/utils";
@@ -70,31 +70,32 @@ export function PublicChartCard({ chart, headingLevel = 2, query = "", selectabl
   const history = publicListCursors(favorites ? privateHistory : location.state?.publicChartCursors, href);
   const rows = hardestDifficulties(chart.summary.difficulties);
   const difficulties = layout === "feature" ? rows.slice(0, 3) : rows;
-  return <MotionSurface as="article" tone={layout === "feature" ? "feature" : "content"}
-    className="community-chart-card" data-chart-card-layout={layout}>
-    <Link to={localizeHref(`/charts/${chart.publicId}`)} state={{ publicListHref: href, publicListCursors: history }}
-      className="community-chart-card-link group min-w-0">
-      <div className="community-chart-card-cover">
-        <PublicCover key={`${chart.id}/${chart.versionId}`} chart={chart} />
-      </div>
-      <div className="community-chart-card-body">
-        <div className="community-chart-card-heading">
-          <Heading className="community-chart-card-title" title={chart.title}>
-            <SearchText text={chart.title} query={query} />
-          </Heading>
-          <p className="community-chart-card-artist" title={chart.artist}>{chart.artist || "—"}</p>
+  return <article className="community-chart-asset">
+    <Card appearance={layout === "list" ? "outline" : "filled"} focusMode="off" className="community-chart-card" data-chart-card-layout={layout}>
+      <Link to={localizeHref(`/charts/${chart.publicId}`)} state={{ publicListHref: href, publicListCursors: history }}
+        className="community-chart-card-link group min-w-0">
+        <div className="community-chart-card-cover">
+          <PublicCover key={`${chart.id}/${chart.versionId}`} chart={chart} />
         </div>
-        {difficulties.length ? <ul aria-label={m.chart_difficulties()} className="community-chart-card-levels">
-          {difficulties.map(row => <li key={row.difficulty}><PublicDifficultyPill row={row} compact /></li>)}
-        </ul> : null}
-        <p className="community-chart-card-author">{m.public_chart_author({ name: chart.author?.name ?? m.public_chart_anonymous() })}</p>
-      </div>
-    </Link>
-    {(layout === "grid" && chart.tags?.length) || selectable ? <div className="community-chart-card-footer">
-      {layout === "grid" ? <PublicChartTags tags={chart.tags} /> : null}
-      {selectable ? <ChartSelection publicId={chart.publicId} /> : null}
-    </div> : null}
-  </MotionSurface>;
+        <div className="community-chart-card-body">
+          <div className="community-chart-card-heading">
+            <Heading className="community-chart-card-title" title={chart.title}>
+              <SearchText text={chart.title} query={query} />
+            </Heading>
+            <p className="community-chart-card-artist" title={chart.artist}>{chart.artist || "—"}</p>
+          </div>
+          {difficulties.length ? <ul aria-label={m.chart_difficulties()} className="community-chart-card-levels">
+            {difficulties.map(row => <li key={row.difficulty}><PublicDifficultyPill row={row} compact /></li>)}
+          </ul> : null}
+          <p className="community-chart-card-author">{m.public_chart_author({ name: chart.author?.name ?? m.public_chart_anonymous() })}</p>
+        </div>
+      </Link>
+      {(layout === "grid" && chart.tags?.length) || selectable ? <div className="community-chart-card-footer">
+        {layout === "grid" ? <PublicChartTags tags={chart.tags} /> : null}
+        {selectable ? <ChartSelection publicId={chart.publicId} /> : null}
+      </div> : null}
+    </Card>
+  </article>;
 }
 
 export function PublicChartTags({ tags }: { tags: PublicChartDto["tags"] }) {

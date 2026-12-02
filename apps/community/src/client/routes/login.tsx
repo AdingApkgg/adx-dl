@@ -1,10 +1,10 @@
 import { MotionSurface } from "../components/motion-ui";
-import { Alert } from "@astrodx/ui/components/alert";
-import { Button } from "@astrodx/ui/components/button";
-import { CardContent } from "@astrodx/ui/components/card";
-import { Input } from "@astrodx/ui/components/input";
-import { Label } from "@astrodx/ui/components/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@astrodx/ui/components/tabs";
+import { Alert } from "@/client/components/ui/alert";
+import { Button } from "@/client/components/ui/button";
+import { CardContent } from "@/client/components/ui/card";
+import { Input } from "@/client/components/ui/input";
+import { Label } from "@/client/components/ui/label";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/client/components/ui/tabs";
 import { dehydrate, HydrationBoundary, useQuery } from "@tanstack/react-query";
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link, redirect, useLocation, useSearchParams } from "react-router";

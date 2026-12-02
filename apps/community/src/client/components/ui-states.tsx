@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { InboxIcon } from "lucide-react";
-import { Skeleton } from "@astrodx/ui/components/skeleton";
+import { InboxIcon } from "@/client/components/ui/icons";
+import { Skeleton } from "@/client/components/ui/skeleton";
 
 /** Static empty content is distinct from loading and service errors. */
 export function EmptyState({ title, description, children }: { title: string; description?: string; children?: ReactNode }) {

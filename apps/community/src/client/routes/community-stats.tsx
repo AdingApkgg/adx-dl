@@ -1,4 +1,4 @@
-import { Button } from "@astrodx/ui/components/button";
+import { Button } from "@/client/components/ui/button";
 import { localizeHref } from "@/paraglide/runtime.js";
 import { data, Link } from "react-router";
 import { m } from "@/paraglide/messages.js";

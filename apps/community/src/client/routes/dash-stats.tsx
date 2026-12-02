@@ -1,4 +1,6 @@
-import { Button } from "@astrodx/ui/components/button";
+import { Select } from "@/client/components/ui/form-controls";
+import { Button } from "@/client/components/ui/button";
+import { Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@fluentui/react-components";
 import { useSearchParams } from "react-router";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { m } from "@/paraglide/messages.js";
@@ -24,14 +26,14 @@ export default function DashStatsPage({ loaderData: dashboard }: Route.Component
     <DashViewHeading title={m.stats_title()} description={m.stats_dash_hint()} />
     <DashFilter key={params.toString()} action={localizeHref("/dash/stats")}>
       <DashFilterField id="dash-stats-days" label={m.stats_period()}>
-        <select id="dash-stats-days" name="days" defaultValue={params.get("days") ?? "30"}>
+        <Select id="dash-stats-days" name="days" defaultValue={params.get("days") ?? "30"}>
           {["7", "30", "90"].map(days => <option key={days} value={days}>{m.stats_days({ count: days })}</option>)}
-        </select>
+        </Select>
       </DashFilterField>
       <DashFilterField id="dash-stats-sort" label={m.stats_rank_by()}>
-        <select id="dash-stats-sort" name="sort" defaultValue={params.get("sort") ?? "downloads"}>
+        <Select id="dash-stats-sort" name="sort" defaultValue={params.get("sort") ?? "downloads"}>
           {statMetrics.map(metric => <option key={metric} value={metric}>{metricName(metric)}</option>)}
-        </select>
+        </Select>
       </DashFilterField>
       <div className="dash-filter-actions"><Button type="submit">{m.discussion_apply()}</Button></div>
     </DashFilter>
@@ -63,14 +65,22 @@ export default function DashStatsPage({ loaderData: dashboard }: Route.Component
         <summary>{m.stats_daily_table()}</summary>
         {/* biome-ignore lint/a11y/noNoninteractiveTabindex: A scrollable data table must be reachable by keyboard. */}
         <div className="dash-data-scroll max-h-80" role="region" aria-label={m.stats_daily_table()} tabIndex={0}>
-          <table className="dash-data-table">
-            <thead><tr><th scope="col" className="text-start">{m.stats_date()}</th>
-              {statMetrics.map(metric => <th scope="col" className="text-end" key={metric}>{metricName(metric)}</th>)}</tr></thead>
-            <tbody>{[...dashboard.series].reverse().map(day => <tr key={day.day}>
-              <th scope="row" className="text-start font-medium">{day.day}</th>
-              {statMetrics.map(metric => <td className="text-end" key={metric}>{statNumber(day[metric])}</td>)}
-            </tr>)}</tbody>
-          </table>
+          <Table className="dash-data-table" aria-label={m.stats_daily_table()}>
+            <TableHeader>
+              <TableRow>
+                <TableHeaderCell scope="col">{m.stats_date()}</TableHeaderCell>
+                {statMetrics.map(metric => <TableHeaderCell key={metric} scope="col" button={{ className: "justify-end" }}>
+                  {metricName(metric)}
+                </TableHeaderCell>)}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {[...dashboard.series].reverse().map(day => <TableRow key={day.day}>
+                <TableHeaderCell scope="row" role="rowheader" className="font-medium">{day.day}</TableHeaderCell>
+                {statMetrics.map(metric => <TableCell className="text-end" key={metric}>{statNumber(day[metric])}</TableCell>)}
+              </TableRow>)}
+            </TableBody>
+          </Table>
         </div>
       </details>
     </DashSection>

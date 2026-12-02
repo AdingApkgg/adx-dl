@@ -19,7 +19,7 @@
 
 | 项目 | 规则 | 实现位置 |
 | --- | --- | --- |
-| 色彩 | 共享基础色不变；样板由 md-seed/background/surface/container/title/outline 等语义角色组织中性表面；业务颜色仅用于版本、难度、曲风等有语义的信息 | packages/ui/src/styles/theme.css；packages/ui/src/styles/material.css |
+| 色彩 | 共享基础色不变；样板由 md-seed/background/surface/container/title/outline 等语义角色组织中性表面；业务颜色仅用于版本、难度、曲风等有语义的信息 | packages/ui/src/styles/theme.css；apps/web/src/app/material.css |
 | 页面宽度 | 样板列表与详情最大宽度 1200px；长文阅读区另限 48rem | layout-page-max / layout-reading-max |
 | 页面留白 | 左右 16–24px；上下 24–40px；区块间距 24–32px | layout-gutter / layout-page-padding / layout-section-gap |
 | 字体 | 样板页面标题手机 30px、桌面 32px，详情桌面 34px；区块标题 20px，正文 14–16px，辅助信息至少 12px | type-page-title / type-section-title；公共标题组件 |
@@ -103,8 +103,6 @@
 
 后续新增页面必须复用 PageShell/PageHeader/Surface，新增业务图案需先补充本规范；这份 v0.5 仍允许基于验收修订；代码统一不等同真实手机与外部服务验收完成。
 
-
-主站和自制谱站共用 `@astrodx/ui/styles/material.css` 中的 Material 2 颜色、表面与 4px 形状。两站的布局和业务组件样式仍在各自的应用内。
 
 ## 公共组件使用示例
 

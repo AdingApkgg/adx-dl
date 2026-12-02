@@ -1,6 +1,6 @@
 import { EmptyState } from "../components/ui-states";
-import { LibraryIcon } from "lucide-react";
-import { Button } from "@astrodx/ui/components/button";
+import { LibraryIcon } from "@/client/components/ui/icons";
+import { Button } from "@/client/components/ui/button";
 import { Link } from "react-router";
 import { m } from "@/paraglide/messages.js";
 import { localizeHref } from "@/paraglide/runtime.js";

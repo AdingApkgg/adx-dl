@@ -31,6 +31,18 @@ test("a fast loader does not flash progress or announce a loading message", asyn
   expect(screen.getByRole("status").textContent).toBe("");
   expect(screen.queryByRole("progressbar")).toBeNull();
 });
+test("reduced motion keeps the Fluent progress bar indeterminate without animating its indicator", async () => {
+  document.documentElement.dataset.motion = "off";
+  const animate = vi.spyOn(Element.prototype, "animate");
+  const { resolve } = fixture();
+  fireEvent.click(screen.getByRole("link", { name: "Next" }));
+  const progress = await screen.findByRole("progressbar");
+  expect(progress.classList.contains("fui-ProgressBar")).toBe(true);
+  expect(progress.getAttribute("data-motion-active")).toBe("false");
+  expect(progress.hasAttribute("aria-valuenow")).toBe(false);
+  expect(animate).not.toHaveBeenCalled();
+  await act(async () => { resolve(null); });
+});
 test("query and hash edits preserve the input instance and focus", async () => {
   const { router } = fixture(), input = screen.getByRole("textbox", { name: "Draft" }); input.focus();
   await act(async () => { await router.navigate("/editor?q=updated#section"); });

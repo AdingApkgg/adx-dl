@@ -1,0 +1,56 @@
+.community-fluent [data-slot="sheet-content"] {
+  max-inline-size: 100dvi;
+}
+
+.community-drawer-layout {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-block-size: 0;
+}
+
+.community-drawer-layout .community-drawer-close {
+  position: absolute;
+  z-index: 1;
+  inset-inline-end: var(--spacingHorizontalM);
+  inset-block-start: max(var(--spacingVerticalM), env(safe-area-inset-top));
+  min-inline-size: 2.75rem;
+  min-block-size: 2.75rem;
+}
+
+.community-drawer-layout [data-slot="sheet-description"] {
+  margin-block-start: var(--spacingVerticalXS);
+  color: var(--colorNeutralForeground2);
+  font-size: var(--fontSizeBase300);
+  line-height: var(--lineHeightBase300);
+}
+
+.community-confirmation-content {
+  overflow-wrap: anywhere;
+  color: var(--colorNeutralForeground2);
+}
+
+.community-confirmation-extra {
+  margin-block-start: var(--spacingVerticalM);
+}
+
+.community-confirmation-actions button {
+  min-block-size: 2.75rem;
+  white-space: normal;
+}
+
+.community-toaster {
+  max-inline-size: calc(100vw - 2rem);
+}
+
+.community-toaster .fui-Toast {
+  max-inline-size: calc(100vw - 2rem);
+  overflow-wrap: anywhere;
+}
+
+@media (pointer: coarse) {
+  .community-fluent :is([data-slot="sheet-content"], [data-slot="dropdown-menu-content"]) :is(button, a, [role="menuitem"]) {
+    min-block-size: 2.75rem;
+  }
+}

@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { XIcon } from "lucide-react";
+import { XIcon } from "@/client/components/ui/icons";
 import { useEffect, useSyncExternalStore } from "react";
 import { Link, useLocation } from "react-router";
-import { Button } from "@astrodx/ui/components/button";
+import { Button } from "@/client/components/ui/button";
 import { m } from "@/paraglide/messages.js";
 import { deLocalizeHref, getLocale, localizeHref } from "@/paraglide/runtime.js";
 import { noticeText, type PublicNotice } from "@/shared/community-site";

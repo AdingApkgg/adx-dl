@@ -1,6 +1,7 @@
+import { Select } from "@/client/components/ui/form-controls";
 import { MotionSurface } from "../components/motion-ui";
-import { Alert } from "@astrodx/ui/components/alert";
-import { Button } from "@astrodx/ui/components/button";
+import { Alert } from "@/client/components/ui/alert";
+import { Button } from "@/client/components/ui/button";
 import { useState } from "react";
 import { Link, useLocation, useRevalidator } from "react-router";
 import { m } from "@/paraglide/messages.js";
@@ -34,7 +35,7 @@ function NotificationCenter({ page, userId }: { page: Route.ComponentProps["load
       <nav className="flex flex-wrap gap-2" aria-label={m.discussion_unread()}>{([false, true] as const).map(value => <Button asChild key={String(value)} variant={unread === value ? "default" : "outline"} className="min-h-11"><Link aria-current={unread === value ? "page" : undefined} to={notificationFilterHref(location.search, { unread: value })}>{value ? m.discussion_unread() : m.discussion_all()}</Link></Button>)}</nav>
       <form key={`${unread}/${updates}`} method="get" action={localizeHref("/me/notifications")} className="flex flex-wrap items-end gap-3">
         {unread ? <input type="hidden" name="unread" value="true" /> : null}
-        <label className="flex min-w-0 flex-1 basis-48 flex-col gap-1.5 text-sm font-medium">{m.ui_social_notice_kind()}<select name="kind" defaultValue={updates ? "author_update" : ""} className="min-h-11 w-full rounded-lg border bg-background px-3"><option value="">{m.discussion_all()}</option><option value="author_update">{m.following_updates()}</option></select></label>
+        <label className="flex min-w-0 flex-1 basis-48 flex-col gap-1.5 text-sm font-medium">{m.ui_social_notice_kind()}<Select name="kind" defaultValue={updates ? "author_update" : ""} className="min-h-11 w-full rounded-lg border bg-background px-3"><option value="">{m.discussion_all()}</option><option value="author_update">{m.following_updates()}</option></Select></label>
         <Button type="submit" variant="outline" className="min-h-11">{m.discussion_apply()}</Button>
         {unread || updates ? <Button asChild variant="ghost" className="min-h-11"><Link to={localizeHref("/me/notifications")}>{m.ui_clear_filters()}</Link></Button> : null}
       </form>

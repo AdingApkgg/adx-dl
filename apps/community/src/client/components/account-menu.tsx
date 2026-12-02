@@ -1,6 +1,6 @@
 import {clearDeviceImports} from "../imports/provider";
 import {clearDeviceDownloads} from "../downloads/provider";
-import { Button } from "@astrodx/ui/components/button";
+import { Button } from "@/client/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -8,8 +8,8 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@astrodx/ui/components/dropdown-menu";
-import { toast } from "@astrodx/ui/components/sonner";
+} from "@/client/components/ui/dropdown-menu";
+import { toast } from "@/client/components/ui/sonner";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router";
 

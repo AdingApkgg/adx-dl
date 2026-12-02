@@ -1,17 +1,31 @@
-import { EASE_OUT, motionPresets, MotionProvider, useMotionPreference } from "@astrodx/ui/motion";
+import { MotionProvider, useMotionPreference } from "@astrodx/ui/motion";
+import { motionTokens } from "@fluentui/react-motion";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { renderToString } from "react-dom/server";
-import { createMemoryRouter, RouterProvider } from "react-router";
+import { createMemoryRouter, RouterProvider, StaticRouter } from "react-router";
 import { beforeEach, expect, test, vi } from "vitest";
 import { MotionGroup, MotionSurface, MotionSuccess, RouteMotion } from "@/client/components/motion-ui";
 
 // 只替换浏览器动画调度器；组件、列表 key、路由、偏好 Provider 和 DOM 都使用真实实现。
-const animate = vi.fn((_frames: Keyframe[] | PropertyIndexedKeyframes | null, _options?: number | KeyframeAnimationOptions) => ({
-  playState: "running",
-  pending: false,
-  cancel: vi.fn(),
-} as unknown as Animation));
+const animate = vi.fn((_frames: Keyframe[] | PropertyIndexedKeyframes | null, _options?: number | KeyframeAnimationOptions) => {
+  const animation = {
+    playState: "running",
+    pending: false,
+    cancel: vi.fn(() => {
+      animation.playState = "idle";
+      const handle = animation as unknown as Animation;
+      handle.oncancel?.call(handle, new Event("cancel") as AnimationPlaybackEvent);
+    }),
+    finish: vi.fn(() => {
+      animation.playState = "finished";
+      const handle = animation as unknown as Animation;
+      handle.onfinish?.call(handle, new Event("finish") as AnimationPlaybackEvent);
+    }),
+    persist: vi.fn(),
+  };
+  return animation as unknown as Animation;
+});
 beforeEach(() => {
   animate.mockClear();
   vi.spyOn(Element.prototype, "animate").mockImplementation(animate);
@@ -24,6 +38,10 @@ function Preferences() {
 function Editor() {
   const [privateVisible, setPrivateVisible] = useState(true);
   return <><button type="button" onClick={() => setPrivateVisible(false)}>Revoke access</button>{privateVisible ? <label>Private draft<input defaultValue="Original" /></label> : null}</>;
+}
+function SaveFeedback() {
+  const [saved, setSaved] = useState(false);
+  return <><button type="button" onClick={() => setSaved(true)}>Save</button>{saved && <MotionSuccess />}</>;
 }
 function editorRouter(provider = true) {
   const content = <><Preferences /><RouteMotion><Editor /></RouteMotion></>;
@@ -41,6 +59,8 @@ test("SSR exposes the real content and preserves list/Card semantics without an 
   expect(parent.querySelector('[style*="opacity:0"], [hidden], [tabindex]')).toBeNull();
   const card = renderToString(<MotionSurface as="card">Login form remains visible</MotionSurface>);
   expect(card).toContain('data-slot="card"'); expect(card).toContain("Login form remains visible");
+  const route = renderToString(<StaticRouter location="/draft"><RouteMotion><Editor /></RouteMotion></StaticRouter>);
+  expect(route).toContain('data-community-motion="route"'); expect(route).toContain("Private draft");
 });
 
 test("query/hash changes keep the input, focus and route instance; only pathname changes enter", async () => {
@@ -54,7 +74,7 @@ test("query/hash changes keep the input, focus and route instance; only pathname
   expect(animate).toHaveBeenCalledTimes(1);
   const [frames, timing] = animate.mock.calls[0]!;
   expect(frames).toEqual([{ opacity: 0.92 }, { opacity: 1 }]);
-  expect(timing).toEqual({ duration: motionPresets.page.enter.durationMs, easing: `cubic-bezier(${EASE_OUT.join(",")})` });
+  expect(timing).toMatchObject({ duration: motionTokens.durationNormal, easing: motionTokens.curveDecelerateMin });
   expect(document.querySelector('[data-community-motion="route"]')).toBe(route);
   expect(screen.getByRole("textbox", { name: "Private draft" })).toBe(input);
   expect(input.value).toBe("Unsaved edits"); expect(document.activeElement).toBe(input);
@@ -122,6 +142,15 @@ test("interrupting an entry and navigating to an anchored page show the latest c
   expect(animate).toHaveBeenCalledTimes(1);
 });
 
+test("a completed Fluent entry allows the next path to enter", async () => {
+  localStorage.setItem("adx-reduce-motion", "on");
+  const router = editorRouter();
+  await act(async () => { await router.navigate("/second"); });
+  await act(async () => { animate.mock.results[0]!.value.finish(); });
+  await act(async () => { await router.navigate("/third"); });
+  expect(animate).toHaveBeenCalledTimes(2);
+});
+
 test("backgrounding cancels entry without replaying it when the page returns", async () => {
   let visibility: DocumentVisibilityState = "visible";
   const spy = vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibility);
@@ -145,7 +174,7 @@ test("disabled success feedback uses a static decorative icon", () => {
   document.documentElement.dataset.motion = "off";
   localStorage.setItem("adx-reduce-motion", "off");
   const view = render(<MotionProvider><MotionSuccess /></MotionProvider>);
-  expect(view.container.querySelector('[data-slot="drawn-check"] path')).not.toBeNull();
+  expect(view.container.querySelector('[data-slot="success-icon"] path')).not.toBeNull();
   expect(view.container.firstElementChild?.getAttribute("aria-hidden")).toBe("true");
   expect(view.container.querySelector('[style*="opacity:0"]')).toBeNull();
 });
@@ -178,13 +207,17 @@ test("system preference changes settle an active entry, while explicit on overri
 
 test("success feedback stays on the original mark when preferences change", () => {
   localStorage.setItem("adx-reduce-motion", "on");
-  const view = render(<MotionProvider><Preferences /><MotionSuccess /></MotionProvider>);
-  const mark = view.container.querySelector('[data-slot="drawn-check"]');
+  const view = render(<MotionProvider><Preferences /><SaveFeedback /></MotionProvider>);
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  expect(animate).toHaveBeenCalledTimes(1);
+  const mark = view.container.querySelector('[data-slot="success-icon"]');
   expect(mark).not.toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Disable motion" }));
-  expect(view.container.querySelector('[data-slot="drawn-check"]')).toBe(mark);
+  expect(animate.mock.results[0]!.value.cancel).toHaveBeenCalledTimes(1);
+  expect(view.container.querySelector('[data-slot="success-icon"]')).toBe(mark);
   fireEvent.click(screen.getByRole("button", { name: "Enable motion" }));
-  expect(view.container.querySelector('[data-slot="drawn-check"]')).toBe(mark);
+  expect(view.container.querySelector('[data-slot="success-icon"]')).toBe(mark);
+  expect(animate).toHaveBeenCalledTimes(1);
 });
 
 

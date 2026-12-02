@@ -1,6 +1,5 @@
 @import "tailwindcss";
 @import "@astrodx/ui/styles/theme.css";
-@import "@astrodx/ui/styles/material.css";
 @import "./material.css";
 
 /* Design tokens, fonts, the skeleton shimmer and the shared reduced-motion

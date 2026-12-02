@@ -1,4 +1,4 @@
-import {Button} from "@astrodx/ui/components/button";
+import {Button} from "@/client/components/ui/button";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {m} from "@/paraglide/messages.js";
 import type {MaidataAnalysis} from "../author/analysis";

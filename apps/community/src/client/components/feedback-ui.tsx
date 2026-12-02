@@ -1,6 +1,8 @@
-import { Button } from "@astrodx/ui/components/button";
-import { Input } from "@astrodx/ui/components/input";
-import { Textarea } from "@astrodx/ui/components/textarea";
+import { Select, Checkbox } from "@/client/components/ui/form-controls";
+import { Button } from "@/client/components/ui/button";
+import { Input } from "@/client/components/ui/input";
+import { Textarea } from "@/client/components/ui/textarea";
+import { ProgressBar } from "@fluentui/react-components";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { Form, Link, useLocation, useNavigate, useRevalidator, useSearchParams } from "react-router";
 import { m } from "@/paraglide/messages.js";
@@ -94,14 +96,14 @@ export function FeedbackIndex(props: FeedbackIndexProps) {
     <Form method="get" action={base} key={params.toString()} className={admin ? "dash-filter" : "community-panel grid gap-3 sm:grid-cols-[minmax(0,2fr)_1fr_1fr_auto] sm:items-end"}>
       {queue ? <input type="hidden" name="queue" value={queue} /> : null}
       <label className={admin ? "dash-filter-field dash-filter-search" : "grid min-w-0 gap-1 text-sm"}>{m.feedback_search()}<Input name="q" maxLength={120} defaultValue={params.get("q") ?? ""} /></label>
-      <label className={admin ? "dash-filter-field" : "grid gap-1 text-sm"}>{m.feedback_type()}<select name="kind" className={admin ? undefined : selectStyle} defaultValue={params.get("kind") ?? ""}>
+      <label className={admin ? "dash-filter-field" : "grid gap-1 text-sm"}>{m.feedback_type()}<Select name="kind" className={admin ? undefined : selectStyle} defaultValue={params.get("kind") ?? ""}>
         <option value="">{m.discussion_all()}</option>
         {feedbackKinds.map(kind => <option key={kind} value={kind}>{kindLabel(kind)}</option>)}
-      </select></label>
-      <label className={admin ? "dash-filter-field" : "grid gap-1 text-sm"}>{m.feedback_status()}<select name="status" className={admin ? undefined : selectStyle} defaultValue={params.get("status") ?? ""}>
+      </Select></label>
+      <label className={admin ? "dash-filter-field" : "grid gap-1 text-sm"}>{m.feedback_status()}<Select name="status" className={admin ? undefined : selectStyle} defaultValue={params.get("status") ?? ""}>
         <option value="">{m.discussion_all()}</option>
         {feedbackStatuses.map(status => <option key={status} value={status}>{statusLabel(status)}</option>)}
-      </select></label>
+      </Select></label>
       <div className={admin ? "dash-filter-actions" : "contents"}><Button type="submit">{m.discussion_apply()}</Button></div>
     </Form>
     <FeedbackComposer admin={admin} />
@@ -154,9 +156,9 @@ function FeedbackComposer({ admin }: { admin: boolean }) {
     <summary className="cursor-pointer font-semibold">{admin ? m.feedback_new_survey() : m.feedback_new()}</summary>
     {viewer?.status !== "active" ? <div className="mt-3"><SignIn /></div> :
       <form onSubmit={submit} className={admin ? "dash-disclosure-content" : "mt-4 grid gap-3"}>
-        {!admin ? <label className="grid gap-1 text-sm sm:max-w-xs">{m.feedback_type()}<select name="kind" className={selectStyle}>
+        {!admin ? <label className="grid gap-1 text-sm sm:max-w-xs">{m.feedback_type()}<Select name="kind" className={selectStyle}>
           <option value="suggestion">{m.feedback_suggestion()}</option><option value="bug">{m.feedback_bug()}</option>
-        </select></label> : null}
+        </Select></label> : null}
         <label className="grid gap-1 text-sm" htmlFor={titleRef}>{m.feedback_subject()}
           <Input id={titleRef} required maxLength={120} value={title} onChange={event => setTitle(event.target.value)} />
         </label>
@@ -238,7 +240,7 @@ function SurveyBallot({ entry, admin }: { entry: FeedbackDetail; admin: boolean 
               onChange={() => setAnswers(current => current.map((value, i) => i === index ? choice : value))} />{option}</label>
             : <span className="break-words text-sm">{option}</span>}
           <span className="text-sm tabular-nums text-muted-foreground">{m.feedback_option_votes({ count: String(count) })}</span>
-          {entry.ballots ? <progress className="col-span-2 h-1.5 w-full" aria-label={option} max={entry.ballots} value={count} /> : null}
+          {entry.ballots ? <ProgressBar className="col-span-2" thickness="large" aria-label={option} max={entry.ballots} value={count} /> : null}
         </div>;
       })}
     </fieldset>)}
@@ -270,12 +272,12 @@ function ManageEntry({ entry, saved, onSaveState }: { entry: FeedbackDetail; sav
   return <form onSubmit={submit} aria-busy={pending} className="dash-section">
     <h3 className="dash-section-title">{m.feedback_manage()}</h3>
     <label className="dash-filter-field sm:max-w-xs">{m.feedback_status()}
-      <select name="status" defaultValue={entry.status} disabled={pending}>
+      <Select name="status" defaultValue={entry.status} disabled={pending}>
         {statuses.map(status => <option key={status} value={status}>{statusLabel(status)}</option>)}
-      </select>
+      </Select>
     </label>
     <label className="grid gap-1 text-sm">{m.feedback_response()}<Textarea name="response" maxLength={2000} defaultValue={entry.response} rows={4} disabled={pending} /></label>
-    <label className="flex items-center gap-2 text-sm"><input name="hidden" type="checkbox" defaultChecked={entry.hidden} disabled={pending} />{m.feedback_hide()}</label>
+    <label className="flex items-center gap-2 text-sm"><Checkbox name="hidden" defaultChecked={entry.hidden} disabled={pending} />{m.feedback_hide()}</label>
     <Button type="submit" className="justify-self-start" disabled={pending}>{pending ? m.feedback_saving() : m.feedback_save()}</Button>
     {saved ? <p role="status"><DashTag tone="success">{m.feedback_saved()}</DashTag></p> : null}
     {task.feedback}

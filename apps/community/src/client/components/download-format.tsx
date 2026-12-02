@@ -1,3 +1,4 @@
+import { Select } from "@/client/components/ui/form-controls";
 import { m } from "@/paraglide/messages.js";
 import type { ChartArchiveFormat } from "../downloads/chart-export";
 
@@ -8,7 +9,7 @@ export function DownloadFormat({ value, disabled, onChange }: {
 }) {
   return <label className="inline-flex flex-wrap items-center gap-2 text-sm">
     {m.ui_download_format()}
-    <select
+    <Select
       className="min-h-11 rounded-md border px-2"
       value={value}
       disabled={disabled}
@@ -16,6 +17,6 @@ export function DownloadFormat({ value, disabled, onChange }: {
     >
       <option value="adx">{m.ui_download_format_adx()}</option>
       <option value="zip">{m.ui_download_format_zip()}</option>
-    </select>
+    </Select>
   </label>;
 }

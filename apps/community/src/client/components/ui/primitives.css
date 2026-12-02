@@ -1,0 +1,145 @@
+.community-fluent .community-fluent-button {
+  gap: var(--spacingHorizontalSNudge);
+}
+
+.community-fluent .community-fluent-button > svg {
+  flex: none;
+  pointer-events: none;
+}
+
+.community-fluent .community-fluent-button > svg:not([class*="size-"]) {
+  inline-size: var(--spacingHorizontalL);
+  block-size: var(--spacingHorizontalL);
+}
+
+.community-fluent .community-fluent-button--icon {
+  min-inline-size: 0;
+  aspect-ratio: 1;
+  padding-inline: 0;
+}
+
+.community-fluent [data-size="icon-touch"],
+.community-fluent [data-size="touch"] {
+  min-block-size: 44px;
+}
+
+.community-fluent .community-fluent-button--destructive:not(:disabled, [aria-disabled="true"]) {
+  color: var(--colorPaletteRedForeground1);
+}
+
+.community-fluent .community-fluent-button--destructive:hover:not(:disabled, [aria-disabled="true"]) {
+  background-color: var(--colorPaletteRedBackground1);
+}
+
+.community-fluent .community-fluent-button--link:not(:disabled, [aria-disabled="true"]) {
+  color: var(--colorBrandForegroundLink);
+}
+
+.community-fluent .community-fluent-button--link:hover {
+  text-decoration: underline;
+}
+
+.community-fluent :is(.fui-Input, .fui-Textarea) {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.community-fluent .fui-Textarea__textarea {
+  min-inline-size: 0;
+}
+
+.community-fluent .fui-CardHeader__header {
+  min-inline-size: 0;
+}
+
+.community-fluent [data-slot="card-title"],
+.community-fluent [data-slot="alert-title"] {
+  font-weight: var(--fontWeightSemibold);
+}
+
+.community-fluent [data-slot="card-description"] {
+  color: var(--colorNeutralForeground2);
+}
+
+.community-fluent [data-slot="tabs"] {
+  display: flex;
+  gap: var(--spacingVerticalS);
+}
+
+.community-fluent [data-slot="tabs"][data-orientation="horizontal"] {
+  flex-direction: column;
+}
+
+.community-fluent [data-slot="tabs-content"] {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.community-fluent [data-slot="skeleton"] {
+  position: relative;
+}
+
+.community-fluent [data-slot="skeleton"] > .fui-SkeletonItem {
+  position: absolute;
+  inset: 0;
+  block-size: 100%;
+}
+
+html[data-reduced-motion] .community-fluent .fui-SkeletonItem::after {
+  animation: none;
+}
+
+.community-fluent :is(.community-brand, .community-primary-link, .community-side-link, .community-bottom-link, .dash-nav-link).fui-Link {
+  display: flex;
+  text-decoration: none;
+}
+
+.community-fluent :is(.community-brand, .community-primary-link, .community-side-link, .community-bottom-link, .dash-nav-link).fui-Link:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.community-fluent .community-brand.fui-Link {
+  color: var(--foreground);
+}
+
+.community-fluent :is(.community-primary-link, .community-side-link).fui-Link {
+  gap: .625rem;
+  padding: .5rem .75rem;
+  font-size: .875rem;
+  line-height: 1.35;
+  white-space: normal;
+}
+
+.community-fluent .community-bottom-link.fui-Button {
+  min-inline-size: 0;
+}
+
+.community-fluent .dash-nav-link.fui-Link {
+  padding: .375rem;
+  color: var(--muted-foreground);
+  font-size: .875rem;
+}
+
+.community-fluent .dash-nav-link.fui-Link:hover {
+  color: var(--dash-title);
+}
+
+.community-fluent .dash-nav-link.fui-Link[aria-current="page"] {
+  color: var(--dash-action);
+  font-weight: 650;
+}
+
+.community-fluent .dash-mobile-summary.fui-Button {
+  justify-content: space-between;
+}
+
+@media (width >= 64rem) {
+  .community-fluent .dash-nav-link.fui-Link {
+    padding-inline: .625rem;
+  }
+
+  .community-fluent .dash-mobile-summary.fui-Button {
+    display: none;
+  }
+}

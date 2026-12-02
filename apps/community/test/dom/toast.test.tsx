@@ -1,12 +1,9 @@
-import { toast } from "@astrodx/ui/components/sonner";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 
-import { m } from "@/paraglide/messages.js";
 import { AppProviders } from "@/client/components/app-providers";
-
-// Sonner 只在有提示的时候才渲染列表（深浅色写在它上面）。
-const toasterTheme = () => document.querySelector("[data-sonner-toaster]")?.getAttribute("data-sonner-theme");
+import { toast } from "@/client/components/ui/sonner";
+import { m } from "@/paraglide/messages.js";
 
 describe("全局提示（toast）", () => {
   test("根组件挂的 Toaster 显示成功提示；通知区域有中文名字", async () => {
@@ -15,30 +12,32 @@ describe("全局提示（toast）", () => {
       toast.success(m.profile_saved());
     });
 
-    expect(await screen.findByText(m.profile_saved())).toBeTruthy();
-    // Sonner 在名字后面接上快捷键（Alt+T 跳到通知）。
-    expect(screen.getByRole("region").getAttribute("aria-label")).toBe(`${m.toast_region()} alt+T`);
+    const notifications = await screen.findByRole("list", { name: m.toast_region() });
+    expect(within(notifications).getByText(m.profile_saved())).toBeTruthy();
   });
 
-  test("上一个用例留下的提示，不会出现在新挂的 Toaster 里", async () => {
-    render(<AppProviders>{null}</AppProviders>);
-    // 给 Sonner 一点时间：它订阅时会把还没消失的提示重放给新的 Toaster。
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    });
-
-    expect(screen.queryByText(m.profile_saved())).toBeNull();
-  });
-
-  test("跟着设置里的深浅色：存的是深色就用深色", async () => {
-    localStorage.setItem("theme", "dark");
-    render(<AppProviders>{null}</AppProviders>);
+  test("重新挂载时不会重放旧的提示", async () => {
+    const { unmount } = render(<AppProviders>{null}</AppProviders>);
     act(() => {
       toast.success(m.profile_saved());
     });
-    await screen.findByText(m.profile_saved());
-    expect(screen.getAllByText(m.profile_saved())).toHaveLength(1);
+    await screen.findByRole("list", { name: m.toast_region() });
+    unmount();
+    render(<AppProviders>{null}</AppProviders>);
+    expect(screen.queryByRole("list", { name: m.toast_region() })).toBeNull();
+  });
 
-    expect(toasterTheme()).toBe("dark");
+  test("提示挂在弹层里也继承当前深色主题", async () => {
+    localStorage.setItem("theme", "dark");
+    const { container } = render(<AppProviders>{null}</AppProviders>);
+    act(() => {
+      toast.error(m.error_unknown());
+    });
+    const notifications = await screen.findByRole("list", { name: m.toast_region() });
+    const portal = notifications.closest("[data-portal-node]");
+    const provider = container.querySelector(".community-fluent-provider");
+    expect(document.documentElement.classList.contains("dark")).toBe(true);
+    expect(portal && [...portal.classList].some(className => provider?.classList.contains(className))).toBe(true);
+    expect(within(notifications).getAllByText(m.error_unknown())).toHaveLength(1);
   });
 });

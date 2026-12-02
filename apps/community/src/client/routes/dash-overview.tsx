@@ -1,5 +1,5 @@
-import { ChevronRightIcon } from "lucide-react";
-import { Link } from "react-router";
+import { ChevronRightIcon, FlagIcon, MessageSquareIcon, ShieldCheckIcon, UsersIcon } from "@/client/components/ui/icons";
+import { NavigationLink } from "@/client/components/ui/navigation-link";
 import { m } from "@/paraglide/messages.js";
 import { getLocale, localizeHref } from "@/paraglide/runtime.js";
 import { DashError, DashFacts, DashSection, DashViewHeading } from "../components/dash-ui";
@@ -14,10 +14,10 @@ export async function loader({ context, url }: Route.LoaderArgs) {
 export default function DashOverview({ loaderData: overview }: Route.ComponentProps) {
   const number = new Intl.NumberFormat(getLocale());
   const queue = [
-    { label: m.dash_overview_pending_feedback(), value: overview.pendingFeedback, href: "/dash/feedback?queue=waiting" },
-    { label: m.dash_overview_pending_reports(), value: overview.openChartReports, href: "/dash/reports?status=open" },
-    { label: m.dash_overview_pending_appeals(), value: overview.openAppeals, href: "/dash/appeals?status=open" },
-    { label: m.dash_users_pending(), value: overview.pendingDeletionUsers, href: "/dash/users?status=pending_deletion" },
+    { label: m.dash_overview_pending_feedback(), icon: MessageSquareIcon, value: overview.pendingFeedback, href: "/dash/feedback?queue=waiting" },
+    { label: m.dash_overview_pending_reports(), icon: FlagIcon, value: overview.openChartReports, href: "/dash/reports?status=open" },
+    { label: m.dash_overview_pending_appeals(), icon: ShieldCheckIcon, value: overview.openAppeals, href: "/dash/appeals?status=open" },
+    { label: m.dash_users_pending(), icon: UsersIcon, value: overview.pendingDeletionUsers, href: "/dash/users?status=pending_deletion" },
   ];
   const totals = [
     { label: m.dash_users_total(), value: overview.users, href: "/dash/users" },
@@ -27,26 +27,29 @@ export default function DashOverview({ loaderData: overview }: Route.ComponentPr
   ];
   return <section className="dash-view" aria-label={m.dash_overview()}>
     <DashViewHeading title={m.dash_overview()} description={m.ui_admin_overview_hint()} />
-    <DashSection title={m.dash_overview_queue()}>
-      <ul className="dash-queue-list">
-        {queue.map(item => <li key={item.href}>
-          <Link to={localizeHref(item.href)} className="dash-queue-link" data-pending={item.value > 0}>
-            <span>{item.label}</span>
-            <span className="dash-queue-count">{number.format(item.value)}</span>
-            <ChevronRightIcon className="size-4" aria-hidden="true" />
-          </Link>
-        </li>)}
-      </ul>
-      <Link className="dash-text-action" to={localizeHref("/dash/users?quota=near_limit")}>{m.dash_overview_check_quotas()}</Link>
-    </DashSection>
-    <DashSection title={m.dash_overview_totals()}>
-      <dl className="dash-overview-totals">
-        {totals.map(item => <div key={item.href}>
-          <dt><Link to={localizeHref(item.href)}>{item.label}</Link></dt>
-          <dd>{number.format(item.value)}</dd>
-        </div>)}
-      </dl>
-    </DashSection>
+    <div className="dash-overview-grid">
+      <DashSection title={m.dash_overview_queue()} className="dash-overview-panel dash-queue-panel">
+        <ul className="dash-queue-list">
+          {queue.map(({ label, value, href, icon: Icon }) => <li key={href}>
+            <NavigationLink to={localizeHref(href)} className="dash-queue-link" data-pending={value > 0}>
+              <Icon className="dash-queue-icon" aria-hidden="true" />
+              <span>{label}</span>
+              <span className="dash-queue-count">{number.format(value)}</span>
+              <ChevronRightIcon className="dash-queue-chevron" aria-hidden="true" />
+            </NavigationLink>
+          </li>)}
+        </ul>
+        <NavigationLink className="dash-text-action" to={localizeHref("/dash/users?quota=near_limit")}>{m.dash_overview_check_quotas()}</NavigationLink>
+      </DashSection>
+      <DashSection title={m.dash_overview_totals()} className="dash-overview-panel">
+        <dl className="dash-overview-totals">
+          {totals.map(item => <div key={item.href}>
+            <dt><NavigationLink to={localizeHref(item.href)}>{item.label}</NavigationLink></dt>
+            <dd>{number.format(item.value)}</dd>
+          </div>)}
+        </dl>
+      </DashSection>
+    </div>
     <details className="dash-disclosure">
       <summary>{m.ui_admin_details()}</summary>
       <div className="dash-disclosure-content">

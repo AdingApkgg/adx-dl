@@ -215,22 +215,26 @@ for (const locale of ["zh", "en", "ja"] as const) {
     await waitFor(() => expect(document.querySelector('img[src="/media/current.jpg"]')).toBeTruthy());
   });
 }
-test("decorative image fails to SVG and recovers on URL change", () => {
+test("a failed decorative image reveals the localized initial and a new URL can load", () => {
   const { container, rerender } = render(<Avatar id="u" name="A" image="/old.jpg" />);
   const image = container.querySelector("img")!;
   expect(image.getAttribute("alt")).toBe("");
   expect(image.getAttribute("aria-hidden")).toBe("true");
   fireEvent.error(image);
-  expect(container.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+  expect(image.hidden).toBe(true);
+  expect(container.querySelector(".fui-Avatar__initials")?.textContent).toBe("A");
+  expect(container.querySelector(".fui-Avatar")?.getAttribute("aria-hidden")).toBe("true");
   rerender(<Avatar id="u" name="A" image="/new.jpg" />);
-  expect(container.querySelector("img")?.getAttribute("src")).toBe("/new.jpg");
+  const replacement = container.querySelector("img");
+  expect(replacement?.getAttribute("src")).toBe("/new.jpg");
+  expect(replacement?.hidden).toBe(false);
 });
 
-test("remove success restores the decorative default SVG", async () => {
+test("remove success restores the decorative avatar initials", async () => {
   const f = setup("zh");
   await f.user.click(screen.getByRole("button", { name: f.w.remove }));
   await waitFor(() => expect(document.querySelector('img[src="/media/old.jpg"]')).toBeNull());
-  expect(document.querySelector('svg[width="64"][aria-hidden="true"]')).toBeTruthy();
+  expect(document.querySelector('.fui-Avatar[aria-hidden="true"] .fui-Avatar__initials')).toBeTruthy();
   expect(f.requests.find((r) => r.path.endsWith("/avatar"))?.body).toEqual({
     expectedRevision: 4,
   });

@@ -1,12 +1,15 @@
-import { BarChart3Icon, BookOpenIcon, CompassIcon, DownloadIcon, MegaphoneIcon, MessageSquarePlusIcon, ShieldCheckIcon, TagsIcon, TrophyIcon, UsersIcon } from "lucide-react";
-import { NavLink } from "react-router";
-import { SheetClose } from "@astrodx/ui/components/sheet";
+import { Nav, NavSectionHeader } from "@fluentui/react-components";
+import { useLocation } from "react-router";
+import { BarChart3Icon, BookOpenIcon, CompassIcon, DownloadIcon, MegaphoneIcon, MessageSquarePlusIcon, ShieldCheckIcon, TagsIcon, TrophyIcon, UsersIcon } from "@/client/components/ui/icons";
+import { currentNavHref, NavigationItem } from "@/client/components/ui/navigation-link";
+import { SheetClose } from "@/client/components/ui/sheet";
 import { m } from "@/paraglide/messages.js";
-import { localizeHref } from "@/paraglide/runtime.js";
+import { deLocalizeHref, localizeHref } from "@/paraglide/runtime.js";
 import { SiteNoticeBadge } from "./site-notice-status";
 
 // 桌面左栏和手机导航抽屉共用入口，避免两种布局的页面列表分叉。
 export function SecondaryNavigation({ closeOnSelect = false, workspace = false }: { closeOnSelect?: boolean; workspace?: boolean }) {
+  const path = deLocalizeHref(useLocation().pathname);
   const groups = [
     { label: m.ui_group_explore(), items: [
       { href: "/discover", label: m.discovery_title(), icon: CompassIcon },
@@ -23,11 +26,11 @@ export function SecondaryNavigation({ closeOnSelect = false, workspace = false }
       { href: "/privacy", label: m.privacy_link(), icon: ShieldCheckIcon },
     ] },
   ];
-  return <>{groups.map(group => <nav key={group.label} aria-label={group.label} className="community-nav-group">
-    <p className="community-nav-label">{group.label}</p>
+  return <>{groups.map(group => <Nav key={group.label} role="navigation" aria-label={group.label} className="community-nav-group" density="small" selectedValue={currentNavHref(path, group.items)}>
+    <NavSectionHeader className="community-nav-label">{group.label}</NavSectionHeader>
     {group.items.map(({ href, label, icon: Icon }) => {
-      const link = <NavLink key={href} to={localizeHref(href)} className="community-side-link"><Icon aria-hidden="true" />{label}{href === "/notices" ? <SiteNoticeBadge /> : null}</NavLink>;
+      const link = <NavigationItem key={href} value={href} to={localizeHref(href)} icon={<Icon aria-hidden="true" />}>{label}{href === "/notices" ? <SiteNoticeBadge /> : null}</NavigationItem>;
       return closeOnSelect ? <SheetClose key={href} asChild>{link}</SheetClose> : link;
     })}
-  </nav>)}</>;
+  </Nav>)}</>;
 }

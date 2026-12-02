@@ -1,7 +1,8 @@
+import { Select } from "@/client/components/ui/form-controls";
 import { AuthorNavigation } from "../components/author-navigation";
 import { LoadingState } from "../components/ui-states";
-import {Alert} from "@astrodx/ui/components/alert";
-import {Button} from "@astrodx/ui/components/button";
+import {Alert} from "@/client/components/ui/alert";
+import {Button} from "@/client/components/ui/button";
 import {HydrationBoundary,useQuery} from "@tanstack/react-query";
 import {useState} from "react";
 import {useSearchParams} from "react-router";
@@ -30,7 +31,7 @@ function ReviewContent({chart,actor}:{chart:ChartDto;actor:string}){
  const onSeek=supported?(seconds:number)=>{if(seconds>=0&&seconds<=duration)setSeek({token:Date.now()+Math.random(),seconds});}:undefined;
  const choose=(name:string,value:string)=>{const next=new URLSearchParams(params);next.set(name,value);setSeek(null);setPosition(0);setParams(next);};
  return <main className="community-author-page space-y-6 pb-24"><PageTitle description={m.author_scope_hint()}>{m.author_review()} · {chart.title}</PageTitle><AuthorNavigation id={chart.id} view="review" difficulty={difficulty}/>
- <div className="community-filter community-author-controls"><label>{m.chart_difficulties()}<select className="ml-2 min-h-11 rounded border p-2" value={difficulty} onChange={e=>choose("difficulty",e.target.value)}>{version.summary.difficulties.map(d=><option key={d.difficulty} value={d.difficulty}>{d.difficulty} · {d.level??"—"}</option>)}</select></label></div>
+ <div className="community-filter community-author-controls"><label>{m.chart_difficulties()}<Select className="ml-2 min-h-11 rounded border p-2" value={difficulty} onChange={e=>choose("difficulty",e.target.value)}>{version.summary.difficulties.map(d=><option key={d.difficulty} value={d.difficulty}>{d.difficulty} · {d.level??"—"}</option>)}</Select></label></div>
  {supported?<PrivateChartPreview key={`${version.id}/${difficulty}`} id={chart.id} versionId={version.id} summary={version.summary} controlledDifficulty={difficulty} externalSeek={seek} onPosition={setPosition}/>:<p>{m.author_analysis_failed()}</p>}
  <AuthorReport version={version} analysis={analysis.data?.result.analyses[0]} onSeek={onSeek} onLocate={line=>setFocusLine({line,token:Date.now()+Math.random()})}/>
  {analysis.error?<Alert variant="destructive">{chartErrorMessage(analysis.error)}<Button variant="outline" onClick={analysis.retry}>{m.author_retry()}</Button></Alert>:!analysis.data?<LoadingState label={m.author_analysis_loading()}/>:null}

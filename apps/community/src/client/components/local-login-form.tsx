@@ -1,7 +1,7 @@
-import { Alert } from "@astrodx/ui/components/alert";
-import { Button } from "@astrodx/ui/components/button";
-import { Input } from "@astrodx/ui/components/input";
-import { Label } from "@astrodx/ui/components/label";
+import { Alert } from "@/client/components/ui/alert";
+import { Button } from "@/client/components/ui/button";
+import { Input } from "@/client/components/ui/input";
+import { Label } from "@/client/components/ui/label";
 import { QRCodeSVG } from "qrcode.react";
 import { type FormEvent, useId, useState } from "react";
 

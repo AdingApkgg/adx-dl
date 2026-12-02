@@ -1,7 +1,7 @@
-import { Alert } from "@astrodx/ui/components/alert";
-import { Button } from "@astrodx/ui/components/button";
-import { ConfirmationDialog } from "@astrodx/ui/components/confirmation-dialog";
-import { toast } from "@astrodx/ui/components/sonner";
+import { Alert } from "@/client/components/ui/alert";
+import { Button } from "@/client/components/ui/button";
+import { ConfirmationDialog } from "@/client/components/ui/confirmation-dialog";
+import { toast } from "@/client/components/ui/sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { type ChangeEvent, useEffect, useId, useRef, useState } from "react";
 import { useBeforeUnload, useBlocker, useLocation, useNavigate } from "react-router";

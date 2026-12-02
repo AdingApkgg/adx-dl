@@ -1,4 +1,4 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@astrodx/ui/components/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/client/components/ui/card";
 import { Link } from "react-router";
 import { m } from "@/paraglide/messages.js";
 import { localizeHref } from "@/paraglide/runtime.js";

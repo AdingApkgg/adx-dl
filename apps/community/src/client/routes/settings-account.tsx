@@ -1,10 +1,11 @@
+import { Checkbox } from "@/client/components/ui/form-controls";
 import { MotionSurface } from "../components/motion-ui";
 import {clearDeviceImports} from "../imports/provider";
-import { Alert } from "@astrodx/ui/components/alert";
-import { Button } from "@astrodx/ui/components/button";
-import { CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@astrodx/ui/components/card";
-import { Input } from "@astrodx/ui/components/input";
-import { toast } from "@astrodx/ui/components/sonner";
+import { Alert } from "@/client/components/ui/alert";
+import { Button } from "@/client/components/ui/button";
+import { CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/client/components/ui/card";
+import { Input } from "@/client/components/ui/input";
+import { toast } from "@/client/components/ui/sonner";
 import { dehydrate, HydrationBoundary, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
@@ -442,8 +443,7 @@ export function DeleteAccountSection({ userId, publicId, here, onDeleted }: Dele
       <form onSubmit={submit}>
         <CardContent className="space-y-4">
           <label className="flex items-center gap-2 text-sm accent-destructive">
-            <input
-              type="checkbox"
+            <Checkbox
               name="deleteContent"
               checked={deleteContent}
               onChange={(event) => setDeleteContent(event.target.checked)}

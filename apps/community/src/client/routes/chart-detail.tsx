@@ -1,8 +1,8 @@
-import { ConfirmationDialog } from "@astrodx/ui/components/confirmation-dialog";
+import { ConfirmationDialog } from "@/client/components/ui/confirmation-dialog";
 import { AuthorNavigation } from "../components/author-navigation";
 import { LoadingState } from "../components/ui-states";
-import { Alert } from "@astrodx/ui/components/alert";
-import { Button } from "@astrodx/ui/components/button";
+import { Alert } from "@/client/components/ui/alert";
+import { Button } from "@/client/components/ui/button";
 import { dehydrate, HydrationBoundary, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { data, Link, useLocation, useNavigate } from "react-router";

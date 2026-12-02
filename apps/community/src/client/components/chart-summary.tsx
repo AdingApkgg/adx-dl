@@ -1,5 +1,5 @@
 import { m } from "@/paraglide/messages.js";
-import { PlayCircleIcon } from "lucide-react";
+import { PlayCircleIcon } from "@/client/components/ui/icons";
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis } from "recharts";
 import { hardestDifficulties, publicDifficultyName } from "./public-chart-card";
 import type { ChartDifficulty, ChartImportSummary } from "@/shared/charts";

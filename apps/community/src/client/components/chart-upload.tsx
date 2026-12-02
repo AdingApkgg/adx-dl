@@ -1,5 +1,6 @@
-import { Alert } from "@astrodx/ui/components/alert";
-import { Button } from "@astrodx/ui/components/button";
+import { Alert } from "@/client/components/ui/alert";
+import { Button } from "@/client/components/ui/button";
+import { ProgressBar } from "@fluentui/react-components";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { useLocation } from "react-router";
 import { m } from "@/paraglide/messages.js";
@@ -110,7 +111,7 @@ export function ChartUpload({ userId, target = {kind:"new"}, onSaved }: { userId
       {m.avatar_resume({ name: record.name })}
     </Button>)}</div> : null}
     {status ? <p role="status">{status}</p> : null}
-    {["hashing", "uploading"].includes(state.phase) ? <progress max={1} value={state.progress} className="w-full" aria-label={status ?? m.avatar_uploading()} /> : null}
+    {["hashing", "uploading"].includes(state.phase) ? <ProgressBar max={1} value={state.progress} thickness="large" aria-label={status ?? m.avatar_uploading()} /> : null}
     {state.file?.chart ? <ChartSummary summary={state.file.chart} /> : null}
     {error || state.error ? <Alert role="alert" variant="destructive">{chartErrorMessage(error ?? state.error)}</Alert> : null}
     {snapshot.single?.target?.kind==="append"?<p>r{snapshot.single.target.expectedRevision}</p>:null}

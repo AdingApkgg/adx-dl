@@ -1,5 +1,5 @@
-import {Button} from '@astrodx/ui/components/button';
-import {Input} from '@astrodx/ui/components/input';
+import {Button} from '@/client/components/ui/button';
+import {Input} from '@/client/components/ui/input';
 import {useCallback,useEffect,useId,useRef,useState} from 'react';
 import {Link,useLocation,useNavigate} from 'react-router';
 import {m} from '@/paraglide/messages.js';

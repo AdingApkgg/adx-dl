@@ -1,9 +1,10 @@
+import { Select } from "@/client/components/ui/form-controls";
 import {AddToList} from "./library-actions";
-import { Alert } from "@astrodx/ui/components/alert";
-import { Button } from "@astrodx/ui/components/button";
-import { Textarea } from "@astrodx/ui/components/textarea";
+import { Alert } from "@/client/components/ui/alert";
+import { Button } from "@/client/components/ui/button";
+import { Textarea } from "@/client/components/ui/textarea";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BookmarkIcon, FlagIcon } from "lucide-react";
+import { BookmarkIcon, FlagIcon } from "@/client/components/ui/icons";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { m } from "@/paraglide/messages.js";
@@ -62,9 +63,9 @@ function SignedInActions({ chart, userId }: { chart: PublicChartDto; userId: str
     {reported ? <p role="status" className="text-sm">{m.report_received()} <Link className="underline" to={localizeHref("/me/reports")}>{m.my_reports()}</Link></p> : null}
     {reporting ? <form onSubmit={report} className="space-y-3 rounded-xl border p-4">
       <p className="text-sm text-muted-foreground">{m.report_hint()}</p>
-      <label className="grid gap-1 text-sm">{m.report_category()}<select disabled={reportPending} value={category} onChange={event => setCategory(event.target.value as ReportCategory)} className="min-h-11 rounded border bg-background px-3">
+      <label className="grid gap-1 text-sm">{m.report_category()}<Select disabled={reportPending} value={category} onChange={event => setCategory(event.target.value as ReportCategory)} className="min-h-11 rounded border bg-background px-3">
         {REPORT_CATEGORIES.map(category => <option key={category} value={category}>{reportCategory(category)}</option>)}
-      </select></label>
+      </Select></label>
       <label className="grid gap-1 text-sm">{m.report_details()}<Textarea required disabled={reportPending} value={details} onChange={event => setDetails(event.target.value)} maxLength={REPORT_TEXT_MAX * 2} rows={4} /></label>
       <p className="text-xs text-muted-foreground">{count}/{REPORT_TEXT_MAX}</p>
       <div className="flex flex-wrap gap-2"><Button type="submit" disabled={reportPending || count < 1 || count > REPORT_TEXT_MAX}>{reportPending ? m.dash_submitting() : m.report_submit()}</Button><Button type="button" variant="outline" disabled={reportPending} onClick={() => setReporting(false)}>{m.dash_cancel()}</Button></div>

@@ -1,6 +1,6 @@
-import { Button } from "@astrodx/ui/components/button";
-import { Input } from "@astrodx/ui/components/input";
-import { LinkIcon, Share2Icon } from "lucide-react";
+import { Button } from "@/client/components/ui/button";
+import { Input } from "@/client/components/ui/input";
+import { LinkIcon, Share2Icon } from "@/client/components/ui/icons";
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
 import { localizeHref } from "@/paraglide/runtime.js";

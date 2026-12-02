@@ -1,4 +1,5 @@
-import { Button } from "@astrodx/ui/components/button";
+import { Select } from "@/client/components/ui/form-controls";
+import { Button } from "@/client/components/ui/button";
 import { data, Form, Link } from "react-router";
 import { m } from "@/paraglide/messages.js";
 import { localizeHref } from "@/paraglide/runtime.js";
@@ -35,15 +36,15 @@ export default function Leaderboard({ loaderData: { items, days, sort } }: Route
     </header>
     <Form key={days + "/" + sort} method="get" action={localizeHref("/leaderboard")} className="community-panel flex flex-wrap items-end gap-3">
       <label className="grid gap-1 text-sm">{m.stats_period()}
-        <select name="days" defaultValue={days} className="min-h-11 rounded-md border bg-background px-3">
+        <Select name="days" defaultValue={days} className="min-h-11 rounded-md border bg-background px-3">
           {["7", "30", "90"].map(option => <option key={option} value={option}>{m.stats_days({ count: option })}</option>)}
           <option value="all">{m.leaderboard_all_time()}</option>
-        </select>
+        </Select>
       </label>
       <label className="grid gap-1 text-sm">{m.stats_rank_by()}
-        <select name="sort" defaultValue={sort} className="min-h-11 rounded-md border bg-background px-3">
+        <Select name="sort" defaultValue={sort} className="min-h-11 rounded-md border bg-background px-3">
           {statMetrics.map(metric => <option key={metric} value={metric}>{metricName(metric)}</option>)}
-        </select>
+        </Select>
       </label>
       <Button>{m.discussion_apply()}</Button>
     </Form>
