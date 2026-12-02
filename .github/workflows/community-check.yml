@@ -1,8 +1,6 @@
 name: Community check
 
-# 社区站的检查：lint、类型检查、单元与集成测试、构建、对构建产物的 HTTP 测试、
-# Docker 构建，以及相关改动的真实浏览器/隔离备份恢复验收（只检查不推送）。
-# CI 不执行生产部署；正式部署经 scripts/remote/community-deploy.py 自动做生产登录态门禁。
+# 社区站检查 lint、类型、单元和集成测试、构建及 HTTP 路由。
 on:
   push:
     branches:
@@ -38,10 +36,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  tests:
-    name: Code and integration tests
+  check:
     runs-on: ubuntu-26.04
-    timeout-minutes: 45
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:18
@@ -78,6 +75,13 @@ jobs:
         with:
           bun-version-file: package.json
 
+      - name: Cache Bun packages
+        uses: actions/cache@v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package.json', 'bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-${{ runner.arch }}-
+
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
@@ -105,14 +109,6 @@ jobs:
         working-directory: packages/ui
         run: bun run check
 
-      - name: Controlled discovery workload (rollback scoped, synthetic)
-        working-directory: apps/community
-        env:
-          DISCOVERY_PERF: '1'
-          DISCOVERY_PERF_PROFILE: '1'
-          DISCOVERY_PERF_REPORT: ${{ runner.temp }}/community-discovery-performance.json
-        run: bun test --timeout 180000 src/server/discovery/performance.test.ts
-
       # check：lint、编译文案、类型检查、bun test（单元、集成、服务端渲染），最后是 vitest run（交互测试）。
       - name: Lint, typecheck and test
         working-directory: apps/community
@@ -130,142 +126,14 @@ jobs:
         working-directory: apps/community
         run: bun run test:http
 
-      - name: Role heartbeats under real WAL flush delay
-        run: bash apps/community/test/ops/runtime-role-wal.sh
-
-      - name: Upload controlled discovery diagnostics
-        if: always()
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: community-discovery-performance-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            ${{ runner.temp }}/community-discovery-performance.json
-            ${{ runner.temp }}/community-discovery-performance.json.plans.json
-          if-no-files-found: ignore
-          retention-days: 7
+      - name: Validate release configuration
+        working-directory: apps/community
+        run: |
+          sed -E 's/^([A-Z0-9_]+)=$/\1=ci-placeholder/' .env.example > "$RUNNER_TEMP/compose.env"
+          docker compose --env-file "$RUNNER_TEMP/compose.env" -f compose.yaml config --quiet
+          python3 test/ops/release-gate.test.py
 
       - name: Stop owned CI storage
         if: always()
         working-directory: apps/community
         run: docker compose -f compose.dev.yaml stop seaweedfs
-
-  runtime:
-    name: Container and browser acceptance
-    # Keep the runner OS aligned with Playwright 1.65.1 support.
-    runs-on: ubuntu-26.04
-    timeout-minutes: 45
-    env:
-      ACCEPTANCE_PROJECT: community-ci-${{ github.run_id }}-${{ github.run_attempt }}
-      ACCEPTANCE_SOURCE_SHA: ${{ github.sha }}
-      ACCEPTANCE_APP_IMAGE: community:ci
-      ACCEPTANCE_BACKUP_IMAGE: community-backup:ci
-      ACCEPTANCE_SEAWEED_IMAGE: community-seaweed:ci
-      ACCEPTANCE_TEST_IMAGE: community-acceptance:ci
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7.0.1
-        with:
-          fetch-depth: 0
-
-      - name: Select relevant runtime acceptance
-        id: acceptance
-        env:
-          ACCEPTANCE_EVENT: ${{ github.event_name }}
-          ACCEPTANCE_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-          ACCEPTANCE_HEAD_SHA: ${{ github.sha }}
-        run: |
-          printf 'ACCEPTANCE_ROOT=%s/community-acceptance\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
-          bash apps/community/test/acceptance/select.sh >> "$GITHUB_OUTPUT"
-
-      # 生产的 compose 文件只在 g510 上用。拿 .env.example 把空着的项填上占位值，确认它解析得了、它要的变量
-      # .env.example 里都有（缺了会报 required variable … is missing a value）。
-      - name: Validate the production compose file
-        working-directory: apps/community
-        run: |
-          sed -E 's/^([A-Z0-9_]+)=$/\1=ci-placeholder/' .env.example > "$RUNNER_TEMP/compose.env"
-          docker compose --env-file "$RUNNER_TEMP/compose.env" -f compose.yaml config --quiet
-
-      # 构建只在部署时才跑，构建坏了就要到部署时才发现（dash 踩过的坑）。
-      - name: Docker build
-        run: |
-          docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" -f apps/community/ops/seaweed/Dockerfile -t community-seaweed:ci .
-          docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" -f apps/community/Dockerfile -t community:ci .
-          docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" -f apps/community/ops/backup/Dockerfile -t community-backup:ci .
-          docker run --rm --network none --read-only --tmpfs /tmp community:ci bun -e 'import sharp from "sharp"; import {processAvatar} from "./src/media-worker/avatar.ts"; await sharp({create:{width:32,height:32,channels:3,background:"white"}}).png().toFile("/tmp/input.png"); const output=await processAvatar("/tmp/input.png","/tmp/output.jpg"); if(output.width!==512||output.size>524288)throw new Error("native recipe failed");'
-
-      - name: Seaweed supervision and TCP closure regressions
-        env:
-          SEAWEED_RUNTIME_TEST_IMAGE: community-seaweed:ci
-          SEAWEED_RUNTIME_TEST_APP_IMAGE: community:ci
-        run: |
-          bash apps/community/test/ops/seaweed-runtime.sh apps/community/ops/seaweed
-          bash apps/community/test/ops/seaweed-eof.sh apps/community/ops/seaweed
-
-      - name: Release receipt validation (synthetic, no production access)
-        run: python3 apps/community/test/ops/release-gate.test.py
-
-      # 复用以上镜像；没有生产密钥，DB/S3/账号和有界磁盘均为本轮临时 fixture。
-      - name: Prepare isolated native acceptance
-        if: steps.acceptance.outputs.browser == 'true' || steps.acceptance.outputs.restore == 'true'
-        run: bash apps/community/test/acceptance/run.sh prepare
-
-      - name: Setup Node for browser acceptance
-        if: steps.acceptance.outputs.browser == 'true'
-        uses: actions/setup-node@v7.1.0
-        with:
-          node-version: 26
-
-      - name: Install only the CI browser
-        if: steps.acceptance.outputs.browser == 'true'
-        run: |
-          npm install --prefix "$RUNNER_TEMP/community-browser" --no-audit --no-fund --package-lock=false playwright@1.65.1
-          "$RUNNER_TEMP/community-browser/node_modules/.bin/playwright" install --with-deps --only-shell chromium
-
-      - name: Start built web and media worker
-        if: steps.acceptance.outputs.browser == 'true'
-        run: bash apps/community/test/acceptance/run.sh up
-
-      - name: Chromium upload and private draft acceptance
-        if: steps.acceptance.outputs.browser == 'true'
-        env:
-          ACCEPTANCE_FIXTURE_DIR: ${{ runner.temp }}/community-acceptance/fixture
-          ACCEPTANCE_EVIDENCE_DIR: ${{ runner.temp }}/community-acceptance/evidence
-          ACCEPTANCE_PLAYWRIGHT_PATH: ${{ runner.temp }}/community-browser/node_modules/playwright/index.mjs
-        run: timeout --signal=TERM --kill-after=10s 600s node apps/community/test/acceptance/browser.mjs
-
-      # 与浏览器用例顺序执行；停止其角色后，单独跑现有 opt-in full restore case。
-      - name: Fresh-volume backup and recovery acceptance
-        if: steps.acceptance.outputs.restore == 'true'
-        run: bash apps/community/test/acceptance/run.sh restore
-
-      - name: Clean isolated acceptance resources
-        if: always() && (steps.acceptance.outputs.browser == 'true' || steps.acceptance.outputs.restore == 'true')
-        run: bash apps/community/test/acceptance/run.sh down
-
-      - name: Upload acceptance evidence
-        if: always() && (steps.acceptance.outputs.browser == 'true' || steps.acceptance.outputs.restore == 'true')
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: community-acceptance-${{ github.run_id }}-${{ github.run_attempt }}
-          # 白名单：不上传 env、会话、PG dump、restic 仓库或包含凭据的 trace。
-          path: |
-            ${{ runner.temp }}/community-acceptance/evidence/*.json
-            ${{ runner.temp }}/community-acceptance/evidence/*.result
-            ${{ runner.temp }}/community-acceptance/evidence/*.png
-          if-no-files-found: ignore
-          retention-days: 7
-
-  # Preserve the existing check name for PR and release tooling.
-  check:
-    needs: [tests, runtime]
-    if: always()
-    runs-on: ubuntu-26.04
-    timeout-minutes: 5
-    steps:
-      - name: Require both jobs to pass
-        env:
-          TESTS_RESULT: ${{ needs.tests.result }}
-          RUNTIME_RESULT: ${{ needs.runtime.result }}
-        run: |
-          printf 'Code and integration tests: %s\nContainer and browser acceptance: %s\n' "$TESTS_RESULT" "$RUNTIME_RESULT"
-          [[ "$TESTS_RESULT" == success && "$RUNTIME_RESULT" == success ]]

@@ -13,8 +13,7 @@ const FAKES = {
   flock: `exit 0`,
   gate: `case "$1" in
   --preflight|--candidate) exit 0 ;;
-  --await) exit "\${FAKE_HEADLESS_EXIT:-0}" ;;
-  --complete) echo "$2" > .deploy-revision ;;
+  --complete) if [ "\${FAKE_HTTP_EXIT:-0}" != 0 ]; then exit "$FAKE_HTTP_EXIT"; fi; echo "$2" > .deploy-revision ;;
   *) exit 2 ;;
 esac`,
   git: `case "$*" in
@@ -22,7 +21,10 @@ esac`,
   "rev-parse --abbrev-ref HEAD") echo "\${FAKE_BRANCH:-pre}" ;;
   "pull --ff-only") echo "\${FAKE_PULL_HEAD:-bbbbbbb}" > "$FAKE_DIR/head" ;;
 esac`,
-  docker: `if [ "$*" = "compose ps -q web" ]; then [ -n "\${FAKE_SERVING_IMAGE:-}" ] && echo serving; exit 0; fi
+  docker: `if [ "$*" = "compose config --format json" ]; then
+  echo '{"services":{"web":{"environment":{"STORAGE_LEGACY_OFFLINE":"0"}}}}'; exit 0
+fi
+if [ "$*" = "compose ps -q web" ]; then [ -n "\${FAKE_SERVING_IMAGE:-}" ] && echo serving; exit 0; fi
 if [ "$*" = "inspect --format {{.Image}} serving" ]; then echo "$FAKE_SERVING_IMAGE"; exit 0; fi
 if [ "$*" = "image inspect astrodx-community:rollback-aaaaaaa" ]; then exit "\${FAKE_ROLLBACK_INSPECT_EXIT:-1}"; fi
 if [ "$*" = "compose exec -T media-worker bun src/server/storage/health.ts media" ]; then exit "\${FAKE_MEDIA_HEALTH_EXIT:-0}"; fi
@@ -90,6 +92,7 @@ describe("deploy.sh", () => {
       "git pull --ff-only",
       "git rev-parse HEAD",
       "docker compose config --quiet",
+      "docker compose config --format json",
       "docker compose ps -q web",
       "docker compose build web backup seaweedfs",
       "docker compose run --rm migrate",
@@ -125,6 +128,7 @@ describe("deploy.sh", () => {
     expect(output).toContain("迁移失败");
     expect(await commands(["docker"])).toEqual([
       "docker compose config --quiet",
+      "docker compose config --format json",
       "docker compose ps -q web",
       "docker compose build web backup seaweedfs",
       "docker compose run --rm migrate",
@@ -164,7 +168,7 @@ describe("deploy.sh", () => {
     await writeFile(path.join(sandbox.dir, ".env"), "\n");
     const unknown = await sandbox.run(script, ["--force"]);
     expect(unknown.code).toBe(2);
-    expect(unknown.output).toContain("用法：./deploy.sh [--no-pull]");
+    expect(unknown.output).toContain("用法：./deploy.sh [--no-pull|--verify-current]");
 
     expect(await sandbox.calls()).toEqual([]);
   });
@@ -297,23 +301,22 @@ test("unhealthy media process cannot complete deployment even if web ready; pres
  });
 
 
-describe("formal production headless gate", () => {
-  test("ready web with failed headless gate never advances accepted revision", async () => {
+describe("formal production HTTP check", () => {
+  test("ready web with failed HTTP check never advances accepted revision", async () => {
     const script = await setup();
-    const result = await sandbox.run(script, [], { FAKE_HEADLESS_EXIT: "9" });
+    const result = await sandbox.run(script, [], { FAKE_HTTP_EXIT: "9" });
     expect(result.code).toBe(1);
     expect(result.output).not.toContain("部署完成");
     expect(await deployedRevision()).toBe("aaaaaaa\n");
     expect(await readFile(path.join(sandbox.dir, ".serving-revision"), "utf8")).toBe("bbbbbbb\n");
-    expect((await sandbox.calls()).some(call => call.startsWith("gate --complete"))).toBe(false);
+    expect(await sandbox.calls()).toContain("gate --complete bbbbbbb");
   });
-  test("headless acceptance precedes the final completed marker", async () => {
+  test("HTTP smoke precedes the final completed marker", async () => {
     const script = await setup();
     const result = await sandbox.run(script);
     expect(result.code).toBe(0);
     const calls = await sandbox.calls();
-    expect(calls.indexOf("gate --await bbbbbbb")).toBeGreaterThan(calls.indexOf("docker compose exec -T media-worker bun src/server/storage/health.ts media"));
-    expect(calls.indexOf("gate --complete bbbbbbb")).toBeGreaterThan(calls.indexOf("gate --await bbbbbbb"));
+    expect(calls.indexOf("gate --complete bbbbbbb")).toBeGreaterThan(calls.indexOf("docker compose exec -T media-worker bun src/server/storage/health.ts media"));
     expect(await deployedRevision()).toBe("bbbbbbb\n");
   });
   test("verify-current runs readiness and gate without build, migration or restarting roles", async () => {
@@ -324,6 +327,6 @@ describe("formal production headless gate", () => {
     expect(result.code).toBe(0);
     expect(await deployedRevision()).toBe("ccccccc\n");
     expect((await sandbox.calls()).some(call => /compose (build|run|up)/.test(call))).toBe(false);
-    expect((await sandbox.calls()).includes("gate --await ccccccc")).toBe(true);
+    expect((await sandbox.calls()).includes("gate --complete ccccccc")).toBe(true);
   });
 });

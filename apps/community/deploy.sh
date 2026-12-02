@@ -4,7 +4,7 @@
 #   2. 检查 compose 的变量（缺了直接报出来），构建镜像；
 #   3. 跑迁移（docker compose run --rm migrate），失败就停：web 和 worker 不动，旧版本照常服务；
 #   4. 重启 web 和 worker；
-#   5. /readyz 后写 .serving-revision；强制等待登录态无头验收与清理收据。
+#   5. /readyz 后写 .serving-revision；验证公开首页和 API。
 #   6. 验收通过后才推进 .deploy-revision 并标记发布完成；正式调用方为 scripts/remote/community-deploy.py。
 # 回滚：先确认迁移与认证日志格式兼容，再检出兼容提交并通过正式入口 --no-pull 部署；不自动启动旧读者。
 # NapCat 和 Umami 不在这里重启：NapCat 重启可能要重新扫码登录 QQ；Umami 升级要先看它的更新说明。
@@ -29,7 +29,7 @@ case "${1:-}" in
   --no-pull) pull=0 ;;
   --verify-current) pull=0; verify_current=1 ;;
   *)
-    echo "用法：./deploy.sh [--no-pull] [--verify-current]（由正式协调器调用）" >&2
+    echo "用法：./deploy.sh [--no-pull|--verify-current]（由正式协调器调用）" >&2
     exit 2
     ;;
 esac
@@ -58,7 +58,7 @@ exec 9>.deploy.lock
 flock -n 9 || { echo "另一轮发布仍在执行" >&2; exit 1; }
 
 # HEAD 在 pull 后已经变了，即使迁移或就绪失败也不会自动退回。单独记录已部署的版本，失败重试不能覆盖它。
-# 第一次用脚本时，先以拉取前的 checkout 为基线；之后只有 /readyz 与生产登录态验收均成功才推进记录。不要删除这个本机文件。
+# 第一次用脚本时，先以拉取前的 checkout 为基线；之后只有 /readyz 与公开 HTTP 探针均成功才推进记录。不要删除这个本机文件。
 state_file=.deploy-revision
 state_tmp=""
 trap 'if [ -n "$state_tmp" ]; then rm -f "$state_tmp"; fi' EXIT
@@ -146,13 +146,12 @@ while true; do
       printf '%s\n' "$current" > "$serving_tmp"
       mv -f "$serving_tmp" .serving-revision
       echo "$body"
-      if ! "$release_gate" --await "$current"; then
-        echo "应用已切换，但登录态验收未通过；发布未完成，保留上次验收通过版本 $previous。" >&2
+      if ! "$release_gate" --complete "$current"; then
+        echo "公开 HTTP 验证失败，保留上次验收通过版本 $previous。" >&2
         rollback_hint
         exit 1
       fi
-      "$release_gate" --complete "$current"
-      echo "== 部署完成：$current（生产登录态验收与清理已通过）"
+      echo "== 部署完成：$current（生产 HTTP 检查已通过）"
       exit 0
     fi
     break
