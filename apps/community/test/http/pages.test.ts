@@ -126,9 +126,10 @@ describe("页面", () => {
 
     expect(en).toContain('<html lang="en"');
     expect(en).toContain("INOTE Community");
-    expect(en).toContain("Find your next chart. Share your creation.");
+    expect(en).toContain("Browse public charts");
     expect(ja).toContain('<html lang="ja"');
     expect(ja).toContain("INOTE コミュニティ");
+    expect(ja).toContain("公開譜面を見る");
   });
 
   test("/zh 前缀 301 到不带前缀的地址，不缓存", async () => {

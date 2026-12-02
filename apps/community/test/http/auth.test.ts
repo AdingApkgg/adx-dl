@@ -67,7 +67,9 @@ describe("登录页", () => {
     // React 19 的服务端渲染保留驼峰，输出的是 autoComplete，所以不区分大小写地匹配。
     expect(html).toMatch(/autocomplete="current-password"/i);
     expect(html).toContain('id="login-password"');
-    expect(html).toContain('-trigger-qq"');
+    const qqTab = [...html.matchAll(/<button\b([^>]*)>(.*?)<\/button>/gs)]
+      .find(([, attributes, contents]) => attributes?.includes('role="tab"') && /(?:^|>)QQ(?:<|$)/.test(contents ?? ""));
+    expect(qqTab?.[1]).toContain('aria-selected="false"');
     expect(html).toContain("用通行密钥登录");
     expect(html).not.toContain('id="login-qq"');
   });
