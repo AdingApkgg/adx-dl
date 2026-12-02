@@ -12,6 +12,7 @@ import {
 import { getBrowserApi } from "../lib/browser";
 import { loginHref } from "../lib/require-user";
 import { feedbackApi } from "../queries/feedback";
+import { DashEmpty, DashTag, DashViewHeading } from "./dash-ui";
 import { useDiscussionTask, useDiscussionUser } from "./discussion-ui";
 import { PageTitle, textLinkClass } from "./page-title";
 
@@ -33,7 +34,15 @@ function statusClass(status: FeedbackStatus) {
     closed: "bg-muted text-muted-foreground" })[status];
 }
 function basePath(admin: boolean) { return localizeHref(admin ? "/dash/feedback" : "/feedback"); }
-function badges(item: Pick<FeedbackDetail, "status" | "kind" | "hidden">) {
+function badges(item: Pick<FeedbackDetail, "status" | "kind" | "hidden">, admin: boolean) {
+  if (admin) {
+    const tones = { open: "info", planned: "info", in_progress: "warning", resolved: "success", closed: "neutral" } as const;
+    return <div className="dash-record-tags">
+      <DashTag tone={tones[item.status]}>{statusLabel(item.status)}</DashTag>
+      <DashTag>{kindLabel(item.kind)}</DashTag>
+      {item.hidden ? <DashTag tone="danger">{m.feedback_hidden()}</DashTag> : null}
+    </div>;
+  }
   return <div className="flex flex-wrap gap-2 text-xs">
     <span className={"rounded-full px-2.5 py-1 font-medium " + statusClass(item.status)}>{statusLabel(item.status)}</span>
     <span className="rounded-full bg-muted px-2.5 py-1 text-muted-foreground">{kindLabel(item.kind)}</span>
@@ -53,17 +62,15 @@ function FeedbackQueues({ counts, params, base }: { counts: FeedbackQueueCounts;
     hidden: m.feedback_hidden(),
   };
   const active = params.get("queue") ?? "all";
-  return <nav aria-label={m.feedback_queue_label()} className="flex flex-wrap gap-2">
+  return <nav aria-label={m.feedback_queue_label()} className="dash-feedback-queues">
     {(["all", ...feedbackQueues] as const).map(queue => {
       const search = new URLSearchParams();
       const q = params.get("q");
       if (q) search.set("q", q);
       if (queue !== "all") search.set("queue", queue);
-      return <Button asChild key={queue} variant={active === queue ? "default" : "outline"}>
-        <Link aria-current={active === queue ? "page" : undefined} to={{ pathname: base, search: search.toString() }}>
-          {labels[queue]} <span className="tabular-nums opacity-80">{counts[queue]}</span>
-        </Link>
-      </Button>;
+      return <Link key={queue} aria-current={active === queue ? "page" : undefined} to={{ pathname: base, search: search.toString() }}>
+        <span>{labels[queue]}</span><DashTag tone={active === queue ? "info" : "neutral"}>{counts[queue]}</DashTag>
+      </Link>;
     })}
   </nav>;
 }
@@ -76,37 +83,37 @@ export function FeedbackIndex(props: FeedbackIndexProps) {
   const [params] = useSearchParams(), base = basePath(admin);
   const { search } = useLocation();
   const queue = admin ? params.get("queue") : null;
+  const ItemHeading = admin ? "h3" : "h2";
   const next = new URLSearchParams(params);
   if (page.nextCursor) next.set("cursor", page.nextCursor);
-  return <section className="min-w-0 space-y-5">
-    <header className="flex flex-wrap items-start justify-between gap-4">
-      <PageTitle description={admin ? m.feedback_manage_hint() : m.feedback_hint()}>{m.feedback_title()}</PageTitle>
-      {admin ? <Button asChild variant="outline"><Link to={basePath(false)}>{m.feedback_public_page()}</Link></Button> : null}
-    </header>
+  return <section className={admin ? "dash-view" : "min-w-0 space-y-5"}>
+    {admin ? <DashViewHeading title={m.feedback_title()} description={m.feedback_manage_hint()} count={page.items.length}
+      actions={<Button asChild variant="outline"><Link to={basePath(false)}>{m.feedback_public_page()}</Link></Button>} />
+      : <header><PageTitle description={m.feedback_hint()}>{m.feedback_title()}</PageTitle></header>}
     {props.admin ? <FeedbackQueues counts={props.page.counts} params={params} base={base} /> : null}
-    <Form method="get" action={base} key={params.toString()} className="community-panel grid gap-3 sm:grid-cols-[minmax(0,2fr)_1fr_1fr_auto] sm:items-end">
+    <Form method="get" action={base} key={params.toString()} className={admin ? "dash-filter" : "community-panel grid gap-3 sm:grid-cols-[minmax(0,2fr)_1fr_1fr_auto] sm:items-end"}>
       {queue ? <input type="hidden" name="queue" value={queue} /> : null}
-      <label className="grid min-w-0 gap-1 text-sm">{m.feedback_search()}<Input name="q" maxLength={120} defaultValue={params.get("q") ?? ""} /></label>
-      <label className="grid gap-1 text-sm">{m.feedback_type()}<select name="kind" className={selectStyle} defaultValue={params.get("kind") ?? ""}>
+      <label className={admin ? "dash-filter-field dash-filter-search" : "grid min-w-0 gap-1 text-sm"}>{m.feedback_search()}<Input name="q" maxLength={120} defaultValue={params.get("q") ?? ""} /></label>
+      <label className={admin ? "dash-filter-field" : "grid gap-1 text-sm"}>{m.feedback_type()}<select name="kind" className={admin ? undefined : selectStyle} defaultValue={params.get("kind") ?? ""}>
         <option value="">{m.discussion_all()}</option>
         {feedbackKinds.map(kind => <option key={kind} value={kind}>{kindLabel(kind)}</option>)}
       </select></label>
-      <label className="grid gap-1 text-sm">{m.feedback_status()}<select name="status" className={selectStyle} defaultValue={params.get("status") ?? ""}>
+      <label className={admin ? "dash-filter-field" : "grid gap-1 text-sm"}>{m.feedback_status()}<select name="status" className={admin ? undefined : selectStyle} defaultValue={params.get("status") ?? ""}>
         <option value="">{m.discussion_all()}</option>
         {feedbackStatuses.map(status => <option key={status} value={status}>{statusLabel(status)}</option>)}
       </select></label>
-      <Button>{m.discussion_apply()}</Button>
+      <div className={admin ? "dash-filter-actions" : "contents"}><Button type="submit">{m.discussion_apply()}</Button></div>
     </Form>
     <FeedbackComposer admin={admin} />
-    {page.items.length ? <ul className="grid list-none gap-3 p-0">
-      {page.items.map(item => <li key={item.id} className="community-panel min-w-0 space-y-2">
-        {badges(item)}
-        <h2 className="break-words font-semibold"><Link className={textLinkClass} to={base + "/" + item.id}
-          state={admin ? { listSearch: search } satisfies FeedbackRouteState : undefined}>{item.title}</Link></h2>
-        <p className="text-sm text-muted-foreground">{item.author?.name ?? m.feedback_anonymous()} · <time dateTime={item.createdAt}>{item.createdAt.slice(0, 10)}</time></p>
+    {page.items.length ? <ul className={admin ? "dash-record-list" : "grid list-none gap-3 p-0"}>
+      {page.items.map(item => <li key={item.id} className={admin ? "dash-record" : "community-panel min-w-0 space-y-2"}>
+        {badges(item, admin)}
+        <ItemHeading className={admin ? "dash-record-title" : "break-words font-semibold"}><Link className={textLinkClass} to={base + "/" + item.id}
+          state={admin ? { listSearch: search } satisfies FeedbackRouteState : undefined}>{item.title}</Link></ItemHeading>
+        <p className={admin ? "dash-record-meta" : "text-sm text-muted-foreground"}>{item.author?.name ?? m.feedback_anonymous()} · <time dateTime={item.createdAt}>{item.createdAt.slice(0, 10)}</time></p>
       </li>)}
-    </ul> : <p role="status" className="community-empty">{m.feedback_empty()}</p>}
-    <div className="flex flex-wrap gap-3">
+    </ul> : admin ? <DashEmpty>{m.feedback_empty()}</DashEmpty> : <p role="status" className="community-empty">{m.feedback_empty()}</p>}
+    <div className={admin ? "dash-pagination" : "flex flex-wrap gap-3"}>
       {params.has("cursor") ? <Button asChild variant="outline"><Link to={base + "?" + new URLSearchParams([...params].filter(([key]) => key !== "cursor"))}>{m.feedback_first()}</Link></Button> : null}
       {page.nextCursor ? <Button asChild variant="outline"><Link to={base + "?" + next}>{m.chart_next()}</Link></Button> : null}
     </div>
@@ -143,10 +150,10 @@ function FeedbackComposer({ admin }: { admin: boolean }) {
       void navigate(base + "/" + result.id, { state });
     }
   }
-  return <details className="community-panel">
+  return <details className={admin ? "dash-section dash-disclosure" : "community-panel"}>
     <summary className="cursor-pointer font-semibold">{admin ? m.feedback_new_survey() : m.feedback_new()}</summary>
     {viewer?.status !== "active" ? <div className="mt-3"><SignIn /></div> :
-      <form onSubmit={submit} className="mt-4 grid gap-3">
+      <form onSubmit={submit} className={admin ? "dash-disclosure-content" : "mt-4 grid gap-3"}>
         {!admin ? <label className="grid gap-1 text-sm sm:max-w-xs">{m.feedback_type()}<select name="kind" className={selectStyle}>
           <option value="suggestion">{m.feedback_suggestion()}</option><option value="bug">{m.feedback_bug()}</option>
         </select></label> : null}
@@ -163,7 +170,7 @@ function FeedbackComposer({ admin }: { admin: boolean }) {
             onClick={() => setQuestions(current => current.filter(key => key !== id))}>{m.feedback_remove_question()}</Button> : null}
         </fieldset>)}
         {invalid ? <p role="alert" className="text-sm text-destructive">{m.feedback_invalid_survey()}</p> : null}
-        <div className="flex flex-wrap gap-2">
+        <div className={admin ? "dash-inline-actions" : "flex flex-wrap gap-2"}>
           {admin && questions.length < 8 ? <Button type="button" variant="outline" onClick={() => setQuestions(current => [...current, crypto.randomUUID()])}>{m.feedback_add_question()}</Button> : null}
           <Button type="submit" disabled={task.pending}>{admin
             ? (task.pending ? m.feedback_publishing_survey() : m.feedback_publish_survey())
@@ -179,8 +186,9 @@ export function FeedbackEntry({ entry, admin = false }: { entry: FeedbackDetail;
   const feedbackState = state as FeedbackRouteState | null;
   const [savedEntryId, setSavedEntryId] = useState<string | null>(null);
   const listSearch = admin ? feedbackState?.listSearch : undefined;
-  return <article className="min-w-0 space-y-5">
-    <div className="flex flex-wrap gap-3">
+  const SectionHeading = admin ? "h3" : "h2";
+  return <article className={admin ? "dash-view" : "min-w-0 space-y-5"}>
+    <div className={admin ? "dash-inline-actions" : "flex flex-wrap gap-3"}>
       <Link className={textLinkClass} to={{ pathname: basePath(admin), search: listSearch }}>{m.feedback_title()}</Link>
       {admin && !entry.hidden ? <Link className={textLinkClass} to={basePath(false) + "/" + entry.id}>{m.feedback_public_page()}</Link> : null}
     </div>
@@ -188,16 +196,16 @@ export function FeedbackEntry({ entry, admin = false }: { entry: FeedbackDetail;
     {admin && entry.kind === "survey" && feedbackState?.surveyPublished
       ? <p role="status" className="rounded-lg border p-3">{m.feedback_survey_published()}</p> : null}
     <header className="space-y-2">
-      {badges(entry)}
-      <PageTitle>{entry.title}</PageTitle>
+      {badges(entry, admin)}
+      {admin ? <DashViewHeading title={entry.title} /> : <PageTitle>{entry.title}</PageTitle>}
       <p className="text-sm text-muted-foreground">
         {entry.author?.publicId ? <Link className={textLinkClass} to={localizeHref("/u/" + entry.author.publicId)}>{entry.author.name}</Link>
           : entry.author?.name ?? m.feedback_anonymous()} · <time dateTime={entry.createdAt}>{entry.createdAt.slice(0, 10)}</time>
       </p>
     </header>
-    <p className="whitespace-pre-wrap break-words">{entry.body}</p>
-    {entry.response ? <section className="community-panel space-y-2">
-      <h2 className="font-semibold">{m.feedback_response()}</h2>
+    <p className={admin ? "dash-section whitespace-pre-wrap break-words" : "whitespace-pre-wrap break-words"}>{entry.body}</p>
+    {entry.response ? <section className={admin ? "dash-section" : "community-panel space-y-2"}>
+      <SectionHeading className={admin ? "dash-section-title" : "font-semibold"}>{m.feedback_response()}</SectionHeading>
       <p className="whitespace-pre-wrap break-words">{entry.response}</p>
       <time className="text-xs text-muted-foreground" dateTime={entry.updatedAt}>{entry.updatedAt.slice(0, 10)}</time>
     </section> : null}
@@ -216,8 +224,9 @@ function SurveyBallot({ entry, admin }: { entry: FeedbackDetail; admin: boolean 
     event.preventDefault();
     if (await task.run(() => feedbackApi(getBrowserApi()).answer(entry.id, answers))) void refresh.revalidate();
   }
-  return <form onSubmit={submit} className="community-panel grid gap-4">
-    <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">{m.feedback_survey()}</h2>
+  const SectionHeading = admin ? "h3" : "h2";
+  return <form onSubmit={submit} className={admin ? "dash-section" : "community-panel grid gap-4"}>
+    <div className="flex flex-wrap items-center justify-between gap-2"><SectionHeading className={admin ? "dash-section-title" : "font-semibold"}>{m.feedback_survey()}</SectionHeading>
       <p className="text-sm text-muted-foreground">{m.feedback_ballots({ count: String(entry.ballots) })}</p></div>
     {entry.questions.map((question, index) => <fieldset key={index} className="space-y-2 rounded-lg border p-3">
       <legend className="break-words px-1 font-medium">{question.title}</legend>
@@ -258,17 +267,17 @@ function ManageEntry({ entry, saved, onSaveState }: { entry: FeedbackDetail; sav
     }
   }
   const statuses = entry.kind === "survey" ? ["open", "closed"] as const : feedbackStatuses;
-  return <form onSubmit={submit} aria-busy={pending} className="community-panel grid gap-3">
-    <h2 className="font-semibold">{m.feedback_manage()}</h2>
-    <label className="grid gap-1 text-sm sm:max-w-xs">{m.feedback_status()}
-      <select name="status" className={selectStyle} defaultValue={entry.status} disabled={pending}>
+  return <form onSubmit={submit} aria-busy={pending} className="dash-section">
+    <h3 className="dash-section-title">{m.feedback_manage()}</h3>
+    <label className="dash-filter-field sm:max-w-xs">{m.feedback_status()}
+      <select name="status" defaultValue={entry.status} disabled={pending}>
         {statuses.map(status => <option key={status} value={status}>{statusLabel(status)}</option>)}
       </select>
     </label>
     <label className="grid gap-1 text-sm">{m.feedback_response()}<Textarea name="response" maxLength={2000} defaultValue={entry.response} rows={4} disabled={pending} /></label>
     <label className="flex items-center gap-2 text-sm"><input name="hidden" type="checkbox" defaultChecked={entry.hidden} disabled={pending} />{m.feedback_hide()}</label>
     <Button type="submit" className="justify-self-start" disabled={pending}>{pending ? m.feedback_saving() : m.feedback_save()}</Button>
-    {saved ? <p role="status" className="text-sm text-muted-foreground">{m.feedback_saved()}</p> : null}
+    {saved ? <p role="status"><DashTag tone="success">{m.feedback_saved()}</DashTag></p> : null}
     {task.feedback}
   </form>;
 }

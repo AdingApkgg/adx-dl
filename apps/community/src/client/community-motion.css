@@ -1,0 +1,60 @@
+/* Route entry owns opacity only. Hover, selection and progress use the shared timing tokens. */
+.community-motion-hover {
+  transition: translate var(--adx-motion-duration-default) var(--adx-motion-easing-enter),
+    border-color var(--adx-motion-duration-fast) var(--adx-motion-easing-standard),
+    box-shadow var(--adx-motion-duration-default) var(--adx-motion-easing-standard);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .community-motion-hover:hover { translate: 0 -2.5px; }
+}
+
+.community-motion-nav,
+.community-side-link {
+  transition: background-color var(--adx-motion-duration-fast) var(--adx-motion-easing-standard),
+    color var(--adx-motion-duration-fast) var(--adx-motion-easing-standard);
+}
+
+[data-community-motion="surface"][data-motion-tone="dock"] {
+  animation: community-dock-enter var(--adx-motion-duration-default) var(--adx-motion-easing-enter);
+}
+
+@keyframes community-dock-enter {
+  from { opacity: 0.88; }
+  to { opacity: 1; }
+}
+
+.community-route-progress {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 80;
+  height: 2px;
+  overflow: hidden;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--primary) 24%, transparent);
+}
+
+.community-route-progress > span {
+  display: block;
+  height: 100%;
+  width: 36%;
+  background: var(--primary);
+  animation: community-route-progress var(--adx-motion-ambient-sweep-duration) var(--adx-motion-easing-standard) infinite;
+}
+
+.community-route-progress[data-motion-active="false"] > span {
+  width: 100%;
+  animation: none;
+}
+
+@keyframes community-route-progress {
+  from { transform: translateX(-105%); }
+  to { transform: translateX(285%); }
+}
+
+html[data-reduced-motion] .community-motion-hover { translate: none; }
+html[data-reduced-motion] [data-motion-tone="dock"] { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-motion="on"]) .community-motion-hover { translate: none; }
+  html:not([data-motion="on"]) [data-motion-tone="dock"] { animation: none; }
+}

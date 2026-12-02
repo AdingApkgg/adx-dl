@@ -1,10 +1,8 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@astrodx/ui/components/card";
 import { ArrowUpRightIcon, BarChart3Icon, HardDriveIcon, Settings2Icon, ShieldCheckIcon } from "lucide-react";
 import { Link } from "react-router";
 import { m } from "@/paraglide/messages.js";
 import { getLocale, localizeHref } from "@/paraglide/runtime.js";
-import { DashError, DashFacts, DashSection, DashViewHeading } from "../components/dash-ui";
-import { textLinkClass } from "../components/page-title";
+import { DashError, DashFacts, DashSection, DashTag, DashViewHeading } from "../components/dash-ui";
 import { dashBytes, dashDate, loadDash } from "../lib/dash";
 import type { Route } from "./+types/dash-overview";
 
@@ -33,36 +31,35 @@ export default function DashOverview({ loaderData: overview }: Route.ComponentPr
     { icon: BarChart3Icon, href: "/dash/stats", title: m.stats_title(), description: m.stats_dash_hint() },
     { icon: ShieldCheckIcon, href: "/dash/status", title: m.dash_status(), description: m.ui_admin_status_hint() },
   ];
-  return <section className="space-y-6" aria-label={m.dash_overview()}>
+  return <section className="dash-view" aria-label={m.dash_overview()}>
     <DashViewHeading title={m.dash_overview()} description={m.ui_admin_overview_hint()} />
     <DashSection title={m.dash_overview_queue()}>
-      <ul className="grid list-none gap-2 p-0 sm:grid-cols-2 xl:grid-cols-4">
+      <ul className="dash-queue-grid">
         {queue.map(item => <li key={item.href}>
-          <Link to={localizeHref(item.href)} className="flex h-full min-h-14 items-center justify-between gap-3 rounded-lg border bg-card px-3 py-2 text-sm font-medium hover:border-primary/60 focus-visible:outline-2 focus-visible:outline-offset-2">
-            <span>{item.label}</span>
-            <span className={item.value > 0 ? "rounded-md bg-primary/15 px-2 py-1 font-semibold tabular-nums text-primary" : "px-2 py-1 tabular-nums text-muted-foreground"}>
-              {number.format(item.value)}
-            </span>
+          <Link to={localizeHref(item.href)} className="dash-queue-link" data-pending={item.value > 0}>
+            <span className="dash-queue-label">{item.label}</span>
+            <DashTag tone={item.value > 0 ? "warning" : "neutral"}>{number.format(item.value)}</DashTag>
           </Link>
         </li>)}
       </ul>
     </DashSection>
     <DashSection title={m.dash_overview_totals()}>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {totals.map(item => <Card key={item.href}>
-          <CardHeader><CardTitle asChild><h3 className="text-sm">
-            <Link to={localizeHref(item.href)} className={textLinkClass}>{item.label}</Link>
-          </h3></CardTitle></CardHeader>
-          <CardContent><p className="text-3xl font-semibold tabular-nums">{number.format(item.value)}</p></CardContent>
-        </Card>)}
-      </div>
+      <ul className="dash-metric-grid">
+        {totals.map(item => <li key={item.href}>
+          <Link className="dash-metric" to={localizeHref(item.href)}>
+            <span className="dash-metric-title">{item.label}</span>
+            <strong className="dash-metric-value">{number.format(item.value)}</strong>
+          </Link>
+        </li>)}
+      </ul>
     </DashSection>
-    <nav className="grid gap-3 sm:grid-cols-2" aria-label={m.ui_admin_shortcuts()}>
-      {shortcuts.map(({ icon: Icon, href, title, description }) => <Link key={href} className="community-admin-shortcut" to={localizeHref(href)}>
-        <span className="flex items-center gap-2 font-semibold">
-          <Icon className="size-4 shrink-0" aria-hidden="true" />{title}<ArrowUpRightIcon className="size-4" aria-hidden="true" />
-        </span>
-        <span className="text-sm leading-6 text-muted-foreground">{description}</span>
+    <nav className="dash-shortcut-grid" aria-label={m.ui_admin_shortcuts()}>
+      {shortcuts.map(({ icon: Icon, href, title, description }) => <Link key={href} className="dash-shortcut" to={localizeHref(href)}>
+        <span className="dash-action-icon" aria-hidden="true"><Icon className="size-4" /></span>
+        <div className="dash-shortcut-copy">
+          <strong>{title}<ArrowUpRightIcon className="size-3.5 shrink-0" aria-hidden="true" /></strong>
+          <p>{description}</p>
+        </div>
       </Link>)}
     </nav>
     <DashSection title={m.ui_admin_details()}><DashFacts rows={[

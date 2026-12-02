@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigation } from "react-router";
+import { motionTokens } from "@astrodx/ui/motion";
 import { m } from "@/paraglide/messages.js";
+import { useMotionEnabled } from "./motion-preference";
 
 /** Keep the previous page mounted while a loader runs; never cache private page labels here. */
 export function RouteFeedback() {
   const navigation = useNavigation(), location = useLocation(), pending = navigation.state !== "idle";
   const [visible, setVisible] = useState(false);
   const previousPath = useRef(location.pathname);
+  const motionEnabled = useMotionEnabled();
   useEffect(() => {
     if (!pending) { setVisible(false); return; }
-    const timer = setTimeout(() => setVisible(true), 200);
+    const timer = setTimeout(() => setVisible(true), motionTokens.duration.default);
     return () => clearTimeout(timer);
   }, [pending]);
   useEffect(() => {
@@ -18,7 +21,9 @@ export function RouteFeedback() {
     previousPath.current = location.pathname;
     if (!changed || location.hash) return;
     const focusAtCommit = document.activeElement, hashAtCommit = window.location.hash;
+    let cancelled = false;
     const frame = requestAnimationFrame(() => {
+      if (cancelled) return;
       // Explicit focus/input or a native hash can change before the router's next effect.
       const active = document.activeElement;
       if (active !== focusAtCommit || window.location.hash !== hashAtCommit || active?.matches('input,textarea,select,[contenteditable]:not([contenteditable="false"])')) return;
@@ -26,7 +31,16 @@ export function RouteFeedback() {
       if (document.querySelector('[role="dialog"]:not([data-state="closed"]),[role="alertdialog"]:not([data-state="closed"]),dialog[open]')) return;
       document.getElementById("main-content")?.focus({ preventScroll: true });
     });
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+    };
   }, [pending, location.pathname, location.hash]);
-  return <><p role="status" className="sr-only" aria-atomic="true">{pending ? m.ui_route_loading() : ""}</p>{pending && visible ? <div role="progressbar" aria-label={m.ui_route_loading()} className="community-route-progress"><span aria-hidden="true" /></div> : null}</>;
+  const showProgress = pending && visible;
+  return <>
+    <p role="status" className="sr-only" aria-atomic="true">{showProgress ? m.ui_route_loading() : ""}</p>
+    {showProgress ? <div role="progressbar" aria-label={m.ui_route_loading()} className="community-route-progress" data-motion-active={String(motionEnabled)}>
+      <span aria-hidden="true" />
+    </div> : null}
+  </>;
 }

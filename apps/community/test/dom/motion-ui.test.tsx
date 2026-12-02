@@ -7,15 +7,15 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { MotionGroup, MotionSurface, MotionSuccess, RouteMotion } from "@/client/components/motion-ui";
 
 // 只替换浏览器动画调度器；组件、列表 key、路由、偏好 Provider 和 DOM 都使用真实实现。
-const driver = vi.hoisted(() => ({
-  animate: vi.fn((_element: Element, _frames: unknown, _options: unknown) => ({ complete: vi.fn(), stop: vi.fn() })),
-}));
-vi.mock("@astrodx/ui/motion", async importOriginal => {
-  const original = await importOriginal<typeof import("@astrodx/ui/motion")>();
-  const { useRef } = await import("react");
-  return { ...original, useAnimate: () => [useRef<HTMLDivElement>(null), driver.animate] as const };
+const animate = vi.fn((_frames: Keyframe[] | PropertyIndexedKeyframes | null, _options?: number | KeyframeAnimationOptions) => ({
+  playState: "running",
+  pending: false,
+  cancel: vi.fn(),
+} as unknown as Animation));
+beforeEach(() => {
+  animate.mockClear();
+  vi.spyOn(Element.prototype, "animate").mockImplementation(animate);
 });
-beforeEach(() => driver.animate.mockClear());
 
 function Preferences() {
   const { setMode } = useMotionPreference();
@@ -49,48 +49,50 @@ test("query/hash changes keep the input, focus and route instance; only pathname
   fireEvent.change(input, { target: { value: "Unsaved edits" } }); input.focus();
   const route = document.querySelector('[data-community-motion="route"]');
   await act(async () => { await router.navigate("/draft?sort=new#notes"); });
-  expect(driver.animate).not.toHaveBeenCalled();
+  expect(animate).not.toHaveBeenCalled();
   await act(async () => { await router.navigate("/another-draft?sort=new"); });
-  expect(driver.animate).toHaveBeenCalledTimes(1);
+  expect(animate).toHaveBeenCalledTimes(1);
+  const [frames] = animate.mock.calls[0]!;
+  expect(frames).toEqual([{ opacity: 0.92 }, { opacity: 1 }]);
   expect(document.querySelector('[data-community-motion="route"]')).toBe(route);
   expect(screen.getByRole("textbox", { name: "Private draft" })).toBe(input);
   expect(input.value).toBe("Unsaved edits"); expect(document.activeElement).toBe(input);
 });
 
-test("turning motion off completes an in-flight entry and prevents subsequent entries", async () => {
+test("turning motion off cancels an in-flight entry and prevents subsequent entries", async () => {
   localStorage.setItem("adx-reduce-motion", "on");
   const router = editorRouter();
   await act(async () => { await router.navigate("/another-draft"); });
-  expect(driver.animate).toHaveBeenCalledTimes(1);
-  const controls = driver.animate.mock.results[0]!.value;
+  expect(animate).toHaveBeenCalledTimes(1);
+  const controls = animate.mock.results[0]!.value;
   fireEvent.click(screen.getByRole("button", { name: "Disable motion" }));
-  expect(controls.complete).toHaveBeenCalledTimes(1); expect(controls.stop).toHaveBeenCalledTimes(1);
+  expect(controls.cancel).toHaveBeenCalledTimes(1);
   await act(async () => { await router.navigate("/third-draft"); });
-  expect(driver.animate).toHaveBeenCalledTimes(1);
+  expect(animate).toHaveBeenCalledTimes(1);
 });
 
-test("unmounting a route does not complete a detached entry animation", async () => {
+test("unmounting releases the route animation without applying its frames", async () => {
   localStorage.setItem("adx-reduce-motion", "on");
   const router = editorRouter();
   await act(async () => { await router.navigate("/another-draft"); });
-  expect(driver.animate).toHaveBeenCalledTimes(1);
-  const controls = driver.animate.mock.results[0]!.value;
+  expect(animate).toHaveBeenCalledTimes(1);
+  const controls = animate.mock.results[0]!.value;
   cleanup();
-  expect(controls.complete).not.toHaveBeenCalled();
+  expect(controls.cancel).toHaveBeenCalledTimes(1);
 });
 
 test("the boot-script off preference blocks entry before the Provider has synchronized", async () => {
   document.documentElement.dataset.motion = "off";
   const router = editorRouter(false);
   await act(async () => { await router.navigate("/another-draft"); });
-  expect(driver.animate).not.toHaveBeenCalled();
+  expect(animate).not.toHaveBeenCalled();
 });
 
 test("access revocation removes private content immediately during an entry", async () => {
   localStorage.setItem("adx-reduce-motion", "on");
   const router = editorRouter();
   await act(async () => { await router.navigate("/another-draft"); });
-  expect(driver.animate).toHaveBeenCalledTimes(1);
+  expect(animate).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByRole("button", { name: "Revoke access" }));
   expect(screen.queryByRole("textbox", { name: "Private draft" })).toBeNull();
   expect(document.body.textContent).not.toContain("Private draft");
@@ -104,6 +106,38 @@ test("reordering a long keyed group retains the edited DOM node and direct list 
   view.rerender(list([...ids].reverse()));
   expect(screen.getByRole("textbox", { name: "Chart 0" })).toBe(input); expect(input.value).toBe("Edited");
   expect([...view.container.querySelector("ul")!.children].every(child => child.tagName === "LI")).toBe(true);
+  expect(animate).not.toHaveBeenCalled();
+});
+
+test("interrupting an entry and navigating to an anchored page show the latest content immediately", async () => {
+  localStorage.setItem("adx-reduce-motion", "on");
+  const router = editorRouter();
+  await act(async () => { await router.navigate("/second"); });
+  expect(animate).toHaveBeenCalledTimes(1);
+  const entry = animate.mock.results[0]!.value;
+  await act(async () => { await router.navigate("/third"); });
+  expect(entry.cancel).toHaveBeenCalledTimes(1);
+  await act(async () => { await router.navigate("/fourth#anchor"); });
+  expect(animate).toHaveBeenCalledTimes(1);
+});
+
+test("backgrounding cancels entry without replaying it when the page returns", async () => {
+  let visibility: DocumentVisibilityState = "visible";
+  const spy = vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibility);
+  try {
+    localStorage.setItem("adx-reduce-motion", "on");
+    const router = editorRouter();
+    await act(async () => { await router.navigate("/second"); });
+    expect(animate).toHaveBeenCalledTimes(1);
+    const entry = animate.mock.results[0]!.value;
+    act(() => { visibility = "hidden"; document.dispatchEvent(new Event("visibilitychange")); });
+    expect(entry.cancel).toHaveBeenCalledTimes(1);
+    act(() => { visibility = "visible"; document.dispatchEvent(new Event("visibilitychange")); });
+    expect(animate).toHaveBeenCalledTimes(1);
+  } finally {
+    cleanup();
+    spy.mockRestore();
+  }
 });
 
 test("disabled success feedback uses a static decorative icon", () => {
@@ -129,15 +163,15 @@ test("system preference changes settle an active entry, while explicit on overri
   try {
     const router = editorRouter();
     await act(async () => { await router.navigate("/another-draft"); });
-    expect(driver.animate).toHaveBeenCalledTimes(1);
-    const controls = driver.animate.mock.results[0]!.value;
+    expect(animate).toHaveBeenCalledTimes(1);
+    const controls = animate.mock.results[0]!.value;
     act(() => { media.matches = true; for (const notify of listeners) notify(); });
-    expect(controls.complete).toHaveBeenCalledTimes(1); expect(controls.stop).toHaveBeenCalledTimes(1);
+    expect(controls.cancel).toHaveBeenCalledTimes(1);
     await act(async () => { await router.navigate("/third-draft"); });
-    expect(driver.animate).toHaveBeenCalledTimes(1);
+    expect(animate).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "Enable motion" }));
     await act(async () => { await router.navigate("/fourth-draft"); });
-    expect(driver.animate).toHaveBeenCalledTimes(2);
+    expect(animate).toHaveBeenCalledTimes(2);
   } finally { cleanup(); spy.mockRestore(); }
 });
 
@@ -153,6 +187,7 @@ test("success feedback follows React preference immediately in both directions",
 
 
 test("the DOM animation harness preserves an explicitly observed cancellation rejection", async () => {
+  vi.mocked(Element.prototype.animate).mockRestore();
   const element = document.createElement("div");
   const animation = element.animate({ opacity: [0.9, 1] }, { duration: 1000 });
   const finished = animation.finished;

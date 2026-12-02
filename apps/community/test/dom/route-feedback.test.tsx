@@ -22,6 +22,15 @@ test("a slow loader shows indeterminate progress while retaining the old form, t
   await act(async () => { resolve(null); }); await screen.findByRole("heading", { name: "Next page" });
   await waitFor(() => expect(screen.queryByRole("progressbar")).toBeNull()); await waitFor(() => expect(document.activeElement).toBe(document.getElementById("main-content")));
 });
+test("a fast loader does not flash progress or announce a loading message", async () => {
+  const { resolve } = fixture();
+  fireEvent.click(screen.getByRole("link", { name: "Next" }));
+  expect(screen.getByRole("status").textContent).toBe("");
+  await act(async () => { resolve(null); });
+  await screen.findByRole("heading", { name: "Next page" });
+  expect(screen.getByRole("status").textContent).toBe("");
+  expect(screen.queryByRole("progressbar")).toBeNull();
+});
 test("query and hash edits preserve the input instance and focus", async () => {
   const { router } = fixture(), input = screen.getByRole("textbox", { name: "Draft" }); input.focus();
   await act(async () => { await router.navigate("/editor?q=updated#section"); });

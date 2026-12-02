@@ -1,12 +1,13 @@
 import { Alert } from "@astrodx/ui/components/alert";
 import { Button } from "@astrodx/ui/components/button";
 import { Textarea } from "@astrodx/ui/components/textarea";
+import { ChevronLeftIcon, ChevronRightIcon, FileIcon, UserRoundIcon } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { m } from "@/paraglide/messages.js";
 import { localizeHref } from "@/paraglide/runtime.js";
 import { DASH_MEDIA_NOTE_LIMIT, type DashMediaReference } from "@/shared/dash-media";
-import { DashEmpty, DashError, DashViewHeading } from "../components/dash-ui";
+import { DashEmpty, DashError, DashTag, DashViewHeading } from "../components/dash-ui";
 import { accountErrorRedirect } from "../lib/account-errors";
 import { getBrowserApi } from "../lib/browser";
 import { loadDash } from "../lib/dash";
@@ -44,17 +45,17 @@ function MediaNoteForm({ objectKey, initialNote }: { objectKey: string; initialN
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-3 rounded-xl border p-4">
+    <form onSubmit={submit} className="dash-section">
       <label className="grid gap-2 text-sm font-medium">
         {m.dash_media_note()}
         <Textarea value={note} maxLength={DASH_MEDIA_NOTE_LIMIT} rows={4} disabled={pending}
           onChange={event => { setNote(event.target.value); setState("idle"); }} />
       </label>
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="dash-inline-actions">
         <Button type="submit" disabled={pending || note.trim() === committed}>
           {pending ? m.dash_submitting() : m.dash_media_note_save()}
         </Button>
-        {state === "saved" ? <span role="status" className="text-sm">{m.dash_media_note_saved()}</span> : null}
+        {state === "saved" ? <span role="status"><DashTag tone="success">{m.dash_media_note_saved()}</DashTag></span> : null}
       </div>
       {state === "error" ? <Alert variant="destructive">{m.dash_media_note_error()}</Alert> : null}
     </form>
@@ -75,45 +76,56 @@ export default function DashMediaDetail({ loaderData }: Route.ComponentProps) {
   const returnSearch = (location.state as { returnSearch?: unknown } | null)?.returnSearch;
   const library = localizeHref("/dash/media") + (typeof returnSearch === "string" && returnSearch.startsWith("?") ? returnSearch : "");
   return (
-    <section className="space-y-4">
-      <Button asChild variant="outline" size="sm">
-        <Link to={library}>{m.dash_media_back()}</Link>
-      </Button>
+    <section className="dash-view">
       <DashViewHeading title={m.dash_media_references()} description={item.name}
-        count={item.referenceCount} />
-      <MediaNoteForm key={item.key} objectKey={item.key} initialNote={item.note} />
-      {item.references.length ? (
-        <ul className="grid list-none gap-3 p-0">
-          {item.references.map((reference, index) => (
-            <li key={`${reference.kind}/${reference.publicId ?? index}`} className="grid gap-2 rounded-xl border p-4">
-              <h3 className="break-words text-sm font-semibold">
-                {reference.publicId ? (
-                  <Link className="hover:underline"
-                    to={localizeHref(`/${reference.kind === "chart" ? "charts" : "u"}/${reference.publicId}`)}>
-                    {reference.name}
-                  </Link>
-                ) : reference.name}
-              </h3>
-              <ul className="grid list-none gap-1 p-0 text-sm text-muted-foreground">
-                {reference.uses.map(use => (
-                  <li key={`${use.kind}/${use.label}`} className="break-all">{usageLabel(use)}</li>
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ul>
-      ) : <DashEmpty>{m.dash_media_empty()}</DashEmpty>}
-      {page > 1 || item.hasNext ? (
-        <nav aria-label={m.dash_pagination()} className="flex flex-wrap items-center gap-3">
-          {page > 1 ? <Button asChild variant="outline" size="sm">
-            <Link to={page === 2 ? base : `${base}?page=${page - 1}`} state={location.state}>{m.chart_previous()}</Link>
-          </Button> : null}
-          <span className="text-sm text-muted-foreground">{m.dash_media_page({ page: String(page) })}</span>
-          {item.hasNext ? <Button asChild variant="outline" size="sm">
-            <Link to={`${base}?page=${page + 1}`} state={location.state}>{m.chart_next()}</Link>
-          </Button> : null}
-        </nav>
-      ) : null}
+        count={item.referenceCount} actions={<Button asChild variant="outline" size="sm">
+          <Link to={library}><ChevronLeftIcon aria-hidden="true" />{m.dash_media_back()}</Link>
+        </Button>} />
+      <div className="dash-media-detail-grid">
+        <div className="dash-view">
+          {item.references.length ? (
+            <ul className="dash-record-list">
+              {item.references.map((reference, index) => {
+                const Icon = reference.kind === "chart" ? FileIcon : UserRoundIcon;
+                return <li key={`${reference.kind}/${reference.publicId ?? index}`} className="dash-record">
+                  <h3 className="dash-record-title flex items-start gap-2">
+                    <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    <span>
+                      {reference.publicId ? (
+                        <Link className="hover:underline"
+                          to={localizeHref(`/${reference.kind === "chart" ? "charts" : "u"}/${reference.publicId}`)}>
+                          {reference.name}
+                        </Link>
+                      ) : reference.name}
+                    </span>
+                  </h3>
+                  <ul className="dash-record-meta grid list-none gap-1 ps-6">
+                    {reference.uses.map(use => (
+                      <li key={`${use.kind}/${use.label}`}>{usageLabel(use)}</li>
+                    ))}
+                  </ul>
+                </li>;
+              })}
+            </ul>
+          ) : <DashEmpty>{m.dash_media_empty()}</DashEmpty>}
+          {page > 1 || item.hasNext ? (
+            <nav aria-label={m.dash_pagination()} className="dash-pagination">
+              {page > 1 ? <Button asChild variant="outline" size="sm">
+                <Link to={page === 2 ? base : `${base}?page=${page - 1}`} state={location.state}>
+                  <ChevronLeftIcon aria-hidden="true" />{m.chart_previous()}
+                </Link>
+              </Button> : null}
+              <span className="text-sm text-muted-foreground">{m.dash_media_page({ page: String(page) })}</span>
+              {item.hasNext ? <Button asChild variant="outline" size="sm">
+                <Link to={`${base}?page=${page + 1}`} state={location.state}>
+                  {m.chart_next()}<ChevronRightIcon aria-hidden="true" />
+                </Link>
+              </Button> : null}
+            </nav>
+          ) : null}
+        </div>
+        <MediaNoteForm key={item.key} objectKey={item.key} initialNote={item.note} />
+      </div>
     </section>
   );
 }

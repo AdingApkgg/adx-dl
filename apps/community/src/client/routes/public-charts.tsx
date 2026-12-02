@@ -1,4 +1,6 @@
 import { data, Link, useLocation } from "react-router";
+import { Button } from "@astrodx/ui/components/button";
+import { LibraryBigIcon } from "lucide-react";
 import { m } from "@/paraglide/messages.js";
 import { localizeHref } from "@/paraglide/runtime.js";
 import { publicChartFiltersFromParams } from "@/shared/public-chart-search";
@@ -7,7 +9,7 @@ import { apiContext } from "@/shared/router-context";
 import { PublicChartBrowser, PublicChartSearchForm } from "../components/public-chart-browser";
 export { PublicChartCard, PublicCover } from "../components/public-chart-card";
 import { ErrorCard } from "../components/error-card";
-import { PageTitle, textLinkClass } from "../components/page-title";
+import { PageTitle } from "../components/page-title";
 import { canonicalLink, localeAlternates, originFrom } from "../lib/seo";
 import { publicChartsApi } from "../queries/public-charts";
 import type { Route } from "./+types/public-charts";
@@ -36,9 +38,13 @@ export default function PublicCharts({ loaderData }: Route.ComponentProps) {
   const location = useLocation();
   const filters = publicChartFiltersFromParams(new URLSearchParams(location.search));
   const base = localizeHref("/charts");
-  return <main className="space-y-6">
-    <PageTitle description={m.public_charts_description()}>{m.public_charts_title()}</PageTitle>
-    <Link to={localizeHref("/me/charts")} className={textLinkClass}>{m.charts_title()}</Link>
+  return <main className="community-catalog-page">
+    <header className="community-page-heading community-catalog-header">
+      <PageTitle description={m.public_charts_description()}>{m.public_charts_title()}</PageTitle>
+      <Button asChild variant="secondary" className="min-h-11">
+        <Link to={localizeHref("/me/charts")}><LibraryBigIcon aria-hidden="true" />{m.charts_title()}</Link>
+      </Button>
+    </header>
     <PublicChartSearchForm filters={filters} base={base} facets={loaderData.facets} />
     <PublicChartBrowser page={loaderData} filters={filters} base={base} />
   </main>;

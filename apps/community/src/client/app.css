@@ -3,6 +3,9 @@
 @import "tailwindcss" source(none);
 @import "@astrodx/ui/styles/theme.css";
 @import "./community-material.css";
+@import "./community-motion.css";
+@import "./community-catalog.css";
+@import "./styles/dashboard.css";
 
 /* 类名只从 src/client（这个文件所在的目录）里找，不让 Tailwind 自己探测：探测靠 .gitignore 排除生成的文件，
    Docker 的构建上下文里没有 .gitignore，它会把 build/ 里客户端构建的产物也扫进来，镜像里的 CSS 就和本机、CI 的
@@ -33,7 +36,6 @@
 .community-content :where(input:not([type=checkbox]):not([type=radio]),select,textarea) { max-width:100%; }
 .community-content :where(input[type=search],select) { background-color:var(--background); }
 .community-content :where(a,button,input,select,textarea,summary):focus-visible { outline:2px solid var(--ring); outline-offset:3px; }
-.community-content :where(table) { display:block; max-width:100%; overflow-x:auto; }
 .community-content [id] { scroll-margin-top:6rem; }
 .community-workspace-title { margin:.25rem 0 1.5rem; padding:0 .75rem; font-size:.95rem; font-weight:700; }
 .community-nav-group + .community-nav-group { margin-top:1.5rem; }
@@ -284,25 +286,10 @@ html[data-motion=off] .community-list-card { transition:none; }
 .community-dash-content :where(h2,h3,p,dd) { overflow-wrap:anywhere; }
 .community-dash-content :where(form) :where(label) { min-width:0; }
 
-/* Native translate composes with the reveal transform without grid measurements. */
 .community-motion-nav { position:relative; isolation:isolate; }
-.community-nav-indicator { position:absolute; inset:0; z-index:-1; border-radius:inherit; background:color-mix(in srgb,var(--primary) 10%,transparent); pointer-events:none; }
-.community-motion-nav.is-active,.community-motion-nav[aria-current=page] { background:transparent; }
-.community-motion-hover { transition:translate .4s cubic-bezier(.22,1,.36,1),border-color .25s,box-shadow .25s; }
-@media (hover:hover) and (pointer:fine) {
- .community-motion-hover:hover { translate:0 -6px; }
-}
-@media (prefers-reduced-motion:reduce) {
- html:not([data-motion=on]) .community-motion-hover { translate:none; transition:none; }
-}
-html[data-motion=off] .community-motion-hover { translate:none; transition:none; }
+.community-nav-indicator { position:absolute; inset:0; z-index:-1; border-radius:inherit; pointer-events:none; }
 
-/* UX completion: retain real content while navigation and recovery are visible. */
-.community-route-progress { position:fixed; inset:0 0 auto; height:3px; z-index:80; overflow:hidden; pointer-events:none; background:color-mix(in srgb,var(--primary) 12%,transparent); }
-.community-route-progress > span { display:block; height:100%; width:40%; background:var(--primary); animation:community-route-progress 1.2s ease-in-out infinite; }
-@keyframes community-route-progress { from { transform:translateX(-110%); } to { transform:translateX(360%); } }
-@media (prefers-reduced-motion:reduce) { html:not([data-motion=on]) .community-route-progress > span { animation:none; width:100%; } }
-html[data-motion=off] .community-route-progress > span { animation:none; width:100%; }
+.community-reading :where(table) { border-collapse:collapse; }
 .community-empty-state { display:flex; align-items:center; flex-direction:column; gap:.9rem; }
 .community-state-icon { display:grid; place-items:center; width:3rem; height:3rem; border:1px solid var(--border); border-radius:1rem; background:var(--card); color:var(--muted-foreground); }
 .community-state-icon svg { width:1.35rem; height:1.35rem; }
@@ -389,17 +376,7 @@ html { scroll-padding-top:calc(6rem + env(safe-area-inset-top,0px)); }
 .community-artwork-sheen { position:absolute; display:block; inset:-25%; pointer-events:none; background:radial-gradient(ellipse at center,#ffffff5c,transparent 58%); mix-blend-mode:soft-light; }
 .community-chart-detail-hero { position:relative; background:radial-gradient(ellipse at top left,color-mix(in srgb,var(--primary) 9%,var(--card)),var(--card) 65%); }
 .community-chart-cover-frame { box-shadow:0 22px 48px -30px color-mix(in srgb,var(--primary) 50%,#000); }
-.community-nav-spark { position:absolute; inset:auto 24% 2px; height:2px; border-radius:2px; background:var(--primary); box-shadow:0 0 10px color-mix(in srgb,var(--primary) 40%,transparent); }
-.community-primary-link svg,.community-bottom-link svg,.community-side-link svg,.community-motion-list-icon { transition:transform .4s cubic-bezier(.22,1,.36,1); }
-.community-primary-link[aria-current=page] svg,.community-bottom-link[aria-current=page] svg { transform:translateY(-1px) rotate(-6deg); }
 .community-motion-success { position:relative; isolation:isolate; }
-.community-success-ripple { position:absolute; inset:-3px; z-index:-1; border:1px solid currentColor; border-radius:50%; pointer-events:none; }
-@media (hover:hover) and (pointer:fine) {
- .community-chart-card.community-motion-hover:hover { border-color:color-mix(in srgb,var(--primary) 50%,var(--border)); box-shadow:0 20px 45px -22px color-mix(in srgb,var(--primary) 32%,#00000035); }
- .community-list-card.community-motion-hover:hover { box-shadow:0 16px 36px -24px color-mix(in srgb,var(--primary) 40%,#00000035); }
- .community-primary-link:hover svg,.community-side-link:hover svg { transform:translateY(-2px) rotate(-9deg); }
- .community-list-card:hover .community-motion-list-icon { transform:rotate(-12deg) scale(1.12); }
-}
 @media (max-width:639px) {
  .community-orbit-plane { width:29rem; right:-17rem; }
  .community-hero-orbit.is-inner { display:none; }
@@ -407,14 +384,10 @@ html { scroll-padding-top:calc(6rem + env(safe-area-inset-top,0px)); }
 }
 @media (prefers-reduced-motion:reduce) {
  html:not([data-motion=on]) :is(.community-hero-glow,.community-hero-orbit,.community-artwork-plate) { transform:none!important; }
- html:not([data-motion=on]) :is(.community-primary-link svg,.community-bottom-link svg,.community-side-link svg,.community-motion-list-icon) { transform:none; transition:none; }
  html:not([data-motion=on]) .community-artwork-sheen { opacity:0!important; }
- html:not([data-motion=on]) .community-success-ripple { display:none; }
 }
 html[data-motion=off] :is(.community-hero-glow,.community-hero-orbit,.community-artwork-plate) { transform:none!important; }
-html[data-motion=off] :is(.community-primary-link svg,.community-bottom-link svg,.community-side-link svg,.community-motion-list-icon) { transform:none; transition:none; }
 html[data-motion=off] .community-artwork-sheen { opacity:0!important; }
-html[data-motion=off] .community-success-ripple { display:none; }
 @media (forced-colors:active) { .community-hero-title { background:none; -webkit-text-fill-color:currentColor; } .community-hero-scene { display:none; } }
 
 

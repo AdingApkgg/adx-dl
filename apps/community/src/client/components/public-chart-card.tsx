@@ -13,7 +13,7 @@ import type { ChartDifficulty, ChartDifficultySummary, PublicChartDto } from "@/
 import { publicListCursors } from "../lib/public-chart-navigation";
 import { publicChartAssetUrl } from "../queries/public-charts";
 
-export const PUBLIC_CHART_GRID_CLASS = "grid list-none grid-cols-2 gap-3 p-0 sm:gap-4 md:grid-cols-3 xl:grid-cols-4";
+export const PUBLIC_CHART_GRID_CLASS = "community-chart-grid grid list-none grid-cols-2 p-0 md:grid-cols-3 xl:grid-cols-4";
 
 // Same slot names and light/dark palette as the web main site's difficulty pills.
 const difficultyStyles: Record<ChartDifficulty, { name: string; tone: string }> = {
@@ -39,12 +39,12 @@ export function hardestDifficulties(rows: readonly ChartDifficultySummary[]) {
   );
 }
 
-export function PublicDifficultyPill({ row }: { row: ChartDifficultySummary }) {
+export function PublicDifficultyPill({ row, compact = false }: { row: ChartDifficultySummary; compact?: boolean }) {
   const style = difficultyStyles[row.difficulty];
-  return <span className={cn("inline-flex max-w-full flex-wrap items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-semibold tabular-nums", style.tone)}>
+  return <span className={cn("community-catalog-difficulty inline-flex max-w-full flex-wrap items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-semibold tabular-nums", compact && "is-compact", style.tone)}>
     <span>{style.name || m.chart_difficulty({ difficulty: String(row.difficulty) })}</span>
     <span className="break-all">{row.level || "—"}</span>
-    {!row.previewSupported ? <span className="font-normal">· {m.chart_unsupported()}</span> : null}
+    {!row.previewSupported ? <span className="community-catalog-difficulty-support font-normal">· {m.chart_unsupported()}</span> : null}
   </span>;
 }
 
@@ -55,7 +55,13 @@ export function PublicCover({ chart, card = false, priority = false }: { chart: 
       <div className="community-chart-cover-placeholder"><Music2Icon aria-hidden="true" className="size-10 opacity-40"/><span>{m.chart_cover()} · {m.chart_missing()}</span></div>}
   </div></MotionArtwork>;
 }
-export function PublicChartCard({ chart, headingLevel = 2, query="",selectable=true, motionTone="content" }: { chart: PublicChartDto; headingLevel?: 2 | 3; query?:string;selectable?:boolean;motionTone?:"content"|"feature" }) {
+export function PublicChartCard({ chart, headingLevel = 2, query = "", selectable = true, layout = "grid" }: {
+  chart: PublicChartDto;
+  headingLevel?: 2 | 3;
+  query?: string;
+  selectable?: boolean;
+  layout?: "grid" | "list" | "feature";
+}) {
   const Heading = headingLevel === 3 ? "h3" : "h2";
   const location = useLocation();
   const href = `${location.pathname}${location.search}`;
@@ -64,19 +70,37 @@ export function PublicChartCard({ chart, headingLevel = 2, query="",selectable=t
   const privateHistory = privateCursors.filter((cursor): cursor is string => typeof cursor === "string" && (cursor === "" || /^[A-Za-z0-9_-]{1,512}$/.test(cursor)))
     .map(cursor => location.pathname + (cursor ? `?cursor=${cursor}` : ""));
   const history = publicListCursors(favorites ? privateHistory : location.state?.publicChartCursors, href);
-  return <MotionSurface as="article" tone={motionTone} hover className="community-chart-card"><Link to={localizeHref(`/charts/${chart.publicId}`)} state={{ publicListHref: href, publicListCursors: history }} className="group flex min-w-0 flex-1 flex-col focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-    <PublicCover key={`${chart.id}/${chart.versionId}`} chart={chart} card />
-    <div className="flex min-w-0 flex-1 flex-col gap-2.5 p-3 sm:p-4">
-      <Heading className="min-w-0 font-semibold leading-snug"><ScrollingChartLabel text={chart.title}><SearchText text={chart.title} query={query} /></ScrollingChartLabel></Heading>
-      <p className="min-w-0 text-sm text-muted-foreground"><ScrollingChartLabel text={chart.artist || "—"} /></p>
-      <p className="line-clamp-1 text-xs text-muted-foreground">{m.public_chart_author({ name: chart.author?.name ?? m.public_chart_anonymous() })}</p>
-      <ul className="mt-auto flex flex-wrap gap-1.5">{hardestDifficulties(chart.summary.difficulties).map(row => <li key={row.difficulty} className="max-w-full">
-        <PublicDifficultyPill row={row} />
-      </li>)}</ul>
-    </div>
-  </Link><PublicChartTags tags={chart.tags} />{selectable?<ChartSelection publicId={chart.publicId}/>:null}</MotionSurface>;
+  const rows = hardestDifficulties(chart.summary.difficulties);
+  const difficulties = layout === "feature" ? rows.slice(0, 3) : rows;
+  return <MotionSurface as="article" tone={layout === "feature" ? "feature" : "content"} hover
+    className="community-chart-card" data-chart-card-layout={layout}>
+    <Link to={localizeHref(`/charts/${chart.publicId}`)} state={{ publicListHref: href, publicListCursors: history }}
+      className="community-chart-card-link group min-w-0">
+      <div className="community-chart-card-cover">
+        <PublicCover key={`${chart.id}/${chart.versionId}`} chart={chart} card />
+      </div>
+      <div className="community-chart-card-body">
+        <div className="community-chart-card-heading">
+          <Heading className="community-chart-card-title">
+            <ScrollingChartLabel text={chart.title}><SearchText text={chart.title} query={query} /></ScrollingChartLabel>
+          </Heading>
+          <p className="community-chart-card-artist"><ScrollingChartLabel text={chart.artist || "—"} /></p>
+        </div>
+        {difficulties.length ? <ul aria-label={m.chart_difficulties()} className="community-chart-card-levels">
+          {difficulties.map(row => <li key={row.difficulty}><PublicDifficultyPill row={row} compact /></li>)}
+        </ul> : null}
+        <p className="community-chart-card-author">{m.public_chart_author({ name: chart.author?.name ?? m.public_chart_anonymous() })}</p>
+      </div>
+    </Link>
+    {(layout === "grid" && chart.tags?.length) || selectable ? <div className="community-chart-card-footer">
+      {layout === "grid" ? <PublicChartTags tags={chart.tags} /> : null}
+      {selectable ? <ChartSelection publicId={chart.publicId} /> : null}
+    </div> : null}
+  </MotionSurface>;
 }
 
 export function PublicChartTags({ tags }: { tags: PublicChartDto["tags"] }) {
-  return tags?.length ? <ul aria-label={m.chart_metadata_tags()} className="flex flex-wrap gap-2 p-3">{tags.map(tag => <li key={tag.key}><Link className="rounded-full border px-2 py-1 text-xs hover:underline" to={localizeHref(`/charts?${new URLSearchParams({ tag: tag.key })}`)}>{tag.label}</Link></li>)}</ul> : null;
+  return tags?.length ? <ul aria-label={m.chart_metadata_tags()} className="community-catalog-tags">
+    {tags.map(tag => <li key={tag.key}><Link to={localizeHref(`/charts?${new URLSearchParams({ tag: tag.key })}`)}>{tag.label}</Link></li>)}
+  </ul> : null;
 }

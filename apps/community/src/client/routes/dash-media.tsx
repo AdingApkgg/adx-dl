@@ -1,7 +1,7 @@
 import { Button } from "@astrodx/ui/components/button";
 import { Input } from "@astrodx/ui/components/input";
-import { FileIcon, MusicIcon } from "lucide-react";
-import { Form, Link, useLocation } from "react-router";
+import { ChevronLeftIcon, ChevronRightIcon, FileIcon, MusicIcon } from "lucide-react";
+import { Link, useLocation } from "react-router";
 import { m } from "@/paraglide/messages.js";
 import { localizeHref } from "@/paraglide/runtime.js";
 import {
@@ -11,7 +11,7 @@ import {
   dashMediaNoteFilters,
   dashMediaSorts,
 } from "@/shared/dash-media";
-import { DashEmpty, DashError, DashFacts, DashViewHeading } from "../components/dash-ui";
+import { DashEmpty, DashError, DashFacts, DashFilter, DashFilterField, DashTag, DashViewHeading } from "../components/dash-ui";
 import { dashBytes, dashDate, loadDash } from "../lib/dash";
 import type { Route } from "./+types/dash-media";
 
@@ -46,43 +46,43 @@ function MediaCard({ item, returnSearch }: { item: DashMediaItem; returnSearch: 
   const audio = item.kinds.includes("preview") && item.mime?.startsWith("audio/");
   const Icon = audio ? MusicIcon : FileIcon;
   return (
-    <article className="h-full min-w-0 overflow-hidden rounded-xl border bg-card">
+    <article className="dash-media-card">
       {image ? (
-        <a className="block bg-muted/50" href={item.url} target="_blank" rel="noreferrer">
-          <img className="aspect-video w-full object-contain" src={item.url}
+        <a className="dash-media-artwork" data-type="image" href={item.url} target="_blank" rel="noreferrer">
+          <img src={item.url}
             alt={m.dash_media_open_preview({ name: item.name })} loading="lazy" decoding="async" />
         </a>
       ) : audio ? (
-        <div className="grid aspect-video place-items-center gap-2 bg-muted/50 p-4 text-muted-foreground">
-          <Icon className="size-8" aria-hidden="true" />
+        <div className="dash-media-artwork" data-type="audio">
+          <Icon className="size-5" aria-hidden="true" />
           {/* biome-ignore lint/a11y/useMediaCaption: This is instrumental preview audio. */}
-          <audio className="w-full" controls preload="none" src={item.url} aria-label={item.name} />
+          <audio controls preload="none" src={item.url} aria-label={item.name} />
         </div>
       ) : (
-        <div className="grid aspect-video place-items-center bg-muted/50 text-muted-foreground" aria-hidden="true">
-          <Icon className="size-9" />
+        <div className="dash-media-artwork" aria-hidden="true">
+          <Icon className="size-6" />
         </div>
       )}
-      <div className="space-y-3 p-4">
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          {item.kinds.map(kind => (
-            <span key={kind} className="rounded-md bg-muted px-2 py-1">{kindLabel(kind)}</span>
-          ))}
-          <span className="text-muted-foreground">{dashBytes(item.size)}</span>
-        </div>
-        <h3 className="break-all text-sm font-semibold">
+      <div className="dash-media-body">
+        <h3 className="dash-record-title">
           <a href={item.url} target="_blank" rel="noreferrer" className="hover:underline">{item.name}</a>
         </h3>
-        <Button asChild size="sm" variant="outline">
+        <div className="dash-record-tags">
+          {item.kinds.map(kind => (
+            <DashTag key={kind}>{kindLabel(kind)}</DashTag>
+          ))}
+          <span className="dash-record-meta tabular-nums">{dashBytes(item.size)}</span>
+        </div>
+        <Button asChild size="sm" variant="outline" className="justify-self-start">
           <Link to={localizeHref(`/dash/media/${item.key}`)} state={{ returnSearch }}>
             {m.dash_media_reference_count({ count: String(item.referenceCount) })}
           </Link>
         </Button>
-        {item.note ? <p className="line-clamp-2 whitespace-pre-wrap break-words rounded-md bg-muted px-2.5 py-1.5 text-sm">
+        {item.note ? <p className="dash-note line-clamp-2 whitespace-pre-wrap text-sm">
           <span className="font-medium">{m.dash_media_note()} </span>{item.note}
         </p> : null}
-        <details className="border-t pt-2">
-          <summary className="cursor-pointer rounded-sm py-2 text-sm">{m.dash_media_details()}</summary>
+        <details className="dash-disclosure border-t">
+          <summary>{m.dash_media_details()}</summary>
           <DashFacts rows={[
             { label: m.dash_media_type(), value: item.mime ?? m.dash_unknown() },
             { label: m.dash_media_created_at(), value: dashDate(item.createdAt) },
@@ -110,58 +110,54 @@ export default function DashMedia({ loaderData }: Route.ComponentProps) {
   }
 
   return (
-    <section className="space-y-4" aria-labelledby="dash-media-heading">
+    <section className="dash-view" aria-labelledby="dash-media-heading">
       <DashViewHeading title={m.dash_media_title()} description={m.dash_media_hint()}
         count={items.length} id="dash-media-heading" />
-      <Form key={filterKey} action={base} method="get" role="search"
-        className="grid items-end gap-3 rounded-xl border p-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_auto_auto_auto]">
-        <label className="grid min-w-0 gap-2 text-sm font-medium">
-          {m.dash_media_search()}
-          <Input type="search" name="q" defaultValue={filters.q} maxLength={160}
+      <DashFilter key={filterKey} action={base} label={m.dash_media_search()}>
+        <DashFilterField id="dash-media-q" label={m.dash_media_search()} search>
+          <Input type="search" id="dash-media-q" name="q" defaultValue={filters.q} maxLength={160}
             placeholder={m.dash_media_search_hint()} className="min-h-11" />
-        </label>
-        <label className="grid gap-2 text-sm font-medium">{m.dash_media_notes_filter()}
-          <select name="notes" defaultValue={filters.notes ?? ""} className="min-h-11 rounded-md border bg-background px-3">
+        </DashFilterField>
+        <DashFilterField id="dash-media-kind" label={m.dash_media_kind()}>
+          <select id="dash-media-kind" name="kind" defaultValue={filters.kind ?? ""}>
+            <option value="">{m.dash_media_all_kinds()}</option>
+            {dashMediaKinds.map(kind => <option key={kind} value={kind}>{kindLabel(kind)}</option>)}
+          </select>
+        </DashFilterField>
+        <DashFilterField id="dash-media-notes" label={m.dash_media_notes_filter()}>
+          <select id="dash-media-notes" name="notes" defaultValue={filters.notes ?? ""}>
             <option value="">{m.discussion_all()}</option>
             <option value="present">{m.dash_media_notes_present()}</option>
             <option value="absent">{m.dash_media_notes_absent()}</option>
           </select>
-        </label>
-        <label className="grid gap-2 text-sm font-medium">{m.dash_media_sort()}
-          <select name="sort" defaultValue={filters.sort ?? "recent"} className="min-h-11 rounded-md border bg-background px-3">
+        </DashFilterField>
+        <DashFilterField id="dash-media-sort" label={m.dash_media_sort()}>
+          <select id="dash-media-sort" name="sort" defaultValue={filters.sort ?? "recent"}>
             <option value="recent">{m.dash_media_sort_recent()}</option>
             <option value="references">{m.dash_media_sort_references()}</option>
             <option value="size">{m.dash_media_sort_size()}</option>
           </select>
-        </label>
-        <label className="grid gap-2 text-sm font-medium">
-          {m.dash_media_kind()}
-          <select name="kind" defaultValue={filters.kind ?? ""}
-            className="min-h-11 rounded-md border bg-background px-3">
-            <option value="">{m.dash_media_all_kinds()}</option>
-            {dashMediaKinds.map(kind => <option key={kind} value={kind}>{kindLabel(kind)}</option>)}
-          </select>
-        </label>
-        <div className="flex flex-wrap gap-2 sm:col-span-2 sm:justify-end xl:col-span-4">
+        </DashFilterField>
+        <div className="dash-filter-actions">
           <Button type="submit" className="min-h-11">{m.dash_media_apply()}</Button>
           {hasFilters ? <Button asChild variant="outline" className="min-h-11">
             <Link to={base}>{m.dash_media_reset()}</Link>
           </Button> : null}
         </div>
-      </Form>
+      </DashFilter>
       {items.length ? (
-        <ul className="grid min-w-0 list-none gap-4 p-0 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="dash-card-grid dash-media-grid">
           {items.map(item => <li key={item.key} className="min-w-0"><MediaCard item={item} returnSearch={location.search} /></li>)}
         </ul>
       ) : <DashEmpty>{m.dash_media_empty()}</DashEmpty>}
       {page > 1 || hasNext ? (
-        <nav aria-label={m.dash_pagination()} className="flex flex-wrap items-center gap-3">
+        <nav aria-label={m.dash_pagination()} className="dash-pagination">
           {page > 1 ? <Button asChild variant="outline" className="min-h-11">
-            <Link to={pageHref(page - 1)}>{m.chart_previous()}</Link>
+            <Link to={pageHref(page - 1)}><ChevronLeftIcon aria-hidden="true" />{m.chart_previous()}</Link>
           </Button> : null}
           <span className="text-sm text-muted-foreground">{m.dash_media_page({ page: String(page) })}</span>
           {hasNext ? <Button asChild variant="outline" className="min-h-11">
-            <Link to={pageHref(page + 1)}>{m.chart_next()}</Link>
+            <Link to={pageHref(page + 1)}>{m.chart_next()}<ChevronRightIcon aria-hidden="true" /></Link>
           </Button> : null}
         </nav>
       ) : null}

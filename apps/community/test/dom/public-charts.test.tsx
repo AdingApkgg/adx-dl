@@ -162,14 +162,19 @@ test("the filtered first page does not offer a misleading previous page", () => 
   expect(screen.queryByRole("link", { name: "上一页" })).toBeNull();
 });
 
-test("page three detail roundtrip preserves the actual previous page", async () => {
+test.each(["grid", "list"])("page three detail roundtrip in %s view preserves the actual previous page", async view => {
   const { Route, Routes } = await import("react-router");
-  render(<MemoryRouter initialEntries={[{ pathname: "/charts", search: "?q=star&cursor=page3", state: { publicChartCursors: ["/charts?q=star", "/charts?q=star&cursor=page2"] } }]}>
+  const base = `/charts?q=star&view=${view}`;
+  render(<MemoryRouter initialEntries={[{
+    pathname: "/charts",
+    search: `?q=star&view=${view}&cursor=page3`,
+    state: { publicChartCursors: [base, `${base}&cursor=page2`] },
+  }]}>
     <Routes><Route path="/charts" element={<Catalog loaderData={{ items: [chart], nextCursor: null }} />} /><Route path="/charts/:id" element={<Detail loaderData={chart} />} /></Routes>
   </MemoryRouter>);
   fireEvent.click(screen.getByRole("link", { name: /Published title/ }));
   fireEvent.click(await screen.findByRole("link", { name: m.public_chart_back_results() }));
-  expect(screen.getByRole("link", { name: m.chart_previous() }).getAttribute("href")).toBe("/charts?q=star&cursor=page2");
+  expect(screen.getByRole("link", { name: m.chart_previous() }).getAttribute("href")).toBe(`${base}&cursor=page2`);
 });
 
 test("favorites page three detail roundtrip restores raw private page cursors", async () => {

@@ -65,14 +65,14 @@ export function ChartEngagement({ publicId }: { publicId: string }) {
 }
 
 export function StatTiles({ stats, charts }: { stats: Engagement; charts?: number }) {
-  return <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-    {charts !== undefined ? <div className="community-panel min-w-0 sm:col-span-4">
+  return <dl className="community-stat-tiles">
+    {charts !== undefined ? <div className="community-stat-tile community-stat-total">
       <dt className="text-sm text-muted-foreground">{m.stats_public_charts()}</dt>
       <dd className="mt-1 text-2xl font-semibold tabular-nums">{statNumber(charts)}</dd>
     </div> : null}
     {statMetrics.map(metric => {
       const Icon = icons[metric];
-      return <div key={metric} className="community-panel min-w-0">
+      return <div key={metric} className="community-stat-tile">
         <dt className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground"><Icon aria-hidden="true" className="size-4" />{metricName(metric)}</dt>
         <dd className="mt-1 break-words text-2xl font-semibold tabular-nums">{statNumber(stats[metric])}</dd>
       </div>;
@@ -82,8 +82,25 @@ export function StatTiles({ stats, charts }: { stats: Engagement; charts?: numbe
 
 export function StatsRankingTable({ items, rankedBy }: { items: StatsRanking[]; rankedBy?: StatMetric }) {
   if (!items.length) return <p className="community-empty">{m.stats_empty()}</p>;
-  return <div className="overflow-x-auto rounded-xl border">
-    <table className="w-full min-w-[31rem] text-sm">
+  return <div className="community-ranking">
+    <ol className="community-ranking-compact list-none p-0">
+      {items.map((item, index) => <li key={item.publicId}>
+        <div className="flex min-w-0 items-center gap-2.5">
+          {rankedBy ? <span className="community-ranking-position">
+            <span className="sr-only">{m.leaderboard_rank()} </span>{index + 1}
+          </span> : null}
+          <Link className={`${textLinkClass} min-w-0 break-words text-sm`} to={localizeHref("/charts/" + item.publicId)}>{item.title}</Link>
+        </div>
+        <dl>
+          {statMetrics.map(metric => <div key={metric} data-ranked={metric === rankedBy}>
+            <dt>{metricName(metric)}</dt>
+            <dd>{statNumber(item[metric])}</dd>
+          </div>)}
+        </dl>
+      </li>)}
+    </ol>
+    <div className="community-ranking-wide overflow-x-auto">
+    <table className="w-full text-sm">
       <thead className="bg-muted/60"><tr>
         {rankedBy ? <th scope="col" className="px-3 py-2.5 text-center font-medium">{m.leaderboard_rank()}</th> : null}
         <th scope="col" className="px-3 py-2.5 text-start font-medium">{m.stats_chart()}</th>
@@ -100,5 +117,6 @@ export function StatsRankingTable({ items, rankedBy }: { items: StatsRanking[]; 
           key={metric}>{statNumber(item[metric])}</td>)}
       </tr>)}</tbody>
     </table>
+    </div>
   </div>;
 }

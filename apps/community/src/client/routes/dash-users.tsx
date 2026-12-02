@@ -1,7 +1,7 @@
 import { Button } from "@astrodx/ui/components/button";
 import { Input } from "@astrodx/ui/components/input";
 import { type FormEvent, useState } from "react";
-import { Form, Link, useRevalidator, useSearchParams } from "react-router";
+import { Link, useRevalidator, useSearchParams } from "react-router";
 import { m } from "@/paraglide/messages.js";
 import { localizeHref } from "@/paraglide/runtime.js";
 import { CHART_GIB, DEFAULT_CHART_QUOTA_BYTES } from "@/shared/charts";
@@ -11,7 +11,7 @@ import {
   type DashUserQuotaFilter, dashUserQuotaFilters, dashUserStatuses,
 } from "@/shared/dash-users";
 import { Avatar } from "../components/avatar";
-import { DashError, DashPager, DashViewHeading, DashEmpty } from "../components/dash-ui";
+import { DashEmpty, DashError, DashFilter, DashFilterField, DashPager, DashTag, DashViewHeading } from "../components/dash-ui";
 import { textLinkClass } from "../components/page-title";
 import { dashBytes, dashDate, loadDash } from "../lib/dash";
 import { getBrowserApi } from "../lib/browser";
@@ -58,52 +58,50 @@ export default function DashUsers({ loaderData: page }: Route.ComponentProps) {
     await revalidator.revalidate();
   }
 
-  return <section className="space-y-4" aria-labelledby="dash-users-heading">
+  return <section className="dash-view" aria-labelledby="dash-users-heading">
     <DashViewHeading title={m.dash_users()} description={m.dash_users_hint()} count={page.items.length} id="dash-users-heading" />
-    <Form key={JSON.stringify(filters)} action={base} method="get" role="search" aria-label={m.dash_users_search()}
-      className="community-filter grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_auto_auto_auto]">
-      <label className="grid min-w-0 gap-2 text-sm font-medium">
-        {m.dash_users_search()}
-        <Input type="search" name="q" defaultValue={filters.q} maxLength={DASH_USER_SEARCH_LIMIT}
+    <DashFilter key={JSON.stringify(filters)} action={base} label={m.dash_users_search()}>
+      <DashFilterField id="dash-users-q" label={m.dash_users_search()} search>
+        <Input type="search" id="dash-users-q" name="q" defaultValue={filters.q} maxLength={DASH_USER_SEARCH_LIMIT}
           placeholder={m.dash_users_search_hint()} className="min-h-11" />
-      </label>
-      <label className="grid gap-2 text-sm font-medium">
-        {m.dash_users_status()}
-        <select name="status" defaultValue={filters.status ?? ""} className="min-h-11 rounded-md border bg-background px-3">
+      </DashFilterField>
+      <DashFilterField id="dash-users-status" label={m.dash_users_status()}>
+        <select id="dash-users-status" name="status" defaultValue={filters.status ?? ""}>
           <option value="">{m.dash_users_all_statuses()}</option>
           {dashUserStatuses.map(status => <option key={status} value={status}>{accountLabel(status)}</option>)}
         </select>
-      </label>
-      <label className="grid gap-2 text-sm font-medium">
-        {m.dash_users_quota_filter()}
-        <select name="quota" defaultValue={filters.quota ?? ""} className="min-h-11 rounded-md border bg-background px-3">
+      </DashFilterField>
+      <DashFilterField id="dash-users-quota" label={m.dash_users_quota_filter()}>
+        <select id="dash-users-quota" name="quota" defaultValue={filters.quota ?? ""}>
           <option value="">{m.dash_users_all_quotas()}</option>
           {dashUserQuotaFilters.map(quota => <option key={quota} value={quota}>{quotaLabel(quota)}</option>)}
         </select>
-      </label>
-      <div className="flex flex-wrap gap-2">
+      </DashFilterField>
+      <div className="dash-filter-actions">
         <Button type="submit" className="min-h-11">{m.dash_users_apply()}</Button>
         {filtered ? <Button asChild variant="outline" className="min-h-11">
           <Link to={base}>{m.ui_clear_filters()}</Link>
         </Button> : null}
       </div>
-    </Form>
+    </DashFilter>
     <p className="sr-only" role="status">{notice}</p>
-    {page.items.length ? <ul className="grid list-none gap-3 p-0 lg:grid-cols-2">
-      {page.items.map(user => <li key={user.publicId} className="min-w-0 space-y-3 rounded-xl border bg-card p-4">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-3">
+    {page.items.length ? <ul className="dash-card-grid">
+      {page.items.map(user => <li key={user.publicId}><article className="dash-record h-full">
+        <div className="dash-record-header">
+          <div className="flex min-w-0 items-center gap-2.5">
             <Avatar id={user.publicId} name={user.name} image={user.image} size={36} />
-            {user.status === "active" ? <Link to={localizeHref(`/u/${user.publicId}`)} className={`${textLinkClass} break-words`}>
+            {user.status === "active" ? <Link to={localizeHref(`/u/${user.publicId}`)} className={`${textLinkClass} dash-record-title`}>
               {user.name} · #{user.publicId}
-            </Link> : <span className="break-words font-medium">{user.name} · #{user.publicId}</span>}
+            </Link> : <span className="dash-record-title">{user.name} · #{user.publicId}</span>}
           </div>
-          <span className="community-status">{accountLabel(user.status)}</span>
+          <DashTag tone={user.status === "active" ? "success" : "warning"}>{accountLabel(user.status)}</DashTag>
         </div>
-        <p className="text-sm text-muted-foreground">{m.dash_user_charts({ total: String(user.charts), published: String(user.publicCharts) })}</p>
-        <p className="text-xs text-muted-foreground">{m.dash_joined_at({ date: dashDate(user.createdAt) })}</p>
+        <div className="dash-record-meta space-y-1">
+          <p>{m.dash_user_charts({ total: String(user.charts), published: String(user.publicCharts) })}</p>
+          <p>{m.dash_joined_at({ date: dashDate(user.createdAt) })}</p>
+        </div>
         <UserQuota user={user} onSaved={onSaved} />
-      </li>)}
+      </article></li>)}
     </ul> : <DashEmpty>{filtered ? m.dash_users_no_matches() : m.dash_empty()}</DashEmpty>}
     <DashPager base="/dash/users" nextCursor={page.nextCursor} />
   </section>;
@@ -145,17 +143,17 @@ function UserQuota({ user, onSaved }: { user: DashUser; onSaved: (user: DashUser
     if (valid) void save(bytes);
   }
 
-  return <div className="grid gap-2 border-t pt-3">
+  return <div className="dash-record-footer grid gap-2">
     <div className="flex flex-wrap items-center gap-2">
       <p className="text-sm tabular-nums">{usage}</p>
-      <span className="community-status">{quotaLabel(override === null ? "default" : "custom")}</span>
-      {usageStatus ? <span className="community-status is-warning">{quotaLabel(usageStatus)}</span> : null}
+      <DashTag tone={override === null ? "neutral" : "info"}>{quotaLabel(override === null ? "default" : "custom")}</DashTag>
+      {usageStatus ? <DashTag tone={usageStatus === "at_limit" ? "danger" : "warning"}>{quotaLabel(usageStatus)}</DashTag> : null}
     </div>
-    {quota > 0 ? <meter className="h-3 w-full" aria-label={usage}
+    {quota > 0 ? <meter className="dash-meter" aria-label={usage}
       min={0} max={1} low={DASH_USER_NEAR_QUOTA_PERCENT / 100} high={0.99} optimum={0} value={Math.min(used / quota, 1)} /> : null}
-    <details>
-      <summary className="w-fit cursor-pointer py-1 text-sm font-medium">{m.dash_users_change_quota()}</summary>
-      <form onSubmit={submit} className="grid gap-2 pt-2">
+    <details className="dash-disclosure">
+      <summary>{m.dash_users_change_quota()}</summary>
+      <form onSubmit={submit} className="dash-disclosure-content">
         <div className="flex flex-wrap items-end gap-2">
           <label className="grid min-w-0 flex-1 gap-1 text-sm">
             {m.dash_chart_quota_label()}
@@ -169,7 +167,7 @@ function UserQuota({ user, onSaved }: { user: DashUser; onSaved: (user: DashUser
             onClick={() => void save(null)}>{m.dash_users_quota_reset()}</Button> : null}
         </div>
         <p className="text-xs text-muted-foreground">{m.dash_chart_quota_hint({ quota: dashBytes(DEFAULT_CHART_QUOTA_BYTES) })}</p>
-        {status === "saved" ? <p className="text-sm">{m.dash_chart_quota_saved()}</p> : null}
+        {status === "saved" ? <p className="text-sm"><DashTag tone="success">{m.dash_chart_quota_saved()}</DashTag></p> : null}
         {status === "error" ? <p role="alert" className="text-sm text-destructive">{m.dash_chart_quota_error()}</p> : null}
       </form>
     </details>

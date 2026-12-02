@@ -54,9 +54,9 @@ function PrimaryNavigation({ drawer = false }: { drawer?: boolean }) {
   </nav>;
 }
 
-function MoreNavigation({ workspace, libraryHref }: { workspace: boolean; libraryHref: string }) {
+function MoreNavigation({ workspace, libraryHref, current }: { workspace: boolean; libraryHref: string; current: boolean }) {
   return <Sheet>
-    <SheetTrigger asChild><button type="button" className="community-bottom-link community-motion-nav" aria-label={m.ui_more()} title={m.ui_more()}><MenuIcon aria-hidden="true" /><span>{m.ui_tab_more()}</span></button></SheetTrigger>
+    <SheetTrigger asChild><button type="button" className="community-bottom-link community-motion-nav" aria-label={m.ui_more()} title={m.ui_more()} data-current={current}><MenuIcon aria-hidden="true" /><span>{m.ui_tab_more()}</span></button></SheetTrigger>
     <SheetContent closeLabel={m.ui_navigation_close()} className="community-navigation-drawer">
       <SheetHeader className="shrink-0 border-b px-5 pb-4 pt-[max(1rem,env(safe-area-inset-top))] pr-14">
         <SheetTitle>{m.site_name()}</SheetTitle><SheetDescription>{m.ui_menu_hint()}</SheetDescription>
@@ -90,7 +90,10 @@ export function SiteHeader() {
   return <header className="community-header">
     <a id="community-skip-link" href="#main-content" className="community-skip-link">{m.ui_skip_content()}</a>
     <div className="community-header-inner">
-      <Link to={localizeHref("/")} className="community-brand" aria-label={m.site_name()}><span className="community-brand-mark"><BrandMark /></span><span><span className="block text-sm font-bold tracking-tight">INOTE</span><span className="block text-[11px] font-medium text-muted-foreground">{m.ui_brand_subtitle()}</span></span></Link>
+      <Link to={localizeHref("/")} className="community-brand" aria-label={m.site_name()}>
+        <span className="community-brand-mark"><BrandMark /></span>
+        <span><span className="community-brand-name">INOTE</span><span className="community-brand-subtitle">{m.ui_brand_subtitle()}</span></span>
+      </Link>
       <div ref={sidebar} className="community-site-navigation hidden lg:block" data-community-navigation="sidebar">
         <PrimaryNavigation />
         <SecondaryNavigation workspace={workspace} />
@@ -128,7 +131,7 @@ export function MobileNavigation() {
           <span>{label}</span>{key === "notices" ? <SiteNoticeBadge /> : null}
         </Link>
       ))}
-      <MoreNavigation workspace={me?.status === "active"} libraryHref={me?.status === "pending_deletion" ? "/account-deletion" : "/me/library"} />
+      <MoreNavigation workspace={me?.status === "active"} libraryHref={me?.status === "pending_deletion" ? "/account-deletion" : "/me/library"} current={!items.some(item => item.active)} />
     </nav>
   );
 }
