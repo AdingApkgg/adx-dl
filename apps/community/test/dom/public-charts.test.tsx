@@ -114,7 +114,8 @@ test("public detail has a visible preview shortcut and sharing without eager pre
 test("detail without supported difficulties explains the limit and keeps download and sharing available", () => {
   render(<MemoryRouter><Detail loaderData={{ ...chart, summary: { ...chart.summary, difficulties: chart.summary.difficulties.map(row => ({ ...row, previewSupported: false })) } }} /></MemoryRouter>);
   expect(screen.queryByRole("link", { name: "预览谱面" })).toBeNull();
-  expect(screen.getByText("此版本暂不支持在线预览，仍可下载原始 ZIP。")).toBeTruthy();
+  expect(screen.queryByRole("region", { name: "公开谱面预览" })).toBeNull();
+  expect(screen.getByText("此版本暂不支持在线预览，仍可下载谱面。")).toBeTruthy();
   expect(screen.getByRole("button", { name: "分享谱面" })).toBeTruthy();
   expect(screen.getByRole("link", { name: "下载原始 ZIP" })).toBeTruthy();
 });

@@ -121,7 +121,7 @@ export default function PublicChartDetail({ loaderData: chart }: Route.Component
         </div>
     </header>
     {chart.shareInvalid?<p role="status" className="text-sm text-muted-foreground">{m.discovery_share_invalid()}</p>:null}
-    <PrivateChartPreview enableShare initialDifficulty={chart.share?.difficulty} initialPosition={chart.share?.seconds??0} sectionId="chart-preview" key={`${chart.id}/${chart.versionId}/${chart.share?.difficulty??""}/${chart.share?.seconds??""}`} id={chart.publicId} versionId={chart.versionId} summary={chart.summary} assetUrl={publicChartAssetUrl} />
+    {canPreview ? <PrivateChartPreview enableShare initialDifficulty={chart.share?.difficulty} initialPosition={chart.share?.seconds??0} sectionId="chart-preview" key={`${chart.id}/${chart.versionId}/${chart.share?.difficulty??""}/${chart.share?.seconds??""}`} id={chart.publicId} versionId={chart.versionId} summary={chart.summary} assetUrl={publicChartAssetUrl} /> : null}
     <nav aria-label={m.ui_content_navigation()} className="community-chart-section-nav">
       {sections.map(({id, label}) => <a key={id} href={`#${id}`} className="community-inline-action">{label}</a>)}
     </nav>

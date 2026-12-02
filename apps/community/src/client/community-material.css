@@ -228,7 +228,7 @@ body.community-material {
 }
 
 /* Keep one neutral surface per content group. Floating controls carry elevation. */
-.community-material :is(.community-panel, .community-filter, .community-chart-card, .community-board-card, .community-mobile-sections, [data-slot="card"]) {
+.community-material :is(.community-panel, .community-filter, .community-chart-card, .community-board-card, .community-mobile-sections, .community-preview-panel, [data-slot="card"]) {
   background: var(--md-surface);
   border-color: var(--md-outline);
   border-radius: var(--md-radius);
@@ -251,7 +251,7 @@ body.community-material {
   background: var(--md-surface);
 }
 
-.community-material :is(.community-source-details, .community-content-nav, .community-preview-panel) {
+.community-material :is(.community-source-details, .community-content-nav) {
   border-radius: var(--md-radius);
   border-color: var(--md-outline);
   background: var(--md-container);
@@ -345,7 +345,7 @@ body.community-material {
   box-shadow: var(--community-float-elevation);
 }
 
-.community-material .text-primary { color: var(--md-seed); }
+.community-material :is(.text-primary, .community-inline-action) { color: var(--md-seed); }
 .community-material .community-footer { border-color: var(--md-outline); }
 
 .community-material .community-header-actions :is(a, button) {

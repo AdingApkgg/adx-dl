@@ -540,9 +540,9 @@ async function acceptance() {
     await visitor.goto(new URL(`/charts/${optional.id}`, origin).href);
     assert.equal(new URL(visitor.url()).pathname, "/charts/2");
     await visitor.getByRole("heading", { name: "Optional media absent", exact: true }).waitFor();
-    assert.equal(await visitor.getByRole("button", { name: "加载预览", exact: true }).isEnabled(), false);
+    assert.equal(await visitor.getByRole("region", { name: "公开谱面预览", exact: true }).count(), 0);
     assert.equal(await visitor.getByRole("link", { name: "预览谱面", exact: true }).count(), 0);
-    await visitor.getByText("此版本暂不支持在线预览，仍可下载原始 ZIP。", { exact: true }).waitFor();
+    await visitor.getByText("此版本暂不支持在线预览，仍可下载谱面。", { exact: true }).waitFor();
     assert.equal(requests.some(path => path.startsWith(`/api/v1/charts/${optionalPublic.publicId}/versions/`) && path.includes("/assets/")), false);
     if (evidenceDirectory) await visitor.screenshot({ path: join(evidenceDirectory, "public-optional-media.png"), fullPage: true });
     for (const role of ["audio", "cover"]) await denied(anonymous, `/api/v1/charts/${optional.id}/versions/${optional.currentVersionId}/assets/${role}`, 404);
@@ -576,7 +576,7 @@ async function acceptance() {
     await page.getByText("管理员 #1", { exact: true }).waitFor();
     assert.match(await page.locator('meta[name="robots"]').getAttribute("content"), /noindex/);
     const navigation = page.locator(".community-dash-nav");
-    assert.deepEqual(await navigation.getByRole("link").evaluateAll(links=>links.map(link=>link.getAttribute("href")).sort()), ["/dash/governance","/dash/appeals","/dash/audit","/dash/lists","/dash/discussions","/dash/featured","/dash/notices","/dash","/dash/users","/dash/charts","/dash/status","/dash/reports"].sort());
+    assert.deepEqual(await navigation.getByRole("link").evaluateAll(links=>links.map(link=>link.getAttribute("href")).sort()), ["/dash/governance","/dash/appeals","/dash/audit","/dash/lists","/dash/discussions","/dash/featured","/dash/notices","/dash","/dash/users","/dash/charts","/dash/status","/dash/reports","/dash/stats","/dash/media","/dash/feedback"].sort());
     assert.equal(await navigation.getByRole("navigation").count(),4,"four coherent dashboard groups");
     if (evidenceDirectory) await page.screenshot({ path: join(evidenceDirectory, "dash-desktop.png"), fullPage: true });
     await navigation.getByRole("link", { name: "用户列表", exact: true }).click();

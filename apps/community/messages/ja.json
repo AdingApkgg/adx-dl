@@ -365,7 +365,7 @@
   "public_chart_link_close": "リンクを閉じる",
   "public_chart_actions": "譜面の操作",
   "public_chart_preview_action": "譜面をプレビュー",
-  "public_chart_preview_unavailable": "このバージョンはオンラインプレビューに対応していません。元の ZIP はダウンロードできます。",
+  "public_chart_preview_unavailable": "このバージョンはオンラインプレビューに対応していません。譜面はダウンロードできます。",
   "chart_publication_status_public": "公開中",
   "chart_publication_status_private": "非公開の下書き",
   "chart_publication_status_pending": "公開状態を確認中",

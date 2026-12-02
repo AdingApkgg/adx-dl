@@ -99,7 +99,7 @@ export async function exerciseAccountAdminUx({ owner, other, anonymous, origin, 
       await pictures(member, "status");
       await visit(member, "/dash/lists?q=UX-no-match&status=all"); assert.equal(await member.getByRole("searchbox").inputValue(), "UX-no-match"); await member.getByRole("button", { name: "搜索", exact: true }).click(); await member.waitForURL(url => url.searchParams.get("q") === "UX-no-match" && url.searchParams.get("status") === "all" && !url.searchParams.has("cursor"));
       await member.getByRole("link", { name: "清除筛选", exact: true }).click(); await member.waitForURL(url => url.pathname === "/dash/lists" && !url.search);
-      await visit(member, "/dash"); await member.getByRole("navigation", { name: "管理常用入口", exact: true }).waitFor(); await geometry(member); await pictures(member, "overview");
+      await visit(member, "/dash"); await member.locator(".dash-queue-list").waitFor(); await geometry(member); await pictures(member, "overview");
       assert.equal((await other.request.get(url("/api/v1/dash/access"))).status(), 403);
     });
     assert.deepEqual(errors, [], "account/admin UI page errors");
