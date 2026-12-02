@@ -46,7 +46,8 @@ function setup(publish: (input: RequestInit) => Promise<Response> | Response, en
 }
 
 async function chooseArchive() {
-  fireEvent.change(await screen.findByLabelText(m.chart_choose_zip()), { target: { files: [new File(["fixture"], "local-chart.adx")] } });
+  const input = await screen.findByLabelText(m.chart_choose_zip(), { selector: 'input[type="file"]' });
+  fireEvent.change(input, { target: { files: [new File(["fixture"], "local-chart.adx")] } });
   await screen.findByText(/local-chart\.adx/);
 }
 
