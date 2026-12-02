@@ -40,7 +40,7 @@ jobs:
     timeout-minutes: 25
     services:
       postgres:
-        image: postgres:18
+        image: postgres:19
         env:
           POSTGRES_USER: community
           POSTGRES_PASSWORD: community
