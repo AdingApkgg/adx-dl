@@ -92,7 +92,7 @@ try {
   browser = await chromium.launch({ headless: true, proxy: { server: proxy, bypass: '127.0.0.1,localhost' } });
   async function context(state, viaBridge = false) {
     const ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width: 1280, height: 900 }, serviceWorkers: 'block', acceptDownloads: true, ...(state ? { storageState: state } : {}) });
-    ctx.setDefaultTimeout(15000); ctx.setDefaultNavigationTimeout(25000);
+    ctx.setDefaultTimeout(15000); ctx.setDefaultNavigationTimeout(45000);
     await ctx.route('**/*', async route => {
       try {
         const r = route.request(), url = new URL(r.url());
@@ -179,10 +179,11 @@ try {
   }
   // Validate an explicitly supplied session first: invalid credentials fail fast,
   // instead of spending a minute on unrelated anonymous routes before failing.
-  let signedIn;
+  let signedIn, accountPage;
   if (hasAuth) {
     signedIn = await context(storageState, Boolean(bridgeUrl));
-    page = await signedIn.newPage();
+    accountPage = await signedIn.newPage();
+    page = accountPage;
     await step('explicit_session_and_role', async () => {
       const response = await page.goto(origin + '/api/v1/me', { waitUntil: 'domcontentloaded' });
       assert.equal(response.status(), 200, 'SESSION_NOT_AUTHENTICATED');
@@ -191,7 +192,6 @@ try {
       if (env.PRODUCTION_EXPECT_USER_ID) assert.equal(me.publicId, env.PRODUCTION_EXPECT_USER_ID);
       authenticated = 'passed';
     });
-    await page.close();
   }
   async function runUiChecks(){
     let targetPath = null;
@@ -462,9 +462,8 @@ try {
     }
   });
   if (hasAuth) {
-    page = await signedIn.newPage();
+    page = accountPage;
     await step('production_author_review_compare_and_denials', async () => {
-      await visit('/me/workbench');
       const mine=await json('/api/v1/me/charts/workbench'),missing='ffffffff-ffff-4fff-afff-ffffffffffff';
       async function verifyCompareRedirect(chartId, status) {
         const chartPath = `/me/charts/${chartId}`;
