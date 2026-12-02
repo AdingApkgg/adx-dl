@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { Readable } from "node:stream";
+import { FetchHttpHandler } from "@smithy/fetch-http-handler";
 import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, ListObjectVersionsCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { PUBLIC_B2_DOWNLOAD_ORIGIN } from "@/shared/downloads";
 import { sql } from "drizzle-orm";
@@ -67,6 +67,27 @@ function status(error: unknown): number | undefined {
   return undefined;
 }
 
+const retryableTransport = new Set(["ERR_SOCKET_CLOSED", "ECONNRESET", "ECONNREFUSED", "ETIMEDOUT", "EPIPE", "UND_ERR_SOCKET", "ConnectionClosed", "ConnectionRefused", "FailedToOpenSocket"]);
+
+async function retryTransport<T>(
+  operation: (signal: AbortSignal) => Promise<T>, signal: AbortSignal | undefined, timeout: number,
+): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    signal?.throwIfAborted();
+    const deadline = AbortSignal.timeout(timeout);
+    const request = signal ? AbortSignal.any([signal, deadline]) : deadline;
+    try {
+      return await operation(request);
+    } catch (error) {
+      signal?.throwIfAborted();
+      const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";
+      if (attempt >= 3 || !(deadline.aborted || retryableTransport.has(code) ||
+        [408, 429, 500, 502, 503, 504].includes(status(error) ?? 0))) throw error;
+      await Bun.sleep(350 * 2 ** attempt);
+    }
+  }
+}
+
 function metadata(key: string, value: {
   ContentLength?: number;
   ContentType?: string;
@@ -109,7 +130,8 @@ export function createPublicCasStore(config: {
     region: config.region,
     forcePathStyle: true,
     credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey },
-    maxAttempts: 2,
+    maxAttempts: 1,
+    requestHandler: new FetchHttpHandler(),
     requestChecksumCalculation: "WHEN_REQUIRED",
     responseChecksumValidation: "WHEN_REQUIRED",
   });
@@ -118,8 +140,9 @@ export function createPublicCasStore(config: {
   const head: PublicCasStore["head"] = async ({ key, signal }) => {
     publicCasUrl(key);
     try {
-      return metadata(key, await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }),
-        { abortSignal: requestSignal(signal) }));
+      const result = await retryTransport(abortSignal =>
+        client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }), { abortSignal }), signal, 12_000);
+      return metadata(key, result);
     } catch (error) {
       if (status(error) === 404) return null;
       throw new StorageUnavailableError();
@@ -137,23 +160,23 @@ export function createPublicCasStore(config: {
       if (!write) {
         write = lockWrite(key, async () => {
           signal?.throwIfAborted();
-          const existing = await head({ key, signal });
-          if (existing) return existing;
-          const stream = Readable.fromWeb(body.stream() as unknown as Parameters<typeof Readable.fromWeb>[0]);
           try {
-            await client.send(new PutObjectCommand({
-              Bucket: bucket, Key: key, Body: stream, ContentLength: body.size, ContentType: mime,
-              Metadata: { sha256 },
-              CacheControl: "public, max-age=3600, immutable",
-              ...(key.endsWith(".bin") ? { ContentDisposition: "attachment" } : {}),
-            }), { abortSignal: requestSignal(signal) });
+            const existing = await retryTransport(async abortSignal => {
+              // A previous request can finish on the provider after its socket closes.
+              const present = await head({ key, signal: abortSignal });
+              if (present) return present;
+              await client.send(new PutObjectCommand({
+                Bucket: bucket, Key: key, Body: body, ContentLength: body.size, ContentType: mime,
+                Metadata: { sha256 },
+                CacheControl: "public, max-age=3600, immutable",
+                ...(key.endsWith(".bin") ? { ContentDisposition: "attachment" } : {}),
+              }), { abortSignal });
+            }, signal, 90_000);
+            if (existing) return existing;
           } catch {
-            // An interrupted PUT can still have committed. Verify before allowing a retry.
             const stored = await head({ key, signal });
             if (stored) return stored;
             throw new StorageUnavailableError();
-          } finally {
-            stream.destroy();
           }
           const stored = await head({ key, signal });
           if (!stored) throw new StorageUnavailableError();
@@ -173,10 +196,10 @@ export function createPublicCasStore(config: {
     async get({ key, range, signal }) {
       publicCasUrl(key);
       try {
-        const response = await client.send(new GetObjectCommand({
+        const response = await retryTransport(abortSignal => client.send(new GetObjectCommand({
           Bucket: bucket, Key: key,
           ...(range ? { Range: `bytes=${range.start}-${range.end}` } : {}),
-        }), { abortSignal: requestSignal(signal) });
+        }), { abortSignal }), signal, 45_000);
         if (!response.Body) throw new StorageUnavailableError();
         return { ...metadata(key, response), body: response.Body.transformToWebStream() };
       } catch (error) {
@@ -193,9 +216,9 @@ export function createPublicCasStore(config: {
         let keyMarker: string | undefined;
         let versionMarker: string | undefined;
         for (;;) {
-          const page = await client.send(new ListObjectVersionsCommand({
+          const page = await retryTransport(attemptSignal => client.send(new ListObjectVersionsCommand({
             Bucket: bucket, Prefix: key, MaxKeys: 100, KeyMarker: keyMarker, VersionIdMarker: versionMarker,
-          }), { abortSignal });
+          }), { abortSignal: attemptSignal }), abortSignal, 12_000);
           for (const version of page.Versions ?? []) {
             if (version.Key === key && version.VersionId) versions.push(version.VersionId);
           }
@@ -211,7 +234,8 @@ export function createPublicCasStore(config: {
         }
         // Keep the newest version visible until every older copy is removed.
         for (const version of [...versions.reverse(), ...markers])
-          await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key, VersionId: version }), { abortSignal });
+          await retryTransport(attemptSignal => client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key, VersionId: version }),
+            { abortSignal: attemptSignal }), abortSignal, 12_000);
         if (await head({ key, signal: abortSignal })) throw new StorageUnavailableError();
       } catch {
         throw new StorageUnavailableError();
