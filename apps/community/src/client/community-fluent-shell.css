@@ -109,8 +109,8 @@ html[data-motion="off"] .community-fluent .fui-NavItem::after {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .community-fluent .fui-NavItem,
-  .community-fluent .fui-NavItem::after {
+  html:not([data-motion="on"]) .community-fluent .fui-NavItem,
+  html:not([data-motion="on"]) .community-fluent .fui-NavItem::after {
     animation: none;
     transition: none;
   }
