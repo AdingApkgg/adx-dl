@@ -21,6 +21,7 @@ vi.mock("@/client/lib/browser", () => ({ getBrowserApi: () => api, getRenderApi:
 vi.mock("@/client/lib/auth-client", () => ({ authClient: { signOut: vi.fn() } }));
 const ChartsPage = DashCharts as unknown as ComponentType<{ loaderData: DashChartsPage }>;
 const UsersPage = DashUsers as unknown as ComponentType<{ loaderData: DashUsersPage }>;
+function UsersTestRoute() { return <UsersPage loaderData={useLoaderData() as DashUsersPage} />; }
 const StatusPage = DashStatusPage as unknown as ComponentType<{ loaderData: DashStatus }>;
 const published: DashChart = {
   id: "internal-chart-id", publicId: "42", revision: 7, title: "Published snapshot", artist: "Public artist",
@@ -115,7 +116,6 @@ test("the quota editor restores the default explicitly and reloads the filtered 
   });
   vi.stubGlobal("fetch", request);
   const loader = vi.fn(() => ({ items: request.mock.calls.length ? [] : [user], nextCursor: null }));
-  function UsersTestRoute() { return <UsersPage loaderData={useLoaderData() as DashUsersPage} />; }
   const router = createMemoryRouter([{ path: "*", loader, Component: UsersTestRoute }],
     { initialEntries: ["/dash/users?quota=custom"] });
   render(<RouterProvider router={router} />);
