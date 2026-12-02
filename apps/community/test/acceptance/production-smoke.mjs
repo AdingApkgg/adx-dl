@@ -261,7 +261,7 @@ try {
       await page.getByRole('link',{name:'清除筛选',exact:true}).first().click();await page.waitForURL(u=>u.pathname==='/lists'&&!u.search);
       await visit('/me/lists/new');await page.getByRole('region',{name:'基本信息',exact:true}).waitFor();await page.getByRole('complementary',{name:'保存与发布',exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:'保存私人草稿',exact:true}).isEnabled(),false);
       for(const width of [320,390,768,1280]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'LIBRARY_EDITOR_UI_HORIZONTAL_OVERFLOW');await visit('/downloads');await page.getByRole('region',{name:'当前队列',exact:true}).waitFor();await page.getByRole('region',{name:'最近下载',exact:true}).waitFor();assert.equal(await page.locator('.community-download-dock').count(),0);assert.equal(await page.locator('.community-selection-bar').count(),0,'DOWNLOAD_PAGE_NO_SELECTION_BAR');assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'DOWNLOAD_UI_HORIZONTAL_OVERFLOW');await visit('/me/lists/new');}
-      await visit('/downloads');await page.locator('#download-help > summary').click();await page.getByText('ZIP 集合包包含各首的原始 ZIP 和清单。请先解压外层，再逐个导入；它不是一份可直接导入的 ADX 谱包。',{exact:true}).waitFor();
+      await visit('/downloads');await page.locator('#download-help > summary').click();await page.getByText('ZIP 集合包包含每首谱面的 ZIP 和清单。解压集合包后，逐个导入谱面 ZIP。',{exact:true}).waitFor();
       // Account/admin UI adds exact read-only routes; never authorize, unlink, revoke or delete production data.
       for(const path of ['/settings/profile','/settings/account']){await visit(path);const nav=page.getByRole('navigation',{name:'账号设置导航',exact:true});assert.equal(await nav.locator('[aria-current="page"]').count(),1);assert.equal(await nav.locator('[aria-current="page"]').getAttribute('href'),path);for(const width of [320,390,768,1280]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'SETTINGS_UI_HORIZONTAL_OVERFLOW');}}
       const accountLogins=await json('/api/v1/me/logins'),accountSessions=await json('/api/v1/me/sessions');assert.ok(Array.isArray(accountLogins.accounts)&&Array.isArray(accountLogins.passkeys)&&Array.isArray(accountSessions.sessions));
@@ -483,7 +483,28 @@ try {
         const users=await json('/api/v1/dash/users');const target=users.items.find(u=>u.status==='active'&&u.publicId!==env.PRODUCTION_EXPECT_USER_ID);
         assert.ok(target,'EXISTING_OTHER_USER_REQUIRED_FOR_FOLLOW_CONTROL');
         const state=await json(`/api/v1/me/following/authors/${target.publicId}`);assert.equal(typeof state.following,'boolean');assert.equal(typeof state.notify,'boolean');
-        await visit(`/u/${target.publicId}`);await page.getByRole('button',{name:state.following?'取消关注':'关注作者',exact:true}).waitFor();
+        const relationPath = `/api/v1/me/following/authors/${target.publicId}`;
+        const browserResources = new Map();
+        const recordResponse = response => {
+          const path = new URL(response.url()).pathname;
+          if (path === relationPath || response.request().resourceType() === 'script') {
+            browserResources.set(path, response.status());
+          }
+        };
+        page.on('response', recordResponse);
+        try {
+          await visit(`/u/${target.publicId}`);
+          await page.getByRole('button', { name: state.following ? '取消关注' : '关注作者', exact: true }).waitFor({ timeout: 30000 });
+        } catch (error) {
+          console.error('FOLLOW_CONTROL_RESOURCES', JSON.stringify({
+            relationStatus: browserResources.get(relationPath) ?? null,
+            scriptResponses: [...browserResources].filter(([path]) => path !== relationPath).map(([, status]) => status),
+            routerHydrated: await page.evaluate(() => Boolean(window.__reactRouterDataRouter?.state.initialized)),
+          }));
+          throw error;
+        } finally {
+          page.off('response', recordResponse);
+        }
         if(state.following)await page.getByRole('checkbox',{name:'接收站内更新提醒',exact:true}).waitFor();
       }
       for(const width of [320,390]){await page.setViewportSize({width,height:844});await visit('/me/following');assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);}
