@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 
+import { MotionProvider } from "../motion";
 import { Button } from "./button";
 
 describe("Button", () => {
@@ -30,5 +31,17 @@ describe("Button", () => {
     expect(html).not.toContain("<button");
     expect(html).toContain('href="https://example.com/charts"');
     expect(html).toContain('data-slot="button"');
+    expect(html).toContain('data-motion-press="css"');
+  });
+
+  test("visual preset can disable press scaling without changing the link", () => {
+    const html = renderToStaticMarkup(
+      <MotionProvider pressScale={false}>
+        <Button asChild><a href="/charts">谱面</a></Button>
+      </MotionProvider>
+    );
+    expect(html).toContain('href="/charts"');
+    expect(html).toContain('data-slot="button"');
+    expect(html).not.toContain("data-motion-press");
   });
 });

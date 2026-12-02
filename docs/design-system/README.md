@@ -104,6 +104,8 @@
 后续新增页面必须复用 PageShell/PageHeader/Surface，新增业务图案需先补充本规范；这份 v0.5 仍允许基于验收修订；代码统一不等同真实手机与外部服务验收完成。
 
 
+主站和自制谱站共用 `@astrodx/ui/styles/material.css` 中的 Material 2 颜色、表面与 4px 形状。两站的布局和业务组件样式仍在各自的应用内。
+
 ## 公共组件使用示例
 
 ```tsx

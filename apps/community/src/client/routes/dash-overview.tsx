@@ -1,8 +1,8 @@
-import { ArrowUpRightIcon, BarChart3Icon, HardDriveIcon, Settings2Icon, ShieldCheckIcon } from "lucide-react";
+import { ChevronRightIcon } from "lucide-react";
 import { Link } from "react-router";
 import { m } from "@/paraglide/messages.js";
 import { getLocale, localizeHref } from "@/paraglide/runtime.js";
-import { DashError, DashFacts, DashSection, DashTag, DashViewHeading } from "../components/dash-ui";
+import { DashError, DashFacts, DashSection, DashViewHeading } from "../components/dash-ui";
 import { dashBytes, dashDate, loadDash } from "../lib/dash";
 import type { Route } from "./+types/dash-overview";
 
@@ -25,50 +25,40 @@ export default function DashOverview({ loaderData: overview }: Route.ComponentPr
     { label: m.dash_moderated_total(), value: overview.moderatedCharts, href: "/dash/charts?status=moderated" },
     { label: m.dash_overview_open_surveys(), value: overview.openSurveys, href: "/dash/feedback?queue=open-surveys" },
   ];
-  const shortcuts = [
-    { icon: Settings2Icon, href: "/dash/users?quota=near_limit", title: m.dash_overview_check_quotas(), description: m.dash_overview_check_quotas_hint() },
-    { icon: HardDriveIcon, href: "/dash/media", title: m.dash_media_title(), description: m.dash_media_hint() },
-    { icon: BarChart3Icon, href: "/dash/stats", title: m.stats_title(), description: m.stats_dash_hint() },
-    { icon: ShieldCheckIcon, href: "/dash/status", title: m.dash_status(), description: m.ui_admin_status_hint() },
-  ];
   return <section className="dash-view" aria-label={m.dash_overview()}>
     <DashViewHeading title={m.dash_overview()} description={m.ui_admin_overview_hint()} />
     <DashSection title={m.dash_overview_queue()}>
-      <ul className="dash-queue-grid">
+      <ul className="dash-queue-list">
         {queue.map(item => <li key={item.href}>
           <Link to={localizeHref(item.href)} className="dash-queue-link" data-pending={item.value > 0}>
-            <span className="dash-queue-label">{item.label}</span>
-            <DashTag tone={item.value > 0 ? "warning" : "neutral"}>{number.format(item.value)}</DashTag>
+            <span>{item.label}</span>
+            <span className="dash-queue-count">{number.format(item.value)}</span>
+            <ChevronRightIcon className="size-4" aria-hidden="true" />
           </Link>
         </li>)}
       </ul>
+      <Link className="dash-text-action" to={localizeHref("/dash/users?quota=near_limit")}>{m.dash_overview_check_quotas()}</Link>
     </DashSection>
     <DashSection title={m.dash_overview_totals()}>
-      <ul className="dash-metric-grid">
-        {totals.map(item => <li key={item.href}>
-          <Link className="dash-metric" to={localizeHref(item.href)}>
-            <span className="dash-metric-title">{item.label}</span>
-            <strong className="dash-metric-value">{number.format(item.value)}</strong>
-          </Link>
-        </li>)}
-      </ul>
+      <dl className="dash-overview-totals">
+        {totals.map(item => <div key={item.href}>
+          <dt><Link to={localizeHref(item.href)}>{item.label}</Link></dt>
+          <dd>{number.format(item.value)}</dd>
+        </div>)}
+      </dl>
     </DashSection>
-    <nav className="dash-shortcut-grid" aria-label={m.ui_admin_shortcuts()}>
-      {shortcuts.map(({ icon: Icon, href, title, description }) => <Link key={href} className="dash-shortcut" to={localizeHref(href)}>
-        <span className="dash-action-icon" aria-hidden="true"><Icon className="size-4" /></span>
-        <div className="dash-shortcut-copy">
-          <strong>{title}<ArrowUpRightIcon className="size-3.5 shrink-0" aria-hidden="true" /></strong>
-          <p>{description}</p>
-        </div>
-      </Link>)}
-    </nav>
-    <DashSection title={m.ui_admin_details()}><DashFacts rows={[
-      { label: m.dash_users_active(), value: overview.activeUsers },
-      { label: m.dash_uploads_active(), value: overview.activeUploads },
-      { label: m.dash_original_bytes(), value: dashBytes(overview.originalBytes) },
-      { label: m.dash_derived_bytes(), value: dashBytes(overview.derivedBytes) },
-      { label: m.dash_captured_at(), value: dashDate(overview.capturedAt) },
-    ]} /></DashSection>
+    <details className="dash-disclosure">
+      <summary>{m.ui_admin_details()}</summary>
+      <div className="dash-disclosure-content">
+        <DashFacts rows={[
+          { label: m.dash_users_active(), value: overview.activeUsers },
+          { label: m.dash_uploads_active(), value: overview.activeUploads },
+          { label: m.dash_original_bytes(), value: dashBytes(overview.originalBytes) },
+          { label: m.dash_derived_bytes(), value: dashBytes(overview.derivedBytes) },
+          { label: m.dash_captured_at(), value: dashDate(overview.capturedAt) },
+        ]} />
+      </div>
+    </details>
   </section>;
 }
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) { return <DashError error={error} />; }

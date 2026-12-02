@@ -41,6 +41,8 @@ test("cover load failure keeps catalog card readable", () => {
   render(<MemoryRouter><Catalog loaderData={{ items: [{ ...chart, summary: { ...chart.summary, hasCover: true } }], nextCursor: null }} /></MemoryRouter>);
   const image = document.querySelector("img")!;
   expect(image.getAttribute("src")).toBe("/api/v1/charts/42/versions/selected/assets/cover");
+  expect(image.closest('[data-cover-fit="contain"]')).toBeTruthy();
+  expect(image.classList.contains("object-contain")).toBe(true);
   fireEvent.error(image);
   expect(screen.getByText("封面 · 未附带")).toBeTruthy();
 });

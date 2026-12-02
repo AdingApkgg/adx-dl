@@ -8,6 +8,7 @@ import { motionConfigPreference, parseMotionMode, resolveReducedMotion } from ".
 type MotionPreference = {
   hasProvider: boolean;
   forceReducedMotion: boolean;
+  pressScale: boolean;
   ready: boolean;
   mode: MotionMode;
   setMode: (mode: MotionMode) => void;
@@ -19,6 +20,7 @@ type MotionPreference = {
 const MotionPreferenceContext = React.createContext<MotionPreference>({
   hasProvider: false,
   forceReducedMotion: false,
+  pressScale: true,
   // Standalone primitives work without a provider; mounted providers gate readiness.
   ready: true,
   mode: "system",
@@ -64,10 +66,12 @@ export function useReducedMotion(): boolean {
 }
 
 /** Owns the persisted preference and effective CSS/Motion reduction policy. */
-export function MotionProvider({ children, forceReducedMotion = false }: {
+export function MotionProvider({ children, forceReducedMotion = false, pressScale = true }: {
   children: React.ReactNode;
   /** Temporary compatibility override; does not change the saved motion mode. */
   forceReducedMotion?: boolean;
+  /** Keep color feedback without deforming buttons in a static design system. */
+  pressScale?: boolean;
 }) {
   const [mode, setModeState] = React.useState<MotionMode>("system");
   const [preferenceReady, setPreferenceReady] = React.useState(false);
@@ -113,13 +117,14 @@ export function MotionProvider({ children, forceReducedMotion = false }: {
     () => ({
       hasProvider: true,
       forceReducedMotion,
+      pressScale,
       ready: preferenceReady,
       mode,
       setMode,
       userReduced: mode === "off",
       setUserReduced,
     }),
-    [mode, setMode, setUserReduced, forceReducedMotion, preferenceReady]
+    [mode, setMode, setUserReduced, forceReducedMotion, pressScale, preferenceReady]
   );
 
   return (

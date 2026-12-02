@@ -1,8 +1,8 @@
-import { useInView, useMotionPreference, useReducedMotion } from "@astrodx/ui/motion";
-import { useSyncExternalStore, type RefObject } from "react";
+import { useMotionPreference, useReducedMotion } from "@astrodx/ui/motion";
+import { useSyncExternalStore } from "react";
 
 /** The boot script can settle the preference before the Provider hydrates. */
-export function motionBlocked(reduced: boolean) {
+function motionBlocked(reduced: boolean) {
   if (typeof document === "undefined" || reduced) return true;
   const mode = document.documentElement.dataset.motion;
   if (mode === "off") return true;
@@ -22,13 +22,6 @@ function subscribeVisibility(notify: () => void) {
 }
 const visible = () => document.visibilityState === "visible";
 const serverFalse = () => false;
-const FINE_POINTER = "(hover: hover) and (pointer: fine)";
-function subscribePointer(notify: () => void) {
-  const query = window.matchMedia?.(FINE_POINTER);
-  query?.addEventListener("change", notify);
-  return () => query?.removeEventListener("change", notify);
-}
-const finePointer = () => Boolean(window.matchMedia?.(FINE_POINTER).matches);
 
 /** No motion-valued styles are attached until hydration and boot preference agree. */
 export function useMotionEnabled() {
@@ -38,15 +31,4 @@ export function useMotionEnabled() {
   // React preference is authoritative after sync. Reading data-motion here
   // would observe the previous mode because the Provider writes it in an effect.
   return ready && foreground && (hasProvider ? !reduced : !motionBlocked(reduced));
-}
-
-export function useFinePointer() {
-  return useSyncExternalStore(subscribePointer, finePointer, serverFalse);
-}
-
-/** Infinite decoration only runs while the actual scene is visible. */
-export function useMotionActivity(ref: RefObject<Element | null>) {
-  const enabled = useMotionEnabled();
-  const inView = useInView(ref, { amount: 0.05 });
-  return enabled && inView;
 }

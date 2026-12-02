@@ -85,8 +85,8 @@ export default function DashUsers({ loaderData: page }: Route.ComponentProps) {
       </div>
     </DashFilter>
     <p className="sr-only" role="status">{notice}</p>
-    {page.items.length ? <ul className="dash-card-grid">
-      {page.items.map(user => <li key={user.publicId}><article className="dash-record h-full">
+    {page.items.length ? <ul className="dash-record-list">
+      {page.items.map(user => <li key={user.publicId}><article className="dash-record">
         <div className="dash-record-header">
           <div className="flex min-w-0 items-center gap-2.5">
             <Avatar id={user.publicId} name={user.name} image={user.image} size={36} />
@@ -96,7 +96,7 @@ export default function DashUsers({ loaderData: page }: Route.ComponentProps) {
           </div>
           <DashTag tone={user.status === "active" ? "success" : "warning"}>{accountLabel(user.status)}</DashTag>
         </div>
-        <div className="dash-record-meta space-y-1">
+        <div className="dash-record-meta flex flex-wrap gap-x-3 gap-y-1">
           <p>{m.dash_user_charts({ total: String(user.charts), published: String(user.publicCharts) })}</p>
           <p>{m.dash_joined_at({ date: dashDate(user.createdAt) })}</p>
         </div>
@@ -143,7 +143,7 @@ function UserQuota({ user, onSaved }: { user: DashUser; onSaved: (user: DashUser
     if (valid) void save(bytes);
   }
 
-  return <div className="dash-record-footer grid gap-2">
+  return <div className="grid gap-1.5">
     <div className="flex flex-wrap items-center gap-2">
       <p className="text-sm tabular-nums">{usage}</p>
       <DashTag tone={override === null ? "neutral" : "info"}>{quotaLabel(override === null ? "default" : "custom")}</DashTag>

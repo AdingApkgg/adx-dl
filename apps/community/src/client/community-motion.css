@@ -1,27 +1,24 @@
 /* Route entry owns opacity only. Hover, selection and progress use the shared timing tokens. */
 .community-motion-hover {
-  transition: translate var(--adx-motion-duration-default) var(--adx-motion-easing-enter),
-    border-color var(--adx-motion-duration-fast) var(--adx-motion-easing-standard),
-    box-shadow var(--adx-motion-duration-default) var(--adx-motion-easing-standard);
+  transition: border-color var(--adx-motion-duration-fast) var(--adx-motion-easing-standard),
+    box-shadow var(--adx-motion-duration-fast) var(--adx-motion-easing-standard);
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .community-motion-hover:hover { translate: 0 -2.5px; }
-}
-
-.community-motion-nav,
-.community-side-link {
+.community-primary-link,
+.community-side-link,
+.community-bottom-link,
+.community-content-nav a,
+.community-library-tab {
   transition: background-color var(--adx-motion-duration-fast) var(--adx-motion-easing-standard),
     color var(--adx-motion-duration-fast) var(--adx-motion-easing-standard);
 }
 
-[data-community-motion="surface"][data-motion-tone="dock"] {
-  animation: community-dock-enter var(--adx-motion-duration-default) var(--adx-motion-easing-enter);
+.community-material [data-slot="button"][data-variant="default"]:active:not(:disabled):not([aria-disabled="true"]) {
+  background-color: color-mix(in oklch, var(--md-seed) 84%, var(--foreground));
 }
 
-@keyframes community-dock-enter {
-  from { opacity: 0.88; }
-  to { opacity: 1; }
+.community-material [data-slot="button"]:is([data-variant="outline"], [data-variant="secondary"], [data-variant="ghost"]):active:not(:disabled):not([aria-disabled="true"]) {
+  background-color: color-mix(in oklch, var(--muted) 88%, var(--foreground));
 }
 
 .community-route-progress {
@@ -50,11 +47,4 @@
 @keyframes community-route-progress {
   from { transform: translateX(-105%); }
   to { transform: translateX(285%); }
-}
-
-html[data-reduced-motion] .community-motion-hover { translate: none; }
-html[data-reduced-motion] [data-motion-tone="dock"] { animation: none; }
-@media (prefers-reduced-motion: reduce) {
-  html:not([data-motion="on"]) .community-motion-hover { translate: none; }
-  html:not([data-motion="on"]) [data-motion-tone="dock"] { animation: none; }
 }

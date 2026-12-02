@@ -101,8 +101,8 @@ export function ChartRow({ chart, instanceId }: { chart: DashChart; instanceId?:
       <p className="whitespace-pre-wrap break-words">{chart.moderation.reason}</p>
       <p className="text-xs text-muted-foreground">{m.dash_moderated_by({ id: chart.moderation.actorPublicId, date: dashDate(chart.moderation.createdAt) })}</p>
     </div> : null}
-    {chart.status === "public" && !open ? <div className="dash-inline-actions dash-record-footer"><Button variant="outline" onClick={() => setOpen(true)}>{m.dash_take_down()}</Button></div> : null}
-    {open && chart.status === "public" ? <form onSubmit={submit} className="space-y-3 rounded-lg border border-destructive/30 p-4">
+    {chart.status === "public" && !open ? <div className="dash-inline-actions"><Button variant="outline" onClick={() => setOpen(true)}>{m.dash_take_down()}</Button></div> : null}
+    {open && chart.status === "public" ? <form onSubmit={submit} className="dash-moderation space-y-3 border border-destructive/30 p-4">
       <p className="text-sm">{m.dash_take_down_hint()}</p>
       <label className="grid gap-2 text-sm font-medium" htmlFor={`moderation-${fieldId}`}>{m.dash_reason()}
         <Textarea id={`moderation-${fieldId}`} name="reason" value={reason} onChange={event => setReason(event.target.value)} maxLength={1000} rows={3} required disabled={pending} aria-describedby={`reason-count-${fieldId}`} />

@@ -1,13 +1,12 @@
 import { Card } from "@astrodx/ui/components/card";
-import { DrawnCheck, EASE_OUT, motion, motionPresets, motionTokens } from "@astrodx/ui/motion";
+import { DrawnCheck, EASE_OUT, motionPresets } from "@astrodx/ui/motion";
 import { cn } from "@astrodx/ui/lib/utils";
-import { CheckIcon } from "lucide-react";
 import { createElement, useEffect, useRef, type HTMLAttributes, type ReactNode } from "react";
 import { useLocation } from "react-router";
 import { useMotionEnabled } from "./motion-preference";
 
 const ROUTE_ENTRY = [{ opacity: 0.92 }, { opacity: 1 }];
-const ROUTE_TIMING = { duration: motionTokens.duration.default, easing: `cubic-bezier(${EASE_OUT.join(",")})` };
+const ROUTE_TIMING = { duration: motionPresets.page.enter.durationMs, easing: `cubic-bezier(${EASE_OUT.join(",")})` };
 
 /** Keep the live route mounted; a short opacity transition leaves scroll and controls in place. */
 export function RouteMotion({ children }: { children: ReactNode }) {
@@ -62,16 +61,9 @@ export function MotionGroup({ as = "div", children, ...props }: HTMLAttributes<H
   return createElement(as, props, children);
 }
 
-export function NavigationIndicator({ group }: { group: string }) {
-  return <span aria-hidden="true" className="community-nav-indicator" data-motion-group={group}><span className="community-nav-spark" /></span>;
-}
-
 export function MotionSuccess() {
   const enabled = useMotionEnabled();
   return <span className="community-motion-success inline-flex shrink-0 text-primary" aria-hidden="true">
-    {enabled ? <motion.span className="community-success-ripple" initial={{ scale: 0.9, opacity: 0.32 }}
-      animate={{ scale: 1.3, opacity: 0 }}
-      transition={{ duration: motionPresets.feedback.success.durationMs / 1000, ease: EASE_OUT }} /> : null}
-    {!enabled ? <CheckIcon className="size-4" /> : <DrawnCheck size={16} withCircle={false} />}
+    <DrawnCheck size={16} withCircle={false} animateOnMount={enabled} />
   </span>;
 }

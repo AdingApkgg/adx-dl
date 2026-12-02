@@ -10,7 +10,7 @@ import { m } from "@/paraglide/messages.js";
 export function AppProviders({ children }: { children: ReactNode }) {
   return (
     <ThemeProvider>
-      <MotionProvider>
+      <MotionProvider pressScale={false}>
         {children}
         <Toaster containerAriaLabel={m.toast_region()} />
       </MotionProvider>

@@ -15,7 +15,6 @@ import { AccountMenu } from "./account-menu";
 import { LanguageMenu, LanguageOptions } from "./language-menu";
 import { SettingsSheet } from "./settings-sheet";
 import { NotificationIndicator } from "./notification-indicator";
-import { NavigationIndicator } from "./motion-ui";
 import { SecondaryNavigation } from "./secondary-navigation";
 import { SiteNoticeBadge } from "./site-notice-status";
 import { WorkspaceLinks } from "./workspace-navigation";
@@ -45,8 +44,7 @@ function PrimaryNavigation({ drawer = false }: { drawer?: boolean }) {
     {drawer ? <SheetClose asChild><Link to={localizeHref("/search?focus=search")} className="community-primary-link"><SearchIcon aria-hidden="true" />{m.discovery_search_label()}</Link></SheetClose>
       : <Link to={localizeHref("/search?focus=search")} onClick={focusCurrentSearch} className="community-primary-link"><SearchIcon aria-hidden="true" />{m.discovery_search_label()}</Link>}
     {primaryItems().map(({ key, href, label, icon: Icon }) => {
-      const link = <Link key={key} to={localizeHref(href)} aria-current={active === key ? "page" : undefined} className={`community-primary-link community-motion-nav ${active === key ? "is-active" : ""}`}>
-        {active === key ? <NavigationIndicator group={drawer ? "drawer" : "primary"} /> : null}
+      const link = <Link key={key} to={localizeHref(href)} aria-current={active === key ? "page" : undefined} className={`community-primary-link ${active === key ? "is-active" : ""}`}>
         <Icon aria-hidden="true" />{label}
       </Link>;
       return drawer ? <SheetClose key={key} asChild>{link}</SheetClose> : link;
@@ -56,7 +54,7 @@ function PrimaryNavigation({ drawer = false }: { drawer?: boolean }) {
 
 function MoreNavigation({ workspace, libraryHref, current }: { workspace: boolean; libraryHref: string; current: boolean }) {
   return <Sheet>
-    <SheetTrigger asChild><button type="button" className="community-bottom-link community-motion-nav" aria-label={m.ui_more()} title={m.ui_more()} data-current={current}><MenuIcon aria-hidden="true" /><span>{m.ui_tab_more()}</span></button></SheetTrigger>
+    <SheetTrigger asChild><button type="button" className="community-bottom-link" aria-label={m.ui_more()} title={m.ui_more()} data-current={current}><MenuIcon aria-hidden="true" /><span>{m.ui_tab_more()}</span></button></SheetTrigger>
     <SheetContent closeLabel={m.ui_navigation_close()} className="community-navigation-drawer">
       <SheetHeader className="shrink-0 border-b px-5 pb-4 pt-[max(1rem,env(safe-area-inset-top))] pr-14">
         <SheetTitle>{m.site_name()}</SheetTitle><SheetDescription>{m.ui_menu_hint()}</SheetDescription>
@@ -101,7 +99,7 @@ export function SiteHeader() {
       </div>
       <div className="community-header-actions ml-auto flex shrink-0 items-center gap-0.5">
         {workspace ? <Button asChild size="sm" className="community-navigation-upload mr-1 hidden lg:inline-flex"><Link to={localizeHref("/me/charts/new")}><UploadIcon aria-hidden="true" />{m.chart_new()}</Link></Button> : null}
-        <Button asChild variant="outline" size="icon" className="community-donation"><a href={mainSiteHref("/donate", locale)} aria-label={m.ui_support_site()} title={m.ui_support_site()}><HeartHandshakeIcon aria-hidden="true" className="text-pink-600 dark:text-pink-400" /></a></Button>
+        <Button asChild variant="outline" size="icon" className="community-donation"><a href={mainSiteHref("/donate", locale)} aria-label={m.ui_support_site()} title={m.ui_support_site()}><HeartHandshakeIcon aria-hidden="true" /></a></Button>
         <Button asChild variant="ghost" size="icon" className="lg:hidden"><Link to={localizeHref("/search?focus=search")} onClick={focusCurrentSearch} aria-label={m.discovery_search_label()} title={m.discovery_search_label()}><SearchIcon aria-hidden="true" /></Link></Button>
         <Button asChild variant="outline" size="icon" className="hidden lg:inline-flex"><Link to={localizeHref("/downloads")} aria-label={m.download_title()} title={m.download_title()}><DownloadIcon aria-hidden="true" /></Link></Button>
         <NotificationIndicator compact />
@@ -125,8 +123,7 @@ export function MobileNavigation() {
   return (
     <nav aria-label={m.ui_mobile_navigation()} className="community-bottom-nav lg:hidden">
       {items.map(({ key, href, label, icon: Icon, active }) => (
-        <Link key={key} to={localizeHref(href)} onClick={key === "charts" ? focusCurrentSearch : undefined} aria-current={active ? "page" : undefined} className="community-bottom-link community-motion-nav">
-          {active ? <NavigationIndicator group="mobile" /> : null}
+        <Link key={key} to={localizeHref(href)} onClick={key === "charts" ? focusCurrentSearch : undefined} aria-current={active ? "page" : undefined} className="community-bottom-link">
           <Icon aria-hidden="true" />
           <span>{label}</span>{key === "notices" ? <SiteNoticeBadge /> : null}
         </Link>

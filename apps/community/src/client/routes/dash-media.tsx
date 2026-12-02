@@ -52,15 +52,9 @@ function MediaCard({ item, returnSearch }: { item: DashMediaItem; returnSearch: 
           <img src={item.url}
             alt={m.dash_media_open_preview({ name: item.name })} loading="lazy" decoding="async" />
         </a>
-      ) : audio ? (
-        <div className="dash-media-artwork" data-type="audio">
-          <Icon className="size-5" aria-hidden="true" />
-          {/* biome-ignore lint/a11y/useMediaCaption: This is instrumental preview audio. */}
-          <audio controls preload="none" src={item.url} aria-label={item.name} />
-        </div>
       ) : (
         <div className="dash-media-artwork" aria-hidden="true">
-          <Icon className="size-6" />
+          <Icon className="size-5" />
         </div>
       )}
       <div className="dash-media-body">
@@ -73,15 +67,16 @@ function MediaCard({ item, returnSearch }: { item: DashMediaItem; returnSearch: 
           ))}
           <span className="dash-record-meta tabular-nums">{dashBytes(item.size)}</span>
         </div>
-        <Button asChild size="sm" variant="outline" className="justify-self-start">
-          <Link to={localizeHref(`/dash/media/${item.key}`)} state={{ returnSearch }}>
-            {m.dash_media_reference_count({ count: String(item.referenceCount) })}
-          </Link>
-        </Button>
+        {audio ? (
+          <audio controls preload="none" src={item.url} aria-label={item.name} />
+        ) : null}
+        <Link className="dash-text-action" to={localizeHref(`/dash/media/${item.key}`)} state={{ returnSearch }}>
+          {m.dash_media_reference_count({ count: String(item.referenceCount) })}
+        </Link>
         {item.note ? <p className="dash-note line-clamp-2 whitespace-pre-wrap text-sm">
           <span className="font-medium">{m.dash_media_note()} </span>{item.note}
         </p> : null}
-        <details className="dash-disclosure border-t">
+        <details className="dash-disclosure">
           <summary>{m.dash_media_details()}</summary>
           <DashFacts rows={[
             { label: m.dash_media_type(), value: item.mime ?? m.dash_unknown() },
@@ -146,7 +141,7 @@ export default function DashMedia({ loaderData }: Route.ComponentProps) {
         </div>
       </DashFilter>
       {items.length ? (
-        <ul className="dash-card-grid dash-media-grid">
+        <ul className="dash-record-list">
           {items.map(item => <li key={item.key} className="min-w-0"><MediaCard item={item} returnSearch={location.search} /></li>)}
         </ul>
       ) : <DashEmpty>{m.dash_media_empty()}</DashEmpty>}

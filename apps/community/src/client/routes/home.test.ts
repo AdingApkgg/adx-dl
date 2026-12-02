@@ -89,9 +89,9 @@ describe("首页 loader", () => {
 
 // 页面里的链接：地址和文字（React Router 的 Link 还会加 data-discover 之类的属性，这里不管）。
 function links(html: string): { href: string | undefined; text: string }[] {
-  return [...html.matchAll(/<a\b([^>]*)>(.*?)<\/a>/g)].map((match) => ({
+  return [...html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].map((match) => ({
     href: /\shref="([^"]*)"/.exec(match[1] ?? "")?.[1],
-    text: match[2] ?? "",
+    text: (match[2] ?? "").replace(/<[^>]+>/g, "").trim(),
   }));
 }
 
@@ -126,7 +126,7 @@ describe("homepage content hierarchy",()=>{
    expect(html.match(/<h1\b/g)).toHaveLength(1);
    expect(links(html)).toContainEqual({href:"/charts",text:m.public_charts_browse()});
    expect(links(html)).toContainEqual({href:"/me/charts/new",text:m.chart_new()});
-   expect(html).toContain(m.ui_home_intro());
+   expect(html).toContain(m.site_name());
    expect(html).not.toContain(m.home_api_version({version:1}));
    expect(html).not.toContain(m.home_signed_in_as({name:USER.name}));
   }

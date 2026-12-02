@@ -1,5 +1,5 @@
 import { EmptyState } from "./ui-states";
-import { MotionSurface, NavigationIndicator } from "./motion-ui";
+import { MotionSurface } from "./motion-ui";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { m } from "@/paraglide/messages.js";
@@ -7,7 +7,7 @@ import { localizeHref } from "@/paraglide/runtime.js";
 
 export function SocialNavigation({ view }: { view: "feed" | "following" | "notifications" }) {
   return <nav className="community-content-nav" aria-label={m.ui_social_navigation()}>
-    {([["feed", "/me/feed", m.following_feed_title()], ["following", "/me/following", m.following_manage()], ["notifications", "/me/notifications", m.site_notifications()]] as const).map(([key, href, label]) => <Link key={key} to={localizeHref(href)} aria-current={view === key ? "page" : undefined} className="community-motion-nav">{view===key?<NavigationIndicator group="social"/>:null}{label}</Link>)}
+    {([["feed", "/me/feed", m.following_feed_title()], ["following", "/me/following", m.following_manage()], ["notifications", "/me/notifications", m.site_notifications()]] as const).map(([key, href, label]) => <Link key={key} to={localizeHref(href)} aria-current={view === key ? "page" : undefined}>{label}</Link>)}
   </nav>;
 }
 

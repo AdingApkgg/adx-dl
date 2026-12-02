@@ -1,4 +1,4 @@
-import { MotionProvider, useMotionPreference } from "@astrodx/ui/motion";
+import { EASE_OUT, motionPresets, MotionProvider, useMotionPreference } from "@astrodx/ui/motion";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { renderToString } from "react-dom/server";
@@ -52,8 +52,9 @@ test("query/hash changes keep the input, focus and route instance; only pathname
   expect(animate).not.toHaveBeenCalled();
   await act(async () => { await router.navigate("/another-draft?sort=new"); });
   expect(animate).toHaveBeenCalledTimes(1);
-  const [frames] = animate.mock.calls[0]!;
+  const [frames, timing] = animate.mock.calls[0]!;
   expect(frames).toEqual([{ opacity: 0.92 }, { opacity: 1 }]);
+  expect(timing).toEqual({ duration: motionPresets.page.enter.durationMs, easing: `cubic-bezier(${EASE_OUT.join(",")})` });
   expect(document.querySelector('[data-community-motion="route"]')).toBe(route);
   expect(screen.getByRole("textbox", { name: "Private draft" })).toBe(input);
   expect(input.value).toBe("Unsaved edits"); expect(document.activeElement).toBe(input);
@@ -144,7 +145,7 @@ test("disabled success feedback uses a static decorative icon", () => {
   document.documentElement.dataset.motion = "off";
   localStorage.setItem("adx-reduce-motion", "off");
   const view = render(<MotionProvider><MotionSuccess /></MotionProvider>);
-  expect(view.container.querySelector("svg.lucide-check")).not.toBeNull();
+  expect(view.container.querySelector('[data-slot="drawn-check"] path')).not.toBeNull();
   expect(view.container.firstElementChild?.getAttribute("aria-hidden")).toBe("true");
   expect(view.container.querySelector('[style*="opacity:0"]')).toBeNull();
 });
@@ -175,14 +176,15 @@ test("system preference changes settle an active entry, while explicit on overri
   } finally { cleanup(); spy.mockRestore(); }
 });
 
-test("success feedback follows React preference immediately in both directions", () => {
+test("success feedback stays on the original mark when preferences change", () => {
   localStorage.setItem("adx-reduce-motion", "on");
   const view = render(<MotionProvider><Preferences /><MotionSuccess /></MotionProvider>);
-  expect(view.container.querySelector("svg.lucide-check")).toBeNull();
+  const mark = view.container.querySelector('[data-slot="drawn-check"]');
+  expect(mark).not.toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Disable motion" }));
-  expect(view.container.querySelector("svg.lucide-check")).not.toBeNull();
+  expect(view.container.querySelector('[data-slot="drawn-check"]')).toBe(mark);
   fireEvent.click(screen.getByRole("button", { name: "Enable motion" }));
-  expect(view.container.querySelector("svg.lucide-check")).toBeNull();
+  expect(view.container.querySelector('[data-slot="drawn-check"]')).toBe(mark);
 });
 
 

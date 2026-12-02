@@ -1,6 +1,4 @@
 import { data, Link, useLocation } from "react-router";
-import { Button } from "@astrodx/ui/components/button";
-import { LibraryBigIcon } from "lucide-react";
 import { m } from "@/paraglide/messages.js";
 import { localizeHref } from "@/paraglide/runtime.js";
 import { publicChartFiltersFromParams } from "@/shared/public-chart-search";
@@ -41,9 +39,7 @@ export default function PublicCharts({ loaderData }: Route.ComponentProps) {
   return <main className="community-catalog-page">
     <header className="community-page-heading community-catalog-header">
       <PageTitle description={m.public_charts_description()}>{m.public_charts_title()}</PageTitle>
-      <Button asChild variant="secondary" className="min-h-11">
-        <Link to={localizeHref("/me/charts")}><LibraryBigIcon aria-hidden="true" />{m.charts_title()}</Link>
-      </Button>
+      <Link className="community-inline-action" to={localizeHref("/me/charts")}>{m.charts_title()}</Link>
     </header>
     <PublicChartSearchForm filters={filters} base={base} facets={loaderData.facets} />
     <PublicChartBrowser page={loaderData} filters={filters} base={base} />

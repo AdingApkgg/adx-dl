@@ -1,7 +1,5 @@
 import { MotionSurface } from "./motion-ui";
-import { MotionArtwork } from "./motion-artwork";
 import {Music2Icon} from "lucide-react";
-import { ScrollingChartLabel } from "./scrolling-chart-label";
 import {SearchText} from "./search-text";
 import {ChartSelection} from "./library-selection";
 import { cn } from "@astrodx/ui/lib/utils";
@@ -48,12 +46,12 @@ export function PublicDifficultyPill({ row, compact = false }: { row: ChartDiffi
   </span>;
 }
 
-export function PublicCover({ chart, card = false, priority = false }: { chart: PublicChartDto; card?: boolean; priority?: boolean }) {
+export function PublicCover({ chart, priority = false }: { chart: PublicChartDto; priority?: boolean }) {
   const [failed, setFailed] = useState(false);
-  return <MotionArtwork zoom={!card}><div className={cn("relative aspect-square overflow-hidden bg-muted", !card && "border-b border-border/60")}>
+  return <div className="community-chart-cover" data-cover-fit="contain">
     {chart.summary.hasCover && !failed ? <img src={publicChartAssetUrl(chart.publicId, chart.versionId, "cover")} alt="" loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : undefined} decoding="async" width={512} height={512} className="h-full w-full object-contain" onError={() => setFailed(true)} /> :
       <div className="community-chart-cover-placeholder"><Music2Icon aria-hidden="true" className="size-10 opacity-40"/><span>{m.chart_cover()} · {m.chart_missing()}</span></div>}
-  </div></MotionArtwork>;
+  </div>;
 }
 export function PublicChartCard({ chart, headingLevel = 2, query = "", selectable = true, layout = "grid" }: {
   chart: PublicChartDto;
@@ -72,19 +70,19 @@ export function PublicChartCard({ chart, headingLevel = 2, query = "", selectabl
   const history = publicListCursors(favorites ? privateHistory : location.state?.publicChartCursors, href);
   const rows = hardestDifficulties(chart.summary.difficulties);
   const difficulties = layout === "feature" ? rows.slice(0, 3) : rows;
-  return <MotionSurface as="article" tone={layout === "feature" ? "feature" : "content"} hover
+  return <MotionSurface as="article" tone={layout === "feature" ? "feature" : "content"}
     className="community-chart-card" data-chart-card-layout={layout}>
     <Link to={localizeHref(`/charts/${chart.publicId}`)} state={{ publicListHref: href, publicListCursors: history }}
       className="community-chart-card-link group min-w-0">
       <div className="community-chart-card-cover">
-        <PublicCover key={`${chart.id}/${chart.versionId}`} chart={chart} card />
+        <PublicCover key={`${chart.id}/${chart.versionId}`} chart={chart} />
       </div>
       <div className="community-chart-card-body">
         <div className="community-chart-card-heading">
-          <Heading className="community-chart-card-title">
-            <ScrollingChartLabel text={chart.title}><SearchText text={chart.title} query={query} /></ScrollingChartLabel>
+          <Heading className="community-chart-card-title" title={chart.title}>
+            <SearchText text={chart.title} query={query} />
           </Heading>
-          <p className="community-chart-card-artist"><ScrollingChartLabel text={chart.artist || "—"} /></p>
+          <p className="community-chart-card-artist" title={chart.artist}>{chart.artist || "—"}</p>
         </div>
         {difficulties.length ? <ul aria-label={m.chart_difficulties()} className="community-chart-card-levels">
           {difficulties.map(row => <li key={row.difficulty}><PublicDifficultyPill row={row} compact /></li>)}

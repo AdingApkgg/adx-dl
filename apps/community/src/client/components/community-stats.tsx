@@ -45,10 +45,10 @@ export function ChartEngagement({ publicId }: { publicId: string }) {
     });
   }
   return <section aria-label={m.stats_chart_activity()} className="min-w-0 space-y-2">
-    <dl className="flex flex-wrap items-center gap-2.5 text-sm">
+    <dl className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
       {statMetrics.map(metric => {
         const Icon = icons[metric];
-        return <div className="flex items-center gap-1.5 rounded-md border px-2.5 py-1" key={metric}>
+        return <div className="flex items-center gap-1.5" key={metric}>
           <Icon className="size-4 text-muted-foreground" aria-hidden="true" />
           <dt className="text-muted-foreground">{metricName(metric)}</dt>
           <dd className="font-medium tabular-nums">{statNumber(currentStats[metric])}</dd>
@@ -65,8 +65,8 @@ export function ChartEngagement({ publicId }: { publicId: string }) {
 }
 
 export function StatTiles({ stats, charts }: { stats: Engagement; charts?: number }) {
-  return <dl className="community-stat-tiles">
-    {charts !== undefined ? <div className="community-stat-tile community-stat-total">
+  return <div className="community-stat-tiles"><dl className="community-stat-values">
+    {charts !== undefined ? <div className="community-stat-tile">
       <dt className="text-sm text-muted-foreground">{m.stats_public_charts()}</dt>
       <dd className="mt-1 text-2xl font-semibold tabular-nums">{statNumber(charts)}</dd>
     </div> : null}
@@ -77,19 +77,24 @@ export function StatTiles({ stats, charts }: { stats: Engagement; charts?: numbe
         <dd className="mt-1 break-words text-2xl font-semibold tabular-nums">{statNumber(stats[metric])}</dd>
       </div>;
     })}
-  </dl>;
+  </dl></div>;
 }
 
 export function StatsRankingTable({ items, rankedBy }: { items: StatsRanking[]; rankedBy?: StatMetric }) {
   if (!items.length) return <p className="community-empty">{m.stats_empty()}</p>;
+  const Entries = rankedBy ? "ol" : "ul";
   return <div className="community-ranking">
-    <ol className="community-ranking-compact list-none p-0">
-      {items.map((item, index) => <li key={item.publicId}>
-        <div className="flex min-w-0 items-center gap-2.5">
-          {rankedBy ? <span className="community-ranking-position">
+    <div className="community-ranking-labels" aria-hidden="true">
+      <span>{m.stats_chart()}</span>
+      {statMetrics.map(metric => <span key={metric}>{metricName(metric)}</span>)}
+    </div>
+    <Entries role="list">
+      {items.map((item, index) => <li className="community-ranking-row" key={item.publicId}>
+        <div className="flex min-w-0 items-baseline gap-2.5">
+          {rankedBy ? <span className="community-ranking-position shrink-0 text-sm">
             <span className="sr-only">{m.leaderboard_rank()} </span>{index + 1}
           </span> : null}
-          <Link className={`${textLinkClass} min-w-0 break-words text-sm`} to={localizeHref("/charts/" + item.publicId)}>{item.title}</Link>
+          <Link className={`${textLinkClass} min-w-0 break-words text-sm`} to={localizeHref(`/charts/${item.publicId}`)}>{item.title}</Link>
         </div>
         <dl>
           {statMetrics.map(metric => <div key={metric} data-ranked={metric === rankedBy}>
@@ -98,25 +103,6 @@ export function StatsRankingTable({ items, rankedBy }: { items: StatsRanking[]; 
           </div>)}
         </dl>
       </li>)}
-    </ol>
-    <div className="community-ranking-wide overflow-x-auto">
-    <table className="w-full text-sm">
-      <thead className="bg-muted/60"><tr>
-        {rankedBy ? <th scope="col" className="px-3 py-2.5 text-center font-medium">{m.leaderboard_rank()}</th> : null}
-        <th scope="col" className="px-3 py-2.5 text-start font-medium">{m.stats_chart()}</th>
-        {statMetrics.map(metric => <th key={metric} scope="col" aria-sort={metric === rankedBy ? "descending" : undefined}
-          className="px-3 py-2.5 text-end font-medium">{metricName(metric)}</th>)}</tr></thead>
-      <tbody>{items.map((item, index) => <tr key={item.publicId} className="border-t">
-        {rankedBy ? <td className="px-3 py-2.5 text-center tabular-nums">
-          <span className={index < 3 ? "inline-flex size-7 items-center justify-center rounded-full bg-primary/15 font-semibold text-primary" : "text-muted-foreground"}>
-            {index + 1}
-          </span>
-        </td> : null}
-        <th scope="row" className="max-w-64 break-words px-3 py-2.5 text-start font-medium"><Link className={textLinkClass} to={localizeHref("/charts/" + item.publicId)}>{item.title}</Link></th>
-        {statMetrics.map(metric => <td className={"px-3 py-2.5 text-end tabular-nums" + (metric === rankedBy ? " font-semibold" : "")}
-          key={metric}>{statNumber(item[metric])}</td>)}
-      </tr>)}</tbody>
-    </table>
-    </div>
+    </Entries>
   </div>;
 }

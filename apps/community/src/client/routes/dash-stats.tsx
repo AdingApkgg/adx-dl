@@ -75,7 +75,7 @@ export default function DashStatsPage({ loaderData: dashboard }: Route.Component
       </details>
     </DashSection>
     <DashSection title={m.stats_period_ranking()}>
-      <div className="dash-data-ranking"><StatsRankingTable items={dashboard.top} /></div>
+      <StatsRankingTable items={dashboard.top} />
     </DashSection>
     <DashSection title={m.stats_public_totals()}>
       <StatTiles stats={dashboard.totals} charts={dashboard.totals.charts} />

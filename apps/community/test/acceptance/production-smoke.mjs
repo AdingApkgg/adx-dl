@@ -696,8 +696,8 @@ async function exerciseMotion({page,origin,authenticated=false}){
   const snapshot=async()=>{
    try{return await page.evaluate(()=>{
     const transform=el=>el?getComputedStyle(el).transform:"absent";
-    const ambient=document.querySelector('[data-community-motion="ambient"]'),rect=ambient?ambient.getBoundingClientRect():null;
-    return JSON.stringify({path:location.pathname,visibility:document.visibilityState,motion:document.documentElement.dataset.motion??null,reduce:matchMedia('(prefers-reduced-motion: reduce)').matches,hover:matchMedia('(hover: hover)').matches,fine:matchMedia('(hover: hover) and (pointer: fine)').matches,route:transform(document.querySelector('[data-community-motion="route"]')),routeConnected:window.__motionRoute?window.__motionRoute.isConnected:"absent",routeIsCurrent:window.__motionRoute?window.__motionRoute===document.querySelector('[data-community-motion="route"]'):"absent",observed:window.__motionObserved===undefined?"absent":window.__motionObserved,plate:transform(document.querySelector('.community-chart-card .community-artwork-plate')),ambient:ambient?ambient.getAttribute('data-motion-active'):"absent",ambientRect:rect?{top:Math.round(rect.top),bottom:Math.round(rect.bottom)}:null,innerHeight,scrollY:Math.round(scrollY)});
+    const route=document.querySelector('[data-community-motion="route"]');
+    return JSON.stringify({path:location.pathname,visibility:document.visibilityState,motion:document.documentElement.dataset.motion??null,reduce:matchMedia('(prefers-reduced-motion: reduce)').matches,route:transform(route),opacity:route?getComputedStyle(route).opacity:"absent",routeIsCurrent:window.__motionRoute===route,observed:window.__motionObserved??null,cover:transform(document.querySelector('.community-chart-card [data-cover-fit="contain"]'))});
    });}catch(error){return "STATE_UNAVAILABLE "+error.message;}
   };
   try{return await page.waitForFunction(predicate,arg);}
@@ -730,39 +730,31 @@ async function exerciseMotion({page,origin,authenticated=false}){
   assert.equal(await button.getAttribute("aria-pressed"),"true");
   await settings.getByRole("button",{name:"Close settings",exact:true}).click();await settings.waitFor({state:"hidden"});
  }
- async function assertOrbitMovement(orbit,label){
-  const frames=await orbit.evaluate(async el=>{
-   const sample=()=>{const m=new DOMMatrixReadOnly(getComputedStyle(el).transform);return [m.m11,m.m12,m.m21,m.m22,m.m41,m.m42];};
-   const values=[sample()];for(let sampleWindow=0;sampleWindow<2;sampleWindow++){for(let frame=0;frame<6;frame++)await new Promise(requestAnimationFrame);values.push(sample());}return values;
+ async function assertStaticGeometry(target,label){
+  const stable=await target.evaluate(async el=>{
+   for(let frame=0;frame<4;frame++){
+    await new Promise(requestAnimationFrame);
+    const style=getComputedStyle(el);
+    if(!new DOMMatrixReadOnly(style.transform).isIdentity||style.translate!=="none"||style.scale!=="none")return false;
+   }
+   return true;
   });
-  // Numeric movement in both windows rejects a one-time jump and rotate(360)'s
-  // non-identical string representation of an effectively identity matrix.
-  assert.ok(frames.slice(1).every((value,index)=>Math.hypot(...value.map((v,i)=>v-frames[index][i]))>.0005),`${label}: ${JSON.stringify(frames)}`);
- }
- async function assertOrbitStopped(orbit,label){
-  const frames=await orbit.evaluate(async el=>{
-   const values=[];for(let frame=0;frame<4;frame++){await new Promise(requestAnimationFrame);const m=new DOMMatrixReadOnly(getComputedStyle(el).transform);values.push([m.m11,m.m12,m.m21,m.m22,m.m41,m.m42]);}return values;
-  });
-  const identity=[1,0,0,1,0,0];
-  assert.ok(frames.every(value=>value.every((v,i)=>Math.abs(v-identity[i])<.00001)),`${label}: ${JSON.stringify(frames)}`);
+  assert.equal(stable,true,label);
  }
  let primaryFailed=false,primary;
  try{
   await page.emulateMedia({reducedMotion:"reduce"});await choose("system");
-  const card=page.locator(".community-chart-card").first();await card.waitFor();await card.hover();
-  assert.equal(await card.evaluate(el=>getComputedStyle(el).translate),"none","SYSTEM_REDUCED_MOTION_HOVER_STATIC");
-  await choose("on");await card.hover();
-  await waitForMotion("HOVER_LIFT",()=>{const card=document.querySelector(".community-chart-card");return card&&parseFloat(getComputedStyle(card).translate.split(/\s+/)[1])< -1.8;});
-  const artwork=card.locator('[data-community-motion="artwork"]'),plate=artwork.locator('.community-artwork-plate');
-  const coverBox=await artwork.boundingBox();assert.ok(coverBox,'ARTWORK_BOUNDS');
-  await page.mouse.move(coverBox.x+coverBox.width*.8,coverBox.y+coverBox.height*.25);
-  await waitForMotion("ARTWORK_TILT",()=>{const el=document.querySelector('.community-chart-card .community-artwork-plate');if(!el)return false;const m=new DOMMatrixReadOnly(getComputedStyle(el).transform);return Math.abs(m.m13)>.01||Math.abs(m.m23)>.01;});
-  assert.ok(Number(await artwork.locator('.community-artwork-sheen').evaluate(el=>getComputedStyle(el).opacity))>0,'ARTWORK_POINTER_HIGHLIGHT');
-  await page.mouse.move(2,2);
-  await waitForMotion("ARTWORK_RETURN",()=>{const el=document.querySelector('.community-chart-card .community-artwork-plate');if(!el)return false;const m=new DOMMatrixReadOnly(getComputedStyle(el).transform);return Math.abs(m.m13)<.001&&Math.abs(m.m23)<.001&&Math.abs(m.m11-1)<.001;});
-  // A touch pointer must not re-enable mouse-only tilt or hijack scrolling.
-  await artwork.dispatchEvent('pointermove',{pointerType:'touch',clientX:coverBox.x+coverBox.width*.8,clientY:coverBox.y+coverBox.height*.25});
-  assert.equal(await plate.evaluate(el=>{const m=new DOMMatrixReadOnly(getComputedStyle(el).transform);return Math.abs(m.m13)<.001&&Math.abs(m.m23)<.001;}),true,'TOUCH_ARTWORK_STAYS_STATIC');
+  const card=page.locator(".community-chart-card").first(),cover=card.locator('[data-cover-fit="contain"]');
+  await cover.hover();
+  await assertStaticGeometry(card,"SYSTEM_REDUCED_CARD_STATIC");
+  await choose("on");await cover.hover();
+  await assertStaticGeometry(card,"M2_CARD_HOVER_STAYS_STATIC");
+  await assertStaticGeometry(cover,"M2_COVER_HOVER_STAYS_STATIC");
+  assert.equal(await cover.evaluate(el=>{const img=el.querySelector("img");return !img||getComputedStyle(img).objectFit==="contain";}),true,"COVER_RETAINS_ORIGINAL_PROPORTIONS");
+  const settingsTrigger=page.getByRole("button",{name:"Open settings",exact:true}).filter({visible:true});
+  await settingsTrigger.hover();await page.mouse.down();
+  try{await assertStaticGeometry(settingsTrigger,"M2_PRESS_STAYS_STATIC");}
+  finally{await page.mouse.move(1,1);await page.mouse.up();}
   await page.emulateMedia({reducedMotion:"no-preference"});await choose("system");
   await page.evaluate(()=>{window.__motionRoute=document.querySelector('[data-community-motion="route"]');});await observeEntry();
   await page.locator('.community-primary-link[href="/en/forum"]').click();await page.waitForURL(url=>url.pathname==="/en/forum");
@@ -777,26 +769,13 @@ async function exerciseMotion({page,origin,authenticated=false}){
   await observeEntry();await page.goBack();await page.waitForURL(url=>url.pathname==="/en/charts");await waitForMotion("ROUTE_ENTRY_OBSERVED_BACK",()=>window.__motionObserved===true);
   await off.click();await waitForMotion("MODE_OFF_APPLIED",()=>document.documentElement.dataset.motion==="off");await assertSettled("EXPLICIT_OFF_SETTLES_REAL_ROUTE_FRAMES");
   await settings.getByRole("button",{name:"Close settings",exact:true}).click();await settings.waitFor({state:"hidden"});await card.hover();
-  assert.equal(await card.evaluate(el=>getComputedStyle(el).translate),"none","EXPLICIT_OFF_HOVER_STATIC");
-  assert.equal(await plate.evaluate(el=>new DOMMatrixReadOnly(getComputedStyle(el).transform).isIdentity),true,'EXPLICIT_OFF_ARTWORK_STATIC');
+  await assertStaticGeometry(card,"EXPLICIT_OFF_CARD_STATIC");
+  await assertStaticGeometry(cover,"EXPLICIT_OFF_COVER_STATIC");
   await page.reload();await page.locator("main h1").first().waitFor();
   assert.equal(await page.locator("html").getAttribute("data-motion"),"off","OFF_SURVIVES_RELOAD");
-  await page.emulateMedia({reducedMotion:'reduce'});await visit('/en');await choose('system');
-  const scene=page.locator('[data-community-motion="ambient"]');await scene.waitFor();
-  assert.equal(await scene.getAttribute('data-motion-active'),'false','SYSTEM_REDUCED_AMBIENT_INACTIVE');
+  await visit('/en');
   await choose('on');
-  await waitForMotion("AMBIENT_ACTIVE_ON",()=>document.querySelector('[data-community-motion="ambient"]')?.getAttribute('data-motion-active')==='true');
-  const orbit=scene.locator('.community-hero-orbit.is-outer');
-  await assertOrbitMovement(orbit,'MANUAL_ON_OVERRIDES_MOUNTED_OS_REDUCTION');
-  await choose('system');
-  assert.equal(await scene.getAttribute('data-motion-active'),'false','SYSTEM_REDUCTION_STOPS_ORBIT');
-  await assertOrbitStopped(orbit,'SYSTEM_REDUCTION_REST_FRAMES');
-  await page.emulateMedia({reducedMotion:'no-preference'});
-  await waitForMotion("AMBIENT_ACTIVE_SYSTEM_RESTORE",()=>document.querySelector('[data-community-motion="ambient"]')?.getAttribute('data-motion-active')==='true');
-  await assertOrbitMovement(orbit,'SYSTEM_CHANGE_RESTARTS_REAL_ORBIT');
-  await choose('off');
-  assert.equal(await scene.getAttribute('data-motion-active'),'false','EXPLICIT_OFF_AMBIENT_INACTIVE');
-  await assertOrbitStopped(orbit,'EXPLICIT_OFF_ORBIT_STATIC');
+  assert.equal(await page.locator('main [data-community-motion="ambient"], main .community-hero-orbit').count(),0,"HOME_HAS_NO_DECORATIVE_LOOP");
   if(authenticated){
    await visit("/en/settings/profile");const field=page.locator('input[name="nickname"]');await field.waitFor();const previous=await field.inputValue();
    try{

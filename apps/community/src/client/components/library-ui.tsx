@@ -1,4 +1,4 @@
-import { MotionSurface, NavigationIndicator } from "./motion-ui";
+import { MotionSurface } from "./motion-ui";
 import { LibraryIcon } from "lucide-react";
 import { Link, useLocation } from "react-router";
 import { Button } from "@astrodx/ui/components/button";
@@ -14,7 +14,7 @@ export function LibraryNavigation({ view }: { view: "lists" | "favorites" | "rep
     { key: "reports", href: "/me/library?view=reports", label: m.library_reports() },
   ];
   return <nav aria-label={m.ui_library_navigation()} className="community-library-tabs">
-    {items.map(item => <Link key={item.key} to={localizeHref(item.href)} className="community-library-tab community-motion-nav" aria-current={view === item.key ? "page" : undefined}>{view===item.key?<NavigationIndicator group="library"/>:null}{item.label}</Link>)}
+    {items.map(item => <Link key={item.key} to={localizeHref(item.href)} className="community-library-tab" aria-current={view === item.key ? "page" : undefined}>{item.label}</Link>)}
   </nav>;
 }
 
