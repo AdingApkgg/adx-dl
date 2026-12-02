@@ -109,6 +109,8 @@ jobs:
         working-directory: apps/community
         run: |
           bun test --timeout 30000 test/acceptance/local-draft-publish.test.ts
+          bun test --timeout 30000 test/acceptance/direct-chart-publish.test.ts
+          bun test src/server/storage/chart-direct-objects.test.ts
           bun test --timeout 30000 src/worker/public-cas-sweep.test.ts
 
       - name: Central chart parser regressions

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { strToU8, zipSync } from "fflate";
-import { inspectLocalChartArchive } from "./local-chart-inspection";
+import { extractLocalChartFiles, inspectLocalChartArchive } from "./local-chart-inspection";
 
 const score = strToU8("\uFEFF &TiTLe = 星の曲\r\n&ARTIST=作曲者\r\n&inote_4=(120){4}1,2,3,E");
 const expected = { title: "星の曲", artist: "作曲者" };
@@ -105,4 +105,42 @@ test("reads bounded local audio and cover and skips an oversized decoded image",
   const largeCover = await inspectLocalChartArchive(file(), true);
   expect(largeCover.preview?.files.cover).toBeUndefined();
   expect(largeCover.preview?.summary.difficulties).toHaveLength(1);
+});
+
+test("extracts normalized original paths, exact loose bytes and archive identity for publication", async () => {
+  const soundData = Uint8Array.from({ length: 1_200_000 }, (_, index) => index % 251);
+  const prefix = "cafe\u0301";
+  const sourceFiles = [
+    [`${prefix}/maidata.txt`, score],
+    [`${prefix}/data.bin`, soundData],
+    [`${prefix}/empty.txt`, new Uint8Array()],
+  ] as const;
+  const zip = zipSync({ ...Object.fromEntries(sourceFiles), "__MACOSX/.DS_Store": Uint8Array.of(0) });
+  const result = await extractLocalChartFiles(archive(zip, "song.ADX"));
+  expect(result.sourceSize).toBe(zip.length);
+  expect(result.archiveSha256).toBe(createHash("sha256").update(zip).digest("hex"));
+  expect(result.files).toHaveLength(sourceFiles.length);
+  for (const [index, [path, data]] of sourceFiles.entries()) {
+    const entry = result.files[index]!;
+    expect(entry.path).toBe(path.normalize("NFC"));
+    expect(entry.sha256).toBe(createHash("sha256").update(data).digest("hex"));
+    expect(entry.body.size).toBe(data.length);
+    expect(createHash("sha256").update(new Uint8Array(await entry.body.arrayBuffer())).digest("hex")).toBe(entry.sha256);
+  }
+});
+
+test("rejects nested containers by path and binary signature", async () => {
+  const bytes = zipSync({ "maidata.txt": score });
+  await expect(extractLocalChartFiles(archive(zipSync({ "maidata.txt": score, "pack.adx": Uint8Array.of(0) })))).rejects.toThrow("CHART_ARCHIVE_UNSUPPORTED");
+  await expect(extractLocalChartFiles(archive(zipSync({ "maidata.txt": score, "sound.bin": bytes })))).rejects.toThrow("CHART_ARCHIVE_UNSUPPORTED");
+});
+
+test("publication checks ignored CRCs and rejects ambiguous preview assets", async () => {
+  const ignored = ".DS_Store";
+  const crcCorruption = zipSync({ [ignored]: Uint8Array.of(0), "maidata.txt": score }, { level: 0 });
+  crcCorruption[30 + ignored.length] = 1;
+  expect(await inspectLocalChartArchive(archive(crcCorruption))).toEqual(expected);
+  await expect(extractLocalChartFiles(archive(crcCorruption))).rejects.toThrow("CHART_PACKAGE_INVALID");
+  const uncertain = zipSync({ "maidata.txt": score, "first.png": Uint8Array.of(0), "second.jpg": Uint8Array.of(0) });
+  await expect(extractLocalChartFiles(archive(uncertain))).rejects.toThrow("CHART_ASSET_AMBIGUOUS");
 });

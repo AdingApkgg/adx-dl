@@ -17,6 +17,10 @@ declare module "yauzl" { interface RandomAccessReader { ref(): void; unref(): vo
 
 export { ChartImportError } from "./errors";
 const MAX_SOURCE = 67_108_864, MAX_EXPANDED = 134_217_728, MAX_ENTRIES = 128;
+const MAX_MAIDATA = 1_048_576, MAX_AUDIO = 33_554_432, MAX_COVER = 8_388_608;
+type LooseChartFile = { path: string; size: number };
+type LooseChartAssets<T extends LooseChartFile> = { maidata: T; audio?: T; cover?: T };
+type ReadBytes = (length: number, offset: number) => Promise<Uint8Array>;
 function fail(code: ConstructorParameters<typeof ChartImportError>[0]): never { throw new ChartImportError(code); }
 const CRC_TABLE = new Uint32Array(256);
 for (let value = 0; value < 256; value++) { let crc = value; for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0); CRC_TABLE[value] = crc >>> 0; }
@@ -128,43 +132,97 @@ function readEntry(zip: yauzl.ZipFile, entry: yauzl.Entry): Promise<Readable> {
     stream.pipe(inflate); resolve(inflate);
   }));
 }
-function select(entries: PackageEntry[], preferred: RegExp, fallback: RegExp, required = false): PackageEntry | undefined {
+function select<T extends { path: string }>(entries: readonly T[], preferred: RegExp, fallback: RegExp, required = false): T | undefined {
   const priority = entries.filter((entry) => preferred.test(entry.path));
   const choices = priority.length ? priority : entries.filter((entry) => fallback.test(entry.path));
   if (choices.length > 1) fail("CHART_ASSET_AMBIGUOUS");
   if (required && choices.length !== 1) fail("CHART_MAIDATA_MISSING");
   return choices[0];
 }
-async function sniffAudio(path: string): Promise<"audio/mpeg" | "audio/ogg" | "audio/wav"> {
+/** Select the same preview roles from archive entries or a browser's loose-file inventory. */
+export function selectLooseChartAssets<T extends LooseChartFile>(files: readonly T[]): LooseChartAssets<T> {
+  if (!files.length) fail("CHART_MAIDATA_MISSING");
+  // Strip one shared wrapping directory only for role selection, preserving the published paths.
+  const first = files[0].path.split("/")[0];
+  const wrapped = files.every(file => file.path.includes("/") && file.path.split("/")[0] === first);
+  const candidates = files.map(file => ({ file, path: wrapped ? file.path.slice(first.length + 1) : file.path }));
+  if (candidates.some(entry => entry.path.includes("/"))) fail("CHART_PACKAGE_INVALID");
+  const maidata = select(candidates, /^maidata\.txt$/i, /\.txt$/i, true)!.file;
+  const audio = select(candidates, /^track\.(mp3|ogg|wav)$/i, /\.(mp3|ogg|wav)$/i)?.file;
+  const cover = select(candidates, /^bg\.(jpe?g|png|webp)$/i, /\.(jpe?g|png|webp)$/i)?.file;
+  for (const [file, limit] of [[maidata, MAX_MAIDATA], [audio, MAX_AUDIO], [cover, MAX_COVER]] as const) {
+    if (file && (!Number.isSafeInteger(file.size) || file.size < 1 || file.size > limit)) fail("CHART_ASSET_TOO_LARGE");
+  }
+  return { maidata, audio, cover };
+}
+
+function audioMime(path: string) {
+  const normalized = path.toLowerCase();
+  if (normalized.endsWith(".mp3")) return "audio/mpeg";
+  if (normalized.endsWith(".ogg")) return "audio/ogg";
+  return "audio/wav";
+}
+
+export function looseChartSourceMime<T extends LooseChartFile>(file: T, assets: LooseChartAssets<T>) {
+  if (file === assets.maidata) return "text/plain; charset=utf-8";
+  if (file === assets.audio) return audioMime(file.path);
+  return "application/octet-stream";
+}
+
+async function readExact(read: ReadBytes, length: number, offset = 0): Promise<Buffer> {
+  const bytes = await read(length, offset);
+  if (bytes.byteLength !== length) fail("CHART_ASSET_INVALID");
+  return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+}
+
+async function sniffAudioBytes(size: number, read: ReadBytes) {
+  if (size < 4) fail("CHART_ASSET_INVALID");
+  // An OGG segment table fits in 27 + 255 bytes. WAV chunks and the MP3
+  // frame after an ID3 header can be probed in place without reading their payloads.
+  const head = await readExact(read, Math.min(size, 4096));
+  const sample = (length: number, offset: number) => offset + length <= head.length
+    ? Promise.resolve(head.subarray(offset, offset + length)) : readExact(read, length, offset);
+  if (head.toString("ascii", 0, 4) === "OggS" && head.length >= 27 && head[4] === 0 && (head[5] & ~7) === 0 && head.length >= 27 + head[26]) {
+    const headerSize = 27 + head[26], bodySize = head.subarray(27, headerSize).reduce((total, value) => total + value, 0);
+    if (headerSize + bodySize <= size) return "audio/ogg";
+  }
+  if (head.toString("ascii", 0, 4) === "RIFF" && head.length >= 36 && head.toString("ascii", 8, 12) === "WAVE" && head.readUInt32LE(4) + 8 === size) {
+    let offset = 12, inspected = head.length, format = false, data = false;
+    while (offset + 8 <= size && inspected + 16 <= 8192) {
+      const chunk = await sample(8, offset); inspected += 8;
+      const length = chunk.readUInt32LE(4), tag = chunk.toString("ascii", 0, 4);
+      if (offset + 8 + length > size) fail("CHART_ASSET_INVALID");
+      if (tag === "fmt ") {
+        if (length < 16) fail("CHART_ASSET_INVALID");
+        const spec = await sample(16, offset + 8); inspected += 16;
+        format = [1, 3, 0xfffe].includes(spec.readUInt16LE(0)) && spec.readUInt16LE(2) > 0 && spec.readUInt32LE(4) > 0;
+      }
+      if (tag === "data") data = length > 0;
+      offset += 8 + length + (length & 1);
+    }
+    if (format && data && offset === size) return "audio/wav";
+  }
+  let start = 0;
+  if (head.toString("ascii", 0, 3) === "ID3") {
+    if (head.length < 10 || head[3] < 2 || head[3] > 4 || head.subarray(6, 10).some(value => value >= 128)) fail("CHART_ASSET_INVALID");
+    start = 10 + ((head[6] << 21) | (head[7] << 14) | (head[8] << 7) | head[9]) + ((head[5] & 0x10) ? 10 : 0);
+  }
+  if (start + 4 <= size) {
+    const frame = await sample(4, start);
+    if (frame[0] === 255 && (frame[1] & 0xe0) === 0xe0 && (frame[1] & 6) !== 0 && (frame[1] & 0x18) !== 8 &&
+      (frame[2] & 0xf0) !== 0 && (frame[2] & 0xf0) !== 0xf0 && (frame[2] & 0x0c) !== 0x0c) return "audio/mpeg";
+  }
+  return fail("CHART_ASSET_INVALID");
+}
+
+async function sniffAudio(path: string): ReturnType<typeof sniffAudioBytes> {
   const file = await open(path, "r");
   try {
-    const size = (await file.stat()).size, head = Buffer.alloc(Math.min(size, 4096));
-    if ((await file.read(head, 0, head.length, 0)).bytesRead !== head.length || head.length < 4) fail("CHART_ASSET_INVALID");
-    if (head.toString("ascii", 0, 4) === "OggS" && head.length >= 27 && head[4] === 0 && (head[5] & ~7) === 0 && head.length >= 27 + head[26]) {
-      const headerSize = 27 + head[26], bodySize = head.subarray(27, headerSize).reduce((total, value) => total + value, 0);
-      if (headerSize + bodySize <= size) return "audio/ogg";
-    }
-    if (head.toString("ascii", 0, 4) === "RIFF" && head.length >= 36 && head.toString("ascii", 8, 12) === "WAVE" && head.readUInt32LE(4) + 8 === size) {
-      let offset = 12, inspected = head.length, format = false, data = false;
-      const chunk = Buffer.alloc(16);
-      while (offset + 8 <= size && inspected + 16 <= 8192) {
-        if ((await file.read(chunk, 0, 8, offset)).bytesRead !== 8) fail("CHART_ASSET_INVALID"); inspected += 8;
-        const length = chunk.readUInt32LE(4), tag = chunk.toString("ascii", 0, 4);
-        if (offset + 8 + length > size) fail("CHART_ASSET_INVALID");
-        if (tag === "fmt ") { if (length < 16 || (await file.read(chunk, 0, 16, offset + 8)).bytesRead !== 16) fail("CHART_ASSET_INVALID"); inspected += 16; format = [1, 3, 0xfffe].includes(chunk.readUInt16LE(0)) && chunk.readUInt16LE(2) > 0 && chunk.readUInt32LE(4) > 0; }
-        if (tag === "data") data = length > 0;
-        offset += 8 + length + (length & 1);
-      }
-      if (format && data && offset === size) return "audio/wav";
-    }
-    let start = 0;
-    if (head.toString("ascii", 0, 3) === "ID3") {
-      if (head.length < 10 || head[3] < 2 || head[3] > 4 || head.subarray(6, 10).some((value) => value >= 128)) fail("CHART_ASSET_INVALID");
-      start = 10 + ((head[6] << 21) | (head[7] << 14) | (head[8] << 7) | head[9]) + ((head[5] & 0x10) ? 10 : 0);
-    }
-    const frame = Buffer.alloc(4);
-    if (start + 4 <= size && (await file.read(frame, 0, 4, start)).bytesRead === 4 && frame[0] === 255 && (frame[1] & 0xe0) === 0xe0 && (frame[1] & 6) !== 0 && (frame[1] & 0x18) !== 8 && (frame[2] & 0xf0) !== 0 && (frame[2] & 0xf0) !== 0xf0 && (frame[2] & 0x0c) !== 0x0c) return "audio/mpeg";
-    return fail("CHART_ASSET_INVALID");
+    return await sniffAudioBytes((await file.stat()).size, async (length, offset) => {
+      const buffer = Buffer.alloc(length);
+      const { bytesRead } = await file.read(buffer, 0, length, offset);
+      return buffer.subarray(0, bytesRead);
+    });
   } finally { await file.close(); }
 }
 async function renderCover(path: string, output: string): Promise<void> {
@@ -183,6 +241,44 @@ async function renderCover(path: string, output: string): Promise<void> {
     return fail("CHART_ASSET_INVALID");
   }
   await writeFile(output, bytes, { mode: 0o600 });
+}
+
+function addAssetWarnings(summary: ReturnType<typeof summarizeMaidata>, files: readonly LooseChartFile[]) {
+  if (!summary.audio && summary.warnings.length < 63) summary.warnings.push({ code: "AUDIO_MISSING" });
+  if (files.some(file => /\.(mp4|avi|webm|mov|mkv)$/i.test(file.path)) && summary.warnings.length < 63)
+    summary.warnings.push({ code: "ASSET_NOT_PREVIEWED" });
+}
+
+/** Read only the content needed for validating and generating the preview. */
+export async function inspectLooseChartAssets<T extends LooseChartFile>(
+  files: readonly T[],
+  assets: LooseChartAssets<T>,
+  scratch: string,
+  read: (file: T, maxBytes: number, offset?: number) => Promise<Uint8Array>,
+  signal?: AbortSignal,
+) {
+  const readFileBytes = (file: T): ReadBytes => (length, offset) => {
+    signal?.throwIfAborted();
+    return read(file, length, offset);
+  };
+  const summary = summarizeMaidata(await readExact(readFileBytes(assets.maidata), assets.maidata.size));
+  if (assets.audio) {
+    const mime = await sniffAudioBytes(assets.audio.size, readFileBytes(assets.audio));
+    if (mime !== audioMime(assets.audio.path)) fail("CHART_ASSET_INVALID");
+    summary.audio = { mime, size: assets.audio.size };
+  }
+  let cover: Blob | undefined;
+  if (assets.cover) {
+    const inputPath = join(scratch, "direct-cover-source");
+    const outputPath = join(scratch, "direct-cover.jpg");
+    await writeFile(inputPath, await readExact(readFileBytes(assets.cover), assets.cover.size), { flag: "wx", mode: 0o600 });
+    await renderCover(inputPath, outputPath);
+    cover = Bun.file(outputPath, { type: "image/jpeg" });
+    summary.hasCover = true;
+  }
+  signal?.throwIfAborted();
+  addAssetWarnings(summary, files);
+  return { summary, cover };
 }
 
 /** No output is published until every entry, including ignored files, passes actual length and CRC. */
@@ -226,26 +322,19 @@ async function collectChartPackage<T>(
   zip.on("error", lateError); signal?.addEventListener("abort", abort, { once: true });
   try {
     scratch = await mkdtemp(join(scratchParent, ".chart-selected-"));
-    const entries = await listEntries(zip, signal), files = entries.filter((entry) => !entry.directory && !entry.ignored);
-    if (!files.length) fail("CHART_MAIDATA_MISSING");
-    // Strip exactly one shared wrapping directory, never recursively guess a multi-song tree.
-    const first = files[0].path.split("/")[0];
-    const wrapped = files.every((entry) => entry.path.includes("/") && entry.path.split("/")[0] === first);
-    const candidates = files.map((entry) => ({ ...entry, path: wrapped ? entry.path.slice(first.length + 1) : entry.path }));
-    if (candidates.some((entry) => entry.path.includes("/"))) fail("CHART_PACKAGE_INVALID");
-    const maidata = select(candidates, /^maidata\.txt$/i, /\.txt$/i, true)!;
-    const audio = select(candidates, /^track\.(mp3|ogg|wav)$/i, /\.(mp3|ogg|wav)$/i);
-    const cover = select(candidates, /^bg\.(jpe?g|png|webp)$/i, /\.(jpe?g|png|webp)$/i);
-    const selected = new Map<yauzl.Entry, { path: string; limit: number }>([[maidata.entry, { path: join(scratch, "maidata"), limit: 1048576 }]]);
-    if (audio) selected.set(audio.entry, { path: join(scratch, "audio"), limit: 33554432 });
-    if (cover) selected.set(cover.entry, { path: join(scratch, "cover-source"), limit: 8388608 });
+    const entries = await listEntries(zip, signal);
+    const files = entries.filter(entry => !entry.directory && !entry.ignored)
+      .map(entry => ({ ...entry, size: entry.entry.uncompressedSize }));
+    const { maidata, audio, cover } = selectLooseChartAssets(files);
+    const selected = new Map<yauzl.Entry, { path: string; limit: number }>([[maidata.entry, { path: join(scratch, "maidata"), limit: MAX_MAIDATA }]]);
+    if (audio) selected.set(audio.entry, { path: join(scratch, "audio"), limit: MAX_AUDIO });
+    if (cover) selected.set(cover.entry, { path: join(scratch, "cover-source"), limit: MAX_COVER });
     let expanded = 0;
     const loose: ChartSourceEntry[] = [];
     for (const item of entries) {
       signal?.throwIfAborted();
       if (item.directory) continue;
       const target = selected.get(item.entry);
-      if (target && (item.entry.uncompressedSize < 1 || item.entry.uncompressedSize > target.limit)) fail("CHART_ASSET_TOO_LARGE");
       const loosePath = entriesDirectory && !item.ignored ? chartEntryStagingPath(entriesDirectory, loose.length) : undefined;
       const destination = loosePath ?? target?.path;
       const hash = loosePath ? createHash("sha256") : undefined;
@@ -271,14 +360,15 @@ async function collectChartPackage<T>(
       finally { active?.destroy(); active = undefined; await file?.close(); }
     }
     const summary = summarizeMaidata(await readFile(selected.get(maidata.entry)!.path));
-    const inputs: ChartArtifactInput[] = [{ role: "maidata", path: maidata.path, mime: "text/plain; charset=utf-8", inputPath: selected.get(maidata.entry)!.path }];
+    const leafName = (file: LooseChartFile) => file.path.slice(file.path.lastIndexOf("/") + 1);
+    const inputs: ChartArtifactInput[] = [{ role: "maidata", path: leafName(maidata), mime: "text/plain; charset=utf-8", inputPath: selected.get(maidata.entry)!.path }];
     if (audio) {
-      const path = selected.get(audio.entry)!.path, mime = await sniffAudio(path), expected = audio.path.toLowerCase().endsWith(".mp3") ? "audio/mpeg" : audio.path.toLowerCase().endsWith(".ogg") ? "audio/ogg" : "audio/wav";
-      if (mime !== expected) fail("CHART_ASSET_INVALID");
-      summary.audio = { mime, size: (await stat(path)).size }; inputs.push({ role: "audio", path: audio.path, mime, inputPath: path });
-    } else if (summary.warnings.length < 63) summary.warnings.push({ code: "AUDIO_MISSING" });
-    if (cover) { const path = join(scratch, "cover.jpg"); await renderCover(selected.get(cover.entry)!.path, path); summary.hasCover = true; inputs.push({ role: "cover", path: cover.path.replace(/\.[^.]+$/, ".jpg"), mime: "image/jpeg", inputPath: path }); }
-    if (candidates.some((entry) => /\.(mp4|avi|webm|mov|mkv)$/i.test(entry.path)) && summary.warnings.length < 63) summary.warnings.push({ code: "ASSET_NOT_PREVIEWED" });
+      const path = selected.get(audio.entry)!.path, mime = await sniffAudio(path);
+      if (mime !== audioMime(audio.path)) fail("CHART_ASSET_INVALID");
+      summary.audio = { mime, size: (await stat(path)).size }; inputs.push({ role: "audio", path: leafName(audio), mime, inputPath: path });
+    }
+    if (cover) { const path = join(scratch, "cover.jpg"); await renderCover(selected.get(cover.entry)!.path, path); summary.hasCover = true; inputs.push({ role: "cover", path: leafName(cover).replace(/\.[^.]+$/, ".jpg"), mime: "image/jpeg", inputPath: path }); }
+    addAssetWarnings(summary, files);
     return await consume(summary, inputs, loose);
   } finally {
     active?.destroy(); signal?.removeEventListener("abort", abort); zip.close(); await closed; zip.removeListener("error", lateError);

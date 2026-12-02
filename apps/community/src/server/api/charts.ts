@@ -11,6 +11,7 @@ import { chartVersions } from "../db/schema";
 import { UUID_PATTERN } from "../uuid";
 import { StorageUnavailableError } from "../storage/errors";
 import { publishBrowserDraft } from "../charts/cas-publish";
+import { chartSha256, completeDirectChart, looseChartFileSchema, prepareDirectChart } from "../charts/direct-publish";
 import { runStorageWork } from "../storage/runtime";
 import { createStorageGate } from "../storage/gate";
 
@@ -28,6 +29,15 @@ const browserPublishInput = z.object({
   releaseNote: z.string().max(2000).optional(), chartId: z.uuid().optional(), expectedRevision: expected.optional(),
 }).strict().refine(input => Boolean(input.chartId) === (input.expectedRevision !== undefined));
 
+const directPrepare = z.object({
+  input: browserPublishInput,
+  archiveSha256: chartSha256,
+  files: z.array(looseChartFileSchema).min(1).max(128),
+}).strict();
+const directComplete = z.object({ sessionId: z.uuid() }).strict();
+const prepareGate = createStorageGate({ limit: 4 });
+const completeGate = createStorageGate({ limit: 2 });
+
 const patch = z.object({ expectedRevision: expected, title: z.string().optional(), artist: z.string().optional(),
   description: z.string().optional(), credits: z.string().optional(), tags: z.array(z.string()).max(64).optional(), aliases: z.array(z.string()).max(64).optional(),
   releaseNote: z.object({ versionId: z.string(), text: z.string() }).strict().optional(), currentVersionId: z.string().optional() }).strict();
@@ -35,6 +45,11 @@ function storage(c: Context<AppEnv>) {
   const ctx = c.get("services").storage;
   if (!ctx) throw new StorageUnavailableError();
   return ctx;
+}
+function chartPublisher(c: Context<AppEnv>) {
+  const actor = currentAuth(c).user.id;
+  if (c.req.header("x-astrodx-actor") !== actor) throw new HTTPException(403);
+  return actor;
 }
 function requireLegacyChartWrites(ctx: ReturnType<typeof storage>) {
   if (ctx.publicCas) throw new HTTPException(410);
@@ -65,11 +80,32 @@ export const chartRoutes = new Hono<AppEnv>()
   .delete("/:id/publication", async c => c.json(await withdrawChart(
     storage(c), currentAuth(c).user.id, c.req.param("id"), (await body(c, remove)).expectedRevision,
   )))
+  .post("/publish/prepare", bodyLimit({ maxSize: 64 * 1024 }), async c => {
+    const owner = chartPublisher(c), ctx = storage(c);
+    const input = await body(c, directPrepare);
+    const release = prepareGate.acquire();
+    try {
+      const signal = AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(90_000)]);
+      return c.json(await runStorageWork(ctx, () => prepareDirectChart(ctx, owner, input, signal)));
+    } finally {
+      release();
+    }
+  })
+  .post("/publish/complete", bodyLimit({ maxSize: 1024 }), async c => {
+    const owner = chartPublisher(c), ctx = storage(c);
+    const { sessionId } = await body(c, directComplete);
+    const release = completeGate.acquire();
+    try {
+      return c.json(await runStorageWork(ctx, () => completeDirectChart(ctx, owner, sessionId, c.req.raw.signal)), 201);
+    } finally {
+      release();
+    }
+  })
   .post("/publish", bodyLimit({ maxSize: 64 * 1024 * 1024 + 64 * 1024 }), async c => {
-    const actor = currentAuth(c).user.id;
-    if (c.req.header("x-astrodx-actor") !== actor) throw new HTTPException(403);
+    const actor = chartPublisher(c);
     const ctx = storage(c);
     if (!ctx.publicCas) throw new StorageUnavailableError();
+    if (ctx.publicCas.direct) throw new HTTPException(410, { message: "Reload the chart editor to publish directly" });
     if (!c.req.header("content-type")?.toLowerCase().startsWith("multipart/form-data;"))
       throw new HTTPException(415);
     const release = publishGate.acquire();

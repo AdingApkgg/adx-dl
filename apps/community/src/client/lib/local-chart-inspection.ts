@@ -1,9 +1,15 @@
 import { ApiError } from "@/shared/api-client";
-import type { LocalChartInspection, LocalChartInspectionResult } from "../workers/local-chart-inspection";
+import type { LocalChartInspection, LocalChartInspectionRequest, LocalChartInspectionResult, PreparedLocalChartFiles } from "../workers/local-chart-inspection";
 
-export type { LocalChartPreview } from "../workers/local-chart-inspection";
+export type { LocalChartPreview, PreparedLocalChartFile, PreparedLocalChartFiles } from "../workers/local-chart-inspection";
 
-export function inspectLocalChart(file: File, signal?: AbortSignal, { preview = false }: { preview?: boolean } = {}): Promise<LocalChartInspection> {
+type Success = Exclude<LocalChartInspectionResult, { error: string }>;
+
+function invalidPackage(code = "CHART_PACKAGE_INVALID") {
+  return new ApiError(422, code, "Could not inspect the chart package");
+}
+
+function inspect(request: LocalChartInspectionRequest, signal?: AbortSignal): Promise<Success> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) { reject(signal.reason); return; }
     const worker = new Worker(new URL("../workers/local-chart-inspection.ts", import.meta.url), { type: "module" });
@@ -15,17 +21,29 @@ export function inspectLocalChart(file: File, signal?: AbortSignal, { preview = 
       worker.terminate();
       signal?.removeEventListener("abort", abort);
       if (signal?.aborted) reject(signal.reason);
-      else if ("error" in outcome) reject(new ApiError(422, outcome.error, "Could not inspect the chart package"));
-      else resolve(outcome.metadata);
+      else if ("error" in outcome) reject(invalidPackage(outcome.error));
+      else resolve(outcome);
     }
     const invalid = { error: "CHART_PACKAGE_INVALID" };
     const abort = () => finish(invalid);
-    const timeout = setTimeout(abort, preview ? 45_000 : 15_000);
+    const timeout = setTimeout(abort, request.mode === "publication" ? 120_000 : request.mode === "preview" ? 45_000 : 15_000);
     signal?.addEventListener("abort", abort, { once: true });
     worker.onerror = abort;
     worker.onmessageerror = abort;
     worker.onmessage = (event: MessageEvent<LocalChartInspectionResult>) => finish(event.data);
-    try { worker.postMessage({ file, preview }); }
+    try { worker.postMessage(request); }
     catch { finish(invalid); }
   });
+}
+
+export async function inspectLocalChart(file: File, signal?: AbortSignal, { preview = false }: { preview?: boolean } = {}): Promise<LocalChartInspection> {
+  const result = await inspect({ file, mode: preview ? "preview" : "metadata" }, signal);
+  if ("metadata" in result) return result.metadata;
+  throw invalidPackage();
+}
+
+export async function prepareLocalChartFiles(file: File, signal?: AbortSignal): Promise<PreparedLocalChartFiles> {
+  const result = await inspect({ file, mode: "publication" }, signal);
+  if ("publication" in result) return result.publication;
+  throw invalidPackage();
 }

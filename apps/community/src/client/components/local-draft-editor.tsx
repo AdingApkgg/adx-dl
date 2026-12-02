@@ -19,7 +19,7 @@ import { errorCodeOf } from "../lib/auth-errors";
 import { getBrowserApi } from "../lib/browser";
 import { chartErrorMessage } from "../lib/chart-errors";
 import { inspectLocalChart } from "../lib/local-chart-inspection";
-import { localDraftQuery, localDraftsKey, publishLocalDraft } from "../queries/local-drafts";
+import { localDraftQuery, localDraftsKey, type LocalDraftPublishProgress, publishLocalDraft } from "../queries/local-drafts";
 import { refreshMe } from "../queries/me";
 import { LocalDraftFiles, packDraftFile } from "./local-draft-files";
 import { LocalDraftPreview, localDraftPreviewId } from "./local-draft-preview";
@@ -29,7 +29,17 @@ function draftErrorMessage(error: unknown) {
   if (error instanceof DOMException && error.name !== "AbortError") return m.local_chart_draft_storage_error();
   const code = errorCodeOf(error);
   if (code === "CHART_PACKAGE_INVALID" || code === "CHART_ARCHIVE_UNSUPPORTED") return m.ui_author_archive_invalid();
+  if (code === "CHART_DIRECT_UPLOAD_FAILED") return m.ui_author_draft_upload_failed();
   return chartErrorMessage(error);
+}
+
+function publishStatus(progress: LocalDraftPublishProgress) {
+  switch (progress.phase) {
+    case "unpacking": return m.ui_author_draft_unpacking();
+    case "planning": return m.ui_author_draft_check_storage();
+    case "uploading": return m.ui_author_draft_upload_files({ completed: progress.completed, total: progress.total });
+    case "verifying": return m.ui_author_draft_verify();
+  }
 }
 
 export function LocalDraftEditor({ ownerId, initial, chart }: { ownerId: string; initial: LocalChartDraft; chart?: ChartDto }) {
@@ -41,6 +51,7 @@ export function LocalDraftEditor({ ownerId, initial, chart }: { ownerId: string;
   const [fileRevision, setFileRevision] = useState(0);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState<"packing" | "saving" | "publishing" | "deleting" | null>(null);
+  const [publicationProgress, setPublicationProgress] = useState<LocalDraftPublishProgress>({ phase: "unpacking" });
   const [confirm, setConfirm] = useState<"publish" | "delete" | null>(null);
   const [error, setError] = useState<string | undefined>(() => {
     const previous = location.state?.localDraftError;
@@ -132,6 +143,7 @@ export function LocalDraftEditor({ ownerId, initial, chart }: { ownerId: string;
   function publish() {
     setConfirm(null);
     void run("publishing", async signal => {
+      setPublicationProgress({ phase: "unpacking" });
       draftPublishInput(draft);
       const me = await refreshMe(client, getBrowserApi());
       if (signal.aborted) return;
@@ -140,7 +152,7 @@ export function LocalDraftEditor({ ownerId, initial, chart }: { ownerId: string;
       if (signal.aborted) return;
       setDirty(false);
       let result: Awaited<ReturnType<typeof publishLocalDraft>>;
-      try { result = await publishLocalDraft(ownerId, submitted, signal); }
+      try { result = await publishLocalDraft(ownerId, submitted, signal, setPublicationProgress); }
       catch (failure) {
         if (signal.aborted) return;
         // A known validation or revision failure can be edited. An uncertain outcome must replay the same input.
@@ -206,7 +218,7 @@ export function LocalDraftEditor({ ownerId, initial, chart }: { ownerId: string;
     </div>;
   }
 
-  const status = busy === "publishing" ? m.local_chart_draft_publishing()
+  const status = busy === "publishing" ? publishStatus(publicationProgress)
     : busy === "saving" ? m.ui_author_draft_saving()
       : !busy && draft.revision && !dirty ? m.local_chart_draft_saved()
         : dirty ? m.ui_author_draft_unsaved() : null;

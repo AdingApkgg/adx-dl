@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { deflateRawSync } from "node:zlib";
 import { sha256Blob, stageCasChart } from "./cas-manifest";
 import { publicCasKey, publicCasUrl, type PublicCasStore } from "../storage/public-cas";
-import { inspectChartPackage } from "./package-validation";
+import { inspectChartPackage, inspectLooseChartAssets, looseChartSourceMime, selectLooseChartAssets } from "./package-validation";
 import { readChartArtifactManifest, validateChartPreviewManifest } from "./artifact";
 
 // A deliberately small ZIP writer keeps malformed central-directory fixtures explicit.
@@ -97,6 +97,46 @@ describe("bounded private chart ZIP", () => {
   });
   test("rejects the central disk-start field even when the EOCD claims a single disk", async () => {
     await reject([{ name: "maidata.txt", bytes: maidata, disk: 1 }], "CHART_ARCHIVE_UNSUPPORTED");
+  });
+});
+
+describe("direct loose chart assets", () => {
+  test("selects wrapped entries without renaming them and validates audio with small range reads", async () => {
+    const track = Buffer.alloc(64 * 1024);
+    const id3Size = 8192;
+    track.write("ID3", 0); track[3] = 3; track[8] = id3Size >> 7;
+    track.set([0xff, 0xfb, 0x90, 0x44], 10 + id3Size);
+    const files = [
+      { path: "wrapped/maidata.txt", size: maidata.length, bytes: maidata },
+      { path: "wrapped/readme.txt", size: 0, bytes: Buffer.alloc(0) },
+      { path: "wrapped/track.mp3", size: track.length, bytes: track },
+      { path: "wrapped/movie.mp4", size: 0, bytes: Buffer.alloc(0) },
+    ];
+    const assets = selectLooseChartAssets(files);
+    expect(assets.maidata).toBe(files[0]);
+    expect(assets.audio).toBe(files[2]);
+    expect(looseChartSourceMime(files[0], assets)).toBe("text/plain; charset=utf-8");
+    expect(looseChartSourceMime(files[1], assets)).toBe("application/octet-stream");
+    expect(looseChartSourceMime(files[2], assets)).toBe("audio/mpeg");
+
+    const reads: Array<[string, number, number]> = [];
+    const result = await inspectLooseChartAssets(files, assets, tmpdir(), async (file, length, offset = 0) => {
+      reads.push([file.path, length, offset]);
+      return file.bytes.subarray(offset, offset + length);
+    });
+    expect(result.cover).toBeUndefined();
+    expect(result.summary.audio).toEqual({ mime: "audio/mpeg", size: files[2].size });
+    expect(result.summary.warnings).toContainEqual({ code: "ASSET_NOT_PREVIEWED" });
+    expect(reads).toEqual([[files[0].path, maidata.length, 0], [files[2].path, 4096, 0], [files[2].path, 4, 10 + id3Size]]);
+  });
+
+  test("applies preview limits before any range reads and rejects truncated asset reads", async () => {
+    const score = { path: "maidata.txt", size: maidata.length };
+    expect(() => selectLooseChartAssets([score, { path: "wrapped/track.mp3", size: 100 }])).toThrow("CHART_PACKAGE_INVALID");
+    expect(() => selectLooseChartAssets([score, { path: "track.mp3", size: 33_554_433 }])).toThrow("CHART_ASSET_TOO_LARGE");
+    const files = [score];
+    await expect(inspectLooseChartAssets(files, selectLooseChartAssets(files), tmpdir(), async () =>
+      maidata.subarray(0, -1))).rejects.toMatchObject({ code: "CHART_ASSET_INVALID" });
   });
 });
 

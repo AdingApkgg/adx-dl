@@ -132,7 +132,10 @@ export function createApp(deps: AppDeps) {
       c.res.headers.set("Content-Security-Policy", "default-src 'none'; sandbox");
     }
   });
-  app.use("*", securityHeaders({ isProduction: deps.isProduction }));
+  app.use("*", securityHeaders({
+    isProduction: deps.isProduction,
+    chartUploadOrigin: (deps.services.publicCas ?? deps.services.storage?.publicCas)?.direct?.origin,
+  }));
 
   // 服务端渲染时 loader 经进程内 API 调 /api/v1（in-process-api.ts）。会话满一天时续期发生在那次进程内
   // 的请求里，新的会话 Cookie 只在它的响应上，页面响应默认带不出去：浏览器的 Cookie 会停在登录后第 30 天

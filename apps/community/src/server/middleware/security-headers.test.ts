@@ -3,9 +3,9 @@ import { Hono } from "hono";
 
 import { securityHeaders } from "./security-headers";
 
-function probe(isProduction: boolean) {
+function probe(isProduction: boolean, chartUploadOrigin?: string) {
   return new Hono()
-    .use("*", securityHeaders({ isProduction }))
+    .use("*", securityHeaders({ isProduction, chartUploadOrigin }))
     .get("/", (c) => c.text(c.get("secureHeadersNonce") ?? ""));
 }
 
@@ -22,6 +22,14 @@ describe("securityHeaders", () => {
     expect(csp).toContain("object-src 'none'");
     expect(csp).toContain("connect-src 'self' https://adxc-s3.saop.cc");
     expect(res.headers.get("content-security-policy-report-only")).toBeNull();
+  });
+
+  test("谱面直传只放行配置的 B2 S3 区域端点", async () => {
+    const origin = "https://s3.us-west-004.backblazeb2.com";
+    const allowed = (await probe(true, origin).request("/")).headers.get("content-security-policy") ?? "";
+    const invalid = (await probe(true, `${origin}/extra`).request("/")).headers.get("content-security-policy") ?? "";
+    expect(allowed).toContain(`connect-src 'self' https://adxc-s3.saop.cc ${origin}`);
+    expect(invalid).not.toContain(origin);
   });
 
   test("每个请求的 nonce 都不一样", async () => {

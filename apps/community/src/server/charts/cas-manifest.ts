@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
+import { isNestedChartArchive } from "@/shared/chart-archive";
 import type { ChartAssetRole } from "@/shared/charts";
 import { publicCasKey, publicCasUrl, type PublicCasStore } from "../storage/public-cas";
 import { StorageUnavailableError } from "../storage/errors";
@@ -15,6 +16,7 @@ export type CasChartAsset = { role: ChartAssetRole; size: number; sha256: string
 export type CasChartManifest = {
   format: 1;
   sourceSize: number;
+  sourceKind?: "loose";
   archiveSha256: string;
   files: CasChartFile[];
   preview: CasChartAsset[];
@@ -29,7 +31,9 @@ function validPath(path: string) {
 export function verifiedCasManifest(manifest: CasChartManifest): CasChartManifest {
   try {
     if (manifest.format !== 1 || !Number.isSafeInteger(manifest.sourceSize) || manifest.sourceSize < 1
-      || manifest.sourceSize > 64 * 1024 * 1024 || !hashPattern.test(manifest.archiveSha256)
+      || (manifest.sourceKind !== undefined && manifest.sourceKind !== "loose")
+      || manifest.sourceSize > (manifest.sourceKind === "loose" ? 128 : 64) * 1024 * 1024
+      || !hashPattern.test(manifest.archiveSha256)
       || !manifest.files.length || manifest.files.length > 128
       || new Set(manifest.files.map(file => file.path.toLowerCase())).size !== manifest.files.length
       || manifest.files.some(file => !validPath(file.path) || !hashPattern.test(file.sha256)
@@ -37,6 +41,7 @@ export function verifiedCasManifest(manifest: CasChartManifest): CasChartManifes
         || (file.size === 0 ? file.key !== null || file.sha256 !== emptySha256
           : !file.key || !publicCasUrl(file.key) || !file.key.startsWith(`${file.sha256}.`)))
       || manifest.files.reduce((sum, file) => sum + file.size, 0) > 128 * 1024 * 1024
+      || (manifest.sourceKind === "loose" && manifest.sourceSize !== manifest.files.reduce((sum, file) => sum + file.size, 0))
       || !manifest.preview.some(asset => asset.role === "maidata")
       || new Set(manifest.preview.map(asset => asset.role)).size !== manifest.preview.length
       || manifest.preview.some(asset => !["maidata", "audio", "cover"].includes(asset.role)
@@ -64,11 +69,7 @@ export async function sha256Blob(blob: Blob, signal?: AbortSignal) {
 }
 
 async function rejectNestedArchive(path: string, file: Blob) {
-  if (/\.(?:zip|adx|7z|rar|tar|tar\.gz|tgz|tar\.bz2|tbz2|tar\.xz|txz)$/iu.test(path))
-    throw new ChartImportError("CHART_ARCHIVE_UNSUPPORTED");
-  const header = Buffer.from(await file.slice(0, 512).arrayBuffer());
-  if (/^(504b0304|504b0506|504b0708|377abcaf271c|526172211a07|1f8b08)/u.test(header.subarray(0, 7).toString("hex"))
-    || header.subarray(257, 262).toString("ascii") === "ustar")
+  if (isNestedChartArchive(path, new Uint8Array(await file.slice(0, 512).arrayBuffer())))
     throw new ChartImportError("CHART_ARCHIVE_UNSUPPORTED");
 }
 

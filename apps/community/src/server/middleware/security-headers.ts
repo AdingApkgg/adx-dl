@@ -20,12 +20,15 @@ const contentSecurityPolicy = {
   frameAncestors: ["'none'"],
 };
 
-export function securityHeaders({ isProduction }: { isProduction: boolean }) {
+export function securityHeaders({ isProduction, chartUploadOrigin }: { isProduction: boolean; chartUploadOrigin?: string }) {
+  const policy = chartUploadOrigin && /^https:\/\/s3\.[a-z\d-]+\.backblazeb2\.com$/u.test(chartUploadOrigin)
+    ? { ...contentSecurityPolicy, connectSrc: [...contentSecurityPolicy.connectSrc, chartUploadOrigin] }
+    : contentSecurityPolicy;
   return secureHeaders({
     // 开发环境 Vite 会注入不带 nonce 的脚本，只报告不拦截。
     ...(isProduction
-      ? { contentSecurityPolicy }
-      : { contentSecurityPolicyReportOnly: contentSecurityPolicy }),
+      ? { contentSecurityPolicy: policy }
+      : { contentSecurityPolicyReportOnly: policy }),
     referrerPolicy: "strict-origin-when-cross-origin",
     xFrameOptions: "DENY",
     // HSTS 在 Cloudflare 上开（spec 第 12.2 节）。

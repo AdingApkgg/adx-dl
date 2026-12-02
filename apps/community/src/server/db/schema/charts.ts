@@ -2,9 +2,18 @@ import { sql } from "drizzle-orm";
 import { type AnyPgColumn, bigint, check, foreignKey, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import type { ChartImportSummary, ChartTag } from "@/shared/charts";
 import type { CasChartManifest } from "../../charts/cas-manifest";
+import type { DirectChartSnapshot } from "../../charts/direct-publish";
 import { user } from "./auth";
 import { blobDerivatives, files } from "./storage";
 const tz = { withTimezone: true } as const;
+
+export const chartDirectUploads = pgTable("chart_direct_uploads", {
+  ownerId: text().primaryKey().references(() => user.id, { onDelete: "cascade" }),
+  id: uuid().notNull(),
+  fingerprint: text().notNull(),
+  snapshot: jsonb().$type<DirectChartSnapshot>().notNull(),
+  expiresAt: timestamp(tz).notNull(),
+});
 
 export const charts = pgTable("charts", {
   id: uuid().primaryKey().default(sql`uuidv7()`),

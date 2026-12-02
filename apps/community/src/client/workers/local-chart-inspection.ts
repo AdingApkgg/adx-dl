@@ -1,7 +1,10 @@
 import { getAvailableDifficulties, parseSimaiChart } from "@lxns-network/maimai-chart-engine/parser";
 import type { Chart } from "@lxns-network/maimai-chart-engine";
 import { md5 } from "@noble/hashes/legacy.js";
+import { sha256 } from "@noble/hashes/sha2.js";
+import { bytesToHex } from "@noble/hashes/utils.js";
 import { Inflate } from "fflate";
+import { isNestedChartArchive } from "@/shared/chart-archive";
 import { chartPlainText } from "@/shared/chart-metadata";
 import { normalizeChartMaidata } from "@/shared/charts-maidata";
 import type { ChartAssetRole, ChartDiagnostic, ChartImportSummary } from "@/shared/charts";
@@ -9,12 +12,17 @@ import type { ChartAssetRole, ChartDiagnostic, ChartImportSummary } from "@/shar
 export type LocalChartMetadata = { title: string; artist: string };
 export type LocalChartPreview = { summary: ChartImportSummary; files: Partial<Record<ChartAssetRole, Blob>> & { maidata: Blob } };
 export type LocalChartInspection = LocalChartMetadata & { preview?: LocalChartPreview };
-export type LocalChartInspectionResult = { metadata: LocalChartInspection } | { error: string };
+export type PreparedLocalChartFile = { path: string; sha256: string; body: Blob };
+export type PreparedLocalChartFiles = { archiveSha256: string; sourceSize: number; files: PreparedLocalChartFile[] };
+export type LocalChartInspectionRequest = { file: File; mode: "metadata" | "preview" | "publication" };
+export type LocalChartInspectionResult = { metadata: LocalChartInspection } | { publication: PreparedLocalChartFiles } | { error: string };
 
 const MAX_ARCHIVE = 64 * 1024 * 1024;
 const MAX_ENTRIES = 128;
 const MAX_EXPANDED = 128 * 1024 * 1024;
 const MAX_MAIDATA = 1024 * 1024;
+const MAX_AUDIO = 32 * 1024 * 1024;
+const MAX_COVER = 8 * 1024 * 1024;
 const MAX_PREVIEW_AUDIO = 8 * 1024 * 1024;
 const MAX_PREVIEW_COVER = 2 * 1024 * 1024;
 const MAX_NOTES = 100_000;
@@ -81,10 +89,12 @@ const CRC_TABLE = Uint32Array.from({ length: 256 }, (_, byte) => {
   for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
   return crc;
 });
-function crc32(bytes: Uint8Array) {
-  let crc = 0xffffffff;
+function updateCrc(crc: number, bytes: Uint8Array) {
   for (const byte of bytes) crc = (crc >>> 8) ^ CRC_TABLE[(crc ^ byte) & 255]!;
-  return (crc ^ 0xffffffff) >>> 0;
+  return crc;
+}
+function crc32(bytes: Uint8Array) {
+  return (updateCrc(0xffffffff, bytes) ^ 0xffffffff) >>> 0;
 }
 
 function extraFields(view: DataView, rawName: Uint8Array) {
@@ -175,10 +185,10 @@ function chartFiles(entries: Entry[]) {
   });
 }
 
-function chooseAsset(files: ReturnType<typeof chartFiles>, preferred: RegExp, supported: RegExp, required = false) {
+function chooseAsset(files: ReturnType<typeof chartFiles>, preferred: RegExp, supported: RegExp, required = false, strict = required) {
   const canonical = files.filter(({ name }) => preferred.test(name));
   const matches = canonical.length ? canonical : files.filter(({ name }) => supported.test(name));
-  if (required && matches.length > 1) fail("CHART_ASSET_AMBIGUOUS");
+  if (strict && matches.length > 1) fail("CHART_ASSET_AMBIGUOUS");
   if (required && !matches.length) fail("CHART_MAIDATA_MISSING");
   return matches.length === 1 ? matches[0] : undefined;
 }
@@ -191,37 +201,45 @@ async function entryDataOffset(file: Blob, entry: Entry, archiveEnd: number) {
   return offset;
 }
 
-async function readEntryBytes(file: Blob, entry: Entry, offset: number, limit: number) {
-  if (entry.size < 1 || entry.size > limit) return fail("CHART_ASSET_TOO_LARGE");
-  if (entry.method === 0) return new Uint8Array(await file.slice(offset, offset + entry.packed).arrayBuffer());
-
-  const result = new Uint8Array(entry.size);
-  let written = 0;
-  const inflater = new Inflate(bytes => {
+async function readVerifiedEntry(file: Blob, entry: Entry, offset: number, limit: number, consume: (bytes: Uint8Array) => void) {
+  if (entry.size > limit) return fail("CHART_ASSET_TOO_LARGE");
+  let written = 0, crc = 0xffffffff;
+  function accept(bytes: Uint8Array) {
     if (bytes.length > limit - written) fail("CHART_ASSET_TOO_LARGE");
-    if (bytes.length > result.length - written) fail();
-    result.set(bytes, written);
+    if (bytes.length > entry.size - written) fail();
     written += bytes.length;
-  });
+    crc = updateCrc(crc, bytes);
+    if (bytes.length) consume(bytes);
+  }
+  const inflater = entry.method === 8 ? new Inflate(accept) : undefined;
+  if (inflater && !entry.packed) fail();
   // Bound each inflate call as well as the retained output. A forged small ZIP size
   // cannot make a synchronous inflater allocate the expansion of the whole entry.
   const end = offset + entry.packed;
   for (let cursor = offset; cursor < end;) {
     const window = new Uint8Array(await file.slice(cursor, Math.min(end, cursor + 65_536)).arrayBuffer());
-    for (let start = 0; start < window.length; start += 1024) {
-      const chunk = window.subarray(start, start + 1024);
-      inflater.push(chunk, cursor + start + chunk.length === end);
+    if (inflater) {
+      for (let start = 0; start < window.length; start += 1024) {
+        const chunk = window.subarray(start, start + 1024);
+        inflater.push(chunk, cursor + start + chunk.length === end);
+      }
+    } else {
+      accept(window);
     }
     cursor += window.length;
   }
-  if (written !== result.length) fail();
-  return result;
+  if (written !== entry.size || ((crc ^ 0xffffffff) >>> 0) !== entry.checksum) fail();
 }
 
 async function verifiedEntry(file: Blob, entry: Entry, offset: number, limit: number) {
-  const bytes = await readEntryBytes(file, entry, offset, limit);
-  if (bytes.length !== entry.size || crc32(bytes) !== entry.checksum) fail();
-  return bytes;
+  if (entry.size < 1 || entry.size > limit) return fail("CHART_ASSET_TOO_LARGE");
+  const result = new Uint8Array(entry.size);
+  let written = 0;
+  await readVerifiedEntry(file, entry, offset, limit, bytes => {
+    result.set(bytes, written);
+    written += bytes.length;
+  });
+  return result;
 }
 
 function extractMetadata(text: string): LocalChartMetadata {
@@ -404,8 +422,7 @@ async function preparePreview(file: Blob, source: string, bytes: Uint8Array<Arra
   };
 }
 
-/** A local hint only. Publishing independently checks every CRC, the chart body and media. */
-export async function inspectLocalChartArchive(file: File, preview = false): Promise<LocalChartInspection> {
+async function openChartArchive(file: File) {
   if (!/\.(adx|zip)$/i.test(file.name)) fail("CHART_ARCHIVE_UNSUPPORTED");
   if (file.size > MAX_ARCHIVE) fail("FILE_TOO_LARGE");
   const zip = await readIndex(file);
@@ -417,12 +434,21 @@ export async function inspectLocalChartArchive(file: File, preview = false): Pro
     if (entry.directory) continue;
     offsets.set(entry, await entryDataOffset(file, entry, zip.offset));
   }
+  return { entries, files, maidata, offsets };
+}
+
+function decodeMaidata(bytes: Uint8Array) {
+  try { return utf8.decode(bytes); }
+  catch { return fail("CHART_INVALID_UTF8"); }
+}
+
+/** A local hint only. Publishing independently checks every CRC, the chart body and media. */
+export async function inspectLocalChartArchive(file: File, preview = false): Promise<LocalChartInspection> {
+  const { files, maidata, offsets } = await openChartArchive(file);
   let bytes: Uint8Array<ArrayBuffer>;
   try { bytes = await verifiedEntry(file, maidata, offsets.get(maidata)!, MAX_MAIDATA); }
   catch (error) { if (error instanceof InspectionError) throw error; return fail(); }
-  let source: string;
-  try { source = utf8.decode(bytes); }
-  catch { return fail("CHART_INVALID_UTF8"); }
+  const source = decodeMaidata(bytes);
   const metadata = extractMetadata(source);
   if (preview) {
     try {
@@ -433,10 +459,77 @@ export async function inspectLocalChartArchive(file: File, preview = false): Pro
   return metadata;
 }
 
+const BLOB_CHUNK_SIZE = 1024 * 1024;
+
+async function hashArchive(file: File) {
+  const hash = sha256.create();
+  for (let start = 0; start < file.size; start += BLOB_CHUNK_SIZE) {
+    hash.update(new Uint8Array(await file.slice(start, start + BLOB_CHUNK_SIZE).arrayBuffer()));
+  }
+  return bytesToHex(hash.digest());
+}
+
+async function prepareLooseFile(file: File, entry: Entry, offset: number, limit: number): Promise<PreparedLocalChartFile> {
+  const hash = sha256.create();
+  const compressed = entry.method === 8;
+  const parts: Blob[] = [];
+  const chunk = new Uint8Array(compressed ? Math.min(BLOB_CHUNK_SIZE, entry.size) : 0);
+  let buffered = 0;
+  await readVerifiedEntry(file, entry, offset, limit, bytes => {
+    hash.update(bytes);
+    if (!compressed) return;
+    for (let start = 0; start < bytes.length;) {
+      const count = Math.min(bytes.length - start, chunk.length - buffered);
+      chunk.set(bytes.subarray(start, start + count), buffered);
+      buffered += count;
+      start += count;
+      if (buffered === chunk.length) {
+        parts.push(new Blob([chunk]));
+        buffered = 0;
+      }
+    }
+  });
+  if (buffered) parts.push(new Blob([chunk.subarray(0, buffered)]));
+  const body = compressed ? new Blob(parts) : file.slice(offset, offset + entry.packed);
+  if (isNestedChartArchive(entry.path, new Uint8Array(await body.slice(0, 512).arrayBuffer())))
+    fail("CHART_ARCHIVE_UNSUPPORTED");
+  return { path: entry.path, sha256: bytesToHex(hash.digest()), body };
+}
+
+/** Used only after publication is confirmed. Verify every file before returning upload payloads. */
+export async function extractLocalChartFiles(file: File): Promise<PreparedLocalChartFiles> {
+  const { entries, files, maidata, offsets } = await openChartArchive(file);
+  const audio = chooseAsset(files, /^track\.(mp3|ogg|wav)$/i, /\.(mp3|ogg|wav)$/i, false, true)?.entry;
+  const cover = chooseAsset(files, /^bg\.(jpe?g|png|webp)$/i, /\.(jpe?g|png|webp)$/i, false, true)?.entry;
+  const limits = new Map<Entry, number>([[maidata, MAX_MAIDATA]]);
+  if (audio) limits.set(audio, MAX_AUDIO);
+  if (cover) limits.set(cover, MAX_COVER);
+  const loose: PreparedLocalChartFile[] = [];
+  for (const entry of entries) {
+    if (entry.directory) continue;
+    const offset = offsets.get(entry)!;
+    if (entry.ignored) {
+      await readVerifiedEntry(file, entry, offset, MAX_EXPANDED, () => {});
+      continue;
+    }
+    const limit = limits.get(entry);
+    if (limit && entry.size === 0) fail("CHART_ASSET_TOO_LARGE");
+    const prepared = await prepareLooseFile(file, entry, offset, limit ?? MAX_EXPANDED);
+    if (entry === maidata) extractMetadata(decodeMaidata(new Uint8Array(await prepared.body.arrayBuffer())));
+    loose.push(prepared);
+  }
+  return { archiveSha256: await hashArchive(file), sourceSize: file.size, files: loose };
+}
+
 if (typeof self !== "undefined" && typeof document === "undefined" && typeof self.postMessage === "function") {
-  self.onmessage = async (event: MessageEvent<{ file: File; preview: boolean }>) => {
+  self.onmessage = async (event: MessageEvent<LocalChartInspectionRequest>) => {
     let result: LocalChartInspectionResult;
-    try { result = { metadata: await inspectLocalChartArchive(event.data.file, event.data.preview) }; }
+    const { file, mode } = event.data;
+    try {
+      result = mode === "publication"
+        ? { publication: await extractLocalChartFiles(file) }
+        : { metadata: await inspectLocalChartArchive(file, mode === "preview") };
+    }
     catch (error) { result = { error: error instanceof InspectionError ? error.message : "CHART_PACKAGE_INVALID" }; }
     self.postMessage(result);
   };

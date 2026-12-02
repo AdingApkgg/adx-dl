@@ -5,6 +5,7 @@ import { PUBLIC_B2_DOWNLOAD_ORIGIN } from "@/shared/downloads";
 import { sql } from "drizzle-orm";
 import type { DbTransaction, ObjectRead, StorageContext } from "./contracts";
 import { ObjectMissingError, StorageUnavailableError } from "./errors";
+import { createChartDirectObjects, type ChartDirectObjects, type VerifiedChartStaging } from "./chart-direct-objects";
 
 export const PUBLIC_CAS_BUCKET = "adxc-files";
 const bucket = PUBLIC_CAS_BUCKET;
@@ -47,6 +48,11 @@ export type PublicCasObject = {
 };
 type ReadKey = { key: string; signal?: AbortSignal };
 export type PublicCasStore = {
+  direct?: ChartDirectObjects & {
+    origin: string;
+    claim(key: string): Promise<void>;
+    promote(staged: VerifiedChartStaging, destination: { key: string; mime: string }, signal?: AbortSignal): Promise<PublicCasObject>;
+  };
   put(input: { body: Blob; sha256: string; mime: string; signal?: AbortSignal }): Promise<PublicCasObject>;
   head(input: ReadKey): Promise<PublicCasObject | null>;
   get(input: ReadKey & { range?: { start: number; end: number } }): Promise<ObjectRead>;
@@ -118,7 +124,7 @@ async function verifyBody(body: Blob, sha256: string, signal?: AbortSignal) {
 }
 
 type CasWriteLock = <T>(key: string, operation: (tx: DbTransaction) => Promise<T>) => Promise<T>;
-type ReserveObject = (key: string) => Promise<void>;
+type ReserveObject = (key: string, tx?: DbTransaction) => Promise<void>;
 
 export function publicCasWriteLock(db: StorageContext["db"]): CasWriteLock {
   return (key, operation) => db.transaction(async tx => {
@@ -155,8 +161,30 @@ export function createPublicCasStore(config: {
     }
   };
   const writes = new Map<string, Promise<PublicCasObject>>();
+  const objects = createChartDirectObjects(client, { bucket, endpoint: config.endpoint });
   return {
     head,
+    direct: {
+      ...objects,
+      origin: config.endpoint,
+      claim(key) {
+        publicCasUrl(key);
+        return lockWrite(key, tx => reserve(key, tx));
+      },
+      async promote(staged, destination, signal) {
+        const { key, mime } = destination;
+        if (key !== publicCasKey(staged.sha256, mime)) throw new StorageUnavailableError();
+        return lockWrite(key, async tx => {
+          await reserve(key, tx);
+          const existing = await head({ key, signal });
+          if (existing) return existing;
+          await objects.copy(staged, destination, signal);
+          const saved = await head({ key, signal });
+          if (!saved) throw new StorageUnavailableError();
+          return saved;
+        });
+      },
+    },
     async put({ body, sha256, mime, signal }) {
       const key = publicCasKey(sha256, mime);
       if (body.size < 1 || body.size > maxObjectSize) throw new TypeError("Invalid public CAS object size");
@@ -257,8 +285,8 @@ export function publicCasFromEnv(env: NodeJS.ProcessEnv, db: StorageContext["db"
   if (!region || !/^[a-z0-9-]+$/u.test(region) || endpoint !== `https://s3.${region}.backblazeb2.com` ||
       !accessKeyId || !secretAccessKey) throw new Error("Invalid public CAS configuration");
   return createPublicCasStore({ endpoint, region, accessKeyId, secretAccessKey }, publicCasWriteLock(db),
-    async key => {
-      await db.execute(sql`insert into public_cas_objects (key, claimed_until)
+    async (key, tx) => {
+      await (tx ?? db).execute(sql`insert into public_cas_objects (key, claimed_until)
         values (${key}, clock_timestamp() + interval '20 minutes')
         on conflict (key) do update set claimed_until=excluded.claimed_until`);
     });

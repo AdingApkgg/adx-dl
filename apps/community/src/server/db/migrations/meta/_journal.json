@@ -204,6 +204,13 @@
       "when": 1796205606000,
       "tag": "0028_community_stats",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796205607000,
+      "tag": "0029_chart_direct_uploads",
+      "breakpoints": true
     }
   ]
 }
