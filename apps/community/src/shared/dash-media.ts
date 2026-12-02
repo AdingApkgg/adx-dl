@@ -1,5 +1,6 @@
 export const dashMediaKinds = ["chart-file", "preview", "avatar"] as const;
 export type DashMediaKind = (typeof dashMediaKinds)[number];
+export const DASH_MEDIA_NOTE_LIMIT = 1000;
 
 export type DashMediaItem = {
   kinds: DashMediaKind[];
@@ -11,6 +12,23 @@ export type DashMediaItem = {
   bucket: string;
   createdAt: string;
   url: string;
+  referenceCount: number;
 };
 
 export type DashMediaPage = { items: DashMediaItem[]; hasNext: boolean };
+
+export type DashMediaReference = {
+  kind: "chart" | "user";
+  name: string;
+  publicId: string | null;
+  uses: { kind: DashMediaKind; label: string }[];
+};
+
+export type DashMediaDetail = {
+  key: string;
+  name: string;
+  note: string;
+  referenceCount: number;
+  references: DashMediaReference[];
+  hasNext: boolean;
+};

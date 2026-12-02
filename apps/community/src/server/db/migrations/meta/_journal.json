@@ -176,6 +176,13 @@
       "when": 1796205602000,
       "tag": "0024_public_cas_lifecycle",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796205603000,
+      "tag": "0025_dash_media_notes",
+      "breakpoints": true
     }
   ]
 }

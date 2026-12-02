@@ -69,6 +69,11 @@ function MediaCard({ item }: { item: DashMediaItem }) {
         <h3 className="break-all text-sm font-semibold">
           <a href={item.url} target="_blank" rel="noreferrer" className="hover:underline">{item.name}</a>
         </h3>
+        <Button asChild size="sm" variant="outline">
+          <Link to={localizeHref(`/dash/media/${item.key}`)}>
+            {m.dash_media_reference_count({ count: String(item.referenceCount) })}
+          </Link>
+        </Button>
         <details className="border-t pt-2">
           <summary className="cursor-pointer rounded-sm py-2 text-sm">{m.dash_media_details()}</summary>
           <DashFacts rows={[

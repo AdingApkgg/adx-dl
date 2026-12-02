@@ -51,6 +51,7 @@ export default [
       route("users", "routes/dash-users.tsx"),
       route("charts", "routes/dash-charts.tsx"),
       route("media", "routes/dash-media.tsx"),
+      route("media/:key", "routes/dash-media-detail.tsx"),
       route("status", "routes/dash-status.tsx"),
       route("discussions", "routes/dash-discussions.tsx"),
       route("featured", "routes/dash-featured.tsx"),

@@ -29,8 +29,8 @@ export async function dashAccess(services: ApiServices, userId: string): Promise
   return publicId && services.adminPublicIds.includes(publicId) ? { publicId } : null;
 }
 
-/** Keep observational SQL bounded on the actual DB, including lock waits. */
-export async function readDashRows<T extends Record<string, unknown>>(db: Db, query: SQL): Promise<T[]> {
+/** Keep administrative SQL bounded on the actual DB, including lock waits. */
+export async function dashQueryRows<T extends Record<string, unknown>>(db: Db, query: SQL): Promise<T[]> {
   return db.transaction(async tx => {
     await tx.execute(sql`set local statement_timeout='2s'`);
     await tx.execute(sql`set local lock_timeout='1s'`);
@@ -45,7 +45,7 @@ export function dashPage(query: { cursor?: string; limit?: string }) {
   return { limit, cursor: query.cursor ?? "0" };
 }
 export async function dashOverview(db: Db): Promise<DashOverview> {
-  const [r] = await readDashRows<Omit<DashOverview, "capturedAt">>(db, sql`select
+  const [r] = await dashQueryRows<Omit<DashOverview, "capturedAt">>(db, sql`select
     (select count(*)::float8 from "user") as users,
     (select count(*)::float8 from "user" where status='active') as "activeUsers",
     (select count(*)::float8 from "user" where status='pending_deletion') as "pendingDeletionUsers",
@@ -60,7 +60,7 @@ export async function dashOverview(db: Db): Promise<DashOverview> {
   return { ...r, capturedAt: new Date().toISOString() };
 }
 export async function dashUsers(db: Db, page: ReturnType<typeof dashPage>): Promise<DashUsersPage> {
-  const rows = await readDashRows<DashUsersPage["items"][number]>(db, sql`select i.public_id::text as "publicId",u.name,u.image,u.status,
+  const rows = await dashQueryRows<DashUsersPage["items"][number]>(db, sql`select i.public_id::text as "publicId",u.name,u.image,u.status,
     to_char(u.created_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "createdAt",
     (select count(*)::float8 from charts c where c.owner_id=u.id and c.deleted_at is null) as charts,
     (select count(*)::float8 from charts c join chart_publications p on p.chart_id=c.id
@@ -91,15 +91,15 @@ const visibleChart = sql`(m.chart_id is not null or (p.chart_id is not null and 
 export async function dashChartsByIds(db: Db, ids: readonly string[]): Promise<DashChart[]> {
   if (ids.length > 50 || ids.some(id => !UUID_PATTERN.test(id))) throw new HTTPException(400);
   if (!ids.length) return [];
-  return readDashRows<DashChart>(db, sql`select ${chartColumns} ${chartFrom} where i.chart_id in (${sql.join(ids.map(id => sql`${id}::uuid`), sql`,`)}) and ${visibleChart}`);
+  return dashQueryRows<DashChart>(db, sql`select ${chartColumns} ${chartFrom} where i.chart_id in (${sql.join(ids.map(id => sql`${id}::uuid`), sql`,`)}) and ${visibleChart}`);
 }
 export async function dashCharts(db: Db, page: ReturnType<typeof dashPage>): Promise<DashChartsPage> {
-  const rows = await readDashRows<DashChart>(db, sql`select ${chartColumns} ${chartFrom}
+  const rows = await dashQueryRows<DashChart>(db, sql`select ${chartColumns} ${chartFrom}
     where i.public_id>${page.cursor}::bigint and ${visibleChart} order by i.public_id limit ${page.limit + 1}`);
   return { items: rows.slice(0, page.limit), nextCursor: rows.length > page.limit ? rows[page.limit - 1].publicId : null };
 }
 async function dashChart(db: Db, id: string): Promise<DashChart> {
-  const [row] = await readDashRows<DashChart>(db, sql`select ${chartColumns} ${chartFrom} where i.chart_id=${id}::uuid and ${visibleChart}`);
+  const [row] = await dashQueryRows<DashChart>(db, sql`select ${chartColumns} ${chartFrom} where i.chart_id=${id}::uuid and ${visibleChart}`);
   if (!row) throw new StorageError(404, "NOT_FOUND");
   return row;
 }
@@ -152,28 +152,28 @@ export async function dashStatus(services: ApiServices): Promise<DashStatus> {
     try { await withTimeout(check(), 2000); return { name, status: "ok" as const }; }
     catch { return { name, status: "unavailable" as const }; }
   }));
-  const roles = await readDashRows<DashStatus["roles"][number]>(services.db, sql`select expected.role,
+  const roles = await dashQueryRows<DashStatus["roles"][number]>(services.db, sql`select expected.role,
     case when r.role is null then -1 else greatest(0,extract(epoch from clock_timestamp()-r.heartbeat_at)) end::float8 as "heartbeatAgeSeconds",
     coalesce(r.heartbeat_at>clock_timestamp()-interval '3 seconds' and r.pause_owner is null
     and exists(select 1 from pg_locks l where l.pid=r.backend_pid and l.locktype='advisory' and l.granted
       and l.objid=case expected.role when 'web' then 714102031 when 'media' then 714102032 when 'control' then 714102033 end),false) as ready
     from (values ('web'),('media'),('control')) as expected(role)
     left join storage_runtime_roles r on r.role=expected.role order by expected.role`);
-  const [counts] = await readDashRows<{ purgeIncomplete: number; revoking: number; pending: number; active: boolean }>(services.db, sql`select
+  const [counts] = await dashQueryRows<{ purgeIncomplete: number; revoking: number; pending: number; active: boolean }>(services.db, sql`select
     (select count(*)::float8 from media_purge_requests where state in ('pending','running','failed')) as "purgeIncomplete",
     (select count(*)::float8 from media_publications where state='revoking') as revoking,
     (select count(*)::float8 from storage_tombstones where sequence>coalesce((select exported_sequence from storage_journal_progress where id='global'),0)) as pending,
     exists(select 1 from storage_maintenance where id='global' and lease_until>clock_timestamp()) as active`);
   let storageDead: number | null = null, mediaPurgeDead: number | null = null;
   try {
-    const [queues] = await readDashRows<{ storageDead: number; mediaPurgeDead: number }>(services.db, sql`select
+    const [queues] = await dashQueryRows<{ storageDead: number; mediaPurgeDead: number }>(services.db, sql`select
       (select count(*)::float8 from pgboss.job where name='storage.dead') as "storageDead",
       (select count(*)::float8 from pgboss.job where name='media.purge.dead') as "mediaPurgeDead"`);
     storageDead = queues.storageDead; mediaPurgeDead = queues.mediaPurgeDead;
   } catch { /* Unknown queue evidence is distinct from an empty queue. */ }
-  const [journal] = await readDashRows<{ exportedSequence: string; exportedAt: string | null }>(services.db, sql`select exported_sequence::text as "exportedSequence",
+  const [journal] = await dashQueryRows<{ exportedSequence: string; exportedAt: string | null }>(services.db, sql`select exported_sequence::text as "exportedSequence",
     to_char(exported_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "exportedAt" from storage_journal_progress where id='global'`);
-  const [backup] = await readDashRows<DashStatus["backup"]>(services.db, sql`select case when status='running' and started_at<clock_timestamp()-interval '30 minutes' then 'unknown' else status end as status,
+  const [backup] = await dashQueryRows<DashStatus["backup"]>(services.db, sql`select case when status='running' and started_at<clock_timestamp()-interval '30 minutes' then 'unknown' else status end as status,
     to_char(started_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "startedAt",
     to_char(finished_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "finishedAt",
     to_char(last_success_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "lastSuccessAt",

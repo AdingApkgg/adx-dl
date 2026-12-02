@@ -1,13 +1,14 @@
 import { Hono } from "hono";
 import { validator } from "hono/validator";
 import { z } from "zod";
-import { dashMediaKinds } from "@/shared/dash-media";
-import { dashMedia } from "../services/dash-media";
+import { DASH_MEDIA_NOTE_LIMIT, dashMediaKinds } from "@/shared/dash-media";
+import { dashMedia, dashMediaDetail, saveDashMediaNote } from "../services/dash-media";
 import type { AppEnv } from "../app-env";
 import { currentAuth } from "../auth/mount";
 import { isRecentLogin } from "../auth/recent-login";
 import { jsonError } from "../errors";
 import { dashAccess, dashOverview, dashUsers, dashCharts, dashPage, dashStatus, moderateChart } from "../services/dash";
+import { publicCasMime } from "../storage/public-cas";
 
 import { listDashReports, reportFilter, resolveChartReport } from "../services/chart-reports";
 import { socialStorage } from "./community-social";
@@ -18,14 +19,27 @@ const validatePageQuery = validator("query", (value, c) => {
   dashPage(parsed.data);
   return parsed.data;
 });
-const mediaQuery = z.object({
+const mediaPageQuery = z.object({ page: z.string().regex(/^[1-9][0-9]{0,7}$/u).optional() }).strict();
+const mediaQuery = mediaPageQuery.extend({
   q: z.string().trim().max(160).optional(),
   kind: z.enum(dashMediaKinds).optional(),
-  page: z.string().regex(/^[1-9][0-9]{0,7}$/u).optional(),
-}).strict();
+});
 const validateMediaQuery = validator("query", (value, c) => {
   const parsed = mediaQuery.safeParse(value);
   return parsed.success ? parsed.data : jsonError(c, 400, "BAD_REQUEST", "Invalid media filter");
+});
+const validateMediaPage = validator("query", (value, c) => {
+  const parsed = mediaPageQuery.safeParse(value);
+  return parsed.success ? parsed.data : jsonError(c, 400, "BAD_REQUEST", "Invalid page");
+});
+const validateMediaKey = validator("param", (value, c) =>
+  /^[a-f0-9]{64}\.[a-z0-9]{2,5}$/u.test(value.key) && publicCasMime(value.key)
+    ? { key: value.key } : jsonError(c, 404, "NOT_FOUND", "Media not found"));
+const validateMediaNote = validator("json", (value, c) => {
+  const parsed = z.object({
+    note: z.string().trim().max(DASH_MEDIA_NOTE_LIMIT).refine(note => !note.includes("\0")),
+  }).strict().safeParse(value);
+  return parsed.success ? parsed.data : jsonError(c, 400, "BAD_REQUEST", "Invalid media note");
 });
 const moderation = z.object({
   expectedRevision: z.number().int().min(1).max(2147483647),
@@ -48,6 +62,16 @@ export const dashRoutes = new Hono<AppEnv>()
   .get("/media", validateMediaQuery, async c => {
     const { page, ...filter } = c.req.valid("query");
     return c.json(await dashMedia(c.get("services").db, { ...filter, page: Number(page ?? 1) }));
+  })
+  .get("/media/:key", validateMediaKey, validateMediaPage, async c => {
+    const { key } = c.req.valid("param");
+    const row = await dashMediaDetail(c.get("services").db, key, Number(c.req.valid("query").page ?? 1));
+    return row ? c.json(row) : jsonError(c, 404, "NOT_FOUND", "Media not found");
+  })
+  .put("/media/:key/note", validateMediaKey, validateMediaNote, async c => {
+    const { key } = c.req.valid("param");
+    const row = await saveDashMediaNote(c.get("services").db, key, c.req.valid("json").note);
+    return row ? c.json(row) : jsonError(c, 404, "NOT_FOUND", "Media not found");
   })
   .get("/status", async c => c.json(await dashStatus(c.get("services"))))
   .get("/reports", async c => { const ticket=c.req.query("ticket");if(ticket&&!z.string().uuid().safeParse(ticket).success)return jsonError(c,400,"BAD_REQUEST","Invalid report");return c.json(await listDashReports(socialStorage(c), reportFilter(c.req.query("status")), {

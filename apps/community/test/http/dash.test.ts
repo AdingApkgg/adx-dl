@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { makeSignature } from "better-auth/crypto";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 import { shortId } from "../../src/server/auth/short-id";
 import {
@@ -112,7 +112,10 @@ test("media library finds B2 chart files, previews and avatars and lists a share
         difficulties: [], warnings: [], audio: null, hasCover: false },
       casManifest: {
         format: 1, archiveSha256: hash(), sourceSize: 200,
-        files: [{ path: "Nested/maidata.txt", sha256: text, key: `${text}.txt`, size: 50 }],
+        files: [
+          { path: "Nested/maidata.txt", sha256: text, key: `${text}.txt`, size: 50 },
+          { path: "cover.webp", sha256: webp, key: `${webp}.webp`, size: 60 },
+        ],
         preview: [
           { role: "maidata", sha256: text, key: `${text}.txt`, size: 50, mime: "text/plain" },
           { role: "audio", sha256: audio, key: `${audio}.mp3`, size: 90, mime: "audio/mpeg" },
@@ -137,7 +140,7 @@ test("media library finds B2 chart files, previews and avatars and lists a share
     }
     const origin = "https://adxc-s3.saop.cc";
     expect(await get("kind=chart-file&q=nested/MAIDATA")).toMatchObject({
-      items: [{ key: `${text}.txt`, kinds: ["chart-file", "preview"], size: 50, bucket: "adxc-files",
+      items: [{ key: `${text}.txt`, kinds: ["chart-file", "preview"], size: 50, referenceCount: 1, bucket: "adxc-files",
         url: `${origin}/${text}.txt` }],
       hasNext: false,
     });
@@ -146,7 +149,9 @@ test("media library finds B2 chart files, previews and avatars and lists a share
     expect(previews).toContainEqual(expect.objectContaining({ key: `${audio}.mp3`, mime: "audio/mpeg" }));
     const avatars = (await get("kind=avatar&q=dashboard%20administrator")).items;
     expect(avatars).toHaveLength(2);
-    expect(avatars).toContainEqual(expect.objectContaining({ url: `${origin}/${webp}.webp`, mime: "image/webp" }));
+    expect(avatars).toContainEqual(expect.objectContaining({
+      url: `${origin}/${webp}.webp`, mime: "image/webp", referenceCount: 2,
+    }));
     expect(avatars).toContainEqual(expect.objectContaining({ url: `${origin}/${avif}.avif`, mime: "image/avif" }));
     expect((await get(`q=${text}`)).items).toHaveLength(1);
     expect((await get(`q=${text}&page=2`)).items).toHaveLength(0);
@@ -154,9 +159,48 @@ test("media library finds B2 chart files, previews and avatars and lists a share
     expect(page.status).toBe(200);
     expect(await page.text()).toContain(`${origin}/${audio}.mp3`);
 
+    const textDetail = await fetch(server.url(`/api/v1/dash/media/${text}.txt`), { headers: { cookie: admin.cookie } });
+    const textData = await textDetail.json();
+    expect(textData).toMatchObject({
+      referenceCount: 1, references: [{ kind: "chart", name: title,
+        uses: expect.arrayContaining([{ kind: "preview", label: "maidata" }, { kind: "chart-file", label: "Nested/maidata.txt" }]) }],
+    });
+    expect(textData.references[0].uses).toHaveLength(2);
+    const detailPath = `/api/v1/dash/media/${webp}.webp`;
+    const detail = async () => {
+      const response = await fetch(server.url(detailPath), { headers: { cookie: admin.cookie } });
+      expect(response.status).toBe(200);
+      expectPrivate(response, detailPath);
+      return response.json();
+    };
+    const put = (note: string, cookie = admin.cookie, originHeader = server.origin, path = detailPath) =>
+      fetch(server.url(`${path}/note`), { method: "PUT", headers: { cookie, origin: originHeader,
+        "content-type": "application/json" }, body: JSON.stringify({ note }) });
+    expect(await detail()).toMatchObject({
+      note: "", referenceCount: 2,
+      references: [
+        { kind: "chart", name: title, uses: [{ kind: "chart-file", label: "cover.webp" }] },
+        { kind: "user", publicId: admin.publicId, uses: [{ kind: "avatar", label: "WebP" }] },
+      ],
+    });
+    expect((await fetch(server.url(detailPath), { headers: { cookie: ordinary.cookie } })).status).toBe(403);
+    expect((await put("not an admin", ordinary.cookie)).status).toBe(403);
+    expect((await put("wrong origin", admin.cookie, "https://example.invalid")).status).toBe(403);
+    expect((await put("x".repeat(1001))).status).toBe(400);
+    expect((await put("unknown object", admin.cookie, server.origin, `/api/v1/dash/media/${hash()}.webp`)).status).toBe(404);
+    expect(await (await put(" Check on next release ")).json()).toEqual({ note: "Check on next release" });
+    expect((await detail()).note).toBe("Check on next release");
+    const document = await fetch(server.url(`/dash/media/${webp}.webp`), { headers: { cookie: admin.cookie } });
+    expect(document.status).toBe(200);
+    expect(await document.text()).toContain("Check on next release");
+    expect((await put("")).status).toBe(200);
+    expect((await detail()).note).toBe("");
+
     await db.update(userAvatars).set({ suspendedAt: new Date() }).where(eq(userAvatars.userId, admin.id));
-    expect((await get(`q=${webp}`)).items).toHaveLength(0);
+    expect((await get(`kind=avatar&q=${webp}`)).items).toHaveLength(0);
+    expect((await detail()).referenceCount).toBe(1);
   } finally {
+    await db.execute(sql`delete from dash_media_notes where key = ${`${webp}.webp`}`);
     await db.delete(chartPublications).where(eq(chartPublications.chartId, chart.id));
     await db.delete(chartPublicIds).where(eq(chartPublicIds.chartId, chart.id));
     await db.update(charts).set({ currentVersionId: null }).where(eq(charts.id, chart.id));
