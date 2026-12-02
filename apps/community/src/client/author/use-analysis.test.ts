@@ -7,7 +7,7 @@ const digest = "a".repeat(64);
 const source = "&title=Example\n&inote_6=(120){4}1,2,3,E\n";
 
 function stubSource(redirectedUrl?: string) {
-  return spyOn(globalThis, "fetch").mockImplementation(async (_url, options) => {
+  const fakeFetch = async (_url: Parameters<typeof fetch>[0], options?: Parameters<typeof fetch>[1]) => {
     if (redirectedUrl && options?.redirect === "error") throw new TypeError("Unexpected redirect");
     const response = new Response(source);
     if (redirectedUrl) Object.defineProperties(response, {
@@ -15,7 +15,8 @@ function stubSource(redirectedUrl?: string) {
       url: { value: redirectedUrl },
     });
     return response;
-  });
+  };
+  return spyOn(globalThis, "fetch").mockImplementation(Object.assign(fakeFetch, { preconnect: fetch.preconnect }));
 }
 
 test("reads the exact Cloudflare CAS source and retains same-origin credentials", async () => {
