@@ -198,7 +198,9 @@ test("media library finds B2 chart files, previews and avatars and lists a share
 
     await db.update(userAvatars).set({ suspendedAt: new Date() }).where(eq(userAvatars.userId, admin.id));
     expect((await get(`kind=avatar&q=${webp}`)).items).toHaveLength(0);
-    expect((await detail()).referenceCount).toBe(1);
+    const suspended = await detail();
+    expect(suspended.referenceCount).toBe(2);
+    expect(suspended.references[1]).toMatchObject({ kind: "user", publicId: null });
   } finally {
     await db.execute(sql`delete from dash_media_notes where key = ${`${webp}.webp`}`);
     await db.delete(chartPublications).where(eq(chartPublications.chartId, chart.id));
