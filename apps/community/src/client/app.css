@@ -5,6 +5,7 @@
 @import "./community-motion.css";
 @import "./community-catalog.css";
 @import "./community-preview.css";
+@import "./community-draft.css";
 @import "./styles/dashboard.css";
 @import "./components/ui/primitives.css";
 @import "./components/ui/overlay.css";

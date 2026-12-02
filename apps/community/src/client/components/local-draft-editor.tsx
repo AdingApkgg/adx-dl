@@ -1,10 +1,12 @@
 import { Alert } from "@/client/components/ui/alert";
 import { Button } from "@/client/components/ui/button";
 import { ConfirmationDialog } from "@/client/components/ui/confirmation-dialog";
+import { Input } from "@/client/components/ui/input";
+import { Textarea } from "@/client/components/ui/textarea";
 import { toast } from "@/client/components/ui/sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { type ChangeEvent, useEffect, useId, useRef, useState } from "react";
-import { useBeforeUnload, useBlocker, useLocation, useNavigate } from "react-router";
+import { Link, useBeforeUnload, useBlocker, useLocation, useNavigate } from "react-router";
 import { m } from "@/paraglide/messages.js";
 import { localizeHref } from "@/paraglide/runtime.js";
 import { ApiError } from "@/shared/api-client";
@@ -13,11 +15,21 @@ import { archiveDraft, type DraftFields, draftPublishInput, type LocalChartDraft
 import { removeLocalDraft, saveLocalDraft } from "../author/local-drafts-db";
 import type { ImportSelection } from "../imports/model";
 import { accountErrorRedirect } from "../lib/account-errors";
+import { errorCodeOf } from "../lib/auth-errors";
 import { getBrowserApi } from "../lib/browser";
 import { chartErrorMessage } from "../lib/chart-errors";
+import { inspectLocalChart } from "../lib/local-chart-inspection";
 import { localDraftQuery, localDraftsKey, publishLocalDraft } from "../queries/local-drafts";
 import { refreshMe } from "../queries/me";
 import { LocalDraftFiles, packDraftFile } from "./local-draft-files";
+
+function draftErrorMessage(error: unknown) {
+  if (error instanceof Error && error.message === "LOCAL_DRAFT_CHANGED") return m.local_chart_draft_conflict();
+  if (error instanceof DOMException && error.name !== "AbortError") return m.local_chart_draft_storage_error();
+  const code = errorCodeOf(error);
+  if (code === "CHART_PACKAGE_INVALID" || code === "CHART_ARCHIVE_UNSUPPORTED") return m.ui_author_archive_invalid();
+  return chartErrorMessage(error);
+}
 
 export function LocalDraftEditor({ ownerId, initial, chart }: { ownerId: string; initial: LocalChartDraft; chart?: ChartDto }) {
   const fieldId = useId();
@@ -28,19 +40,29 @@ export function LocalDraftEditor({ ownerId, initial, chart }: { ownerId: string;
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState<"packing" | "saving" | "publishing" | "deleting" | null>(null);
   const [confirm, setConfirm] = useState<"publish" | "delete" | null>(null);
-  const [error, setError] = useState<unknown>();
+  const [error, setError] = useState<string | undefined>(() => {
+    const previous = location.state?.localDraftError;
+    return typeof previous === "string" ? previous : undefined;
+  });
+  const [fileError, setFileError] = useState<string>();
+  const intentionalNavigation = useRef(false);
   const active = useRef<AbortController | null>(null);
   useEffect(() => () => active.current?.abort(), []);
-  const blocker = useBlocker(dirty && busy !== "saving" && busy !== "deleting");
-  useBeforeUnload(event => { if (dirty) event.preventDefault(); });
+  const blocker = useBlocker(({ currentLocation, nextLocation }) =>
+    !intentionalNavigation.current && (dirty || busy === "publishing") &&
+    (currentLocation.pathname !== nextLocation.pathname || currentLocation.search !== nextLocation.search),
+  );
+  useBeforeUnload(event => { if (dirty || busy === "publishing") event.preventDefault(); });
   const changed = draft.target && chart && draft.target.expectedRevision !== chart.revision;
-  const canPublish = Boolean(draft.file && draft.fields.title.trim() && draft.revision && !dirty && (!changed || draft.submitted));
+  const hasTitle = Boolean(draft.fields.title.trim());
+  const canPublish = Boolean(draft.file && hasTitle && (!changed || draft.submitted));
   const locked = Boolean(busy || draft.submitted);
 
   function update<K extends keyof LocalChartDraft>(key: K, value: LocalChartDraft[K]) {
     setDraft(current => ({ ...current, [key]: value }));
     setDirty(true);
     setError(undefined);
+    if (key === "file") setFileError(undefined);
   }
 
   async function run(action: NonNullable<typeof busy>, task: (signal: AbortSignal) => Promise<void>) {
@@ -49,12 +71,14 @@ export function LocalDraftEditor({ ownerId, initial, chart }: { ownerId: string;
     active.current = operation;
     setBusy(action);
     setError(undefined);
+    if (action === "packing") setFileError(undefined);
     try { await task(operation.signal); }
     catch (failure) {
       if (operation.signal.aborted) return;
       const redirect = accountErrorRedirect(failure, `${location.pathname}${location.search}`);
       if (redirect) window.location.assign(redirect);
-      else setError(failure);
+      else if (action === "packing") setFileError(draftErrorMessage(failure));
+      else setError(draftErrorMessage(failure));
     } finally {
       active.current = null;
       if (!operation.signal.aborted) setBusy(null);
@@ -66,8 +90,15 @@ export function LocalDraftEditor({ ownerId, initial, chart }: { ownerId: string;
     if (!selection) return;
     void run("packing", async signal => {
       const file = await packDraftFile(selection, signal);
+      const existingTitle = draft.fields.title.trim() ? draft.fields.title : "";
+      const next = archiveDraft(file, { ...draft, fields: { ...draft.fields, title: existingTitle } });
+      const metadata = await inspectLocalChart(file, signal);
       if (signal.aborted) return;
-      setDraft(archiveDraft(file, draft));
+      setDraft({ ...next, fields: {
+        ...next.fields,
+        title: existingTitle || metadata.title || next.fields.title,
+        artist: draft.fields.artist.trim() ? draft.fields.artist : metadata.artist,
+      } });
       setDirty(true);
     });
   }
@@ -80,12 +111,18 @@ export function LocalDraftEditor({ ownerId, initial, chart }: { ownerId: string;
     return saved;
   }
 
+  async function replaceLocation(path: string, state?: { localDraftError: string }) {
+    intentionalNavigation.current = true;
+    try { await navigate(localizeHref(path), { replace: true, state }); }
+    finally { intentionalNavigation.current = false; }
+  }
+
   function save() {
     void run("saving", async signal => {
       const saved = await persist(draft);
       if (signal.aborted) return;
       setDirty(false);
-      if (!draft.revision) await navigate(localizeHref(`/me/charts/new?draft=${saved.id}`), { replace: true });
+      if (!new URLSearchParams(location.search).has("draft")) await replaceLocation(`/me/charts/new?draft=${saved.id}`);
     });
   }
 
@@ -98,6 +135,7 @@ export function LocalDraftEditor({ ownerId, initial, chart }: { ownerId: string;
       if (me?.id !== ownerId || me.status !== "active") throw new ApiError(401, "UNAUTHORIZED", "Account changed");
       const submitted = draft.submitted ? draft : await persist({ ...draft, submitted: true });
       if (signal.aborted) return;
+      setDirty(false);
       let result: Awaited<ReturnType<typeof publishLocalDraft>>;
       try { result = await publishLocalDraft(ownerId, submitted, signal); }
       catch (failure) {
@@ -109,6 +147,11 @@ export function LocalDraftEditor({ ownerId, initial, chart }: { ownerId: string;
             void client.invalidateQueries({ queryKey: ["me", "author-chart", ownerId, submitted.target.chartId] });
           }
         }
+        // A first publication also created a local draft. Give it a reloadable URL.
+        if (!new URLSearchParams(location.search).has("draft") && !accountErrorRedirect(failure, `${location.pathname}${location.search}`)) {
+          await replaceLocation(`/me/charts/new?draft=${submitted.id}`, { localDraftError: draftErrorMessage(failure) });
+          return;
+        }
         throw failure;
       }
       if (signal.aborted) return;
@@ -118,7 +161,7 @@ export function LocalDraftEditor({ ownerId, initial, chart }: { ownerId: string;
       void client.invalidateQueries({ queryKey: ["me", "author-workbench", ownerId] });
       void client.invalidateQueries({ queryKey: ["me", "author-chart", ownerId, result.id] });
       toast.success(m.chart_publication_saved());
-      await navigate(localizeHref(`/me/charts/${result.id}#publication`), { replace: true });
+      await replaceLocation(`/me/charts/${result.id}#publication`);
     });
   }
 
@@ -128,41 +171,114 @@ export function LocalDraftEditor({ ownerId, initial, chart }: { ownerId: string;
       if (draft.revision) await removeLocalDraft(ownerId, draft);
       if (signal.aborted) return;
       void client.invalidateQueries({ queryKey: localDraftsKey(ownerId) });
-      await navigate(localizeHref("/me/workbench"), { replace: true });
+      await replaceLocation("/me/workbench");
     });
   }
 
-  const fields = [
-    ["title", m.chart_title_label(), 240, 0],
-    ["artist", m.chart_artist_label(), 240, 0],
-    ["description", m.chart_metadata_description(), 4000, 5],
-    ["credits", m.chart_metadata_credits(), 2000, 3],
-    ["aliases", m.discovery_aliases(), 2048, 3],
-    ["tags", m.chart_metadata_tags(), 2048, 3],
-    ["releaseNote", m.local_chart_draft_release_note(), 2000, 3],
-  ] as const;
-  const errorText = error instanceof Error && error.message === "LOCAL_DRAFT_CHANGED" ? m.local_chart_draft_conflict()
-    : error instanceof DOMException && error.name !== "AbortError" ? m.local_chart_draft_storage_error() : chartErrorMessage(error);
-  return <section className="community-panel space-y-5" aria-label={m.local_chart_drafts()}>
-    <fieldset disabled={locked} className="min-w-0 space-y-4">
-      <legend className="community-section-title">{m.chart_metadata_heading()}</legend>
-      {fields.map(([field, label, maxLength, rows]) => {
-        const properties = { id: `${fieldId}-${field}`, value: draft.fields[field], maxLength, className: "mt-1 block w-full rounded border p-2", onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => update("fields", { ...draft.fields, [field]: event.target.value } satisfies DraftFields) };
-        return <label htmlFor={properties.id} className="block" key={field}>{label}{rows ? <textarea {...properties} rows={rows} /> : <input {...properties} />}</label>;
-      })}
-    </fieldset>
-    <LocalDraftFiles disabled={locked} onSelect={choose} />
-    {draft.file ? <p className="break-all text-sm">{draft.file.name} · {(draft.file.size / 1048576).toFixed(2)} MiB</p> : null}
-    {error ? <Alert variant="destructive" role="alert">{errorText}</Alert> : null}
-    {draft.submitted && busy !== "publishing" ? <Alert role="status">{m.local_chart_draft_publish_retry()}</Alert> : null}
-    {changed && !draft.submitted ? <Alert role="status">{m.chart_error_changed()}<Button type="button" variant="outline" disabled={locked} onClick={() => update("target", { chartId: chart.id, expectedRevision: chart.revision })}>{m.author_reconfirm()}</Button></Alert> : null}
-    {busy === "packing" || busy === "publishing" || draft.revision && !dirty ? <p role="status">{busy === "packing" ? m.chart_packing() : busy === "publishing" ? m.local_chart_draft_publishing() : m.local_chart_draft_saved()}</p> : null}
-    <div className="flex flex-wrap gap-2">
-      <Button type="button" variant="outline" disabled={locked || !dirty} onClick={save}>{m.local_chart_draft_save()}</Button>
-      <Button type="button" disabled={Boolean(busy) || !canPublish} onClick={() => setConfirm("publish")}>{m.chart_publication()}</Button>
-      {draft.revision ? <Button type="button" variant="ghost" disabled={Boolean(busy)} onClick={() => setConfirm("delete")}>{m.local_chart_draft_delete()}</Button> : null}
+  function reviewPublication() {
+    try {
+      draftPublishInput(draft);
+      setError(undefined);
+      setConfirm("publish");
+    } catch (failure) {
+      setError(draftErrorMessage(failure));
+    }
+  }
+
+  function renderField(
+    field: keyof DraftFields, label: string, maxLength: number, rows?: number, required = false,
+  ) {
+    const id = `${fieldId}-${field}`;
+    const props = {
+      id,
+      value: draft.fields[field],
+      maxLength,
+      className: "w-full min-w-0",
+      onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+        update("fields", { ...draft.fields, [field]: event.target.value }),
+    };
+    return <div className="min-w-0 space-y-1.5">
+      <label htmlFor={id} className="block text-sm font-medium">{label}</label>
+      {rows ? <Textarea {...props} rows={rows} /> : <Input {...props} required={required} />}
+    </div>;
+  }
+
+  const status = busy === "publishing" ? m.local_chart_draft_publishing()
+    : busy === "saving" ? m.ui_author_draft_saving()
+      : !busy && draft.revision && !dirty ? m.local_chart_draft_saved()
+        : dirty ? m.ui_author_draft_unsaved() : null;
+  const readinessHint = !draft.file ? m.ui_author_draft_need_file() : !hasTitle ? m.ui_author_draft_need_title() : null;
+  return <div className="community-draft-layout">
+    <div className="community-draft-content">
+      <section id="local-draft-source" className="community-draft-panel" aria-labelledby="local-draft-source-title"
+        aria-busy={busy === "packing"}>
+        <div className="community-draft-panel-heading">
+          <h2 id="local-draft-source-title" className="community-section-title">{m.ui_author_draft_source()}</h2>
+          <Link to={localizeHref("/help/upload")} className="community-inline-action">{m.chart_upload_help()}</Link>
+        </div>
+        <LocalDraftFiles disabled={locked} onSelect={choose} selectedFile={draft.file}
+          onRemoveFile={() => update("file", null)} />
+        {busy === "packing" ? <p className="text-sm text-muted-foreground" role="status">{m.ui_author_draft_checking()}</p> : null}
+        {fileError ? <Alert variant="destructive" role="alert">{fileError}</Alert> : null}
+      </section>
+
+      <section id="local-draft-details" className="community-draft-panel" aria-labelledby="local-draft-details-title">
+        <h2 id="local-draft-details-title" className="community-section-title">{m.ui_author_draft_details()}</h2>
+        <fieldset disabled={locked} className="min-w-0 space-y-4">
+          <div className="community-draft-basics">
+            {renderField("title", m.chart_title_label(), 240, undefined, true)}
+            {renderField("artist", m.chart_artist_label(), 240)}
+          </div>
+          <details id="local-draft-extra" className="community-draft-extra">
+            <summary>{m.ui_author_draft_extra()}</summary>
+            <div className="community-draft-extra-fields">
+              {renderField("description", m.chart_metadata_description(), 4000, 4)}
+              {renderField("credits", m.chart_metadata_credits(), 2000, 3)}
+              {renderField("aliases", m.discovery_aliases(), 2048, 3)}
+              {renderField("tags", m.chart_metadata_tags(), 2048, 3)}
+              {renderField("releaseNote", m.local_chart_draft_release_note(), 2000, 3)}
+              <p className="text-sm text-muted-foreground">{m.ui_author_draft_lines()}</p>
+            </div>
+          </details>
+        </fieldset>
+      </section>
     </div>
-    <ConfirmationDialog open={confirm !== null} onOpenChange={open => { if (!open) setConfirm(null); }} title={confirm === "delete" ? m.local_chart_draft_delete() : m.chart_publication_confirm()} description={confirm === "delete" ? m.local_chart_draft_delete_hint() : m.local_chart_draft_publish_hint()} confirmLabel={confirm === "delete" ? m.chart_delete() : m.chart_publication_confirm()} cancelLabel={m.dash_cancel()} pending={Boolean(busy)} onConfirm={confirm === "delete" ? discard : publish} />
-    <ConfirmationDialog open={blocker.state === "blocked"} onOpenChange={open => { if (!open && blocker.state === "blocked") blocker.reset(); }} title={m.chart_metadata_unsaved()} description={m.chart_metadata_unsaved()} confirmLabel={m.chart_metadata_leave()} cancelLabel={m.dash_cancel()} pending={false} onConfirm={() => { if (blocker.state === "blocked") blocker.proceed(); }} />
-  </section>;
+
+    <section className="community-draft-panel community-draft-actions" aria-labelledby="local-draft-actions-title">
+      <h2 id="local-draft-actions-title" className="community-section-title">{m.chart_publication()}</h2>
+      {readinessHint ? <a href={!draft.file ? "#local-draft-source" : `#${fieldId}-title`} className="community-inline-action justify-start">
+        {readinessHint}
+      </a> : null}
+      <p className="text-sm text-muted-foreground">{m.ui_author_draft_publish_boundary()}</p>
+      {error ? <Alert variant="destructive" role="alert">{error}</Alert> : null}
+      {draft.submitted && busy !== "publishing" ? <Alert role="status">{m.local_chart_draft_publish_retry()}</Alert> : null}
+      {changed && !draft.submitted ? <Alert role="status">
+        {m.chart_error_changed()}
+        <Button type="button" variant="outline" disabled={locked} onClick={() => update("target", { chartId: chart.id, expectedRevision: chart.revision })}>{m.author_reconfirm()}</Button>
+      </Alert> : null}
+      {status ? <p className="text-sm" role="status">{status}</p> : null}
+      <div className="community-draft-command-list">
+        <Button type="button" disabled={Boolean(busy) || !canPublish} onClick={reviewPublication}>{m.chart_publication()}</Button>
+        <Button type="button" variant="outline" disabled={locked || !dirty} onClick={save}>{m.local_chart_draft_save()}</Button>
+        {draft.revision ? <Button type="button" variant="ghost" disabled={Boolean(busy)} onClick={() => setConfirm("delete")}>{m.local_chart_draft_delete()}</Button> : null}
+      </div>
+    </section>
+
+    <ConfirmationDialog open={confirm !== null} onOpenChange={open => { if (!open) setConfirm(null); }}
+      title={confirm === "delete" ? m.local_chart_draft_delete() : m.chart_publication_confirm()}
+      description={confirm === "delete" ? m.local_chart_draft_delete_hint() : m.local_chart_draft_publish_hint()}
+      confirmLabel={confirm === "delete" ? m.chart_delete() : m.chart_publication_confirm()}
+      cancelLabel={m.dash_cancel()} pending={Boolean(busy)} destructive={confirm === "delete"}
+      onConfirm={confirm === "delete" ? discard : publish}>
+      {confirm === "publish" && draft.file ? <dl className="community-draft-review">
+        <div><dt>{m.chart_title_label()}</dt><dd>{draft.fields.title.trim()}</dd></div>
+        <div><dt>{m.ui_author_draft_source()}</dt><dd>{draft.file.name}</dd></div>
+      </dl> : null}
+    </ConfirmationDialog>
+    <ConfirmationDialog open={blocker.state === "blocked"} onOpenChange={open => { if (!open && blocker.state === "blocked") blocker.reset(); }}
+      title={busy === "publishing" ? m.local_chart_draft_publishing() : m.chart_metadata_unsaved()}
+      description={busy === "publishing" ? m.ui_author_draft_leave_pending() : m.chart_metadata_unsaved()}
+      confirmLabel={m.chart_metadata_leave()} cancelLabel={m.dash_cancel()} pending={false}
+      onConfirm={() => { if (blocker.state === "blocked") blocker.proceed(); }} />
+  </div>;
 }

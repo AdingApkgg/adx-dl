@@ -5,9 +5,9 @@ import { m } from "@/paraglide/messages.js";
 import { localizeHref } from "@/paraglide/runtime.js";
 import { queryClientContext } from "@/shared/router-context";
 import { newLocalDraft } from "../author/local-draft";
-import { AuthorNavigation } from "../components/author-navigation";
 import { LocalDraftEditor } from "../components/local-draft-editor";
-import { PageTitle, textLinkClass } from "../components/page-title";
+import { ArrowLeftIcon } from "../components/ui/icons";
+import { PageTitle } from "../components/page-title";
 import { LoadingState } from "../components/ui-states";
 import { getRenderApi } from "../lib/browser";
 import { chartErrorMessage } from "../lib/chart-errors";
@@ -38,14 +38,20 @@ function NewChart({ actor }: { actor: string }) {
   if (!allowed) return me === undefined ? <LoadingState label={m.ui_route_loading()} /> : null;
   const loading = !hydrated || id && draft.isPending || chartId && chart.isPending;
   const title = chartId ? m.local_chart_draft_replace() : m.chart_new();
-  return <main className="community-author-page space-y-6">
-    <AuthorNavigation view="new" />
-    <PageTitle description={m.local_chart_draft_hint()}>{title}</PageTitle>
+  return <main className="community-author-page community-draft-page">
+    <header className="community-draft-page-header">
+      <Link to={localizeHref("/me/workbench")} className="community-inline-action justify-start">
+        <ArrowLeftIcon aria-hidden="true" className="size-4" />{m.author_workbench()}
+      </Link>
+      <PageTitle description={m.ui_author_draft_intro()}>{title}</PageTitle>
+    </header>
     {loading ? <LoadingState label={m.ui_route_loading()} /> : null}
-    {!loading && id && !draft.data ? <Alert role="alert" variant="destructive">{draft.error ? m.local_chart_draft_storage_error() : m.local_chart_draft_missing()}</Alert> : null}
+    {!loading && id && !draft.data ? <Alert role="alert" variant="destructive">
+      {draft.error ? m.local_chart_draft_storage_error() : m.local_chart_draft_missing()}{" "}
+      <Link to={localizeHref("/me/charts/new")} className="community-inline-action">{m.chart_new()}</Link>
+    </Alert> : null}
     {!loading && chart.error ? <Alert role="alert" variant="destructive">{chartErrorMessage(chart.error)}</Alert> : null}
     {!loading && (draft.data || !id && (!chartId || chart.data)) ? <LocalDraftEditor key={`${actor}/${id ?? chartId ?? "new"}`} ownerId={actor} initial={draft.data ?? newLocalDraft(chart.data)} chart={chart.data} /> : null}
-    <nav className="community-toolbar"><Link to={localizeHref("/me/imports")} className={textLinkClass}>{m.author_imports()}</Link>
-      <Link to={localizeHref("/help/upload")} className={textLinkClass}>{m.chart_upload_help()}</Link></nav>
+
   </main>;
 }

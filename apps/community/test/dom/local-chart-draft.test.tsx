@@ -10,6 +10,7 @@ import { createApiClient } from "@/shared/api-client";
 import { makeQueryClient } from "@/shared/query-client";
 
 const storage = vi.hoisted(() => new Map<string, LocalChartDraft>());
+const inspect = vi.hoisted(() => vi.fn(async () => ({ title: "Inspected title", artist: "Inspected artist" })));
 vi.mock("@/client/author/local-drafts-db", () => ({
   getLocalDraft: async (owner: string, id: string) => storage.get(`${owner}/${id}`),
   saveLocalDraft: async (owner: string, draft: LocalChartDraft) => {
@@ -19,11 +20,12 @@ vi.mock("@/client/author/local-drafts-db", () => ({
   },
   removeLocalDraft: async (owner: string, draft: LocalChartDraft) => storage.delete(`${owner}/${draft.id}`),
 }));
+vi.mock("@/client/lib/local-chart-inspection", () => ({ inspectLocalChart: inspect }));
 
 const api = createApiClient("https://community.test");
 vi.mock("@/client/lib/browser", () => ({ getBrowserApi: () => api, getRenderApi: () => api }));
 const Page = ChartNew as unknown as ComponentType<{ loaderData: { actor: string; dehydratedState: ReturnType<typeof dehydrate> } }>;
-afterEach(() => { storage.clear(); vi.unstubAllGlobals(); });
+afterEach(() => { storage.clear(); inspect.mockClear(); vi.unstubAllGlobals(); });
 
 function setup(publish: (input: RequestInit) => Promise<Response> | Response, entry = "/me/charts/new", ownerId = "alice") {
   const me = { id: ownerId, status: "active" };
@@ -43,9 +45,13 @@ function setup(publish: (input: RequestInit) => Promise<Response> | Response, en
   return { fetch, router, ...render(<RouterProvider router={router} />) };
 }
 
-async function saveDraft(router: ReturnType<typeof createMemoryRouter>) {
+async function chooseArchive() {
   fireEvent.change(await screen.findByLabelText(m.chart_choose_zip()), { target: { files: [new File(["fixture"], "local-chart.adx")] } });
   await screen.findByText(/local-chart\.adx/);
+}
+
+async function saveDraft(router: ReturnType<typeof createMemoryRouter>) {
+  await chooseArchive();
   fireEvent.change(screen.getByRole("textbox", { name: m.chart_title_label() }), { target: { value: "My local chart" } });
   fireEvent.click(screen.getByRole("button", { name: m.local_chart_draft_save() }));
   await waitFor(() => {
@@ -55,15 +61,29 @@ async function saveDraft(router: ReturnType<typeof createMemoryRouter>) {
   await screen.findByText(m.local_chart_draft_saved());
 }
 
-async function confirmPublish() {
+async function openPublishReview() {
   const button = await waitFor(() => {
     const control = screen.getByRole<HTMLButtonElement>("button", { name: m.chart_publication() });
     expect(control.disabled).toBe(false);
     return control;
   });
   fireEvent.click(button);
-  const dialog = await screen.findByRole("alertdialog");
+  return screen.findByRole("alertdialog");
+}
+
+async function confirmPublish() {
+  const dialog = await openPublishReview();
   fireEvent.click(within(dialog).getByRole("button", { name: m.chart_publication_confirm() }));
+}
+
+function publication(request: RequestInit) {
+  const body = request.body as FormData;
+  const serialized = String(body.get("input"));
+  return {
+    payload: JSON.parse(serialized) as { draftId: string; title: string; artist: string },
+    serialized,
+    archive: body.get("archive") as File,
+  };
 }
 
 test("a saved draft keeps title and file across reload and only confirmed publication sends them", async () => {
@@ -93,18 +113,94 @@ test("a saved draft keeps title and file across reload and only confirmed public
   expect(storage.size).toBe(0);
 });
 
-test("an ambiguous publish keeps the original draft payload for an explicit replay", async () => {
+test("a single dropped archive can be published without manually saving a draft", async () => {
+  let checkpoint: LocalChartDraft | undefined;
+  const publish = vi.fn((request: RequestInit) => {
+    checkpoint = storage.get(`alice/${publication(request).payload.draftId}`);
+    return Response.json({ id: "published", publicId: "42", revision: 1 });
+  });
+  const view = setup(publish);
+  const dropTarget = await screen.findByRole("group", { name: m.chart_choose_zip() });
+  const archive = new File(["fixture"], "dropped-chart.ZIP");
+  const drop = (files: File[]) => fireEvent.drop(dropTarget, { dataTransfer: { types: ["Files"], files } });
+
+  drop([archive, new File(["another"], "another.zip")]);
+  expect(await screen.findByText(m.ui_author_archive_drop_invalid())).toBeTruthy();
+  expect(inspect).not.toHaveBeenCalled();
+  drop([archive]);
+  await screen.findByText("dropped-chart.ZIP");
+  expect(screen.queryByText(m.ui_author_archive_drop_invalid())).toBeNull();
+  expect(inspect).toHaveBeenCalledWith(archive, expect.any(AbortSignal));
+
+  const dialog = await openPublishReview();
+  expect(within(dialog).getByText("Inspected title")).toBeTruthy();
+  expect(within(dialog).getByText("dropped-chart.ZIP")).toBeTruthy();
+  expect(storage.size).toBe(0);
+  expect(publish).not.toHaveBeenCalled();
+
+  fireEvent.click(within(dialog).getByRole("button", { name: m.chart_publication_confirm() }));
+  await screen.findByRole("heading", { name: "Author chart" });
+  expect(publish).toHaveBeenCalledTimes(1);
+  const request = publication(publish.mock.calls[0]![0]);
+  expect(request.payload).toMatchObject({ title: "Inspected title", artist: "Inspected artist" });
+  expect(request.archive.name).toBe("dropped-chart.ZIP");
+  expect(checkpoint).toMatchObject({ id: request.payload.draftId, submitted: true, revision: 1 });
+  expect(view.router.state.location.hash).toBe("#publication");
+  expect(storage.size).toBe(0);
+});
+
+test("an ambiguous first publish keeps a reloadable draft and replays the original payload", async () => {
   const publish = vi.fn((_: RequestInit) => Response.json({ id: "published", publicId: "42", revision: 1 }));
   publish.mockImplementationOnce(() => { throw new TypeError("Response lost"); });
-  const draft = setup(publish);
-  await saveDraft(draft.router);
+  const initial = setup(publish);
+  await chooseArchive();
   await confirmPublish();
+  await screen.findByText(m.local_chart_draft_publish_retry());
+  const first = publication(publish.mock.calls[0]![0]);
+  await waitFor(() => expect(initial.router.state.location.search).toBe(`?draft=${first.payload.draftId}`));
+  const entry = initial.router.state.location.pathname + initial.router.state.location.search;
+  initial.unmount();
+
+  setup(publish, entry);
   await screen.findByText(m.local_chart_draft_publish_retry());
   expect(screen.getByRole("textbox", { name: m.chart_title_label() }).closest("fieldset")?.disabled).toBe(true);
   expect(storage.size).toBe(1);
   expect(publish).toHaveBeenCalledTimes(1);
   await confirmPublish();
   await screen.findByRole("heading", { name: "Author chart" });
-  const submitted = publish.mock.calls.map(([request]) => (request.body as FormData).get("input"));
-  expect(submitted[1]).toBe(submitted[0]);
+  expect(publish).toHaveBeenCalledTimes(2);
+  const retry = publication(publish.mock.calls[1]![0]);
+  expect(retry.serialized).toBe(first.serialized);
+  expect(retry.archive.name).toBe(first.archive.name);
+  expect(await retry.archive.text()).toBe(await first.archive.text());
+  expect(storage.size).toBe(0);
+});
+
+test("a known first publish rejection returns an editable local draft that can be retried", async () => {
+  const publish = vi.fn((_: RequestInit) => Response.json({ id: "published", publicId: "42", revision: 1 }));
+  publish.mockImplementationOnce(() => Response.json({ error: { code: "FILE_TOO_LARGE", message: "File too large" } }, { status: 422 }));
+  const initial = setup(publish);
+  await chooseArchive();
+  await confirmPublish();
+  const first = await waitFor(() => {
+    expect(publish).toHaveBeenCalledTimes(1);
+    return publication(publish.mock.calls[0]![0]);
+  });
+  await waitFor(() => expect(initial.router.state.location.search).toBe(`?draft=${first.payload.draftId}`));
+  expect(await screen.findByText(m.chart_error_size())).toBeTruthy();
+  expect(storage.get(`alice/${first.payload.draftId}`)?.submitted).toBe(false);
+  const entry = initial.router.state.location.pathname + initial.router.state.location.search;
+  initial.unmount();
+
+  setup(publish, entry);
+  await screen.findByText("local-chart.adx");
+  const title = screen.getByRole<HTMLInputElement>("textbox", { name: m.chart_title_label() });
+  expect(title.closest("fieldset")?.disabled).toBe(false);
+  fireEvent.change(title, { target: { value: "Corrected title" } });
+  await confirmPublish();
+  await screen.findByRole("heading", { name: "Author chart" });
+  expect(publish).toHaveBeenCalledTimes(2);
+  const retry = publication(publish.mock.calls[1]![0]);
+  expect(retry.payload).toMatchObject({ draftId: first.payload.draftId, title: "Corrected title" });
+  expect(storage.size).toBe(0);
 });
