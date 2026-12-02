@@ -48,12 +48,13 @@ type SurfaceProps = HTMLAttributes<HTMLDivElement> & {
 
 /** Surface state is CSS-owned. Filtering or scrolling never schedules a new entry. */
 export function MotionSurface({ as = "div", hover = false, tone = "content", className, children, ...props }: SurfaceProps) {
-  return createElement(as === "card" ? Card : as, {
+  const attributes = {
     ...props,
     className: cn(className, hover && "community-motion-hover"),
     "data-community-motion": "surface",
     "data-motion-tone": tone,
-  }, children);
+  };
+  return createElement(as === "card" ? Card : as, attributes, children);
 }
 
 /** The list stays semantic and leaves item identity to React's existing keys. */

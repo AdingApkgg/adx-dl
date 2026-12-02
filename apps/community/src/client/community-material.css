@@ -151,6 +151,20 @@ html.dark:is(:not([data-accent]), [data-accent="blue"]) body.community-material 
   background: none;
 }
 
+.community-material .community-nav-spark {
+  position: absolute;
+  inset: .65rem auto .65rem 0;
+  width: .1875rem;
+  border-radius: 999px;
+  background: var(--community-action);
+}
+
+.community-material .community-bottom-nav .community-nav-spark {
+  inset: auto 36% .125rem;
+  width: auto;
+  height: .125rem;
+}
+
 .community-material .community-navigation-drawer {
   width: min(90vw, 23rem);
   gap: 0;
