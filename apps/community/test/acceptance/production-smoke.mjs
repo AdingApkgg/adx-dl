@@ -134,7 +134,12 @@ try {
           const cacheKey = url.href;
           if (staticCache.has(cacheKey)) { cacheHits++; return route.fulfill(await staticCache.get(cacheKey)); }
           const pending = (async () => {
-            const response = await route.fetch(fetchOptions);
+            // Hashed assets are public and shared by both contexts. Keep their
+            // downloads off the authenticated tunnel, including a cold cache.
+            const assetHeaders = { ...r.headers() };
+            delete assetHeaders.cookie;
+            delete assetHeaders.authorization;
+            const response = await route.fetch({ headers: assetHeaders, maxRedirects: 0, timeout: 30000 });
             const headers = response.headers(), body = await response.body();
             assert.equal(headers['set-cookie'], undefined, 'STATIC_ASSET_SET_COOKIE');
             delete headers['content-encoding']; delete headers['content-length'];
@@ -300,28 +305,6 @@ try {
     if (status === 401 || status === 403 || path.startsWith('/api/v1/dash/')) assert.match(r.cache, /private.*no-store/);
     return r.body;
   }
-  // Run the storage-sensitive author preview first so it has time for the protected source and CAS requests.
-  if (hasAuth) {
-    const anonymousPage = page;
-    page = await signedIn.newPage();
-    await step('production_author_review_compare_and_denials', async () => {
-      await visit('/me/workbench');
-      const mine=await json('/api/v1/me/charts/workbench'),missing='ffffffff-ffff-4fff-afff-ffffffffffff';
-      await json(`/api/v1/me/charts/${missing}`,404);
-      if(mine.items.length){
-        const chart=await json(`/api/v1/me/charts/${mine.items[0].id}`),version=chart.versions.find(v=>v.id===chart.currentVersionId);assert.ok(version);
-        const fingerprint=await json(`/api/v1/me/charts/${chart.id}/versions/${version.id}/fingerprint`);assert.match(fingerprint.source.sha256,/^[a-f0-9]{64}$/);assert.equal(Object.hasOwn(fingerprint.source,'key'),false);
-        await visit(`/me/charts/${chart.id}/review?version=${version.id}`);await page.getByRole('heading',{level:2,name:'只读 Simai 源码',exact:true}).waitFor({timeout:30000});authorCoverage.review='existing-owned-version';
-        await json(`/api/v1/me/charts/${chart.id}/versions/${missing}/fingerprint`,404);
-        const redirected = await page.goto(origin+`/me/charts/${chart.id}/compare`,{waitUntil:"domcontentloaded"});
-        assert.equal(redirected.status(),200);
-        assert.equal(new URL(page.url()).pathname,`/me/charts/${chart.id}`);
-        authorCoverage.compare='legacy-link-redirects-to-current-chart';
-      }else{for(const suffix of ['review','compare']){const denied=await page.goto(origin+`/me/charts/${missing}/${suffix}`,{waitUntil:'domcontentloaded'});assert.equal(denied.status(),404);}authorCoverage.review='no-owned-version-missing-id-denied';authorCoverage.compare='no-owned-pair-missing-id-denied';}
-    });
-    await page.close();
-    page = anonymousPage;
-  }
   await step('catalog_chart_comments_and_download_link', async () => {
     await visit('/charts');
     const chart = await json('/api/v1/charts/1');
@@ -480,6 +463,21 @@ try {
   });
   if (hasAuth) {
     page = await signedIn.newPage();
+    await step('production_author_review_compare_and_denials', async () => {
+      await visit('/me/workbench');
+      const mine=await json('/api/v1/me/charts/workbench'),missing='ffffffff-ffff-4fff-afff-ffffffffffff';
+      await json(`/api/v1/me/charts/${missing}`,404);
+      if(mine.items.length){
+        const chart=await json(`/api/v1/me/charts/${mine.items[0].id}`),version=chart.versions.find(v=>v.id===chart.currentVersionId);assert.ok(version);
+        const fingerprint=await json(`/api/v1/me/charts/${chart.id}/versions/${version.id}/fingerprint`);assert.match(fingerprint.source.sha256,/^[a-f0-9]{64}$/);assert.equal(Object.hasOwn(fingerprint.source,'key'),false);
+        await visit(`/me/charts/${chart.id}/review?version=${version.id}`);await page.getByRole('heading',{level:2,name:'只读 Simai 源码',exact:true}).waitFor({timeout:30000});authorCoverage.review='existing-owned-version';
+        await json(`/api/v1/me/charts/${chart.id}/versions/${missing}/fingerprint`,404);
+        const redirected = await page.goto(origin+`/me/charts/${chart.id}/compare`,{waitUntil:"domcontentloaded"});
+        assert.equal(redirected.status(),200);
+        assert.equal(new URL(page.url()).pathname,`/me/charts/${chart.id}`);
+        authorCoverage.compare='legacy-link-redirects-to-current-chart';
+      }else{for(const suffix of ['review','compare']){const denied=await page.goto(origin+`/me/charts/${missing}/${suffix}`,{waitUntil:'domcontentloaded'});assert.equal(denied.status(),404);}authorCoverage.review='no-owned-version-missing-id-denied';authorCoverage.compare='no-owned-pair-missing-id-denied';}
+    });
     await step('signed_in_notifications_forum_and_comment_composers', async () => {
       await visit('/me/notifications');
       await page.getByRole('heading', { level: 1, name: "站内通知", exact: true }).waitFor();
