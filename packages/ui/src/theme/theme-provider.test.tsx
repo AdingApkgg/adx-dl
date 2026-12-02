@@ -33,15 +33,6 @@ describe("ThemeProvider", () => {
   });
 });
 
-function ChooseLight() {
-  const { setTheme } = useTheme();
-  return (
-    <button type="button" onClick={() => setTheme("light")}>
-      T-choose
-    </button>
-  );
-}
-
 describe("ThemeProvider in the browser", () => {
   const html = document.documentElement;
 

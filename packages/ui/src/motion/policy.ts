@@ -12,8 +12,11 @@ export function resolveReducedMotion(mode: MotionMode, osReduced: boolean, force
   return forceReducedMotion || mode === "off" || (mode === "system" && osReduced);
 }
 
-export function motionConfigPreference(mode: MotionMode): "user" | "never" | "always" {
-  return mode === "on" ? "never" : mode === "off" ? "always" : "user";
+export function motionConfigPreference(mode: MotionMode, systemReduced?: boolean): "user" | "never" | "always" {
+  if (mode === "on") return "never";
+  if (mode === "off") return "always";
+  if (systemReduced === undefined) return "user";
+  return systemReduced ? "always" : "never";
 }
 
 export function getStaggerDelay(index: number, stepMs: number = motionTokens.stagger.default): number {
