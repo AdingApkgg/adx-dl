@@ -115,7 +115,7 @@ export async function publicCommunityStats(db: Db): Promise<CommunityStats> {
 }
 
 function trendSeries(days: number) {
-  const start = sql`${today} - ${days - 1}::int`;
+  const start = sql`(${today} - ${days - 1}::int)`;
   return sql`
     select to_char(s.day, 'YYYY-MM-DD') as day, coalesce(sum(d.views), 0)::float8 as views,
       coalesce(sum(d.downloads), 0)::float8 as downloads, coalesce(sum(d.likes), 0)::float8 as likes,
