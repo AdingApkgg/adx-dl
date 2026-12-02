@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { copyScript, createSandbox, type Sandbox } from "./fake-commands";
 
 const DEPLOY = fileURLToPath(new URL("../../deploy.sh", import.meta.url));
+const IMAGE_DIGEST = "f".repeat(64) + "  community-images.tar.gz\n";
 
 // 假的 git：pull 之前 HEAD 是 aaaaaaa，之后是 bbbbbbb；分支由 FAKE_BRANCH 决定。假的 docker：迁移的退出码由
 // FAKE_MIGRATE_EXIT 决定。curl 的耗时和就绪次数可控；date、sleep 共用一个假时钟，不真的等待。
@@ -22,14 +23,18 @@ esac`,
   "pull --ff-only") echo "\${FAKE_PULL_HEAD:-bbbbbbb}" > "$FAKE_DIR/head" ;;
 esac`,
   docker: `if [ "$*" = "compose config --format json" ]; then
-  echo '{"services":{"web":{"environment":{"STORAGE_LEGACY_OFFLINE":"0"}}}}'; exit 0
+  printf '{"services":{"web":{"environment":{"STORAGE_LEGACY_OFFLINE":"%s"}}}}\\n' "\${FAKE_LEGACY_OFFLINE:-0}"; exit 0
+fi
+if [ "$1 $2 $3" = "image inspect --format" ]; then
+  echo "\${FAKE_IMAGE_REVISION:-$(cat "$FAKE_DIR/head")}"; exit 0
 fi
 if [ "$*" = "compose ps -q web" ]; then [ -n "\${FAKE_SERVING_IMAGE:-}" ] && echo serving; exit 0; fi
 if [ "$*" = "inspect --format {{.Image}} serving" ]; then echo "$FAKE_SERVING_IMAGE"; exit 0; fi
 if [ "$*" = "image inspect astrodx-community:rollback-aaaaaaa" ]; then exit "\${FAKE_ROLLBACK_INSPECT_EXIT:-1}"; fi
 if [ "$*" = "compose exec -T media-worker bun src/server/storage/health.ts media" ]; then exit "\${FAKE_MEDIA_HEALTH_EXIT:-0}"; fi
-[ "$*" = "compose run --rm migrate" ] && exit "\${FAKE_MIGRATE_EXIT:-0}"
+[ "$*" = "compose run --rm --pull never migrate" ] && exit "\${FAKE_MIGRATE_EXIT:-0}"
 exit 0`,
+  sha256sum: `printf '%s' '${IMAGE_DIGEST}'`,
   date: `[ "$*" = '+%s' ] || exit 1
 cat "$FAKE_DIR/clock"`,
   curl: `started=$(cat "$FAKE_DIR/clock")
@@ -60,6 +65,8 @@ afterEach(async () => {
 
 async function setup({ env = true } = {}) {
   sandbox = await createSandbox(FAKES);
+  const run = sandbox.run;
+  sandbox.run = (script, args, vars) => run(script, args, { COMMUNITY_BUILD_LOCAL: "1", ...vars });
   await writeFile(path.join(sandbox.dir, "clock"), "1000\n");
   await writeFile(path.join(sandbox.dir, "head"), "aaaaaaa\n");
   if (env) {
@@ -94,12 +101,13 @@ describe("deploy.sh", () => {
       "docker compose config --quiet",
       "docker compose config --format json",
       "docker compose ps -q web",
-      "docker compose build web backup seaweedfs",
-      "docker compose run --rm migrate",
-      "docker compose run --rm --no-deps storage-config",
-      "docker compose up -d seaweedfs",
-      "docker compose run --rm --no-deps backup bun ops/backup/preflight.ts",
-      "docker compose up -d --no-deps web worker media-worker",
+      "docker compose build web backup",
+      "docker compose build seaweedfs",
+      "docker compose run --rm --pull never migrate",
+      "docker compose run --rm --no-deps --pull never storage-config",
+      "docker compose up -d --no-build seaweedfs",
+      "docker compose run --rm --no-deps --pull never backup bun ops/backup/preflight.ts",
+      "docker compose up -d --pull never --no-build --no-deps web worker media-worker",
       "docker compose exec -T media-worker bun src/server/storage/health.ts media",
     ]);
     expect(await commands(["curl"])).toEqual(Array(3).fill("curl -fsS --max-time 5 http://127.0.0.1:12703/readyz"));
@@ -130,8 +138,9 @@ describe("deploy.sh", () => {
       "docker compose config --quiet",
       "docker compose config --format json",
       "docker compose ps -q web",
-      "docker compose build web backup seaweedfs",
-      "docker compose run --rm migrate",
+      "docker compose build web backup",
+      "docker compose build seaweedfs",
+      "docker compose run --rm --pull never migrate",
     ]);
     expect(await commands(["curl"])).toEqual([]);
   });
@@ -171,6 +180,40 @@ describe("deploy.sh", () => {
     expect(unknown.output).toContain("用法：./deploy.sh [--no-pull|--verify-current]");
 
     expect(await sandbox.calls()).toEqual([]);
+  });
+});
+
+describe("CI 镜像发布", () => {
+  async function runWithImages(checksum: string, imageRevision: string) {
+    const script = await setup();
+    await writeFile(path.join(sandbox.dir, "community-images.tar.gz"), "test image archive");
+    await writeFile(path.join(sandbox.dir, "community-images.sha256"), checksum);
+    return sandbox.run(script, [], {
+      COMMUNITY_BUILD_LOCAL: "0",
+      COMMUNITY_RELEASE_DIR: sandbox.dir,
+      FAKE_LEGACY_OFFLINE: "1",
+      FAKE_IMAGE_REVISION: imageRevision,
+    });
+  }
+
+  test("校验两个镜像后迁移和切换，跳过构建", async () => {
+    expect((await runWithImages(IMAGE_DIGEST, "bbbbbbb")).code).toBe(0);
+    const calls = await commands(["docker"]);
+    expect(calls).toContain("docker image load --input community-images.tar.gz");
+    expect(calls.filter((call) => call.startsWith("docker image inspect --format "))).toHaveLength(2);
+    expect(calls).toContain("docker image tag astrodx-community-backup:ci-bbbbbbb astrodx-community-backup:latest");
+    expect(calls.some((call) => call.startsWith("docker compose build"))).toBe(false);
+    expect(await deployedRevision()).toBe("bbbbbbb\n");
+  });
+
+  test.each([
+    ["invalid checksum", "bbbbbbb", "CI_IMAGE_ARCHIVE_CHECKSUM_MISMATCH"],
+    [IMAGE_DIGEST, "ccccccc", "CI_IMAGE_REVISION_MISMATCH"],
+  ])("归档或镜像不匹配时停在迁移前", async (checksum, imageRevision, error) => {
+    const result = await runWithImages(checksum, imageRevision);
+    expect(result.code).toBe(1);
+    expect(result.output).toContain(error);
+    expect((await commands(["docker"])).some((call) => /docker (image tag|compose (build|run|up))/.test(call))).toBe(false);
   });
 });
 

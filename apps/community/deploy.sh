@@ -43,7 +43,7 @@ previous="$(git rev-parse HEAD)"
 if [ "$pull" = 1 ]; then
   branch="$(git rev-parse --abbrev-ref HEAD)"
   if [ "$branch" != main ]; then
-    echo "当前在 ${branch}，部署只从 main 拉代码。回滚时通过正式入口 --no-pull" >&2
+    echo "当前在 ${branch}，不是 main。回滚时通过正式入口 --no-pull" >&2
     exit 1
   fi
 fi
