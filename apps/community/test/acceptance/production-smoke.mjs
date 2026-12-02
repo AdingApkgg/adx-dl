@@ -308,9 +308,9 @@ try {
     await page.getByRole('heading', { name: /^谱面评论(?:\s*·\s*\d+)?$/ }).waitFor();
     if (chart.casDownload) {
       assert.equal(await page.getByRole('link', { name: '下载原始 ZIP', exact: true }).count(), 0);
-      await page.getByRole('button', { name: '下载谱面', exact: true }).click();
       const format = page.getByRole('combobox', { name: '保存格式', exact: true });
       for (const [extension, label] of [['adx', '保存 .adx'], ['zip', '保存 ZIP']]) {
+        await page.getByRole('button', { name: '下载谱面', exact: true }).click();
         await format.selectOption(extension, { timeout: 60000 });
         const [download] = await Promise.all([
           page.waitForEvent('download', { timeout: 60000 }),
