@@ -279,6 +279,10 @@ export function createApp(deps: AppDeps) {
   // spec 第 10.6 节：注销冷静期里除了几个接口，一律 403 ACCOUNT_PENDING_DELETION。
   app.use("/api/v1/*", pendingDeletionGuard());
   app.use("/api/v1/search/suggestions",rateLimit<AppEnv>({store:deps.rateLimitStore,name:"search-suggestions-ip",limit:60,windowSec:60,key:c=>rateLimitKeyForIp(c.get("clientIp")),onStoreError:onRateLimitStoreError}));
+  app.use("/api/v1/stats/activity", rateLimit<AppEnv>({
+    store: deps.rateLimitStore, name: "stats-activity-ip", limit: 60, windowSec: 60,
+    key: c => rateLimitKeyForIp(c.get("clientIp")), onStoreError: onRateLimitStoreError,
+  }));
   app.route("/", apiRoutes);
   const xmlStorage=()=>{if(!services.storage)throw new StorageError(503,"STORAGE_UNAVAILABLE");return services.storage;};
   for(const path of ["/sitemap.xml","/sitemaps/*","/feed.xml"])app.use(path,async(c,next)=>{c.header("cache-control","private, no-store");c.header("x-content-type-options","nosniff");await next();});

@@ -252,3 +252,133 @@ test("private collection documents and APIs are no-store even when anonymous", a
     expect(api.status).toBe(401); expectPrivate(api, name); await api.text();
   }
 });
+
+test("feedback is public and searchable while status changes, hiding and survey publication require an administrator", async () => {
+  const subject = "Feedback ticket " + crypto.randomUUID();
+  const ticket = { kind: "bug", title: subject, body: "Steps to reproduce an interface problem" };
+  const questions = [{ title: "Which view?", options: ["Compact", "Full"] },
+    { title: "What device?", options: ["Desktop", "Phone"] }];
+  const survey = { title: "Survey " + subject, body: "Help us choose a layout.", questions };
+  async function request(path: string, options: { cookie?: string; method?: string; body?: object; origin?: string } = {}) {
+    const { cookie, method = "GET", body, origin = server.origin } = options;
+    return fetch(server.url(path), { method, headers: {
+      ...(cookie ? { cookie } : {}), ...(body ? { origin, "content-type": "application/json" } : {}),
+    }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  }
+  const publicPath = "/api/v1/feedback", adminPath = "/api/v1/dash/feedback";
+  expect((await request(publicPath, { method: "POST", body: ticket })).status).toBe(401);
+  expect((await request(adminPath, { cookie: ordinary.cookie })).status).toBe(403);
+  expect((await request(adminPath, { method: "POST", cookie: ordinary.cookie, body: survey })).status).toBe(403);
+
+  const created = await request(publicPath, { method: "POST", cookie: ordinary.cookie, body: ticket });
+  expect(created.status).toBe(201);
+  const { id } = await created.json() as { id: string };
+  const duplicate = await request(publicPath, { method: "POST", cookie: admin.cookie, body: { ...ticket, title: subject.toUpperCase() } });
+  expect(duplicate.status).toBe(200);
+  expect(await duplicate.json()).toEqual({ id, existing: true });
+  const search = await request(publicPath + "?" + new URLSearchParams({ q: subject, kind: "bug", status: "open" }));
+  expect(search.status).toBe(200);
+  expect(await search.json()).toMatchObject({ items: [{ id, title: subject, status: "open" }] });
+  const document = await request("/en/feedback/" + id);
+  expect(document.status).toBe(200);
+  expect(await document.text()).toContain(subject);
+
+  const handled = { revision: 1, status: "resolved", response: "Fixed in the next release.", hidden: false };
+  const adminTicket = adminPath + "/" + id;
+  expect((await request(adminTicket, { method: "PATCH", cookie: ordinary.cookie, body: handled })).status).toBe(403);
+  expect((await request(adminTicket, { method: "PATCH", cookie: admin.cookie, body: handled, origin: "https://foreign.example.test" })).status).toBe(403);
+  expect((await request(adminTicket, { method: "PATCH", cookie: admin.cookie, body: handled })).status).toBe(200);
+  expect((await request(adminTicket, { method: "PATCH", cookie: admin.cookie, body: handled })).status).toBe(409);
+  expect(await (await request(publicPath + "/" + id)).json()).toMatchObject({ status: "resolved", response: handled.response });
+  expect((await request(adminTicket, { method: "PATCH", cookie: admin.cookie, body: { ...handled, revision: 2, hidden: true } })).status).toBe(200);
+  expect((await request(publicPath + "/" + id)).status).toBe(404);
+  expect((await request(adminTicket, { cookie: admin.cookie })).status).toBe(200);
+
+  const published = await request(adminPath, { method: "POST", cookie: admin.cookie, body: survey });
+  expect(published.status).toBe(201);
+  const { id: surveyId } = await published.json() as { id: string };
+  const publicSurvey = publicPath + "/" + surveyId;
+  const vote = (answers: number[], cookie?: string) =>
+    request(publicSurvey + "/answers", { method: "PUT", cookie, body: { answers } });
+  expect((await vote([0, 1])).status).toBe(401);
+  expect((await vote([0, 5], ordinary.cookie)).status).toBe(400);
+  expect((await vote([0, 1], ordinary.cookie)).status).toBe(200);
+  expect((await vote([1, 0], ordinary.cookie)).status).toBe(200);
+  expect(await (await request(publicSurvey)).json()).toMatchObject({ ballots: 1, answers: null, results: [[0, 1], [1, 0]] });
+  expect(await (await request(publicSurvey, { cookie: ordinary.cookie })).json()).toMatchObject({ answers: [1, 0] });
+  expect((await request(adminPath + "/" + surveyId, {
+    method: "PATCH", cookie: admin.cookie, body: { ...handled, status: "closed" },
+  })).status).toBe(200);
+  expect((await vote([0, 0], ordinary.cookie)).status).toBe(409);
+  expect((await request("/dash/feedback", { cookie: admin.cookie })).status).toBe(200);
+});
+
+test("chart statistics count views, save actions, current likes and bookmarks and restrict trends to the dashboard", async () => {
+  const { db } = testDbHandle();
+  const title = "Stats fixture " + crypto.randomUUID();
+  const hash = "f".repeat(64);
+  const [chart] = await db.insert(charts).values({ ownerId: admin.id, title }).returning();
+  try {
+    const [version] = await db.insert(chartVersions).values({
+      chartId: chart.id, ordinal: 1, maidataMd5Base64: "AAAAAAAAAAAAAAAAAAAAAA==",
+      summary: { title, artist: "", maidataMd5Base64: "AAAAAAAAAAAAAAAAAAAAAA==",
+        difficulties: [], warnings: [], audio: null, hasCover: false },
+      casManifest: {
+        format: 1, archiveSha256: "e".repeat(64), sourceSize: 100,
+        files: [{ path: "maidata.txt", sha256: hash, key: hash + ".txt", size: 50 }],
+        preview: [{ role: "maidata", sha256: hash, key: hash + ".txt", size: 50, mime: "text/plain" }],
+      },
+    }).returning();
+    await db.update(charts).set({ currentVersionId: version.id }).where(eq(charts.id, chart.id));
+    const [identity] = await db.insert(chartPublicIds).values({ chartId: chart.id }).returning();
+    const id = identity.publicId.toString();
+    await db.insert(chartPublications).values({
+      chartId: chart.id, versionId: version.id, title, artist: "", publishedAt: new Date(), updatedAt: new Date(),
+    });
+    const base = "/api/v1/stats", item = base + "/charts/" + id;
+    const send = (path: string, method: string, body: object, cookie?: string) => fetch(server.url(path), {
+      method, body: JSON.stringify(body), headers: { ...(cookie ? { cookie } : {}), origin: server.origin, "content-type": "application/json" },
+    });
+    for (const metric of ["views", "downloads"]) {
+      const response = await send(base + "/activity", "POST", { metric, publicIds: [id, id, "9223372036854775807"] });
+      expect(response.status, await response.text()).toBe(204);
+    }
+    expect((await send(item + "/like", "PUT", { liked: true })).status).toBe(401);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const liked = await send(item + "/like", "PUT", { liked: true }, ordinary.cookie);
+      expect(liked.status).toBe(200);
+      expect(await liked.json()).toEqual({ liked: true, likes: 1 });
+      const bookmarked = await send("/api/v1/me/favorites/" + id, "PUT", {}, ordinary.cookie);
+      expect(bookmarked.status, await bookmarked.text()).toBe(200);
+    }
+    const current = await fetch(server.url(item), { headers: { cookie: ordinary.cookie } });
+    expect(await current.json()).toEqual({ views: 1, downloads: 1, likes: 1, favorites: 1, liked: true });
+    const unliked = await send(item + "/like", "PUT", { liked: false }, ordinary.cookie);
+    expect(await unliked.json()).toEqual({ liked: false, likes: 0 });
+    const publicStats = await fetch(server.url(base));
+    expect(publicStats.status, base).toBe(200);
+    const totals = await publicStats.json() as { top: Array<{ publicId: string }> };
+    expect(totals.top.find(row => row.publicId === id)).toMatchObject({ title, views: 1, downloads: 1, likes: 0, favorites: 1 });
+    const dashStats = "/api/v1/dash/stats?days=7&sort=likes";
+    expect((await fetch(server.url(dashStats), { headers: { cookie: ordinary.cookie } })).status).toBe(403);
+    const dash = await fetch(server.url(dashStats), { headers: { cookie: admin.cookie } });
+    expect(dash.status, dashStats).toBe(200);
+    const trend = await dash.json() as { series: Array<{ day: string }>; top: Array<{ publicId: string }> };
+    expect(trend.series).toHaveLength(7);
+    expect(trend.top.find(row => row.publicId === id)).toMatchObject({ likes: 1, favorites: 1 });
+    expect(trend.series.at(-1)?.day).toBe(new Date().toISOString().slice(0, 10));
+    for (const [path, cookie, label] of [["/en/stats", undefined, "Site statistics"], ["/en/dash/stats", admin.cookie, "Daily trends"]]) {
+      const response = await fetch(server.url(path!), { headers: cookie ? { cookie } : {} });
+      expect(response.status, path).toBe(200);
+      expect(await response.text()).toContain(label!);
+    }
+    await db.update(charts).set({ deletedAt: new Date() }).where(eq(charts.id, chart.id));
+    expect((await fetch(server.url(item))).status).toBe(404);
+  } finally {
+    await db.execute(sql`delete from chart_favorites where chart_id = ${chart.id}::uuid`);
+    await db.delete(chartPublications).where(eq(chartPublications.chartId, chart.id));
+    await db.update(charts).set({ currentVersionId: null }).where(eq(charts.id, chart.id));
+    await db.delete(chartVersions).where(eq(chartVersions.chartId, chart.id));
+    await db.delete(charts).where(eq(charts.id, chart.id));
+  }
+});

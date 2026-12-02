@@ -2,6 +2,7 @@ import {DOWNLOAD_BATCH_LIMIT,DOWNLOAD_CACHE_BYTES,DOWNLOAD_PENDING_LIMIT,downloa
 import {downloadPlan,reauthorize,fetchOriginal,fetchScatterZip,openOriginal,scatterZipSources,DownloadFailure,planOnly,transient,retryDelay,wait} from "./transfer";
 import { chartExportName, type ChartArchiveFormat } from "./chart-export";
 import {DownloadWorker,hashDownloadBlob} from "./worker-client";
+import { recordChartActivity } from "../lib/chart-activity";
 import { writeStoreZip } from "./collection";
 import * as persistence from "./persistence";
 import type {DownloadArchive,DownloadJob,DownloadHistory,Scope} from "./persistence";
@@ -246,6 +247,7 @@ export class DownloadStore{
       this.requestSave(current.url, name);
      }
     } else throw new DownloadFailure("failed");
+    void recordChartActivity("downloads", [item.publicId]);
     item.status = "save_requested";
     this.patch(job);
     await this.persist(job, generation);
@@ -281,6 +283,7 @@ export class DownloadStore{
     await reauthorize(job.items, signal);
     await this.fence(generation, job);
     this.holdSave(archive, job, job.items, `adxc-collection-${job.id}.zip`);
+    void recordChartActivity("downloads", job.items.map(item => item.publicId));
     for (const item of job.items) item.status = "save_requested";
     this.patch(job);
     await this.persist(job, generation);
@@ -336,6 +339,7 @@ export class DownloadStore{
    await this.fence(generation, job);
    await writer.close();
    await this.fence(generation, job);
+   void recordChartActivity("downloads", [item.publicId]);
    item.status = "written";
    this.patch(job);
    await this.persist(job, generation);
@@ -352,5 +356,5 @@ export class DownloadStore{
    signal.removeEventListener("abort", abort);
   }
  }
- async saveDirectory(jobId:string,directory:DirectoryHandle){await this.stopForSave();const generation=this.generation,job=this.snapshot.jobs.find(j=>j.id===jobId);if(!job)throw new DownloadFailure('failed');await this.saveOperation(job,async signal=>{const plan=await reauthorize(job.items,signal);await this.fence(generation,job);const folder=await directory.getDirectoryHandle(`adxc-${crypto.randomUUID()}`,{create:true});for(const [index,item] of job.items.entries()){if(['save_requested','written','cancelled'].includes(item.status))continue;const current=plan.items[index];if(current.files){await this.writeScatterDirectoryArchive(job,item,current,folder,generation,signal);continue;}for(let attempt=0;attempt<=3;attempt++){await this.fence(generation,job);let response:Response;try{response=await openOriginal(current,signal);}catch(e){signal.throwIfAborted();if(attempt===3)throw e;await wait(750*2**attempt,signal);continue;}if(response.status===409)throw new DownloadFailure('changed');if(!response.ok||!response.body){await response.body?.cancel();if(transient.has(response.status)&&attempt<3){await wait(retryDelay(response,attempt),signal);continue;}throw new DownloadFailure([403,404,410].includes(response.status)?'unavailable':'failed');}await this.fence(generation,job);const handle=await folder.getFileHandle(`${item.publicId}-${item.versionId}.zip`,{create:true}),writer=await handle.createWritable(),hash=new DownloadWorker(signal),abort=()=>{void writer.abort().catch(()=>{});};signal.addEventListener('abort',abort,{once:true});try{await this.fence(generation,job);await hash.startHash();const reader=response.body.getReader();let received=0;try{while(true){const next=await reader.read();await this.fence(generation,job);if(next.done)break;received+=next.value.length;if(received>item.size)throw new DownloadFailure('corrupt');await hash.chunk(next.value);await this.fence(generation,job);await writer.write(next.value);await this.fence(generation,job);item.received=received;item.status='fetching';this.patch(job);}}finally{await reader.cancel().catch(()=>{});}if(received!==item.size||await hash.endHash()!==item.sha256)throw new DownloadFailure('corrupt');await reauthorize([item],signal);await this.fence(generation,job);await writer.close();await this.fence(generation,job);item.status='written';this.patch(job);await this.persist(job,generation);break;}catch(e){await writer.abort().catch(()=>{});if(!signal.aborted&&e instanceof TypeError&&attempt<3){await wait(750*2**attempt,signal);continue;}item.status=e instanceof DownloadFailure&&e.code==='changed'?'changed':'failed';this.patch(job);throw e;}finally{signal.removeEventListener('abort',abort);hash.close();}}}await this.recordHistory(job,generation);},job.items.every(item=>Boolean(item.files)));}
+ async saveDirectory(jobId:string,directory:DirectoryHandle){await this.stopForSave();const generation=this.generation,job=this.snapshot.jobs.find(j=>j.id===jobId);if(!job)throw new DownloadFailure('failed');await this.saveOperation(job,async signal=>{const plan=await reauthorize(job.items,signal);await this.fence(generation,job);const folder=await directory.getDirectoryHandle(`adxc-${crypto.randomUUID()}`,{create:true});for(const [index,item] of job.items.entries()){if(['save_requested','written','cancelled'].includes(item.status))continue;const current=plan.items[index];if(current.files){await this.writeScatterDirectoryArchive(job,item,current,folder,generation,signal);continue;}for(let attempt=0;attempt<=3;attempt++){await this.fence(generation,job);let response:Response;try{response=await openOriginal(current,signal);}catch(e){signal.throwIfAborted();if(attempt===3)throw e;await wait(750*2**attempt,signal);continue;}if(response.status===409)throw new DownloadFailure('changed');if(!response.ok||!response.body){await response.body?.cancel();if(transient.has(response.status)&&attempt<3){await wait(retryDelay(response,attempt),signal);continue;}throw new DownloadFailure([403,404,410].includes(response.status)?'unavailable':'failed');}await this.fence(generation,job);const handle=await folder.getFileHandle(`${item.publicId}-${item.versionId}.zip`,{create:true}),writer=await handle.createWritable(),hash=new DownloadWorker(signal),abort=()=>{void writer.abort().catch(()=>{});};signal.addEventListener('abort',abort,{once:true});try{await this.fence(generation,job);await hash.startHash();const reader=response.body.getReader();let received=0;try{while(true){const next=await reader.read();await this.fence(generation,job);if(next.done)break;received+=next.value.length;if(received>item.size)throw new DownloadFailure('corrupt');await hash.chunk(next.value);await this.fence(generation,job);await writer.write(next.value);await this.fence(generation,job);item.received=received;item.status='fetching';this.patch(job);}}finally{await reader.cancel().catch(()=>{});}if(received!==item.size||await hash.endHash()!==item.sha256)throw new DownloadFailure('corrupt');await reauthorize([item],signal);await this.fence(generation,job);await writer.close();await this.fence(generation,job);void recordChartActivity('downloads', [item.publicId]);item.status='written';this.patch(job);await this.persist(job,generation);break;}catch(e){await writer.abort().catch(()=>{});if(!signal.aborted&&e instanceof TypeError&&attempt<3){await wait(750*2**attempt,signal);continue;}item.status=e instanceof DownloadFailure&&e.code==='changed'?'changed':'failed';this.patch(job);throw e;}finally{signal.removeEventListener('abort',abort);hash.close();}}}await this.recordHistory(job,generation);},job.items.every(item=>Boolean(item.files)));}
 }

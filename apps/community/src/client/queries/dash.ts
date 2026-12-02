@@ -1,3 +1,4 @@
+import type { DashStats, StatsFilters } from "@/shared/community-stats";
 import { type ApiClient, okJson } from "@/shared/api-client";
 import type { DashMediaDetail, DashMediaPage, DashMediaKind } from "@/shared/dash-media";
 import type { DashReportsPage, ReportResolutionInput, ReportResolutionResult } from "@/shared/community-social";
@@ -9,6 +10,7 @@ export function dashApi(api: ApiClient) {
   const fresh = { init: { cache: "no-store" as const } };
   return {
     access: async (): Promise<DashAccess> => okJson(await routes.access.$get(undefined, fresh)),
+    statistics: async (query: StatsFilters): Promise<DashStats> => okJson(await routes.stats.$get({ query }, fresh)),
     overview: async (): Promise<DashOverview> => okJson(await routes.overview.$get(undefined, fresh)),
     users: async (cursor?: string): Promise<DashUsersPage> => okJson(await routes.users.$get({ query: { limit: "24", ...(cursor ? { cursor } : {}) } }, fresh)),
     setUserQuota: async (publicId: string, quotaBytes: number | null): Promise<Pick<DashUser, "chartQuotaBytes" | "chartQuotaOverrideBytes">> =>

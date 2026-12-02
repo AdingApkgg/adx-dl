@@ -1,0 +1,221 @@
+import { Button } from "@astrodx/ui/components/button";
+import { Input } from "@astrodx/ui/components/input";
+import { Textarea } from "@astrodx/ui/components/textarea";
+import { type FormEvent, useId, useState } from "react";
+import { Form, Link, useLocation, useNavigate, useRevalidator, useSearchParams } from "react-router";
+import { m } from "@/paraglide/messages.js";
+import { localizeHref } from "@/paraglide/runtime.js";
+import {
+  feedbackKinds, feedbackStatuses, surveyInput, type FeedbackDetail, type FeedbackKind,
+  type FeedbackPage, type FeedbackStatus,
+} from "@/shared/feedback";
+import { getBrowserApi } from "../lib/browser";
+import { loginHref } from "../lib/require-user";
+import { feedbackApi } from "../queries/feedback";
+import { useDiscussionTask, useDiscussionUser } from "./discussion-ui";
+import { PageTitle, textLinkClass } from "./page-title";
+
+const selectStyle = "min-h-11 w-full rounded-md border bg-background px-3 text-sm";
+function kindLabel(kind: FeedbackKind) {
+  return ({ bug: m.feedback_bug, suggestion: m.feedback_suggestion, survey: m.feedback_survey })[kind]();
+}
+function statusLabel(status: FeedbackStatus) {
+  return ({ open: m.feedback_open, planned: m.feedback_planned, in_progress: m.feedback_in_progress,
+    resolved: m.feedback_resolved, closed: m.feedback_closed })[status]();
+}
+function statusClass(status: FeedbackStatus) {
+  return ({ open: "bg-sky-500/15 text-sky-800 dark:text-sky-300",
+    planned: "bg-violet-500/15 text-violet-800 dark:text-violet-300",
+    in_progress: "bg-amber-500/15 text-amber-900 dark:text-amber-300",
+    resolved: "bg-emerald-500/15 text-emerald-900 dark:text-emerald-300",
+    closed: "bg-muted text-muted-foreground" })[status];
+}
+function basePath(admin: boolean) { return localizeHref(admin ? "/dash/feedback" : "/feedback"); }
+function badges(item: Pick<FeedbackDetail, "status" | "kind" | "hidden">) {
+  return <div className="flex flex-wrap gap-2 text-xs">
+    <span className={"rounded-full px-2.5 py-1 font-medium " + statusClass(item.status)}>{statusLabel(item.status)}</span>
+    <span className="rounded-full bg-muted px-2.5 py-1 text-muted-foreground">{kindLabel(item.kind)}</span>
+    {item.hidden ? <span className="rounded-full bg-destructive/15 px-2.5 py-1">{m.feedback_hidden()}</span> : null}
+  </div>;
+}
+function SignIn() {
+  const location = useLocation();
+  return <Button asChild variant="outline"><Link to={loginHref(location.pathname + location.search)}>{m.feedback_signin()}</Link></Button>;
+}
+
+export function FeedbackIndex({ page, admin = false }: { page: FeedbackPage; admin?: boolean }) {
+  const [params] = useSearchParams(), base = basePath(admin);
+  const next = new URLSearchParams(params);
+  if (page.nextCursor) next.set("cursor", page.nextCursor);
+  return <section className="min-w-0 space-y-5">
+    <header className="flex flex-wrap items-start justify-between gap-4">
+      <PageTitle description={admin ? m.feedback_manage_hint() : m.feedback_hint()}>{m.feedback_title()}</PageTitle>
+      {admin ? <Button asChild variant="outline"><Link to={basePath(false)}>{m.feedback_public_page()}</Link></Button> : null}
+    </header>
+    <Form method="get" action={base} key={params.toString()} className="community-panel grid gap-3 sm:grid-cols-[minmax(0,2fr)_1fr_1fr_auto] sm:items-end">
+      <label className="grid min-w-0 gap-1 text-sm">{m.feedback_search()}<Input name="q" maxLength={120} defaultValue={params.get("q") ?? ""} /></label>
+      <label className="grid gap-1 text-sm">{m.feedback_type()}<select name="kind" className={selectStyle} defaultValue={params.get("kind") ?? ""}>
+        <option value="">{m.discussion_all()}</option>
+        {feedbackKinds.map(kind => <option key={kind} value={kind}>{kindLabel(kind)}</option>)}
+      </select></label>
+      <label className="grid gap-1 text-sm">{m.feedback_status()}<select name="status" className={selectStyle} defaultValue={params.get("status") ?? ""}>
+        <option value="">{m.discussion_all()}</option>
+        {feedbackStatuses.map(status => <option key={status} value={status}>{statusLabel(status)}</option>)}
+      </select></label>
+      <Button>{m.discussion_apply()}</Button>
+    </Form>
+    <FeedbackComposer admin={admin} />
+    {page.items.length ? <ul className="grid list-none gap-3 p-0">
+      {page.items.map(item => <li key={item.id} className="community-panel min-w-0 space-y-2">
+        {badges(item)}
+        <h2 className="break-words font-semibold"><Link className={textLinkClass} to={base + "/" + item.id}>{item.title}</Link></h2>
+        <p className="text-sm text-muted-foreground">{item.author?.name ?? m.feedback_anonymous()} · <time dateTime={item.createdAt}>{item.createdAt.slice(0, 10)}</time></p>
+      </li>)}
+    </ul> : <p role="status" className="community-empty">{m.feedback_empty()}</p>}
+    <div className="flex flex-wrap gap-3">
+      {params.has("cursor") ? <Button asChild variant="outline"><Link to={base + "?" + new URLSearchParams([...params].filter(([key]) => key !== "cursor"))}>{m.feedback_first()}</Link></Button> : null}
+      {page.nextCursor ? <Button asChild variant="outline"><Link to={base + "?" + next}>{m.chart_next()}</Link></Button> : null}
+    </div>
+  </section>;
+}
+
+function FeedbackComposer({ admin }: { admin: boolean }) {
+  const viewer = useDiscussionUser(), navigate = useNavigate(), task = useDiscussionTask();
+  const titleRef = useId(), [title, setTitle] = useState("");
+  const [questions, setQuestions] = useState(["question-1"]);
+  const [invalid, setInvalid] = useState(false);
+  const base = basePath(admin);
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const body = String(fields.get("body") ?? "");
+    const api = feedbackApi(getBrowserApi());
+    let created: Awaited<ReturnType<typeof api.ticket>> | undefined;
+    if (admin) {
+      const input = surveyInput.safeParse({ title, body, questions: questions.map(id => ({
+        title: fields.get(id), options: String(fields.get(id + "-options")).split("\n").map(line => line.trim()).filter(Boolean),
+      })) });
+      setInvalid(!input.success);
+      if (!input.success) return;
+      if (!await task.run(async () => { created = await api.survey(input.data); })) return;
+    } else {
+      const kind = fields.get("kind") === "bug" ? "bug" : "suggestion";
+      if (!await task.run(async () => { created = await api.ticket({ kind, title, body }); })) return;
+    }
+    if (created) void navigate(base + "/" + created.id, { state: { existing: created.existing } });
+  }
+  return <details className="community-panel">
+    <summary className="cursor-pointer font-semibold">{admin ? m.feedback_new_survey() : m.feedback_new()}</summary>
+    {viewer?.status !== "active" ? <div className="mt-3"><SignIn /></div> :
+      <form onSubmit={submit} className="mt-4 grid gap-3">
+        {!admin ? <label className="grid gap-1 text-sm sm:max-w-xs">{m.feedback_type()}<select name="kind" className={selectStyle}>
+          <option value="suggestion">{m.feedback_suggestion()}</option><option value="bug">{m.feedback_bug()}</option>
+        </select></label> : null}
+        <label className="grid gap-1 text-sm" htmlFor={titleRef}>{m.feedback_subject()}
+          <Input id={titleRef} required maxLength={120} value={title} onChange={event => setTitle(event.target.value)} />
+        </label>
+        {!admin && title.trim() ? <Link className={textLinkClass + " text-sm"} to={base + "?" + new URLSearchParams({ q: title.trim() })}>{m.feedback_check_duplicate()}</Link> : null}
+        <label className="grid gap-1 text-sm">{m.feedback_body()}<Textarea name="body" required maxLength={4000} rows={5} /></label>
+        {!admin ? <p className="text-sm text-muted-foreground">{m.feedback_public_warning()}</p> : questions.map((id, index) => <fieldset className="grid gap-2 rounded-lg border p-3" key={id}>
+          <legend className="px-1 text-sm">{m.feedback_question({ count: String(index + 1) })}</legend>
+          <label className="grid gap-1 text-sm">{m.feedback_question_title()}<Input name={id} required maxLength={160} /></label>
+          <label className="grid gap-1 text-sm">{m.feedback_question_options()}<Textarea name={id + "-options"} required maxLength={968} rows={3} /></label>
+          {questions.length > 1 ? <Button type="button" variant="outline" size="sm" className="justify-self-start"
+            onClick={() => setQuestions(current => current.filter(key => key !== id))}>{m.feedback_remove_question()}</Button> : null}
+        </fieldset>)}
+        {invalid ? <p role="alert" className="text-sm text-destructive">{m.feedback_invalid_survey()}</p> : null}
+        <div className="flex flex-wrap gap-2">
+          {admin && questions.length < 8 ? <Button type="button" variant="outline" onClick={() => setQuestions(current => [...current, crypto.randomUUID()])}>{m.feedback_add_question()}</Button> : null}
+          <Button type="submit" disabled={task.pending}>{admin ? m.feedback_publish_survey() : m.feedback_submit()}</Button>
+        </div>
+        {task.feedback}
+      </form>}
+  </details>;
+}
+
+export function FeedbackEntry({ entry, admin = false }: { entry: FeedbackDetail; admin?: boolean }) {
+  const location = useLocation();
+  const existing = (location.state as { existing?: boolean } | null)?.existing;
+  return <article className="min-w-0 space-y-5">
+    <div className="flex flex-wrap gap-3">
+      <Link className={textLinkClass} to={basePath(admin)}>{m.feedback_title()}</Link>
+      {admin && !entry.hidden ? <Link className={textLinkClass} to={basePath(false) + "/" + entry.id}>{m.feedback_public_page()}</Link> : null}
+    </div>
+    {existing ? <p role="status" className="rounded-lg border p-3">{m.feedback_existing()}</p> : null}
+    <header className="space-y-2">
+      {badges(entry)}
+      <PageTitle>{entry.title}</PageTitle>
+      <p className="text-sm text-muted-foreground">
+        {entry.author?.publicId ? <Link className={textLinkClass} to={localizeHref("/u/" + entry.author.publicId)}>{entry.author.name}</Link>
+          : entry.author?.name ?? m.feedback_anonymous()} · <time dateTime={entry.createdAt}>{entry.createdAt.slice(0, 10)}</time>
+      </p>
+    </header>
+    <p className="whitespace-pre-wrap break-words">{entry.body}</p>
+    {entry.response ? <section className="community-panel space-y-2">
+      <h2 className="font-semibold">{m.feedback_response()}</h2>
+      <p className="whitespace-pre-wrap break-words">{entry.response}</p>
+      <time className="text-xs text-muted-foreground" dateTime={entry.updatedAt}>{entry.updatedAt.slice(0, 10)}</time>
+    </section> : null}
+    {entry.kind === "survey" ? <SurveyBallot key={entry.id + JSON.stringify(entry.answers)} entry={entry} admin={admin} /> : null}
+    {admin ? <ManageEntry key={entry.id + "/" + entry.revision} entry={entry} /> : null}
+  </article>;
+}
+
+function SurveyBallot({ entry, admin }: { entry: FeedbackDetail; admin: boolean }) {
+  const viewer = useDiscussionUser(), task = useDiscussionTask(), refresh = useRevalidator();
+  const open = entry.status === "open" && !entry.hidden && !admin;
+  const editable = open && viewer?.status === "active";
+  const [answers, setAnswers] = useState(() => entry.answers ?? entry.questions.map(() => -1));
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (await task.run(() => feedbackApi(getBrowserApi()).answer(entry.id, answers))) void refresh.revalidate();
+  }
+  return <form onSubmit={submit} className="community-panel grid gap-4">
+    <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">{m.feedback_survey()}</h2>
+      <p className="text-sm text-muted-foreground">{m.feedback_ballots({ count: String(entry.ballots) })}</p></div>
+    {entry.questions.map((question, index) => <fieldset key={index} className="space-y-2 rounded-lg border p-3">
+      <legend className="break-words px-1 font-medium">{question.title}</legend>
+      {question.options.map((option, choice) => {
+        const count = entry.results[index][choice];
+        return <div key={choice} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1">
+          {editable ? <label className="flex min-w-0 cursor-pointer items-start gap-2 break-words text-sm">
+            <input className="mt-0.5" type="radio" name={"question-" + index} required checked={answers[index] === choice}
+              onChange={() => setAnswers(current => current.map((value, i) => i === index ? choice : value))} />{option}</label>
+            : <span className="break-words text-sm">{option}</span>}
+          <span className="text-sm tabular-nums text-muted-foreground">{m.feedback_option_votes({ count: String(count) })}</span>
+          {entry.ballots ? <progress className="col-span-2 h-1.5 w-full" aria-label={option} max={entry.ballots} value={count} /> : null}
+        </div>;
+      })}
+    </fieldset>)}
+    {editable ? <div className="flex flex-wrap items-center gap-3">
+      <Button disabled={task.pending || answers.some(value => value < 0)}>{entry.answers ? m.feedback_update_vote() : m.feedback_vote()}</Button>
+      {entry.answers ? <p role="status" className="text-sm text-muted-foreground">{m.feedback_voted()}</p> : null}
+    </div> : open ? <div><SignIn /></div> : null}
+    {task.feedback}
+  </form>;
+}
+
+function ManageEntry({ entry }: { entry: FeedbackDetail }) {
+  const task = useDiscussionTask(), refresh = useRevalidator();
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const status = fields.get("status") as FeedbackStatus;
+    if (await task.run(() => feedbackApi(getBrowserApi()).update(entry.id, {
+      revision: entry.revision, status, response: String(fields.get("response") ?? "").trim(), hidden: fields.has("hidden"),
+    }))) void refresh.revalidate();
+  }
+  const statuses = entry.kind === "survey" ? ["open", "closed"] as const : feedbackStatuses;
+  return <form onSubmit={submit} className="community-panel grid gap-3">
+    <h2 className="font-semibold">{m.feedback_manage()}</h2>
+    <label className="grid gap-1 text-sm sm:max-w-xs">{m.feedback_status()}
+      <select name="status" className={selectStyle} defaultValue={entry.status}>
+        {statuses.map(status => <option key={status} value={status}>{statusLabel(status)}</option>)}
+      </select>
+    </label>
+    <label className="grid gap-1 text-sm">{m.feedback_response()}<Textarea name="response" maxLength={2000} defaultValue={entry.response} rows={4} /></label>
+    <label className="flex items-center gap-2 text-sm"><input name="hidden" type="checkbox" defaultChecked={entry.hidden} />{m.feedback_hide()}</label>
+    <Button type="submit" className="justify-self-start" disabled={task.pending}>{m.feedback_save()}</Button>
+    {task.feedback}
+  </form>;
+}

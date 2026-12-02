@@ -7,6 +7,7 @@ import { ChartDownloadAction } from "../components/chart-download-action";
 import { FollowAuthor } from "../components/follow-author";
 import {ChartDiscussion} from "../components/chart-discussion";
 import { ChevronRightIcon, InfoIcon, LayersIcon, ListMusicIcon, MessageCircleIcon, PlayCircleIcon } from "lucide-react";
+import { ChartEngagement } from "../components/community-stats";
 import { ChartCommunityActions } from "../components/chart-community-actions";
 import { ShareChartButton } from "../components/share-chart-button";
 import { Button } from "@astrodx/ui/components/button";
@@ -122,6 +123,7 @@ export default function PublicChartDetail({ loaderData: chart }: Route.Component
         </div>
       </div>
       <div className="community-chart-detail-community">
+        <ChartEngagement key={chart.publicId} publicId={chart.publicId} />
         <ChartCommunityActions chart={chart} />
         {!canPreview ? <p className="text-sm text-muted-foreground">{m.public_chart_preview_unavailable()}</p> : null}
       </div>

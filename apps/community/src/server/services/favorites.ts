@@ -7,6 +7,7 @@ import type { StorageContext } from "../storage/contracts";
 import { StorageError } from "../storage/errors";
 import { getPublicChart, getPublicChartsByIds } from "../charts/publication";
 import { requireActiveSocialUser, socialPage, withSocialUser, type SocialPageInput } from "./social-page";
+import { incrementEngagement } from "./community-stats";
 function number(id: string): bigint { if (!isPublicChartId(id)) throw new HTTPException(400); return BigInt(id); }
 export async function favoriteState(ctx: StorageContext, userId: string, id: string): Promise<FavoriteState> {
   const publicId = number(id); await requireActiveSocialUser(ctx.db, userId);
@@ -21,7 +22,9 @@ export async function addFavorite(ctx: StorageContext, userId: string, id: strin
     if (existing) return;
     const [count] = await tx.select({ count: sql<number>`count(*)::int` }).from(chartFavorites).where(eq(chartFavorites.userId, userId));
     if (count.count >= FAVORITE_LIMIT) throw new StorageError(409, "FAVORITE_LIMIT");
-    await tx.insert(chartFavorites).values({ userId, chartId: chart.id, publicId: BigInt(chart.publicId) }).onConflictDoNothing();
+    const inserted = await tx.insert(chartFavorites).values({ userId, chartId: chart.id, publicId: BigInt(chart.publicId) })
+      .onConflictDoNothing().returning({ id: chartFavorites.id });
+    if (inserted.length) await incrementEngagement(tx, chart.id, "favorites");
   });
   return { favorited: true };
 }

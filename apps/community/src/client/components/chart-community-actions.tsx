@@ -15,6 +15,7 @@ import { getRenderApi } from "../lib/browser";
 import { reportCategory, socialError } from "../lib/community-social";
 import { loginHref } from "../lib/require-user";
 import { favoriteQuery, socialApi } from "../queries/community-social";
+import { chartStatsKey } from "../queries/community-stats";
 import { meQuery } from "../queries/me";
 export function ChartCommunityActions({ chart }: { chart: PublicChartDto }) {
   const { data: me } = useQuery(meQuery(getRenderApi()));
@@ -38,6 +39,7 @@ function SignedInActions({ chart, userId }: { chart: PublicChartDto; userId: str
     setPending(true); setFailure(null);
     try { const saved = favorite.data.favorited ? await socialApi(api).removeFavorite(chart.publicId) : await socialApi(api).addFavorite(chart.publicId);
       if (alive.current) queryClient.setQueryData(query.queryKey, saved);
+      void queryClient.invalidateQueries({ queryKey: chartStatsKey(chart.publicId) });
     } catch (error) { if (alive.current) { failed(error); void favorite.refetch(); } }
     finally { if (alive.current) setPending(false); }
   }

@@ -88,7 +88,7 @@ test("a forbidden dash renders denial without administrative controls or raw err
 });
 
 test("user rows show public identity and counts without rendering provider or session fields", () => {
-  const user = { publicId: "9", name: "Author", image: null, status: "active" as const, createdAt: "2026-10-16T00:00:00Z", charts: 3, publicCharts: 1,
+  const user = { publicId: "9", name: "Author", image: null, status: "active" as const, createdAt: "2026-10-16T00:00:00Z", charts: 3, publicCharts: 1, chartUsedBytes: 0, chartQuotaBytes: 10 * 1024 ** 3, chartQuotaOverrideBytes: null,
     email: "private-email@example.invalid", qq: "private-qq", ipAddress: "192.0.2.99", token: "private-session" };
   render(<MemoryRouter><UsersPage loaderData={{ items: [user], nextCursor: "9" }} /></MemoryRouter>);
   expect(screen.getByRole("link", { name: "Author · #9" }).getAttribute("href")).toBe("/u/9");

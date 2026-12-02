@@ -9,6 +9,7 @@ import { DownloadFormat } from "./download-format";
 import { canSaveDownloadItem, downloadJobView, formatDownloadBytes } from "../downloads/presentation";
 import { useDownloads } from "../downloads/provider";
 import { DownloadFailure } from "../downloads/transfer";
+import { recordChartActivity } from "../lib/chart-activity";
 import { publicChartDownloadUrl } from "../queries/public-charts";
 
 export function ChartDownloadAction({ publicId, versionId, size, title, directDownload = true }: { publicId: string; versionId: string; size: number; title: string; directDownload?: boolean }) {
@@ -93,12 +94,12 @@ export function ChartDownloadAction({ publicId, versionId, size, title, directDo
         {legacyLink && !job && size > 0 ? <span className="text-xs tabular-nums text-muted-foreground">{formatDownloadBytes(size)}</span> : null}
         {legacyLink && (!job || view?.needsAttention) ? (
           <Button asChild variant="ghost" className="min-h-11">
-            <a href={publicChartDownloadUrl(publicId)} download>{m.public_chart_download()}</a>
+            <a href={publicChartDownloadUrl(publicId)} onClick={() => void recordChartActivity("downloads", [publicId])} download>{m.public_chart_download()}</a>
           </Button>
         ) : null}
       </> : legacyLink ? (
         <Button asChild className="min-h-11">
-          <a href={publicChartDownloadUrl(publicId)} download><DownloadIcon aria-hidden="true" />{m.public_chart_download()}</a>
+          <a href={publicChartDownloadUrl(publicId)} onClick={() => void recordChartActivity("downloads", [publicId])} download><DownloadIcon aria-hidden="true" />{m.public_chart_download()}</a>
         </Button>
       ) : (
         <Button type="button" className="min-h-11" disabled><DownloadIcon aria-hidden="true" />{m.ui_download_chart()}</Button>

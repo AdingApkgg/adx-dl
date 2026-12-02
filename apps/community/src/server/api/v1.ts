@@ -5,6 +5,8 @@ import { libraryRoutes,publicListRoutes,dashLibraryRoutes } from "./library";
 import { followingRoutes } from "./following";
 import {communitySiteRoutes} from "./community-site";
 import {discussionRoutes} from "./discussions";
+import { dashFeedbackRoutes, feedbackRoutes } from "./feedback";
+import { statsRoutes } from "./community-stats";
 import { Hono } from "hono";
 
 import type { AppEnv } from "../app-env";
@@ -30,6 +32,9 @@ export const apiV1 = new Hono<AppEnv>()
   .route("/dash/lists", dashLibraryRoutes)
   .route("/site", communitySiteRoutes)
   .route("/discussions", discussionRoutes)
+  .route("/feedback", feedbackRoutes)
+  .route("/stats", statsRoutes)
+  .route("/dash/feedback", dashFeedbackRoutes)
   .route("/me/following", followingRoutes)
   .route("/dash", dashRoutes)
   .route("/governance", governanceRoutes)

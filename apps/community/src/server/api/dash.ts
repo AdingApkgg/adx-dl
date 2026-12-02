@@ -10,6 +10,8 @@ import { isRecentLogin } from "../auth/recent-login";
 import { jsonError } from "../errors";
 import { dashAccess, dashOverview, dashUsers, dashCharts, dashPage, dashStatus, moderateChart, setDashChartQuota } from "../services/dash";
 import { publicCasMime } from "../storage/public-cas";
+import { statsFilters } from "@/shared/community-stats";
+import { dashboardStats } from "../services/community-stats";
 
 import { listDashReports, reportFilter, resolveChartReport } from "../services/chart-reports";
 import { socialStorage } from "./community-social";
@@ -62,6 +64,13 @@ export const dashRoutes = new Hono<AppEnv>()
     return access ? c.json(access) : jsonError(c, 403, "FORBIDDEN", "Forbidden");
   })
   .get("/overview", async c => c.json(await dashOverview(c.get("services").db)))
+  .get("/stats", validator("query", (value, c) => {
+    const parsed = statsFilters.safeParse(value);
+    return parsed.success ? parsed.data : jsonError(c, 400, "BAD_REQUEST", "Invalid statistics period");
+  }), async c => {
+    const { days, sort } = c.req.valid("query");
+    return c.json(await dashboardStats(c.get("services").db, Number(days ?? "30"), sort ?? "downloads"));
+  })
   .get("/users", validatePageQuery, async c => {
     const services = c.get("services");
     return c.json(await dashUsers(services.db, dashPage(c.req.valid("query")), Boolean(services.storage?.publicCas)));
