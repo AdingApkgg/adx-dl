@@ -91,12 +91,24 @@ try {
   const { chromium } = await import(pathToFileURL(modulePath).href);
   browser = await chromium.launch({ headless: true, proxy: { server: proxy, bypass: '127.0.0.1,localhost' } });
   async function context(state, viaBridge = false) {
-    const ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width: 1280, height: 900 }, serviceWorkers: 'block', ...(state ? { storageState: state } : {}) });
+    const ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width: 1280, height: 900 }, serviceWorkers: 'block', acceptDownloads: true, ...(state ? { storageState: state } : {}) });
     ctx.setDefaultTimeout(15000); ctx.setDefaultNavigationTimeout(25000);
     await ctx.route('**/*', async route => {
       try {
         const r = route.request(), url = new URL(r.url());
         if (!['http:', 'https:'].includes(url.protocol)) return route.continue();
+        if (url.origin === 'https://adxc-s3.saop.cc' && !url.search &&
+          /^\/[a-f0-9]{64}\.[a-z0-9]{2,5}$/.test(url.pathname) && ['GET', 'HEAD', 'OPTIONS'].includes(r.method())) {
+          const headers = { ...r.headers() };
+          delete headers.cookie; delete headers.authorization;
+          return route.continue({ headers });
+        }
+        // This endpoint computes a public manifest and does not mutate the site.
+        // Allow only the exact fixture request, directly and without the session bridge.
+        if (!state && !viaBridge && url.origin === origin && url.pathname === '/api/v1/download-plans' &&
+          !url.search && r.method() === 'POST' && r.postData() === '{"publicIds":["1"]}') {
+          return route.continue();
+        }
         if (url.origin !== origin || url.pathname.startsWith('/_s/') || url.pathname.startsWith('/cdn-cgi/')) return route.abort('blockedbyclient');
         if (!['GET', 'HEAD', 'OPTIONS'].includes(r.method())) {
           blockedWrites.push(r.method()); return route.abort('blockedbyclient');
