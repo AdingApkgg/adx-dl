@@ -64,6 +64,7 @@ jobs:
     env:
       TEST_DATABASE_URL: postgres://community:community@localhost:5432/community_test
       TEST_REDIS_URL: redis://localhost:6379
+      DOCKER_BUILD_RECORD_UPLOAD: "false"
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -186,5 +187,5 @@ jobs:
           name: community-images-${{ github.sha }}
           path: ${{ runner.temp }}/community-release/
           compression-level: 0
-          retention-days: 30
+          retention-days: 7
           if-no-files-found: error

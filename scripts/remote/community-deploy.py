@@ -71,11 +71,13 @@ def main():
         if not run:
             raise RuntimeError('NO_SUCCESSFUL_MAIN_IMAGE_BUILD ' + revision)
         with tempfile.TemporaryDirectory(prefix='astrodx-community-images-') as directory:
+            print(f'DOWNLOADING_CI_IMAGES {revision} run={run["databaseId"]}', flush=True)
             subprocess.run([
                 *gh, 'download', str(run['databaseId']), '--repo', REPO, '--name',
                 'community-images-' + revision, '--dir', directory,
             ], timeout=600, check=True)
             call('prepare')
+            print('TRANSFERRING_CI_IMAGES', flush=True)
             subprocess.run([
                 'rsync', '-e', ' '.join(ssh),
                 *[str(pathlib.Path(directory) / name)

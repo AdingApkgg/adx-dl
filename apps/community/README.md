@@ -273,7 +273,7 @@ pg-boss 的表和队列还没建好时，web 的 `jobs` 就绪检查不过，`/r
 - **正式部署**：在仓库根目录检出要发布的 `main` 提交，执行 `python3 scripts/remote/community-deploy.py`。
   协调器用已登录的 `gh` 下载该提交通过的 Community check 镜像产物，经 rsync 送到生产，再通过 SSH 启动可断线续跑的任务。
   生产校验归档摘要和两个镜像的提交号，然后迁移、做存储预检并切换服务。发布只检查本机 `/readyz`、工作进程、公开首页和 API。
-  如果 `main` 上的提交未触发 Community check，可在 `main` 手动运行该工作流。镜像产物保留 30 天。
+  如果 `main` 上的提交未触发 Community check，可在 `main` 手动运行该工作流。镜像产物保留 7 天。
   `.serving-revision` 表示已切换版本，`.deploy-revision` 表示最近一次通过验证的版本。HTTP 检查失败可从
   `.release-status.json` 查看状态，保留上次通过的版本和回滚镜像。发布期间持有部署锁。
   `--verify-current` 只复验当前运行版本，`--status <发布 ID>` 查询断线后的结果。
