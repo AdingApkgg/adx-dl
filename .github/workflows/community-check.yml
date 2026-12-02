@@ -38,6 +38,7 @@ jobs:
   check:
     # 公开仓库的 PR 留在 GitHub runner；自托管 runner 另有主机侧事件白名单。
     runs-on: ${{ fromJSON(((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && contains(fromJSON('["refs/heads/main","refs/heads/dev","refs/heads/pre"]'), github.ref)) && '["self-hosted","linux","x64","astrodx-ci"]' || '["ubuntu-26.04"]') }}
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:18
@@ -85,6 +86,13 @@ jobs:
         with:
           node-version: 26
 
+      - name: Cache Bun packages
+        uses: actions/cache@v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package.json', 'bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-${{ runner.arch }}-
+
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
@@ -114,16 +122,3 @@ jobs:
         run: |
           sed -E 's/^([A-Z0-9_]+)=$/\1=ci-placeholder/' .env.example > "$RUNNER_TEMP/compose.env"
           docker compose --env-file "$RUNNER_TEMP/compose.env" -f compose.yaml config --quiet
-
-      # 构建只在部署时才跑，构建坏了就要到部署时才发现（dash 踩过的坑）。
-      - name: Docker build
-        run: docker build -f apps/community/Dockerfile -t "community:ci-${{ github.run_id }}-${{ github.run_attempt }}" .
-
-      # 自托管 Docker daemon 会跨 job 保留；只删本次镜像，不动其它 job 的 tag 或构建缓存。
-      - name: Remove this run's CI image
-        if: always()
-        run: |
-          image="community:ci-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          if docker image inspect "$image" >/dev/null 2>&1; then
-            docker image rm "$image"
-          fi

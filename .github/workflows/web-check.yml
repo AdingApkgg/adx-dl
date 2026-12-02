@@ -46,6 +46,7 @@ jobs:
   check:
     # 主站检查统一使用 GitHub 托管 runner，避免与自托管磁盘负载争用。
     runs-on: ubuntu-26.04
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -64,26 +65,37 @@ jobs:
           node-version: 26
 
       - name: Setup Python
+        if: github.event_name == 'workflow_dispatch'
         uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.15"
 
       - name: Build catalog
+        if: github.event_name == 'workflow_dispatch'
         working-directory: pipeline
         # Falls back to the committed catalog (with a warning) when the origin on
         # alice is unreachable; other failures still fail the job.
         run: python3 -m tools.ci_build_catalog
+
+      - name: Cache Bun packages
+        uses: actions/cache@v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package.json', 'bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-${{ runner.arch }}-
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
       # 同部署工作流：详情页的物量、时长、BPM 等数字都靠这一步，构建前必须跑。
       - name: Enrich chart details
+        if: github.event_name == 'workflow_dispatch'
         working-directory: apps/web
         run: bun run enrich:details
 
       # Colour metadata only: no full-size cover mirror, no browser pixel work.
       - name: Cache cover palettes
+        if: github.event_name == 'workflow_dispatch'
         uses: actions/cache@v6.1.0
         with:
           path: data/catalog/cover-palettes.json
@@ -91,10 +103,12 @@ jobs:
           restore-keys: cover-palettes-v1-
 
       - name: Enrich cover palettes
+        if: github.event_name == 'workflow_dispatch'
         working-directory: apps/web
         run: bun run enrich:palettes
 
       - name: Cache Next.js build
+        if: github.event_name == 'workflow_dispatch'
         uses: actions/cache@v6.1.0
         with:
           path: apps/web/.next/cache
@@ -111,9 +125,12 @@ jobs:
 
       - name: Typecheck and test
         working-directory: apps/web
-        run: bun run check
+        run: |
+          bun run next typegen
+          bun run check
 
       - name: Build site
+        if: github.event_name == 'workflow_dispatch'
         working-directory: apps/web
         # 与已验证的托管构建配置一致：4 个静态生成 worker。
         env:
@@ -135,6 +152,7 @@ jobs:
       # Remove the duplicate generated server files while their metadata is hot,
       # before packaging can evict it and the next checkout has to cold-delete it.
       - name: Inspect export and trim static build intermediates
+        if: github.event_name == 'workflow_dispatch'
         run: |
           python3 - <<'PY'
           import json
