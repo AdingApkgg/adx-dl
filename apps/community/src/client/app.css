@@ -127,7 +127,7 @@
  .community-shell { --community-header-height:4.25rem; --community-bottom-space:0px; }
  .community-header-inner { gap:1rem; }
  .community-layout.is-workspace,.community-dash-grid { grid-template-columns:12.5rem minmax(0,1fr); gap:2rem; }
- .community-workspace-nav,.community-dash-nav { position:sticky; top:6rem; max-height:calc(100dvh - 7.5rem); overflow-y:auto; scrollbar-width:thin; }
+ .community-workspace-nav { position:sticky; top:6rem; max-height:calc(100dvh - 7.5rem); overflow-y:auto; scrollbar-width:thin; }
  .community-brand { flex-shrink:0; }
 }
 @media (prefers-reduced-motion:reduce) { .community-chart-card { transition:none; } }

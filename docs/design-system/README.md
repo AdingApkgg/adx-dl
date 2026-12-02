@@ -19,7 +19,7 @@
 
 | 项目 | 规则 | 实现位置 |
 | --- | --- | --- |
-| 色彩 | 共享基础色不变；样板由 md-seed/background/surface/container/title/outline 等语义角色组织中性表面；业务颜色仅用于版本、难度、曲风等有语义的信息 | packages/ui/src/styles/theme.css；apps/web/src/app/material.css |
+| 色彩 | 共享基础色不变；样板由 md-seed/background/surface/container/title/outline 等语义角色组织中性表面；业务颜色仅用于版本、难度、曲风等有语义的信息 | packages/ui/src/styles/theme.css；packages/ui/src/styles/material.css |
 | 页面宽度 | 样板列表与详情最大宽度 1200px；长文阅读区另限 48rem | layout-page-max / layout-reading-max |
 | 页面留白 | 左右 16–24px；上下 24–40px；区块间距 24–32px | layout-gutter / layout-page-padding / layout-section-gap |
 | 字体 | 样板页面标题手机 30px、桌面 32px，详情桌面 34px；区块标题 20px，正文 14–16px，辅助信息至少 12px | type-page-title / type-section-title；公共标题组件 |

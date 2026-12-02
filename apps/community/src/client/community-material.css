@@ -221,7 +221,7 @@ body.community-material {
 
   .community-material .community-workspace-nav { display: none; }
   .community-material .community-layout.is-workspace { display: block; }
-  .community-material :is(.community-dash-nav, .community-forum-sidebar, .community-help-topics, .community-library-editor-sidebar) {
+  .community-material :is(.community-forum-sidebar, .community-help-topics, .community-library-editor-sidebar) {
     top: 1.5rem;
     max-height: calc(100dvh - 3rem);
   }
