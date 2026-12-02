@@ -2,8 +2,10 @@ import { z } from "zod";
 
 export const feedbackStatuses = ["open", "planned", "in_progress", "resolved", "closed"] as const;
 export const feedbackKinds = ["bug", "suggestion", "survey"] as const;
+export const feedbackQueues = ["waiting", "open-surveys", "hidden"] as const;
 export type FeedbackStatus = typeof feedbackStatuses[number];
 export type FeedbackKind = typeof feedbackKinds[number];
+export type FeedbackQueue = typeof feedbackQueues[number];
 
 function publicText(max: number) {
   return z.string().trim().min(1).max(max).refine(value => !/\p{Cc}/u.test(value.replace(/[\t\r\n]/gu, "")));
@@ -29,8 +31,10 @@ export const feedbackFilter = z.object({
   kind: z.enum(feedbackKinds).optional(),
   cursor: z.string().max(512).optional(),
 }).strict();
+export const dashFeedbackFilter = feedbackFilter.extend({ queue: z.enum(feedbackQueues).optional() });
 
 export type FeedbackFilter = z.infer<typeof feedbackFilter>;
+export type DashFeedbackFilter = z.infer<typeof dashFeedbackFilter>;
 export type TicketInput = z.infer<typeof ticketInput>;
 export type SurveyInput = z.infer<typeof surveyInput>;
 export type FeedbackUpdate = z.infer<typeof feedbackUpdateInput>;
@@ -45,3 +49,5 @@ export type FeedbackDetail = FeedbackSummary & {
   ballots: number; results: number[][]; answers: number[] | null;
 };
 export type FeedbackPage = { items: FeedbackSummary[]; nextCursor: string | null };
+export type FeedbackQueueCounts = Record<FeedbackQueue | "all", number>;
+export type DashFeedbackPage = FeedbackPage & { counts: FeedbackQueueCounts };

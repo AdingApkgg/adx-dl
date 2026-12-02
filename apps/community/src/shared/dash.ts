@@ -3,6 +3,7 @@ export type DashAccess = { publicId: string };
 export type DashOverview = {
   users: number; activeUsers: number; pendingDeletionUsers: number;
   publicCharts: number; moderatedCharts: number; activeUploads: number;
+  pendingFeedback: number; openSurveys: number; openChartReports: number; openAppeals: number;
   originalBytes: number; derivedBytes: number; capturedAt: string;
 };
 export type DashUser = {

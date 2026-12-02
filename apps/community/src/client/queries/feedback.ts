@@ -1,6 +1,6 @@
 import { okJson, type ApiClient } from "@/shared/api-client";
 import type {
-  FeedbackDetail, FeedbackFilter, FeedbackPage, FeedbackUpdate, SurveyInput, TicketInput,
+  DashFeedbackFilter, DashFeedbackPage, FeedbackDetail, FeedbackFilter, FeedbackPage, FeedbackUpdate, SurveyInput, TicketInput,
 } from "@/shared/feedback";
 
 const fresh = { init: { cache: "no-store" as const } };
@@ -9,8 +9,10 @@ export function feedbackApi(api: ApiClient) {
   const routes = api.api.v1.feedback;
   const dash = api.api.v1.dash.feedback;
   return {
-    list: async (query: FeedbackFilter, admin: boolean): Promise<FeedbackPage> =>
-      okJson(await (admin ? dash : routes).$get({ query }, fresh)),
+    list: async (query: FeedbackFilter): Promise<FeedbackPage> =>
+      okJson(await routes.$get({ query }, fresh)),
+    adminList: async (query: DashFeedbackFilter): Promise<DashFeedbackPage> =>
+      okJson(await dash.$get({ query }, fresh)),
     read: async (id: string, admin: boolean): Promise<FeedbackDetail> =>
       okJson(await (admin ? dash : routes)[":id"].$get({ param: { id } }, fresh)),
     ticket: async (json: TicketInput): Promise<Created> => okJson(await routes.$post({ json }, fresh)),

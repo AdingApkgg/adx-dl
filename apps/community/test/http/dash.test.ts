@@ -5,9 +5,10 @@ import { CHART_GIB, DEFAULT_CHART_QUOTA_BYTES } from "../../src/shared/charts";
 
 import { shortId } from "../../src/server/auth/short-id";
 import {
-  avatarCas, avatarCasObjects, chartPublications, chartPublicIds, charts, chartVersions, session, user,
+  avatarCas, avatarCasObjects, chartModerations, chartPublications, chartPublicIds, charts, chartVersions, session, user,
   userAvatars, userPublicIds,
 } from "../../src/server/db/schema";
+import type { DashChartsPage } from "../../src/shared/dash";
 import { prepareTestQueues } from "../../src/server/testing/test-boss";
 import { testDbHandle } from "../../src/server/testing/test-db";
 import { exportTestUserIds } from "../../src/server/testing/user-public-ids";
@@ -98,13 +99,41 @@ test("authorized users read localized dashboard documents and data with no-store
   }
 });
 
+test("user directory searches literally and preserves filters across keyset pages", async () => {
+  async function read(query: string) {
+    const path = `/api/v1/dash/users?${query}`;
+    const response = await fetch(server.url(path), { headers: { cookie: admin.cookie } });
+    expect(response.status).toBe(200);
+    expectPrivate(response, path);
+    const body = await response.text();
+    expect(body).not.toContain(ordinary.email);
+    return JSON.parse(body) as { items: Array<{ publicId: string }>; nextCursor: string | null };
+  }
+  const filters = "q=HTTP+DashBoard&status=active&quota=default&limit=1";
+  const first = await read(filters);
+  expect(first.items.map(item => item.publicId)).toEqual([admin.publicId]);
+  expect(first.nextCursor).toBe(admin.publicId);
+  const second = await read(`${filters}&cursor=${first.nextCursor}`);
+  expect(second.items.map(item => item.publicId)).toEqual([ordinary.publicId]);
+  expect(second.nextCursor).toBeNull();
+  for (const q of [ordinary.publicId, `#${ordinary.publicId}`]) {
+    expect((await read(`q=${encodeURIComponent(q)}`)).items.map(item => item.publicId)).toEqual([ordinary.publicId]);
+  }
+  expect((await read("q=%25")).items).toHaveLength(0);
+  expect((await read("q=ordinary+user&status=pending_deletion")).items).toHaveLength(0);
+  const invalid = await fetch(server.url("/api/v1/dash/users?quota=other"), { headers: { cookie: admin.cookie } });
+  expect(invalid.status).toBe(400);
+});
+
 test("only the administrator can set an individual chart quota and reset it to 10 GiB", async () => {
   const endpoint = server.url(`/api/v1/dash/users/${ordinary.publicId}/quota`);
   const update = (quotaBytes: number | null, cookie = admin.cookie, origin = server.origin) => fetch(endpoint, {
     method: "PUT", headers: { cookie, origin, "content-type": "application/json" }, body: JSON.stringify({ quotaBytes }),
   });
-  const read = async () => {
-    const response = await fetch(server.url("/api/v1/dash/users?limit=50"), { headers: { cookie: admin.cookie } });
+  const read = async (quota?: string) => {
+    const query = new URLSearchParams({ q: `#${ordinary.publicId}` });
+    if (quota) query.set("quota", quota);
+    const response = await fetch(server.url(`/api/v1/dash/users?${query}`), { headers: { cookie: admin.cookie } });
     expect(response.status).toBe(200);
     return (await response.json() as { items: Array<{ publicId: string }> }).items.find(item => item.publicId === ordinary.publicId);
   };
@@ -116,6 +145,9 @@ test("only the administrator can set an individual chart quota and reset it to 1
     const paused = await update(0);
     expect(paused.status).toBe(200);
     expect(await paused.json()).toEqual({ chartQuotaBytes: 0, chartQuotaOverrideBytes: 0 });
+    expect(await read("at_limit")).toMatchObject({ chartQuotaBytes: 0 });
+    expect(await read("near_limit")).toBeUndefined();
+    expect(await read("default")).toBeUndefined();
     const set = await update(2 * CHART_GIB);
     expect(set.status).toBe(200);
     expect(await read()).toMatchObject({ chartQuotaBytes: 2 * CHART_GIB, chartQuotaOverrideBytes: 2 * CHART_GIB });
@@ -123,6 +155,80 @@ test("only the administrator can set an individual chart quota and reset it to 1
     const reset = await update(null);
     expect(reset.status).toBe(200);
     expect(await reset.json()).toEqual({ chartQuotaBytes: DEFAULT_CHART_QUOTA_BYTES, chartQuotaOverrideBytes: null });
+  }
+  expect(await read("default")).toMatchObject({ chartQuotaOverrideBytes: null });
+  expect(await read("custom")).toBeUndefined();
+});
+
+test("chart search uses only public metadata and preserves status filtering across cursors", async () => {
+  const { db } = testDbHandle();
+  const token = crypto.randomUUID();
+  const match = `%_${token}`;
+  const privateTitle = `Private chart edit ${token}`;
+  const moderatedId = crypto.randomUUID();
+  const chartIds: string[] = [];
+  const now = new Date();
+  const hash = "a".repeat(64);
+  const maidataMd5Base64 = "AAAAAAAAAAAAAAAAAAAAAA==";
+  async function publish(title: string, artist: string) {
+    const [chart] = await db.insert(charts).values({ ownerId: admin.id, title: privateTitle }).returning();
+    chartIds.push(chart.id);
+    const [version] = await db.insert(chartVersions).values({
+      chartId: chart.id, ordinal: 1, maidataMd5Base64,
+      summary: { title, artist, maidataMd5Base64, difficulties: [], warnings: [], audio: null, hasCover: false },
+      casManifest: {
+        format: 1, archiveSha256: hash, sourceSize: 20,
+        files: [{ path: "maidata.txt", sha256: hash, key: `${hash}.txt`, size: 20 }],
+        preview: [{ role: "maidata", sha256: hash, key: `${hash}.txt`, size: 20, mime: "text/plain" }],
+      },
+    }).returning();
+    await db.insert(chartPublications).values({ chartId: chart.id, versionId: version.id, title, artist, publishedAt: now, updatedAt: now });
+    const [identity] = await db.insert(chartPublicIds).values({ chartId: chart.id }).returning();
+    return identity.publicId.toString();
+  }
+  const request = (params: Record<string, string>, cookie = admin.cookie) =>
+    fetch(server.url(`/api/v1/dash/charts?${new URLSearchParams(params)}`), { headers: { cookie } });
+  async function page(params: Record<string, string>) {
+    const response = await request(params);
+    expect(response.status).toBe(200);
+    expectPrivate(response, "/api/v1/dash/charts");
+    return await response.json() as DashChartsPage;
+  }
+  try {
+    const firstId = await publish(`First ${match}`, "");
+    const secondId = await publish("Second publication", `Artist ${match}`);
+    const [removed] = await db.insert(chartPublicIds).values({ chartId: moderatedId }).returning();
+    const date = now.toISOString();
+    await db.insert(chartModerations).values({
+      chartId: moderatedId, publicId: removed.publicId, revision: 2, createdAt: now,
+      actorId: admin.id, actorPublicId: BigInt(admin.publicId), reason: "Filtered moderation fixture",
+      publication: {
+        title: `Removed ${match}`, artist: "", description: "", credits: "", tags: [], aliases: [], releaseNote: "",
+        versionId: crypto.randomUUID(), publishedAt: date, updatedAt: date,
+      },
+    });
+    const query = { q: match.toUpperCase(), status: "public", limit: "1" };
+    const first = await page(query);
+    expect(first.items.map(item => item.publicId)).toEqual([firstId]);
+    expect(first.nextCursor).toBe(firstId);
+    const second = await page({ ...query, cursor: firstId });
+    expect(second.items.map(item => item.publicId)).toEqual([secondId]);
+    expect(second.nextCursor).toBeNull();
+    expect((await page({ q: `#${removed.publicId}`, status: "moderated" })).items.map(item => item.title)).toEqual([`Removed ${match}`]);
+    expect((await page({ q: `#${removed.publicId}`, status: "public" })).items).toHaveLength(0);
+    expect((await page({ q: privateTitle })).items).toHaveLength(0);
+    expect((await page({ q: `__${token}` })).items).toHaveLength(0);
+    expect((await request({ status: "unknown" })).status).toBe(400);
+    expect((await request({ q: match }, ordinary.cookie)).status).toBe(403);
+  } finally {
+    await db.delete(chartModerations).where(eq(chartModerations.chartId, moderatedId));
+    await db.delete(chartPublicIds).where(eq(chartPublicIds.chartId, moderatedId));
+    for (const id of chartIds) {
+      await db.delete(chartPublications).where(eq(chartPublications.chartId, id));
+      await db.delete(chartVersions).where(eq(chartVersions.chartId, id));
+      await db.delete(chartPublicIds).where(eq(chartPublicIds.chartId, id));
+      await db.delete(charts).where(eq(charts.id, id));
+    }
   }
 });
 
@@ -220,11 +326,18 @@ test("media library finds B2 chart files, previews and avatars and lists a share
     expect((await put("unknown object", admin.cookie, server.origin, `/api/v1/dash/media/${hash()}.webp`)).status).toBe(404);
     expect(await (await put(" Check on next release ")).json()).toEqual({ note: "Check on next release" });
     expect((await detail()).note).toBe("Check on next release");
+    const annotated = await get("notes=present&q=NEXT%20RELEASE&sort=references");
+    expect(annotated.items).toHaveLength(1);
+    expect(annotated.items[0]).toMatchObject({ key: `${webp}.webp`, note: "Check on next release", referenceCount: 2 });
+    expect((await get("notes=absent&q=NEXT%20RELEASE")).items).toHaveLength(0);
+    const largest = await get(`kind=preview&q=${encodeURIComponent(title)}&sort=size`);
+    expect(largest.items.map((item: { size: number }) => item.size)).toEqual([90, 50]);
     const document = await fetch(server.url(`/dash/media/${webp}.webp`), { headers: { cookie: admin.cookie } });
     expect(document.status).toBe(200);
     expect(await document.text()).toContain("Check on next release");
     expect((await put("")).status).toBe(200);
     expect((await detail()).note).toBe("");
+    expect((await get(`notes=absent&q=${webp}`)).items).toHaveLength(1);
 
     await db.update(userAvatars).set({ suspendedAt: new Date() }).where(eq(userAvatars.userId, admin.id));
     expect((await get(`kind=avatar&q=${webp}`)).items).toHaveLength(0);
@@ -266,13 +379,33 @@ test("feedback is public and searchable while status changes, hiding and survey 
     }, ...(body ? { body: JSON.stringify(body) } : {}) });
   }
   const publicPath = "/api/v1/feedback", adminPath = "/api/v1/dash/feedback";
+  async function overview() {
+    const response = await request("/api/v1/dash/overview", { cookie: admin.cookie });
+    expect(response.status).toBe(200);
+    expectPrivate(response, "/api/v1/dash/overview");
+    return await response.json() as { pendingFeedback: number; openSurveys: number };
+  }
+  async function queue(name: string) {
+    const query = new URLSearchParams({ q: subject, queue: name });
+    const response = await request(adminPath + "?" + query, { cookie: admin.cookie });
+    expect(response.status).toBe(200);
+    return response.json();
+  }
   expect((await request(publicPath, { method: "POST", body: ticket })).status).toBe(401);
   expect((await request(adminPath, { cookie: ordinary.cookie })).status).toBe(403);
+  expect((await request(adminPath + "?queue=hidden", { cookie: ordinary.cookie })).status).toBe(403);
+  expect((await request(publicPath + "?queue=hidden")).status).toBe(400);
   expect((await request(adminPath, { method: "POST", cookie: ordinary.cookie, body: survey })).status).toBe(403);
+  const baseline = await overview();
 
   const created = await request(publicPath, { method: "POST", cookie: ordinary.cookie, body: ticket });
   expect(created.status).toBe(201);
   const { id } = await created.json() as { id: string };
+  expect(await queue("waiting")).toMatchObject({
+    items: [{ id }],
+    counts: { all: 1, waiting: 1, "open-surveys": 0, hidden: 0 },
+  });
+  expect((await overview()).pendingFeedback).toBe(baseline.pendingFeedback + 1);
   const duplicate = await request(publicPath, { method: "POST", cookie: admin.cookie, body: { ...ticket, title: subject.toUpperCase() } });
   expect(duplicate.status).toBe(200);
   expect(await duplicate.json()).toEqual({ id, existing: true });
@@ -293,10 +426,20 @@ test("feedback is public and searchable while status changes, hiding and survey 
   expect((await request(adminTicket, { method: "PATCH", cookie: admin.cookie, body: { ...handled, revision: 2, hidden: true } })).status).toBe(200);
   expect((await request(publicPath + "/" + id)).status).toBe(404);
   expect((await request(adminTicket, { cookie: admin.cookie })).status).toBe(200);
+  expect(await queue("hidden")).toMatchObject({
+    items: [{ id, hidden: true }],
+    counts: { all: 1, waiting: 0, "open-surveys": 0, hidden: 1 },
+  });
+  expect(await queue("waiting")).toMatchObject({ items: [] });
 
   const published = await request(adminPath, { method: "POST", cookie: admin.cookie, body: survey });
   expect(published.status).toBe(201);
   const { id: surveyId } = await published.json() as { id: string };
+  expect(await queue("open-surveys")).toMatchObject({
+    items: [{ id: surveyId, status: "open" }],
+    counts: { all: 2, waiting: 0, "open-surveys": 1, hidden: 1 },
+  });
+  expect((await overview()).openSurveys).toBe(baseline.openSurveys + 1);
   const publicSurvey = publicPath + "/" + surveyId;
   const vote = (answers: number[], cookie?: string) =>
     request(publicSurvey + "/answers", { method: "PUT", cookie, body: { answers } });
@@ -310,7 +453,50 @@ test("feedback is public and searchable while status changes, hiding and survey 
     method: "PATCH", cookie: admin.cookie, body: { ...handled, status: "closed" },
   })).status).toBe(200);
   expect((await vote([0, 0], ordinary.cookie)).status).toBe(409);
-  expect((await request("/dash/feedback", { cookie: admin.cookie })).status).toBe(200);
+  expect(await queue("open-surveys")).toMatchObject({ items: [], counts: { "open-surveys": 0 } });
+  const dashboard = await request("/en/dash/feedback?queue=hidden", { cookie: admin.cookie });
+  expect(dashboard.status).toBe(200);
+  const html = await dashboard.text();
+  expect(html).toContain("Waiting tickets");
+  expect(html).toContain("Open surveys");
+  expect(html).toContain(subject);
+  const overviewDocument = await request("/en/dash", { cookie: admin.cookie });
+  expect(overviewDocument.status).toBe(200);
+  const overviewHtml = await overviewDocument.text();
+  expect(overviewHtml).toContain("Needs attention");
+  expect(overviewHtml).toContain("/en/dash/feedback?queue=waiting");
+  expect(overviewHtml).toContain("/en/dash/users?quota=near_limit");
+});
+
+test("feedback queue pagination preserves search, type and status without reusing its cursor in another queue", async () => {
+  const { db } = testDbHandle();
+  const marker = "Feedback page " + crypto.randomUUID();
+  try {
+    await db.execute(sql`
+      insert into community_feedback (author_id, kind, title, body)
+      select ${ordinary.id}, 'bug', ${marker} || ' ' || n, 'Fixture'
+      from generate_series(1, 25) as n
+    `);
+    const filters = new URLSearchParams({ queue: "waiting", q: marker, kind: "bug", status: "open" });
+    const read = (params: URLSearchParams) =>
+      fetch(server.url("/api/v1/dash/feedback?" + params), { headers: { cookie: admin.cookie } });
+    const first = await read(filters);
+    expect(first.status).toBe(200);
+    const page = await first.json() as { items: { id: string }[]; nextCursor: string | null };
+    expect(page.items).toHaveLength(24);
+    expect(page.nextCursor).toBeTruthy();
+    filters.set("cursor", page.nextCursor!);
+    const second = await read(filters);
+    expect(second.status).toBe(200);
+    const next = await second.json() as { items: { id: string }[]; nextCursor: string | null };
+    expect(next.items).toHaveLength(1);
+    expect(page.items.map(item => item.id)).not.toContain(next.items[0].id);
+    expect(next.nextCursor).toBeNull();
+    filters.set("queue", "hidden");
+    expect((await read(filters)).status).toBe(400);
+  } finally {
+    await db.execute(sql`delete from community_feedback where author_id = ${ordinary.id} and strpos(title, ${marker}) = 1`);
+  }
 });
 
 test("chart statistics count views, save actions, current likes and bookmarks and restrict trends to the dashboard", async () => {

@@ -1,7 +1,9 @@
 import { Hono } from "hono";
 import { validator } from "hono/validator";
 import { z } from "zod";
-import { DASH_MEDIA_NOTE_LIMIT, dashMediaKinds } from "@/shared/dash-media";
+import { DASH_MEDIA_NOTE_LIMIT, dashMediaKinds, dashMediaNoteFilters, dashMediaSorts } from "@/shared/dash-media";
+import { DASH_CHART_SEARCH_LIMIT, dashChartStatuses } from "@/shared/dash-charts";
+import { DASH_USER_SEARCH_LIMIT, dashUserQuotaFilters, dashUserStatuses } from "@/shared/dash-users";
 import { isPublicChartId } from "@/shared/chart-public-id";
 import { dashMedia, dashMediaDetail, saveDashMediaNote } from "../services/dash-media";
 import type { AppEnv } from "../app-env";
@@ -16,16 +18,32 @@ import { dashboardStats } from "../services/community-stats";
 import { listDashReports, reportFilter, resolveChartReport } from "../services/chart-reports";
 import { socialStorage } from "./community-social";
 const pageQuery = z.object({ cursor: z.string().optional(), limit: z.string().optional() }).strict();
-const validatePageQuery = validator("query", (value, c) => {
-  const parsed = pageQuery.safeParse(value);
-  if (!parsed.success) return jsonError(c, 400, "BAD_REQUEST", "Invalid page");
+const chartQuery = pageQuery.extend({
+  q: z.string().trim().max(DASH_CHART_SEARCH_LIMIT).refine(q => !q.includes("\0")).optional(),
+  status: z.enum(dashChartStatuses).optional(),
+});
+const validateChartQuery = validator("query", (value, c) => {
+  const parsed = chartQuery.safeParse(value);
+  if (!parsed.success) return jsonError(c, 400, "BAD_REQUEST", "Invalid chart filter");
   dashPage(parsed.data);
+  return parsed.data;
+});
+const usersQuery = pageQuery.extend({
+  q: z.string().trim().max(DASH_USER_SEARCH_LIMIT).refine(q => !q.includes("\0")).optional(),
+  status: z.enum(dashUserStatuses).optional(),
+  quota: z.enum(dashUserQuotaFilters).optional(),
+});
+const validateUsersQuery = validator("query", (value, c) => {
+  const parsed = usersQuery.safeParse(value);
+  if (!parsed.success) return jsonError(c, 400, "BAD_REQUEST", "Invalid user filter");
   return parsed.data;
 });
 const mediaPageQuery = z.object({ page: z.string().regex(/^[1-9][0-9]{0,7}$/u).optional() }).strict();
 const mediaQuery = mediaPageQuery.extend({
-  q: z.string().trim().max(160).optional(),
+  q: z.string().trim().max(160).refine(q => !q.includes("\0")).optional(),
   kind: z.enum(dashMediaKinds).optional(),
+  sort: z.enum(dashMediaSorts).optional(),
+  notes: z.enum(dashMediaNoteFilters).optional(),
 });
 const validateMediaQuery = validator("query", (value, c) => {
   const parsed = mediaQuery.safeParse(value);
@@ -71,9 +89,10 @@ export const dashRoutes = new Hono<AppEnv>()
     const { days, sort } = c.req.valid("query");
     return c.json(await dashboardStats(c.get("services").db, Number(days ?? "30"), sort ?? "downloads"));
   })
-  .get("/users", validatePageQuery, async c => {
+  .get("/users", validateUsersQuery, async c => {
     const services = c.get("services");
-    return c.json(await dashUsers(services.db, dashPage(c.req.valid("query")), Boolean(services.storage?.publicCas)));
+    const { cursor, limit, ...filters } = c.req.valid("query");
+    return c.json(await dashUsers(services.db, dashPage({ cursor, limit }), Boolean(services.storage?.publicCas), filters));
   })
   .put("/users/:publicId/quota", validateQuota, async c => {
     const publicId = c.req.param("publicId");
@@ -81,7 +100,10 @@ export const dashRoutes = new Hono<AppEnv>()
     const row = await setDashChartQuota(c.get("services").db, publicId, c.req.valid("json").quotaBytes);
     return row ? c.json(row) : jsonError(c, 404, "NOT_FOUND", "User not found");
   })
-  .get("/charts", validatePageQuery, async c => c.json(await dashCharts(c.get("services").db, dashPage(c.req.valid("query")))))
+  .get("/charts", validateChartQuery, async c => {
+    const { cursor, limit, ...filters } = c.req.valid("query");
+    return c.json(await dashCharts(c.get("services").db, dashPage({ cursor, limit }), filters));
+  })
   .get("/media", validateMediaQuery, async c => {
     const { page, ...filter } = c.req.valid("query");
     return c.json(await dashMedia(c.get("services").db, { ...filter, page: Number(page ?? 1) }));

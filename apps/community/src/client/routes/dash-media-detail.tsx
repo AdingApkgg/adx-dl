@@ -2,7 +2,7 @@ import { Alert } from "@astrodx/ui/components/alert";
 import { Button } from "@astrodx/ui/components/button";
 import { Textarea } from "@astrodx/ui/components/textarea";
 import { type FormEvent, useState } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { m } from "@/paraglide/messages.js";
 import { localizeHref } from "@/paraglide/runtime.js";
 import { DASH_MEDIA_NOTE_LIMIT, type DashMediaReference } from "@/shared/dash-media";
@@ -71,10 +71,13 @@ function usageLabel({ kind, label }: DashMediaReference["uses"][number]) {
 export default function DashMediaDetail({ loaderData }: Route.ComponentProps) {
   const { item, page } = loaderData;
   const base = localizeHref(`/dash/media/${item.key}`);
+  const location = useLocation();
+  const returnSearch = (location.state as { returnSearch?: unknown } | null)?.returnSearch;
+  const library = localizeHref("/dash/media") + (typeof returnSearch === "string" && returnSearch.startsWith("?") ? returnSearch : "");
   return (
     <section className="space-y-4">
       <Button asChild variant="outline" size="sm">
-        <Link to={localizeHref("/dash/media")}>{m.dash_media_back()}</Link>
+        <Link to={library}>{m.dash_media_back()}</Link>
       </Button>
       <DashViewHeading title={m.dash_media_references()} description={item.name}
         count={item.referenceCount} />
@@ -103,11 +106,11 @@ export default function DashMediaDetail({ loaderData }: Route.ComponentProps) {
       {page > 1 || item.hasNext ? (
         <nav aria-label={m.dash_pagination()} className="flex flex-wrap items-center gap-3">
           {page > 1 ? <Button asChild variant="outline" size="sm">
-            <Link to={page === 2 ? base : `${base}?page=${page - 1}`}>{m.chart_previous()}</Link>
+            <Link to={page === 2 ? base : `${base}?page=${page - 1}`} state={location.state}>{m.chart_previous()}</Link>
           </Button> : null}
           <span className="text-sm text-muted-foreground">{m.dash_media_page({ page: String(page) })}</span>
           {item.hasNext ? <Button asChild variant="outline" size="sm">
-            <Link to={`${base}?page=${page + 1}`}>{m.chart_next()}</Link>
+            <Link to={`${base}?page=${page + 1}`} state={location.state}>{m.chart_next()}</Link>
           </Button> : null}
         </nav>
       ) : null}

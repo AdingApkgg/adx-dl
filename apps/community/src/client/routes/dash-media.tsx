@@ -8,6 +8,8 @@ import {
   type DashMediaItem,
   type DashMediaKind,
   dashMediaKinds,
+  dashMediaNoteFilters,
+  dashMediaSorts,
 } from "@/shared/dash-media";
 import { DashEmpty, DashError, DashFacts, DashViewHeading } from "../components/dash-ui";
 import { dashBytes, dashDate, loadDash } from "../lib/dash";
@@ -19,9 +21,11 @@ export async function loader({ context, url }: Route.LoaderArgs) {
   const params = url.searchParams;
   const q = params.get("q")?.trim().slice(0, 160) ?? "";
   const kind = dashMediaKinds.find(value => value === params.get("kind"));
+  const sort = dashMediaSorts.find(value => value === params.get("sort"));
+  const notes = dashMediaNoteFilters.find(value => value === params.get("notes"));
   const pageParam = params.get("page") ?? "";
   const page = /^[1-9][0-9]{0,7}$/u.test(pageParam) ? Number(pageParam) : 1;
-  const filters = { q, kind };
+  const filters = { q, kind, sort, notes };
   return loadDash(context, url, async api => ({
     ...(await api.media({ ...filters, page: String(page) })),
     filters,
@@ -37,7 +41,7 @@ function kindLabel(kind: DashMediaKind) {
   }[kind]();
 }
 
-function MediaCard({ item }: { item: DashMediaItem }) {
+function MediaCard({ item, returnSearch }: { item: DashMediaItem; returnSearch: string }) {
   const image = item.mime?.startsWith("image/");
   const audio = item.kinds.includes("preview") && item.mime?.startsWith("audio/");
   const Icon = audio ? MusicIcon : FileIcon;
@@ -70,10 +74,13 @@ function MediaCard({ item }: { item: DashMediaItem }) {
           <a href={item.url} target="_blank" rel="noreferrer" className="hover:underline">{item.name}</a>
         </h3>
         <Button asChild size="sm" variant="outline">
-          <Link to={localizeHref(`/dash/media/${item.key}`)}>
+          <Link to={localizeHref(`/dash/media/${item.key}`)} state={{ returnSearch }}>
             {m.dash_media_reference_count({ count: String(item.referenceCount) })}
           </Link>
         </Button>
+        {item.note ? <p className="line-clamp-2 whitespace-pre-wrap break-words rounded-md bg-muted px-2.5 py-1.5 text-sm">
+          <span className="font-medium">{m.dash_media_note()} </span>{item.note}
+        </p> : null}
         <details className="border-t pt-2">
           <summary className="cursor-pointer rounded-sm py-2 text-sm">{m.dash_media_details()}</summary>
           <DashFacts rows={[
@@ -94,7 +101,7 @@ export default function DashMedia({ loaderData }: Route.ComponentProps) {
   const location = useLocation();
   const base = localizeHref("/dash/media");
   const filterKey = JSON.stringify(filters);
-  const hasFilters = Boolean(filters.q || filters.kind);
+  const hasFilters = Boolean(filters.q || filters.kind || filters.notes || (filters.sort && filters.sort !== "recent"));
   function pageHref(next: number) {
     const params = new URLSearchParams(location.search);
     if (next === 1) params.delete("page");
@@ -107,11 +114,25 @@ export default function DashMedia({ loaderData }: Route.ComponentProps) {
       <DashViewHeading title={m.dash_media_title()} description={m.dash_media_hint()}
         count={items.length} id="dash-media-heading" />
       <Form key={filterKey} action={base} method="get" role="search"
-        className="grid items-end gap-3 rounded-xl border p-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_auto_auto]">
+        className="grid items-end gap-3 rounded-xl border p-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_auto_auto_auto]">
         <label className="grid min-w-0 gap-2 text-sm font-medium">
           {m.dash_media_search()}
           <Input type="search" name="q" defaultValue={filters.q} maxLength={160}
             placeholder={m.dash_media_search_hint()} className="min-h-11" />
+        </label>
+        <label className="grid gap-2 text-sm font-medium">{m.dash_media_notes_filter()}
+          <select name="notes" defaultValue={filters.notes ?? ""} className="min-h-11 rounded-md border bg-background px-3">
+            <option value="">{m.discussion_all()}</option>
+            <option value="present">{m.dash_media_notes_present()}</option>
+            <option value="absent">{m.dash_media_notes_absent()}</option>
+          </select>
+        </label>
+        <label className="grid gap-2 text-sm font-medium">{m.dash_media_sort()}
+          <select name="sort" defaultValue={filters.sort ?? "recent"} className="min-h-11 rounded-md border bg-background px-3">
+            <option value="recent">{m.dash_media_sort_recent()}</option>
+            <option value="references">{m.dash_media_sort_references()}</option>
+            <option value="size">{m.dash_media_sort_size()}</option>
+          </select>
         </label>
         <label className="grid gap-2 text-sm font-medium">
           {m.dash_media_kind()}
@@ -121,7 +142,7 @@ export default function DashMedia({ loaderData }: Route.ComponentProps) {
             {dashMediaKinds.map(kind => <option key={kind} value={kind}>{kindLabel(kind)}</option>)}
           </select>
         </label>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 sm:col-span-2 sm:justify-end xl:col-span-4">
           <Button type="submit" className="min-h-11">{m.dash_media_apply()}</Button>
           {hasFilters ? <Button asChild variant="outline" className="min-h-11">
             <Link to={base}>{m.dash_media_reset()}</Link>
@@ -130,7 +151,7 @@ export default function DashMedia({ loaderData }: Route.ComponentProps) {
       </Form>
       {items.length ? (
         <ul className="grid min-w-0 list-none gap-4 p-0 sm:grid-cols-2 xl:grid-cols-3">
-          {items.map(item => <li key={item.key} className="min-w-0"><MediaCard item={item} /></li>)}
+          {items.map(item => <li key={item.key} className="min-w-0"><MediaCard item={item} returnSearch={location.search} /></li>)}
         </ul>
       ) : <DashEmpty>{m.dash_media_empty()}</DashEmpty>}
       {page > 1 || hasNext ? (

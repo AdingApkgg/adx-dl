@@ -4,8 +4,11 @@ import { followingStatus } from "../following/notifications";
 import { eq, sql, type SQL } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import type { DashChart, DashChartsPage, DashModerateInput, DashOverview, DashStatus, DashUsersPage } from "@/shared/dash";
+import type { DashChartFilters } from "@/shared/dash-charts";
 import { isPublicChartId } from "@/shared/chart-public-id";
 import { DEFAULT_CHART_QUOTA_BYTES } from "@/shared/charts";
+import { DASH_USER_NEAR_QUOTA_PERCENT, type DashUserFilters } from "@/shared/dash-users";
+import { isPublicUserId } from "@/shared/user-public-id";
 import { charts, chartModerations, chartPublications, chartPublicIds, storageJournalProgress, userPublicIds, user } from "../db/schema";
 import type { Db } from "../db/client";
 import type { StorageContext } from "../storage/contracts";
@@ -19,6 +22,7 @@ import { UUID_PATTERN } from "../uuid";
 import { withTimeout } from "../with-timeout";
 import { unknownNapcatObservation } from "../napcat/health";
 import type { ApiServices } from "./api-services";
+import { countFeedbackQueues } from "./feedback";
 
 /** Reads durable identity and current account state; session/frontend flags grant no authority. */
 export async function dashAccess(services: ApiServices, userId: string): Promise<{ publicId: string } | null> {
@@ -47,7 +51,8 @@ export function dashPage(query: { cursor?: string; limit?: string }) {
   return { limit, cursor: query.cursor ?? "0" };
 }
 export async function dashOverview(db: Db): Promise<DashOverview> {
-  const [r] = await dashQueryRows<Omit<DashOverview, "capturedAt">>(db, sql`select
+  const [[r], feedback] = await Promise.all([
+    dashQueryRows<Omit<DashOverview, "capturedAt" | "pendingFeedback" | "openSurveys">>(db, sql`select
     (select count(*)::float8 from "user") as users,
     (select count(*)::float8 from "user" where status='active') as "activeUsers",
     (select count(*)::float8 from "user" where status='pending_deletion') as "pendingDeletionUsers",
@@ -57,20 +62,43 @@ export async function dashOverview(db: Db): Promise<DashOverview> {
       and not exists(select 1 from chart_moderations m where m.chart_id=p.chart_id)) as "publicCharts",
     (select count(*)::float8 from chart_moderations) as "moderatedCharts",
     (select count(*)::float8 from upload_sessions where state in ('receiving','processing')) as "activeUploads",
+    (select count(*)::int from chart_reports where status = 'open') as "openChartReports",
+    (select count(*)::int from governance_appeals where status = 'open') as "openAppeals",
     coalesce((select original_written::float8 from storage_budget where id='global'),0) as "originalBytes",
-    coalesce((select derived_written::float8 from storage_budget where id='global'),0) as "derivedBytes"`);
-  return { ...r, capturedAt: new Date().toISOString() };
+    coalesce((select derived_written::float8 from storage_budget where id='global'),0) as "derivedBytes"`),
+    countFeedbackQueues(db),
+  ]);
+  return { ...r, pendingFeedback: feedback.waiting, openSurveys: feedback["open-surveys"], capturedAt: new Date().toISOString() };
 }
-export async function dashUsers(db: Db, page: ReturnType<typeof dashPage>, publicCas = false): Promise<DashUsersPage> {
-  const chartUsedBytes = publicCas ? sql`(select sum(${currentChartSize()})
+function dashUserSearch(q?: string) {
+  if (!q) return sql`true`;
+  if (q.startsWith("#")) {
+    const id = q.slice(1);
+    if (isPublicUserId(id)) return sql`i.public_id = ${id}::bigint`;
+  }
+  const name = sql`strpos(lower(u.name), lower(${q})) > 0`;
+  return isPublicUserId(q) ? sql`(i.public_id = ${q}::bigint or ${name})` : name;
+}
+
+export async function dashUsers(db: Db, page: ReturnType<typeof dashPage>, publicCas = false, filters: DashUserFilters = {}): Promise<DashUsersPage> {
+  const chartUsageQuery = publicCas ? sql`select sum(${currentChartSize()}) as used_bytes
     from charts c join chart_versions on chart_versions.id = c.current_version_id
     left join files on files.id = chart_versions.source_file_id
-    where c.owner_id = u.id and c.deleted_at is null and chart_versions.deleted_at is null)`
-    : sql`(select sum(size) from files where owner_id = u.id and purpose = 'chart-source' and state = 'ready' and deleted_at is null)`;
+    where c.owner_id = u.id and c.deleted_at is null and chart_versions.deleted_at is null`
+    : sql`select sum(size) as used_bytes from files
+      where owner_id = u.id and purpose = 'chart-source' and state = 'ready' and deleted_at is null`;
+  const quotaBytes = sql`coalesce(q.quota_bytes, ${DEFAULT_CHART_QUOTA_BYTES}::bigint)`;
+  const usedBytes = sql`coalesce(storage.used_bytes, 0)`;
+  const quotaMatch = {
+    default: sql`q.quota_bytes is null`,
+    custom: sql`q.quota_bytes is not null`,
+    near_limit: sql`${usedBytes} >= ${quotaBytes} * ${DASH_USER_NEAR_QUOTA_PERCENT}::int / 100.0 and ${usedBytes} < ${quotaBytes}`,
+    at_limit: sql`${usedBytes} >= ${quotaBytes}`,
+  };
   const rows = await dashQueryRows<DashUsersPage["items"][number]>(db, sql`select i.public_id::text as "publicId",u.name,u.image,u.status,
     q.quota_bytes::float8 as "chartQuotaOverrideBytes",
-    coalesce(q.quota_bytes, ${DEFAULT_CHART_QUOTA_BYTES})::float8 as "chartQuotaBytes",
-    coalesce(${chartUsedBytes}, 0)::float8 as "chartUsedBytes",
+    ${quotaBytes}::float8 as "chartQuotaBytes",
+    ${usedBytes}::float8 as "chartUsedBytes",
     to_char(u.created_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "createdAt",
     (select count(*)::float8 from charts c where c.owner_id=u.id and c.deleted_at is null) as charts,
     (select count(*)::float8 from charts c join chart_publications p on p.chart_id=c.id
@@ -79,7 +107,11 @@ export async function dashUsers(db: Db, page: ReturnType<typeof dashPage>, publi
       and not exists(select 1 from chart_moderations m where m.chart_id=c.id)) as "publicCharts"
     from user_public_ids i join "user" u on u.id=i.user_id
     left join chart_upload_quotas q on q.user_id = u.id
+    cross join lateral (${chartUsageQuery}) storage
     where i.public_id>${page.cursor}::bigint and i.journal_sequence<=coalesce((select exported_sequence from storage_journal_progress where id='global'),0)
+      and ${dashUserSearch(filters.q)}
+      ${filters.status ? sql`and u.status = ${filters.status}` : sql.empty()}
+      ${filters.quota ? sql`and (${quotaMatch[filters.quota]})` : sql.empty()}
     order by i.public_id limit ${page.limit + 1}`);
   return { items: rows.slice(0, page.limit), nextCursor: rows.length > page.limit ? rows[page.limit - 1].publicId : null };
 }
@@ -101,9 +133,10 @@ export async function setDashChartQuota(db: Db, publicId: string, quotaBytes: nu
   `);
   return row ?? null;
 }
+const chartTitle = sql`case when m.chart_id is not null then m.publication->>'title' else p.title end`;
+const chartArtist = sql`case when m.chart_id is not null then m.publication->>'artist' else p.artist end`;
 const chartColumns = sql`i.chart_id as id,i.public_id::text as "publicId",coalesce(c.revision,m.revision) as revision,
-  case when m.chart_id is not null then m.publication->>'title' else p.title end as title,
-  case when m.chart_id is not null then m.publication->>'artist' else p.artist end as artist,
+  ${chartTitle} as title, ${chartArtist} as artist,
   case when m.chart_id is not null then m.author
     when ui.public_id is not null and ui.journal_sequence<=coalesce(j.exported_sequence,0) then jsonb_build_object('publicId',ui.public_id::text,'name',u.name) else null end as author,
   case when m.chart_id is not null then m.publication->>'publishedAt'
@@ -122,9 +155,22 @@ export async function dashChartsByIds(db: Db, ids: readonly string[]): Promise<D
   if (!ids.length) return [];
   return dashQueryRows<DashChart>(db, sql`select ${chartColumns} ${chartFrom} where i.chart_id in (${sql.join(ids.map(id => sql`${id}::uuid`), sql`,`)}) and ${visibleChart}`);
 }
-export async function dashCharts(db: Db, page: ReturnType<typeof dashPage>): Promise<DashChartsPage> {
+function chartSearchCondition(query: string | undefined): SQL {
+  if (!query) return sql.empty();
+  const possibleId = query.startsWith("#") ? query.slice(1) : query;
+  const identity = isPublicChartId(possibleId) ? sql`i.public_id = ${possibleId}::bigint` : null;
+  if (identity && query.startsWith("#")) return sql`and ${identity}`;
+  return sql`and (strpos(lower(${chartTitle}), lower(${query})) > 0
+    or strpos(lower(${chartArtist}), lower(${query})) > 0
+    ${identity ? sql`or ${identity}` : sql.empty()})`;
+}
+export async function dashCharts(db: Db, page: ReturnType<typeof dashPage>, filters: DashChartFilters = {}): Promise<DashChartsPage> {
+  const status = filters.status === "moderated" ? sql`and m.chart_id is not null`
+    : filters.status === "public" ? sql`and m.chart_id is null` : sql.empty();
   const rows = await dashQueryRows<DashChart>(db, sql`select ${chartColumns} ${chartFrom}
-    where i.public_id>${page.cursor}::bigint and ${visibleChart} order by i.public_id limit ${page.limit + 1}`);
+    where i.public_id>${page.cursor}::bigint and ${visibleChart}
+      ${status} ${chartSearchCondition(filters.q)}
+    order by i.public_id limit ${page.limit + 1}`);
   return { items: rows.slice(0, page.limit), nextCursor: rows.length > page.limit ? rows[page.limit - 1].publicId : null };
 }
 async function dashChart(db: Db, id: string): Promise<DashChart> {

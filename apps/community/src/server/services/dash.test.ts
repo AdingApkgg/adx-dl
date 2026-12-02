@@ -64,7 +64,10 @@ test("dashboard user pagination is numeric, bounded and never exposes auth or co
   expect(second.items.map(row => row.publicId)).toEqual(accounts.slice(2).map(row => row.publicId));
   expect(second.nextCursor).toBeNull();
   for (const row of [...first.items, ...second.items]) {
-    expect(Object.keys(row).sort()).toEqual(["publicId", "name", "image", "status", "createdAt", "charts", "publicCharts"].sort());
+    expect(Object.keys(row).sort()).toEqual([
+      "publicId", "name", "image", "status", "createdAt", "charts", "publicCharts",
+      "chartUsedBytes", "chartQuotaBytes", "chartQuotaOverrideBytes",
+    ].sort());
     expect(JSON.stringify(row)).not.toContain("private.invalid");
     expect(JSON.stringify(row)).not.toContain("198.51.100.42");
   }

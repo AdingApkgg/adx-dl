@@ -1,8 +1,9 @@
 import { sql, type SQL } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import type {
-  FeedbackDetail, FeedbackFilter, FeedbackKind, FeedbackPage, FeedbackStatus, FeedbackSummary,
-  FeedbackUpdate, SurveyInput, SurveyQuestion, TicketInput,
+  DashFeedbackFilter, DashFeedbackPage, FeedbackDetail, FeedbackFilter, FeedbackKind, FeedbackPage,
+  FeedbackQueue, FeedbackQueueCounts, FeedbackStatus, FeedbackSummary, FeedbackUpdate, SurveyInput,
+  SurveyQuestion, TicketInput,
 } from "@/shared/feedback";
 import type { Db } from "../db/client";
 import type { DbTransaction } from "../storage/contracts";
@@ -31,21 +32,55 @@ function summary(row: SummaryRow): FeedbackSummary {
   };
 }
 
-export async function listFeedback(db: Db, filter: FeedbackFilter, admin = false): Promise<FeedbackPage> {
+const queueCondition: Record<FeedbackQueue, SQL> = {
+  waiting: sql`not f.hidden and f.kind <> 'survey' and f.status = 'open'`,
+  "open-surveys": sql`not f.hidden and f.kind = 'survey' and f.status = 'open'`,
+  hidden: sql`f.hidden`,
+};
+
+function matchesSearch(q: string | undefined) {
+  return q ? sql`(strpos(lower(f.title), lower(${q})) > 0 or strpos(lower(f.body), lower(${q})) > 0)` : sql`true`;
+}
+
+async function listFeedbackPage(db: Db, filter: FeedbackFilter, admin: boolean, queue?: FeedbackQueue): Promise<FeedbackPage> {
   const { q, kind, status } = filter;
-  const page = socialPage({ cursor: filter.cursor }, JSON.stringify(["feedback", admin, q, kind, status]));
+  const scope = ["feedback", admin, q, kind, status];
+  if (queue) scope.push(queue);
+  const page = socialPage({ cursor: filter.cursor }, JSON.stringify(scope));
   const found = await rows<SummaryRow>(db, sql`
     select ${summaryColumns} from community_feedback f ${authors}
     where (${admin} or not f.hidden)
+      ${queue ? sql`and (${queueCondition[queue]})` : sql.empty()}
       ${kind ? sql`and f.kind = ${kind}` : sql.empty()}
       ${status ? sql`and f.status = ${status}` : sql.empty()}
-      ${q ? sql`and (strpos(lower(f.title), lower(${q})) > 0 or strpos(lower(f.body), lower(${q})) > 0)` : sql.empty()}
+      and ${matchesSearch(q)}
       ${page.cursor ? sql`and (f.created_at, f.id) < (${page.cursor.at}::timestamptz, ${page.cursor.id}::uuid)` : sql.empty()}
     order by f.created_at desc, f.id desc limit ${page.limit + 1}
   `);
   const items = found.slice(0, page.limit).map(summary);
   const last = items.at(-1);
   return { items, nextCursor: last && found.length > page.limit ? page.encode(new Date(last.createdAt), last.id) : null };
+}
+
+export function listFeedback(db: Db, filter: FeedbackFilter) {
+  return listFeedbackPage(db, filter, false);
+}
+
+export async function countFeedbackQueues(db: Db, q?: string): Promise<FeedbackQueueCounts> {
+  const [counts] = await rows<FeedbackQueueCounts>(db, sql`
+    select count(*)::int as "all",
+      count(*) filter (where ${queueCondition.waiting})::int as waiting,
+      count(*) filter (where ${queueCondition["open-surveys"]})::int as "open-surveys",
+      count(*) filter (where ${queueCondition.hidden})::int as hidden
+    from community_feedback f where ${matchesSearch(q)}
+  `);
+  return counts;
+}
+
+export async function listDashFeedback(db: Db, filter: DashFeedbackFilter): Promise<DashFeedbackPage> {
+  const page = await listFeedbackPage(db, filter, true, filter.queue);
+  const counts = await countFeedbackQueues(db, filter.q);
+  return { ...page, counts };
 }
 
 export async function readFeedback(db: Db, id: string, viewer: string | null, admin = false): Promise<FeedbackDetail> {

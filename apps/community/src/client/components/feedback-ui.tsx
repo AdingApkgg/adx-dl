@@ -6,8 +6,8 @@ import { Form, Link, useLocation, useNavigate, useRevalidator, useSearchParams }
 import { m } from "@/paraglide/messages.js";
 import { localizeHref } from "@/paraglide/runtime.js";
 import {
-  feedbackKinds, feedbackStatuses, surveyInput, type FeedbackDetail, type FeedbackKind,
-  type FeedbackPage, type FeedbackStatus,
+  feedbackKinds, feedbackQueues, feedbackStatuses, surveyInput, type DashFeedbackPage, type FeedbackDetail,
+  type FeedbackKind, type FeedbackPage, type FeedbackQueue, type FeedbackQueueCounts, type FeedbackStatus,
 } from "@/shared/feedback";
 import { getBrowserApi } from "../lib/browser";
 import { loginHref } from "../lib/require-user";
@@ -16,6 +16,8 @@ import { useDiscussionTask, useDiscussionUser } from "./discussion-ui";
 import { PageTitle, textLinkClass } from "./page-title";
 
 const selectStyle = "min-h-11 w-full rounded-md border bg-background px-3 text-sm";
+type FeedbackRouteState = { existing?: boolean; listSearch?: string; surveyPublished?: boolean };
+
 function kindLabel(kind: FeedbackKind) {
   return ({ bug: m.feedback_bug, suggestion: m.feedback_suggestion, survey: m.feedback_survey })[kind]();
 }
@@ -43,8 +45,37 @@ function SignIn() {
   return <Button asChild variant="outline"><Link to={loginHref(location.pathname + location.search)}>{m.feedback_signin()}</Link></Button>;
 }
 
-export function FeedbackIndex({ page, admin = false }: { page: FeedbackPage; admin?: boolean }) {
+function FeedbackQueues({ counts, params, base }: { counts: FeedbackQueueCounts; params: URLSearchParams; base: string }) {
+  const labels: Record<FeedbackQueue | "all", string> = {
+    all: m.discussion_all(),
+    waiting: m.feedback_queue_waiting(),
+    "open-surveys": m.feedback_queue_surveys(),
+    hidden: m.feedback_hidden(),
+  };
+  const active = params.get("queue") ?? "all";
+  return <nav aria-label={m.feedback_queue_label()} className="flex flex-wrap gap-2">
+    {(["all", ...feedbackQueues] as const).map(queue => {
+      const search = new URLSearchParams();
+      const q = params.get("q");
+      if (q) search.set("q", q);
+      if (queue !== "all") search.set("queue", queue);
+      return <Button asChild key={queue} variant={active === queue ? "default" : "outline"}>
+        <Link aria-current={active === queue ? "page" : undefined} to={{ pathname: base, search: search.toString() }}>
+          {labels[queue]} <span className="tabular-nums opacity-80">{counts[queue]}</span>
+        </Link>
+      </Button>;
+    })}
+  </nav>;
+}
+
+type FeedbackIndexProps = { page: FeedbackPage; admin?: false } | { page: DashFeedbackPage; admin: true };
+
+export function FeedbackIndex(props: FeedbackIndexProps) {
+  const { page } = props;
+  const admin = props.admin === true;
   const [params] = useSearchParams(), base = basePath(admin);
+  const { search } = useLocation();
+  const queue = admin ? params.get("queue") : null;
   const next = new URLSearchParams(params);
   if (page.nextCursor) next.set("cursor", page.nextCursor);
   return <section className="min-w-0 space-y-5">
@@ -52,7 +83,9 @@ export function FeedbackIndex({ page, admin = false }: { page: FeedbackPage; adm
       <PageTitle description={admin ? m.feedback_manage_hint() : m.feedback_hint()}>{m.feedback_title()}</PageTitle>
       {admin ? <Button asChild variant="outline"><Link to={basePath(false)}>{m.feedback_public_page()}</Link></Button> : null}
     </header>
+    {props.admin ? <FeedbackQueues counts={props.page.counts} params={params} base={base} /> : null}
     <Form method="get" action={base} key={params.toString()} className="community-panel grid gap-3 sm:grid-cols-[minmax(0,2fr)_1fr_1fr_auto] sm:items-end">
+      {queue ? <input type="hidden" name="queue" value={queue} /> : null}
       <label className="grid min-w-0 gap-1 text-sm">{m.feedback_search()}<Input name="q" maxLength={120} defaultValue={params.get("q") ?? ""} /></label>
       <label className="grid gap-1 text-sm">{m.feedback_type()}<select name="kind" className={selectStyle} defaultValue={params.get("kind") ?? ""}>
         <option value="">{m.discussion_all()}</option>
@@ -68,7 +101,8 @@ export function FeedbackIndex({ page, admin = false }: { page: FeedbackPage; adm
     {page.items.length ? <ul className="grid list-none gap-3 p-0">
       {page.items.map(item => <li key={item.id} className="community-panel min-w-0 space-y-2">
         {badges(item)}
-        <h2 className="break-words font-semibold"><Link className={textLinkClass} to={base + "/" + item.id}>{item.title}</Link></h2>
+        <h2 className="break-words font-semibold"><Link className={textLinkClass} to={base + "/" + item.id}
+          state={admin ? { listSearch: search } satisfies FeedbackRouteState : undefined}>{item.title}</Link></h2>
         <p className="text-sm text-muted-foreground">{item.author?.name ?? m.feedback_anonymous()} · <time dateTime={item.createdAt}>{item.createdAt.slice(0, 10)}</time></p>
       </li>)}
     </ul> : <p role="status" className="community-empty">{m.feedback_empty()}</p>}
@@ -81,6 +115,7 @@ export function FeedbackIndex({ page, admin = false }: { page: FeedbackPage; adm
 
 function FeedbackComposer({ admin }: { admin: boolean }) {
   const viewer = useDiscussionUser(), navigate = useNavigate(), task = useDiscussionTask();
+  const { search } = useLocation();
   const titleRef = useId(), [title, setTitle] = useState("");
   const [questions, setQuestions] = useState(["question-1"]);
   const [invalid, setInvalid] = useState(false);
@@ -103,7 +138,10 @@ function FeedbackComposer({ admin }: { admin: boolean }) {
       if (!await task.run(async () => { created.current = await api.ticket({ kind, title, body }); })) return;
     }
     const result = created.current;
-    if (result) void navigate(base + "/" + result.id, { state: { existing: result.existing } });
+    if (result) {
+      const state: FeedbackRouteState = admin ? { listSearch: search, surveyPublished: true } : { existing: result.existing };
+      void navigate(base + "/" + result.id, { state });
+    }
   }
   return <details className="community-panel">
     <summary className="cursor-pointer font-semibold">{admin ? m.feedback_new_survey() : m.feedback_new()}</summary>
@@ -127,7 +165,9 @@ function FeedbackComposer({ admin }: { admin: boolean }) {
         {invalid ? <p role="alert" className="text-sm text-destructive">{m.feedback_invalid_survey()}</p> : null}
         <div className="flex flex-wrap gap-2">
           {admin && questions.length < 8 ? <Button type="button" variant="outline" onClick={() => setQuestions(current => [...current, crypto.randomUUID()])}>{m.feedback_add_question()}</Button> : null}
-          <Button type="submit" disabled={task.pending}>{admin ? m.feedback_publish_survey() : m.feedback_submit()}</Button>
+          <Button type="submit" disabled={task.pending}>{admin
+            ? (task.pending ? m.feedback_publishing_survey() : m.feedback_publish_survey())
+            : m.feedback_submit()}</Button>
         </div>
         {task.feedback}
       </form>}
@@ -135,14 +175,18 @@ function FeedbackComposer({ admin }: { admin: boolean }) {
 }
 
 export function FeedbackEntry({ entry, admin = false }: { entry: FeedbackDetail; admin?: boolean }) {
-  const location = useLocation();
-  const existing = (location.state as { existing?: boolean } | null)?.existing;
+  const { state } = useLocation();
+  const feedbackState = state as FeedbackRouteState | null;
+  const [savedEntryId, setSavedEntryId] = useState<string | null>(null);
+  const listSearch = admin ? feedbackState?.listSearch : undefined;
   return <article className="min-w-0 space-y-5">
     <div className="flex flex-wrap gap-3">
-      <Link className={textLinkClass} to={basePath(admin)}>{m.feedback_title()}</Link>
+      <Link className={textLinkClass} to={{ pathname: basePath(admin), search: listSearch }}>{m.feedback_title()}</Link>
       {admin && !entry.hidden ? <Link className={textLinkClass} to={basePath(false) + "/" + entry.id}>{m.feedback_public_page()}</Link> : null}
     </div>
-    {existing ? <p role="status" className="rounded-lg border p-3">{m.feedback_existing()}</p> : null}
+    {feedbackState?.existing ? <p role="status" className="rounded-lg border p-3">{m.feedback_existing()}</p> : null}
+    {admin && entry.kind === "survey" && feedbackState?.surveyPublished
+      ? <p role="status" className="rounded-lg border p-3">{m.feedback_survey_published()}</p> : null}
     <header className="space-y-2">
       {badges(entry)}
       <PageTitle>{entry.title}</PageTitle>
@@ -158,7 +202,8 @@ export function FeedbackEntry({ entry, admin = false }: { entry: FeedbackDetail;
       <time className="text-xs text-muted-foreground" dateTime={entry.updatedAt}>{entry.updatedAt.slice(0, 10)}</time>
     </section> : null}
     {entry.kind === "survey" ? <SurveyBallot key={entry.id + JSON.stringify(entry.answers)} entry={entry} admin={admin} /> : null}
-    {admin ? <ManageEntry key={entry.id + "/" + entry.revision} entry={entry} /> : null}
+    {admin ? <ManageEntry key={entry.id + "/" + entry.revision} entry={entry}
+      saved={entry.id === savedEntryId} onSaveState={saved => setSavedEntryId(saved ? entry.id : null)} /> : null}
   </article>;
 }
 
@@ -196,27 +241,34 @@ function SurveyBallot({ entry, admin }: { entry: FeedbackDetail; admin: boolean 
   </form>;
 }
 
-function ManageEntry({ entry }: { entry: FeedbackDetail }) {
+function ManageEntry({ entry, saved, onSaveState }: { entry: FeedbackDetail; saved: boolean; onSaveState: (saved: boolean) => void }) {
   const task = useDiscussionTask(), refresh = useRevalidator();
+  const pending = task.pending || refresh.state !== "idle";
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (pending) return;
+    onSaveState(false);
     const fields = new FormData(event.currentTarget);
     const status = fields.get("status") as FeedbackStatus;
     if (await task.run(() => feedbackApi(getBrowserApi()).update(entry.id, {
       revision: entry.revision, status, response: String(fields.get("response") ?? "").trim(), hidden: fields.has("hidden"),
-    }))) void refresh.revalidate();
+    }))) {
+      onSaveState(true);
+      void refresh.revalidate();
+    }
   }
   const statuses = entry.kind === "survey" ? ["open", "closed"] as const : feedbackStatuses;
-  return <form onSubmit={submit} className="community-panel grid gap-3">
+  return <form onSubmit={submit} aria-busy={pending} className="community-panel grid gap-3">
     <h2 className="font-semibold">{m.feedback_manage()}</h2>
     <label className="grid gap-1 text-sm sm:max-w-xs">{m.feedback_status()}
-      <select name="status" className={selectStyle} defaultValue={entry.status}>
+      <select name="status" className={selectStyle} defaultValue={entry.status} disabled={pending}>
         {statuses.map(status => <option key={status} value={status}>{statusLabel(status)}</option>)}
       </select>
     </label>
-    <label className="grid gap-1 text-sm">{m.feedback_response()}<Textarea name="response" maxLength={2000} defaultValue={entry.response} rows={4} /></label>
-    <label className="flex items-center gap-2 text-sm"><input name="hidden" type="checkbox" defaultChecked={entry.hidden} />{m.feedback_hide()}</label>
-    <Button type="submit" className="justify-self-start" disabled={task.pending}>{m.feedback_save()}</Button>
+    <label className="grid gap-1 text-sm">{m.feedback_response()}<Textarea name="response" maxLength={2000} defaultValue={entry.response} rows={4} disabled={pending} /></label>
+    <label className="flex items-center gap-2 text-sm"><input name="hidden" type="checkbox" defaultChecked={entry.hidden} disabled={pending} />{m.feedback_hide()}</label>
+    <Button type="submit" className="justify-self-start" disabled={pending}>{pending ? m.feedback_saving() : m.feedback_save()}</Button>
+    {saved ? <p role="status" className="text-sm text-muted-foreground">{m.feedback_saved()}</p> : null}
     {task.feedback}
   </form>;
 }

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import type { DashMediaDetail, DashMediaItem, DashMediaKind, DashMediaPage } from "@/shared/dash-media";
+import type { DashMediaDetail, DashMediaFilter, DashMediaItem, DashMediaPage } from "@/shared/dash-media";
 import { publicCasChartAllowed } from "../charts/publication";
 import type { Db } from "../db/client";
 import { compactAvatarAllowed } from "../storage/avatar-cas-queries";
@@ -61,26 +61,32 @@ function mediaReferences(db: Db, key?: string) {
 
 export async function dashMedia(
   db: Db,
-  filter: { q?: string; kind?: DashMediaKind; page: number },
+  filter: DashMediaFilter & { page: number },
 ): Promise<DashMediaPage> {
   const search = filter.q ? sql`(
     strpos(lower(ref.name), lower(${filter.q})) > 0
     or strpos(lower(ref.key), lower(${filter.q})) > 0
     or strpos(lower(ref.owner), lower(${filter.q})) > 0
+    or strpos(lower(coalesce(n.note, '')), lower(${filter.q})) > 0
   )` : sql`true`;
   const kind = filter.kind ? sql`ref.kind = ${filter.kind}` : sql`true`;
-  const rows = await dashQueryRows<Pick<DashMediaItem, "key" | "name" | "size" | "createdAt" | "kinds" | "referenceCount">>(db, sql`
+  const hasNote = sql`coalesce(n.note, '') <> ''`;
+  const notes = filter.notes === "present" ? hasNote : filter.notes === "absent" ? sql`not (${hasNote})` : sql`true`;
+  const order = filter.sort === "references" ? sql`"referenceCount" desc,`
+    : filter.sort === "size" ? sql`size desc,` : sql.empty();
+  const rows = await dashQueryRows<Pick<DashMediaItem, "key" | "name" | "size" | "createdAt" | "kinds" | "referenceCount" | "note">>(db, sql`
     ${mediaReferences(db)}
     select ref.key, array_agg(distinct ref.kind order by ref.kind) filter (where ref.is_public) as kinds,
       min(ref.name) filter (where ref.is_public and ${kind} and ${search}) as name,
       (max(ref.size) filter (where ref.is_public))::float8 as size,
       count(distinct (ref.owner_type, ref.owner_id))::int as "referenceCount",
+      coalesce(n.note, '') as note,
       to_char((max(ref.created_at) filter (where ref.is_public)) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "createdAt"
-    from refs ref
-    where ref.key is not null
-    group by ref.key
+    from refs ref left join dash_media_notes n on n.key = ref.key
+    where ref.key is not null and ${notes}
+    group by ref.key, n.note
     having bool_or(ref.is_public and ${kind} and ${search})
-    order by max(ref.created_at) filter (where ref.is_public) desc, ref.key
+    order by ${order} max(ref.created_at) filter (where ref.is_public) desc, ref.key
     limit ${pageSize + 1} offset ${(filter.page - 1) * pageSize}
   `);
   return {

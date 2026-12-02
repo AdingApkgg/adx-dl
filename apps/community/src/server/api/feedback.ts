@@ -2,10 +2,10 @@ import { Hono } from "hono";
 import { validator } from "hono/validator";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
-import { feedbackFilter, feedbackUpdateInput, surveyAnswersInput, surveyInput, ticketInput } from "@/shared/feedback";
+import { dashFeedbackFilter, feedbackFilter, feedbackUpdateInput, surveyAnswersInput, surveyInput, ticketInput } from "@/shared/feedback";
 import type { AppEnv } from "../app-env";
 import { currentAuth } from "../auth/mount";
-import { answerSurvey, createFeedback, listFeedback, readFeedback, updateFeedback } from "../services/feedback";
+import { answerSurvey, createFeedback, listDashFeedback, listFeedback, readFeedback, updateFeedback } from "../services/feedback";
 import { dashAccess } from "../services/dash";
 
 export function feedbackInput<T>(schema: z.ZodType<T>, value: unknown): T {
@@ -34,7 +34,8 @@ export const dashFeedbackRoutes = new Hono<AppEnv>()
     if (!await dashAccess(services, currentAuth(c).user.id)) throw new HTTPException(403);
     await next();
   })
-  .get("/", filters, async c => c.json(await listFeedback(c.get("services").db, c.req.valid("query"), true)))
+  .get("/", validator("query", value => feedbackInput(dashFeedbackFilter, value)), async c =>
+    c.json(await listDashFeedback(c.get("services").db, c.req.valid("query"))))
   .post("/", validator("json", value => feedbackInput(surveyInput, value)), async c =>
     c.json(await createFeedback(c.get("services").db, currentAuth(c).user.id, c.req.valid("json")), 201))
   .get("/:id", async c => c.json(await readFeedback(c.get("services").db, feedbackInput(id, c.req.param("id")), currentAuth(c).user.id, true)))

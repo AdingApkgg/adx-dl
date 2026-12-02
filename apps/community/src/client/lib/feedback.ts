@@ -1,16 +1,22 @@
 import { data, type RouterContextProvider } from "react-router";
 import { ApiError } from "@/shared/api-client";
-import { feedbackFilter } from "@/shared/feedback";
+import { dashFeedbackFilter, feedbackFilter } from "@/shared/feedback";
 import { apiContext } from "@/shared/router-context";
 import { dashHeaders, loadDash } from "./dash";
 import { feedbackApi } from "../queries/feedback";
 
 const publicHeaders = { "Cache-Control": "private, no-store" };
 export function headers() { return publicHeaders; }
-export function feedbackList(context: Readonly<RouterContextProvider>, url: URL, admin = false) {
+export function feedbackList(context: Readonly<RouterContextProvider>, url: URL) {
   const query = feedbackFilter.safeParse(Object.fromEntries([...url.searchParams].filter(([, value]) => value !== "")));
-  if (!query.success) throw data(null, { status: 400, headers: admin ? dashHeaders : publicHeaders });
-  return loadFeedback(context, url, admin, () => feedbackApi(context.get(apiContext)).list(query.data, admin));
+  if (!query.success) throw data(null, { status: 400, headers: publicHeaders });
+  return loadFeedback(context, url, false, () => feedbackApi(context.get(apiContext)).list(query.data));
+}
+
+export function dashFeedbackList(context: Readonly<RouterContextProvider>, url: URL) {
+  const query = dashFeedbackFilter.safeParse(Object.fromEntries([...url.searchParams].filter(([, value]) => value !== "")));
+  if (!query.success) throw data(null, { status: 400, headers: dashHeaders });
+  return loadDash(context, url, () => feedbackApi(context.get(apiContext)).adminList(query.data));
 }
 
 export function feedbackDetail(context: Readonly<RouterContextProvider>, url: URL, id: string, admin = false) {

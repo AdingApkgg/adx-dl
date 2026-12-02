@@ -13,7 +13,7 @@ import DashStatusPage from "@/client/routes/dash-status";
 import DashUsers from "@/client/routes/dash-users";
 import { m } from "@/paraglide/messages.js";
 import { createApiClient } from "@/shared/api-client";
-import type { DashChart, DashChartsPage, DashStatus, DashUsersPage } from "@/shared/dash";
+import type { DashChart, DashChartsPage, DashStatus, DashUser, DashUsersPage } from "@/shared/dash";
 import { makeQueryClient } from "@/shared/query-client";
 
 const api = createApiClient("https://community.test");
@@ -87,14 +87,47 @@ test("a forbidden dash renders denial without administrative controls or raw err
   expect(screen.getByRole("link", { name: m.error_home() }).getAttribute("href")).toBe("/");
 });
 
-test("user rows show public identity and counts without rendering provider or session fields", () => {
+test("user rows show public identity and counts and keep user filters in pagination", () => {
   const user = { publicId: "9", name: "Author", image: null, status: "active" as const, createdAt: "2026-10-16T00:00:00Z", charts: 3, publicCharts: 1, chartUsedBytes: 0, chartQuotaBytes: 10 * 1024 ** 3, chartQuotaOverrideBytes: null,
     email: "private-email@example.invalid", qq: "private-qq", ipAddress: "192.0.2.99", token: "private-session" };
-  render(<MemoryRouter><UsersPage loaderData={{ items: [user], nextCursor: "9" }} /></MemoryRouter>);
+  const path = "/dash/users?q=Author&status=active&quota=default";
+  const router = createMemoryRouter([{ path: "*", element: <UsersPage loaderData={{ items: [user], nextCursor: "9" }} /> }],
+    { initialEntries: [path] });
+  render(<RouterProvider router={router} />);
   expect(screen.getByRole("link", { name: "Author · #9" }).getAttribute("href")).toBe("/u/9");
   expect(screen.getByText(m.dash_user_charts({ total: "3", published: "1" }))).toBeTruthy();
   for (const privateValue of [user.email, user.qq, user.ipAddress, user.token]) expect(document.body.textContent).not.toContain(privateValue);
-  expect(screen.getByRole("link", { name: m.chart_next() }).getAttribute("href")).toBe("/dash/users?cursor=9");
+  expect((screen.getByRole("searchbox", { name: m.dash_users_search() }) as HTMLInputElement).value).toBe("Author");
+  expect(screen.getByRole("link", { name: m.chart_next() }).getAttribute("href")).toBe(`${path}&cursor=9`);
+});
+
+test("the quota editor restores the default explicitly and reloads the filtered list", async () => {
+  const gib = 1024 ** 3;
+  const user: DashUser = {
+    publicId: "9", name: "Author", image: null, status: "active", createdAt: "2026-10-16T00:00:00Z",
+    charts: 3, publicCharts: 1, chartUsedBytes: gib, chartQuotaBytes: gib, chartQuotaOverrideBytes: gib,
+  };
+  const request = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    expect(new URL(String(input)).pathname).toBe("/api/v1/dash/users/9/quota");
+    expect(init?.method).toBe("PUT");
+    expect(JSON.parse(String(init?.body))).toEqual({ quotaBytes: null });
+    return Response.json({ chartQuotaBytes: 10 * gib, chartQuotaOverrideBytes: null });
+  });
+  vi.stubGlobal("fetch", request);
+  const loader = vi.fn(() => ({ items: request.mock.calls.length ? [] : [user], nextCursor: null }));
+  function UsersTestRoute() { return <UsersPage loaderData={useLoaderData() as DashUsersPage} />; }
+  const router = createMemoryRouter([{ path: "*", loader, Component: UsersTestRoute }],
+    { initialEntries: ["/dash/users?quota=custom"] });
+  render(<RouterProvider router={router} />);
+  expect(await screen.findByRole("meter")).toBeTruthy();
+  const summary = screen.getByText(m.dash_users_change_quota());
+  const disclosure = summary.closest("details");
+  if (!disclosure) throw new Error("Expected quota edit disclosure");
+  disclosure.open = true;
+  await userEvent.setup().click(screen.getByRole("button", { name: m.dash_users_quota_reset() }));
+  expect(await screen.findByText(m.dash_users_no_matches())).toBeTruthy();
+  expect(screen.getByText(m.dash_users_quota_updated({ publicId: "9" })).getAttribute("role")).toBe("status");
+  expect(request).toHaveBeenCalledTimes(1);
 });
 
 test("moderated rows retain the public snapshot and audit reason without public file or action links", () => {
@@ -106,6 +139,23 @@ test("moderated rows retain the public snapshot and audit reason without public 
   expect(screen.queryByRole("link", { name: "Published snapshot" })).toBeNull();
   expect(screen.queryByRole("button", { name: m.dash_take_down() })).toBeNull();
   for (const value of [chart.privateTitle, chart.privateArtist, chart.sourceKey]) expect(document.body.textContent).not.toContain(value);
+});
+
+test("chart filters keep search terms, status and keyset pagination together", async () => {
+  const router = createMemoryRouter([{
+    path: "*",
+    loader: () => ({ items: [], nextCursor: "42" }),
+    Component: ChartsTestRoute,
+  }], { initialEntries: ["/dash/charts?q=ice+dance&status=moderated&cursor=24"] });
+  render(<RouterProvider router={router} />);
+  const search = await screen.findByRole("search", { name: m.public_charts_search() });
+  expect((within(search).getByRole("searchbox") as HTMLInputElement).value).toBe("ice dance");
+  expect((within(search).getByRole("combobox") as HTMLSelectElement).value).toBe("moderated");
+  expect(screen.getByText(m.dash_chart_no_results())).toBeTruthy();
+  const next = new URL(screen.getByRole("link", { name: m.chart_next() }).getAttribute("href")!, "https://community.test");
+  expect(Object.fromEntries(next.searchParams)).toEqual({ q: "ice dance", status: "moderated", cursor: "42" });
+  const clear = new URL(within(search).getByRole("link", { name: m.ui_clear_filters() }).getAttribute("href")!, "https://community.test");
+  expect(clear.search).toBe("");
 });
 
 test("takedown requires a nonblank bounded reason and an explicit checkbox before a single revision-bound request", async () => {

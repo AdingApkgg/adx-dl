@@ -1,13 +1,15 @@
 import { Alert } from "@astrodx/ui/components/alert";
 import { Button } from "@astrodx/ui/components/button";
+import { Input } from "@astrodx/ui/components/input";
 import { Textarea } from "@astrodx/ui/components/textarea";
 import { toast } from "@astrodx/ui/components/sonner";
 import { type FormEvent, useState } from "react";
-import { Link, useLocation, useRevalidator } from "react-router";
+import { Form, Link, useLocation, useRevalidator, useSearchParams } from "react-router";
 import { m } from "@/paraglide/messages.js";
 import { localizeHref } from "@/paraglide/runtime.js";
 import { ApiError } from "@/shared/api-client";
 import type { DashChart } from "@/shared/dash";
+import { DASH_CHART_SEARCH_LIMIT, type DashChartFilters, dashChartStatuses } from "@/shared/dash-charts";
 import { DashError, DashPager, DashViewHeading, DashEmpty } from "../components/dash-ui";
 import { textLinkClass } from "../components/page-title";
 import { accountErrorRedirect } from "../lib/account-errors";
@@ -18,11 +20,47 @@ import { loginHref } from "../lib/require-user";
 import { dashApi } from "../queries/dash";
 import type { Route } from "./+types/dash-charts";
 export { headers, shouldRevalidate } from "../lib/dash";
-export async function loader({ context, url }: Route.LoaderArgs) { return loadDash(context, url, api => api.charts(url.searchParams.get("cursor") || undefined)); }
+function chartFilters(params: URLSearchParams): DashChartFilters {
+  const q = params.get("q")?.trim().slice(0, DASH_CHART_SEARCH_LIMIT) || undefined;
+  const status = dashChartStatuses.find(value => value === params.get("status"));
+  return { q, status };
+}
+export async function loader({ context, url }: Route.LoaderArgs) {
+  const cursor = url.searchParams.get("cursor") || undefined;
+  return loadDash(context, url, api => api.charts({ ...chartFilters(url.searchParams), cursor }));
+}
 export default function DashCharts({ loaderData: page }: Route.ComponentProps) {
+  const [params] = useSearchParams();
+  const { q, status } = chartFilters(params);
+  const hasFilters = Boolean(q || status);
+  const base = localizeHref("/dash/charts");
+
   return <section className="space-y-4" aria-labelledby="dash-charts-heading">
     <DashViewHeading title={m.dash_charts()} description={m.dash_charts_hint()} count={page.items.length} id="dash-charts-heading" />
-    {page.items.length ? <ul className="list-none space-y-3 p-0">{page.items.map(chart => <li key={`${chart.id}/${chart.revision}`}><ChartRow chart={chart} /></li>)}</ul> : <DashEmpty>{m.dash_empty()}</DashEmpty>}
+    <Form key={params.toString()} action={base} method="get" role="search" aria-label={m.public_charts_search()}
+      className="grid items-end gap-3 rounded-xl border p-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_auto_auto]">
+      <label className="grid min-w-0 gap-2 text-sm font-medium">
+        {m.public_charts_search()}
+        <Input type="search" name="q" defaultValue={q} maxLength={DASH_CHART_SEARCH_LIMIT}
+          placeholder={m.dash_chart_search_hint()} className="min-h-11" />
+      </label>
+      <label className="grid gap-2 text-sm font-medium">
+        {m.dash_chart_filter_status()}
+        <select name="status" defaultValue={status ?? ""} className="min-h-11 rounded-md border bg-background px-3">
+          <option value="">{m.dash_chart_all_statuses()}</option>
+          <option value="public">{m.dash_chart_public()}</option>
+          <option value="moderated">{m.dash_chart_moderated()}</option>
+        </select>
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" className="min-h-11">{m.library_search()}</Button>
+        {hasFilters ? <Button asChild variant="outline" className="min-h-11">
+          <Link to={base}>{m.ui_clear_filters()}</Link>
+        </Button> : null}
+      </div>
+    </Form>
+    {page.items.length ? <ul className="list-none space-y-3 p-0">{page.items.map(chart => <li key={`${chart.id}/${chart.revision}`}><ChartRow chart={chart} /></li>)}</ul> :
+      <DashEmpty>{hasFilters ? m.dash_chart_no_results() : m.dash_empty()}</DashEmpty>}
     <DashPager base="/dash/charts" nextCursor={page.nextCursor} />
   </section>;
 }
