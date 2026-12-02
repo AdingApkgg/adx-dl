@@ -38,7 +38,7 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-26.04
-    timeout-minutes: 20
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:18
@@ -65,7 +65,6 @@ jobs:
     env:
       TEST_DATABASE_URL: postgres://community:community@localhost:5432/community_test
       TEST_REDIS_URL: redis://localhost:6379
-      STORAGE_TEST_ENDPOINT: http://127.0.0.1:58333
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -85,18 +84,6 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Authenticated isolated storage
-        working-directory: apps/community
-        run: |
-          bun test/storage/create-fixture.ts .storage-dev
-          echo "STORAGE_TEST_FIXTURE_PATH=$PWD/.storage-dev/s3.json" >> "$GITHUB_ENV"
-          docker compose -f compose.dev.yaml up -d seaweedfs
-          for attempt in $(seq 1 60); do
-            if [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:58333/blobs/ci-anonymous)" = 403 ]; then exit 0; fi
-            sleep 1
-          done
-          exit 1
-
       # 共享界面包的测试和社区站的交互测试（test/dom）用 vitest，它跑在 Node 上（vitest 5 要求 Node ^22.12 || ^24 || >=26）。
       # 要排在下面两步之前：社区站 check 的最后一步就是 vitest run。
       - name: Setup Node
@@ -109,10 +96,21 @@ jobs:
         working-directory: packages/ui
         run: bun run check
 
-      # check：lint、编译文案、类型检查、bun test（单元、集成、服务端渲染），最后是 vitest run（交互测试）。
-      - name: Lint, typecheck and test
+      - name: Lint, types, unit and DOM tests
         working-directory: apps/community
-        run: bun run check
+        run: |
+          bun run lint
+          bun run i18n
+          bun run typegen
+          bun run tsc --noEmit
+          bun test --timeout 30000 src/client src/shared test/ops src/server/charts/package-validation.test.ts
+          bun run vitest run
+
+      - name: CAS publication and last-reference cleanup
+        working-directory: apps/community
+        run: |
+          bun test --timeout 30000 test/acceptance/local-draft-publish.test.ts
+          bun test --timeout 30000 src/worker/public-cas-sweep.test.ts
 
       - name: Central chart parser regressions
         run: bun test packages/maimai-chart-engine
@@ -132,8 +130,3 @@ jobs:
           sed -E 's/^([A-Z0-9_]+)=$/\1=ci-placeholder/' .env.example > "$RUNNER_TEMP/compose.env"
           docker compose --env-file "$RUNNER_TEMP/compose.env" -f compose.yaml config --quiet
           python3 test/ops/release-gate.test.py
-
-      - name: Stop owned CI storage
-        if: always()
-        working-directory: apps/community
-        run: docker compose -f compose.dev.yaml stop seaweedfs

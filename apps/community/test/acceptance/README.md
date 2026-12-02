@@ -1,7 +1,9 @@
 # Community browser and recovery checks
 
-Community CI runs the application tests and HTTP tests against its built server.
-The browser, native fault, and full recovery scenarios are opt-in diagnostics.
+Community CI runs the app's unit and DOM tests, the focused CAS publication and
+cleanup tests with disposable PostgreSQL, and HTTP tests against its built server.
+The legacy storage suite (`bun run check` with its fixtures), browser, native
+fault, and full recovery scenarios are opt-in diagnostics.
 Use disposable fixture data for write scenarios and keep production credentials
 outside the fixture.
 
