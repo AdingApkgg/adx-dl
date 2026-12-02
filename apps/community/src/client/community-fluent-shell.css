@@ -27,6 +27,9 @@
   block-size: 2rem;
 }
 
+.community-fluent .community-brand-mark path:first-child { stroke: var(--primary); }
+.community-fluent .community-brand-mark path:last-child { stroke: var(--inote-colorBrandForeground2); }
+
 .community-fluent .community-brand-subtitle {
   display: none;
 }
@@ -34,6 +37,7 @@
 .community-fluent .community-header-actions {
   flex: none;
   gap: .25rem;
+  margin-inline-start: auto;
   padding: 0;
 }
 
@@ -166,4 +170,15 @@ html[data-motion="off"] .community-fluent .fui-NavItem::after {
     margin-block-start: .75rem;
     padding-block-start: .5rem;
   }
+}
+
+@media (width >= 64rem) {
+  .community-fluent .community-shell.is-dashboard { --community-sidebar-width: 4rem; }
+  .community-fluent .is-dashboard .community-site-navigation { padding-inline: .375rem; scrollbar-gutter: auto; }
+  .community-fluent .community-primary-navigation.is-compact .fui-NavItem {
+    min-block-size: 2.75rem;
+    justify-content: center;
+    padding-inline: 0;
+  }
+  .community-fluent .community-primary-navigation.is-compact .fui-NavItem__icon { margin-inline: 0; }
 }

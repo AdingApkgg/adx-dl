@@ -342,8 +342,23 @@ describe("账号设置页渲染：注销账号", () => {
     expect(html).toContain(m.settings_delete_heading());
     expect(html).toContain(m.settings_delete_explain());
     expect(html).toContain(m.settings_delete_confirm({ id: USER.id }));
-    expect(html).toMatch(/<input type="checkbox" name="deleteContent"(?![^>]*checked)[^>]*>/);
-    expect(html).toMatch(new RegExp(`<button[^>]*type="submit" disabled=""[^>]*>${m.settings_delete_submit()}</button>`));
+
+    let deleteContentChecked: boolean | undefined;
+    let submitDisabled: boolean | undefined;
+    let submitLabel = "";
+    new HTMLRewriter()
+      .on('#account-danger input[type="checkbox"][name="deleteContent"]', {
+        element(input) { deleteContentChecked = input.hasAttribute("checked"); },
+      })
+      .on('#account-danger button[type="submit"]', {
+        element(button) { submitDisabled = button.hasAttribute("disabled"); },
+        text(chunk) { submitLabel += chunk.text; },
+      })
+      .transform(html);
+
+    expect(deleteContentChecked).toBe(false);
+    expect(submitDisabled).toBe(true);
+    expect(submitLabel.trim()).toBe(m.settings_delete_submit());
   });
 
   test("申请成功后的提示：冷静期的显示删除时间，空账号显示几分钟内删除", () => {

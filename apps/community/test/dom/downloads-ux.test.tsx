@@ -1,4 +1,3 @@
-import {MotionProvider} from "@astrodx/ui/motion";
 import {afterEach,beforeEach,expect,test,vi} from "vitest";
 import {act,fireEvent,render,screen,within} from "@testing-library/react";
 import {MemoryRouter} from "react-router";
@@ -45,7 +44,9 @@ test("clearing device records requires confirmation and history describes a save
 });
 test("download dock exposes overall progress on other pages and is absent on the download page",()=>{
  fixture.snapshot.jobs=[job('1','fetching','running')];const result=render(<MemoryRouter initialEntries={['/charts']}><DownloadDock/></MemoryRouter>);
- expect(screen.getByRole('progressbar',{name:m.ui_download_overall_progress()}).getAttribute('value')).toBe('25');
+ const progress = screen.getByRole('progressbar',{name:m.ui_download_overall_progress()});
+ expect(progress.getAttribute('aria-valuenow')).toBe('25');
+ expect(progress.getAttribute('aria-valuemax')).toBe('100');
  result.unmount();render(<MemoryRouter initialEntries={['/ja/downloads']}><DownloadDock/></MemoryRouter>);expect(screen.queryByRole('complementary')).toBeNull();
 });
 test("download plan can be dismissed without starting a task and oversized selections stay blocked",async()=>{
@@ -69,17 +70,16 @@ test("a long directory save keeps the single-task cancel action available",async
 });
 
 
-test("identity changes clear visual rolling counts synchronously",()=>{
- localStorage.setItem("adx-reduce-motion","on");
+test("identity changes replace the displayed download totals synchronously",()=>{
  fixture.snapshot.jobs=[job('1','fetching','running'),job('2','ready','ready'),job('3','failed','ready')];
- const view=()=> <MotionProvider><MemoryRouter><Downloads/></MemoryRouter></MotionProvider>;
+ const view=()=> <MemoryRouter><Downloads/></MemoryRouter>;
  const result=render(view());
- const counts=()=>[...result.container.querySelectorAll('.community-stat-grid dd [aria-hidden="true"]')].map(node=>node.textContent);
+ const counts=()=>[...result.container.querySelectorAll('.community-stat-grid dd')].map(node=>node.textContent);
  expect(counts()).toEqual(['1','1','1']);
  fixture.snapshot={scope:null,jobs:[],history:[],persistent:false,busy:false,failure:null};
  result.rerender(view());expect(counts()).toEqual(['0','0','0']);
- fixture.snapshot={...fixture.snapshot,scope:'bob'};
- result.rerender(view());expect(counts()).toEqual(['0','0','0']);
+ fixture.snapshot={...fixture.snapshot,scope:'bob',jobs:[{...job('4','ready','ready'),scope:'bob'}]};
+ result.rerender(view());expect(counts()).toEqual(['0','1','0']);
 });
 
 test("a single chart starts, pauses, resumes and saves on its detail page", async () => {
@@ -94,7 +94,9 @@ test("a single chart starts, pauses, resumes and saves on its detail page", asyn
 
   fixture.snapshot.jobs = [running];
   page.rerender(view());
-  expect(screen.getByRole("progressbar").getAttribute("value")).toBe("25");
+  const progress = screen.getByRole("progressbar", { name: m.download_progress() });
+  expect(progress.getAttribute("aria-valuenow")).toBe("25");
+  expect(progress.getAttribute("aria-valuemax")).toBe("100");
   fireEvent.click(screen.getByRole("button", { name: m.download_pause() }));
   expect(fixture.store.pause).toHaveBeenCalledWith("1");
 

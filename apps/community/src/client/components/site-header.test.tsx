@@ -105,8 +105,10 @@ describe("页头的服务端渲染", () => {
     for (const me of [USER, { ...USER, status: "pending_deletion" }]) {
       const html = await renderHeader("/", me);
 
-      expect(html).toContain(`aria-label="${m.nav_account_menu({ name: "阿丁" })}"`);
-      expect(html).toContain(">阿</text>");
+      const label = m.nav_account_menu({ name: me.name });
+      const account = [...html.matchAll(/<button\b([^>]*)>(.*?)<\/button>/gs)]
+        .find(([, attributes]) => attributes?.includes(`aria-label="${label}"`));
+      expect(account?.[2]).toContain(">阿<");
       expect(html).not.toContain(m.nav_sign_in());
       expect(links(html).some(link=>link.href==="/me/charts/new")).toBe(me.status==="active");
       expect(links(html).some(link => link.href === "/me/notifications")).toBe(me.status === "active");

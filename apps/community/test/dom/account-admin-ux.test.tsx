@@ -168,7 +168,7 @@ test("dashboard pager retains scope and refuses history from another filter", ()
   expect(screen.getByRole("link", { name: m.chart_previous() }).getAttribute("href")).toBe("/dash/users?status=active"); expect(screen.getByRole("link", { name: m.chart_next() }).getAttribute("href")).toBe("/dash/users?status=active&cursor=20");
 });
 test("mobile dashboard navigation names its actual current section", () => {
-  render(<MemoryRouter initialEntries={["/en/dash/status"]}><DashboardNavigation /></MemoryRouter>); expect(screen.getByText(`${m.dash_title()} · ${m.dash_status()}`)).toBeTruthy();
+  render(<MemoryRouter initialEntries={["/en/dash/status"]}><DashboardNavigation /></MemoryRouter>); expect(screen.getByRole("button", { name: `${m.dash_title()} · ${m.dash_status()}` })).toBeTruthy();
 });
 test("dashboard root hides an old administrator's outlet after identity change", async () => {
   const client = makeQueryClient(); client.setQueryData(["me"], USER); const Page = Dash as unknown as ComponentType<{ loaderData: { publicId: string } }>;

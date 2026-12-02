@@ -98,7 +98,7 @@ describe("个人主页渲染", () => {
   test("头像、昵称、用户 ID、保留换行的简介、注册日期（UTC）", async () => {
     const html = render(await visit(ACTIVE));
 
-    expect(html).toContain('<svg width="80"');
+    expect(html).toMatch(/<span\b(?=[^>]*\brole="img")(?=[^>]*\baria-hidden="true")[^>]*><span\b[^>]*>阿<\/span><\/span>/);
     expect(html).toMatch(/<h1\b[^>]*>阿丁<\/h1>/);
     expect(html).toContain(m.user_page_id({ id: PUBLIC_ID }));
     expect(html).toContain("white-space:pre-line");
@@ -125,7 +125,7 @@ describe("个人主页渲染", () => {
 
     expect(html).toContain(m.user_page_pending_title());
     expect(html).toContain(m.user_page_id({ id: PUBLIC_ID }));
-    expect(html).not.toContain("<svg");
+    expect(html).not.toMatch(/<span\b(?=[^>]*\brole="img")(?=[^>]*\baria-hidden="true")[^>]*>/);
   });
 });
 
@@ -159,9 +159,11 @@ describe("个人主页 meta", () => {
   });
 });
 
-test("active public profile uses the published decorative image",async()=> {
-  const html=render(await visit({...ACTIVE,image:"/media/profile.jpg"}));
-  expect(html).toContain('src="/media/profile.jpg"');expect(html).toContain('alt="" aria-hidden="true"');
+test("active public profile uses the published decorative image", async () => {
+  const html = render(await visit({ ...ACTIVE, image: "/media/profile.jpg" }));
+  const avatar = html.match(/<img\b[^>]*\bsrc="\/media\/profile\.jpg"[^>]*>/)?.[0];
+  expect(avatar).toContain('alt=""');
+  expect(avatar).toContain('aria-hidden="true"');
 });
 
 test("legacy aliases redirect to numeric ID after lookup, keeping locale/query and no-store", async () => {

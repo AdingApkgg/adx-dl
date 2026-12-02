@@ -41,7 +41,7 @@ export function NavigationItem({ to, value, icon, children, ...props }: Navigati
   }) => (
     <RouterLink {...anchor} to={to} onKeyDown={props.onKeyDown} onKeyUp={props.onKeyUp}>
       {iconSlot}
-      <span className="community-rail-label">{children}</span>
+      {children ? <span className="community-rail-label">{children}</span> : null}
     </RouterLink>
   );
   return (

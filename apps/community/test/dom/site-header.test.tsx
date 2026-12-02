@@ -136,11 +136,23 @@ describe("页头的语言切换", () => {
   });
 });
 
-test("account menu image is decorative; broken image keeps the accessible account button",()=> {
-  renderHeader("/",{...USER,image:"/media/broken.jpg"});
-  const button=screen.getByRole("button",{name:m.nav_account_menu({name:USER.name})});
-  const image=button.querySelector("img")!;expect(image.getAttribute("aria-hidden")).toBe("true");expect(image.getAttribute("alt")).toBe("");
-  fireEvent.error(image);expect(button.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");expect(screen.queryByRole("img")).toBeNull();
+test("account menu image is decorative; broken image keeps the accessible account button", async () => {
+  const user = renderHeader("/", { ...USER, image: "/media/broken.jpg" });
+  const name = m.nav_account_menu({ name: USER.name });
+  const button = screen.getByRole("button", { name });
+  const image = button.querySelector("img")!;
+  expect(image.getAttribute("aria-hidden")).toBe("true");
+  expect(image.getAttribute("alt")).toBe("");
+
+  fireEvent.error(image);
+  expect(image.hidden).toBe(true);
+  const initial = within(button).getByText("阿", { exact: true });
+  expect(initial.closest("[hidden]")).toBeNull();
+  expect(getComputedStyle(initial).display).not.toBe("none");
+  expect(within(button).queryByRole("img")).toBeNull();
+  expect(screen.getByRole("button", { name })).toBe(button);
+  await user.click(button);
+  expect(within(screen.getByRole("menu")).getByRole("menuitem", { name: m.nav_profile() })).toBeTruthy();
 });
 
 // Deferred until the consolidated release window, along with responsive browser checks.

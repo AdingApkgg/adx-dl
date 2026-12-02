@@ -84,7 +84,7 @@ describe("个人资料页", () => {
     expect(byKey.me).toEqual(USER);
     expect(byKey[`me/profile/${USER.id}`]).toEqual(PROFILE);
     const html = render(data);
-    expect(html).toContain('<svg width="64"');
+    expect(html).toMatch(/<span\b(?=[^>]*\brole="img")(?=[^>]*\baria-hidden="true")[^>]*><span\b[^>]*>阿<\/span><\/span>/);
     expect(html).toContain(m.user_page_id({ id: USER.id }));
     expect(html).toContain('value="阿丁"');
     expect(html).toContain("写谱的</textarea>");

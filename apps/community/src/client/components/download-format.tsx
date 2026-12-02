@@ -10,7 +10,7 @@ export function DownloadFormat({ value, disabled, onChange }: {
   return <label className="inline-flex flex-wrap items-center gap-2 text-sm">
     {m.ui_download_format()}
     <Select
-      className="min-h-11 rounded-md border px-2"
+      className="min-h-11"
       value={value}
       disabled={disabled}
       onChange={event => onChange(event.currentTarget.value === "adx" ? "adx" : "zip")}

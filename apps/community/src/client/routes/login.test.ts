@@ -159,12 +159,18 @@ function renderLoaderData(data: LoaderData, search = ""): string {
   );
 }
 
+function expectQQTabAvailable(html: string) {
+  const qqTab = [...html.matchAll(/<button\b([^>]*)>(.*?)<\/button>/gs)]
+    .find(([, attributes, contents]) => attributes?.includes('role="tab"') && /(?:^|>)QQ(?:<|$)/.test(contents ?? ""));
+  expect(qqTab?.[1]).toContain('aria-selected="false"');
+}
+
 describe("登录页渲染", () => {
   test("未登录：默认渲染密码表单，其他登录和注册入口可见", async () => {
     const html = await renderLogin(false);
 
     expect(html).toContain(m.login_google());
-    expect(html).toContain('-trigger-qq"');
+    expectQQTabAvailable(html);
     expect(html).toContain(m.login_passkey_sign_in());
     expect(html).toContain(m.login_passkey_signup_heading());
     expect(html).toContain('id="login-password"');
@@ -187,7 +193,7 @@ describe("登录页渲染", () => {
     expect(html).not.toContain('name="nickname"');
     // 其他登录方式不受影响。
     expect(html).toContain(m.login_google());
-    expect(html).toContain('-trigger-qq"');
+    expectQQTabAvailable(html);
   });
 
   test("已登录、reauth=1、Google 出错回来：错误提示看得到", async () => {

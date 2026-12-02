@@ -53,6 +53,10 @@ body.community-fluent {
   line-height: var(--inote-lineHeightBase300);
 }
 
+@layer base {
+  .community-fluent :where(*, ::before, ::after) { border-color: var(--border); }
+}
+
 .community-fluent .community-fluent-provider { background: var(--background); }
 
 .community-fluent .community-header {

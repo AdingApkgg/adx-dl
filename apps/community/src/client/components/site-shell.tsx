@@ -20,11 +20,12 @@ const wideSections = ["/charts", "/discover", "/search", "/authors", "/tags", "/
 export function SiteShell({ children }: { children: ReactNode }) {
   const path = deLocalizeHref(useLocation().pathname);
   const { data: me } = useQuery(meQuery(getRenderApi()));
+  const isDashboard = path === "/dash" || path.startsWith("/dash/");
   const workspace = Boolean(workspaceSection(path) && me?.status === "active");
   const wide = workspace || path === "/" || wideSections.some(root => path === root || path.startsWith(`${root}/`));
   return (
-    <div className="community-shell">
-      <SiteHeader />
+    <div className={isDashboard ? "community-shell is-dashboard" : "community-shell"}>
+      <SiteHeader compactRail={isDashboard} />
       <div className="community-app-canvas">
         <LocaleSuggestion />
         <SiteNoticeBanner />

@@ -40,21 +40,24 @@ function focusCurrentSearch(event: MouseEvent<HTMLAnchorElement>) {
   input.focus();
 }
 
-function PrimaryNavigation({ drawer = false }: { drawer?: boolean }) {
+function PrimaryNavigation({ drawer = false, compact = false }: { drawer?: boolean; compact?: boolean }) {
   const active = primarySection(deLocalizeHref(useLocation().pathname));
   const search = <NavigationItem
     value="search"
     to={localizeHref("/search?focus=search")}
     onClick={drawer ? undefined : focusCurrentSearch}
     icon={<SearchIcon aria-hidden="true" />}
+    aria-label={compact ? m.discovery_search_label() : undefined}
+    title={compact ? m.discovery_search_label() : undefined}
   >
-    {m.discovery_search_label()}
+    {compact ? null : m.discovery_search_label()}
   </NavigationItem>;
-  return <Nav role="navigation" aria-label={m.site_navigation()} className="community-primary-navigation" density="small" selectedValue={active ?? ""}>
+  return <Nav role="navigation" aria-label={m.site_navigation()} className={compact ? "community-primary-navigation is-compact" : "community-primary-navigation"} density="small" selectedValue={active ?? ""}>
     {drawer ? <SheetClose asChild>{search}</SheetClose> : search}
     {primaryItems().map(({ key, href, label, icon: Icon }) => {
-      const link = <NavigationItem key={key} value={key} to={localizeHref(href)} icon={<Icon aria-hidden="true" />}>
-        {label}
+      const link = <NavigationItem key={key} value={key} to={localizeHref(href)} icon={<Icon aria-hidden="true" />}
+        aria-label={compact ? label : undefined} title={compact ? label : undefined}>
+        {compact ? null : label}
       </NavigationItem>;
       return drawer ? <SheetClose key={key} asChild>{link}</SheetClose> : link;
     })}
@@ -78,7 +81,7 @@ function MoreNavigation({ workspace, libraryHref, current }: { workspace: boolea
   </Sheet>;
 }
 
-export function SiteHeader() {
+export function SiteHeader({ compactRail = false }: { compactRail?: boolean }) {
   const { data: me } = useQuery(meQuery(getRenderApi()));
   const workspace = me?.status === "active";
   const { pathname } = useLocation();
@@ -115,9 +118,9 @@ export function SiteHeader() {
     </div>
   </header>
     <div ref={sidebar} className="community-site-navigation hidden lg:block" data-community-navigation="sidebar">
-      <PrimaryNavigation />
-      <SecondaryNavigation workspace={workspace} />
-      {workspace ? <WorkspaceLinks /> : null}
+      <PrimaryNavigation compact={compactRail} />
+      {compactRail ? null : <SecondaryNavigation workspace={workspace} />}
+      {workspace && !compactRail ? <WorkspaceLinks /> : null}
     </div>
   </>;
 }
