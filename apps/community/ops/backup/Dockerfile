@@ -30,7 +30,7 @@ COPY patches/ patches/
 RUN bun install --frozen-lockfile --production --filter community
 
 FROM restic/restic:0.20.0@sha256:93999df80d4ac6cb148e82d2ef1fe6a81996f17ff535e772723538211b31555a AS restic
-FROM postgres:18@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336
+FROM postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
 COPY --from=dependencies /usr/local/bin/bun /usr/local/bin/bun
 COPY --from=dependencies /repo /repo
 COPY --from=restic /usr/bin/restic /usr/local/bin/restic
