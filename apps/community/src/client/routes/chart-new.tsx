@@ -1,0 +1,51 @@
+import { Alert } from "@astrodx/ui/components/alert";
+import { dehydrate, HydrationBoundary, useQuery } from "@tanstack/react-query";
+import { Link, useSearchParams } from "react-router";
+import { m } from "@/paraglide/messages.js";
+import { localizeHref } from "@/paraglide/runtime.js";
+import { queryClientContext } from "@/shared/router-context";
+import { newLocalDraft } from "../author/local-draft";
+import { AuthorNavigation } from "../components/author-navigation";
+import { LocalDraftEditor } from "../components/local-draft-editor";
+import { PageTitle, textLinkClass } from "../components/page-title";
+import { LoadingState } from "../components/ui-states";
+import { getRenderApi } from "../lib/browser";
+import { chartErrorMessage } from "../lib/chart-errors";
+import { requireUser } from "../lib/require-user";
+import { useHydrated } from "../lib/use-hydrated";
+import { authorChartQuery } from "../queries/charts";
+import { localDraftQuery } from "../queries/local-drafts";
+import { meQuery } from "../queries/me";
+import type { Route } from "./+types/chart-new";
+
+export async function loader({ context, url }: Route.LoaderArgs) {
+  const me = await requireUser(context, url);
+  return { actor: me.id, dehydratedState: dehydrate(context.get(queryClientContext)) };
+}
+export function meta() { return [{ title: `${m.chart_new()} - ${m.site_name()}` }, { name: "robots", content: "noindex" }]; }
+export default function ChartNew({ loaderData }: Route.ComponentProps) {
+  return <HydrationBoundary state={loaderData.dehydratedState}><NewChart actor={loaderData.actor} /></HydrationBoundary>;
+}
+function NewChart({ actor }: { actor: string }) {
+  const { data: me } = useQuery(meQuery(getRenderApi()));
+  const hydrated = useHydrated();
+  const [params] = useSearchParams();
+  const id = params.get("draft"), requestedChart = params.get("chart");
+  const allowed = me?.id === actor && me.status === "active";
+  const draft = useQuery({ ...localDraftQuery(actor, id ?? ""), enabled: Boolean(allowed && hydrated && id) });
+  const chartId = id ? draft.data?.target?.chartId : requestedChart;
+  const chart = useQuery({ ...authorChartQuery(getRenderApi(), actor, chartId ?? ""), enabled: Boolean(allowed && hydrated && chartId) });
+  if (!allowed) return me === undefined ? <LoadingState label={m.ui_route_loading()} /> : null;
+  const loading = !hydrated || id && draft.isPending || chartId && chart.isPending;
+  const title = chartId ? m.local_chart_draft_replace() : m.chart_new();
+  return <main className="community-author-page space-y-6">
+    <AuthorNavigation view="new" />
+    <PageTitle description={m.local_chart_draft_hint()}>{title}</PageTitle>
+    {loading ? <LoadingState label={m.ui_route_loading()} /> : null}
+    {!loading && id && !draft.data ? <Alert role="alert" variant="destructive">{draft.error ? m.local_chart_draft_storage_error() : m.local_chart_draft_missing()}</Alert> : null}
+    {!loading && chart.error ? <Alert role="alert" variant="destructive">{chartErrorMessage(chart.error)}</Alert> : null}
+    {!loading && (draft.data || !id && (!chartId || chart.data)) ? <LocalDraftEditor key={`${actor}/${id ?? chartId ?? "new"}`} ownerId={actor} initial={draft.data ?? newLocalDraft(chart.data)} chart={chart.data} /> : null}
+    <nav className="community-toolbar"><Link to={localizeHref("/me/imports")} className={textLinkClass}>{m.author_imports()}</Link>
+      <Link to={localizeHref("/help/upload")} className={textLinkClass}>{m.chart_upload_help()}</Link></nav>
+  </main>;
+}

@@ -273,7 +273,7 @@ export function createOctokitGitHubClient(
        * 类型定义（`dist-types/generated/parameters-and-response-types.d.ts`）
        * 核实过的，不是凭记忆写的：`data` 是 `short-branch[]`，每项形状是
        * `{ name, commit: { sha, url }, protected, protection?, protection_url? }`。
-       * adx-dl 目前只有个位数的分支（dev/pre/main 加几个短命的临时分支），
+       * adx-dl 目前只有个位数的分支（dev/main 加几个短命的临时分支），
        * 100 条页大小不会漏；真长到要分页时再加。
        */
       async listBranches(): Promise<BranchSummary[]> {

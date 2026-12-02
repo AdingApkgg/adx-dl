@@ -90,6 +90,9 @@ bun run test:http    # 启动构建产物，做页面和接口的 HTTP 级测试
   先引 `tailwindcss` 和包的 `theme.css`，类名只从 `src/client` 里找（原因写在文件里）。
 - 明暗模式、强调色、减少动画和 web 是同一套（localStorage 的键也一样，两个站的域名不同，各存各的）。
   防闪烁脚本带着本次请求的 nonce 内联在 `<head>` 里（`src/client/components/theme-boot-script.tsx`）。
+- 导航同步主站 `main` 的 Material 4px 小圆角、靛蓝配色和 14rem 固定左栏。桌面正文为左栏留出空间，
+  导航区独立滚动，当前项自动进入可视区域，工具区固定在下方；个人工作区链接并入全局左栏。
+  手机沿用顶部工具栏和底部导航，通过“更多导航”抽屉访问同一组入口；选中后关闭抽屉，Esc 关闭后恢复焦点。
 - 组件从 `@astrodx/ui/components/<名字>` 引入；toast 用同一个文件转出的 `toast`。包里不放文字，界面上的文字一律走 Paraglide。
 - 包里的类名也会进 web 的 CSS（`theme.css` 扫描整个包）。0b 加的 `Label`、`Alert` 只用了 web 已经有的类名；
   以后加组件，web 的 CSS 会多出它的类名。
@@ -123,7 +126,7 @@ bun run test:http    # 启动构建产物，做页面和接口的 HTTP 级测试
 ## 资料和注销
 
 - 昵称在 `user.name`，简介和"引导页看过没有"在 `profiles` 表（第一次写入时才建行）。规则在 `src/shared/nickname.ts`、
-  `src/shared/bio.ts`，前后端共用。个人主页 `/u/<用户 id>` 公开、允许收录，旁边总显示用户 id（昵称可以重名）；
+  `src/shared/bio.ts`，前后端共用。个人主页 `/u/<数字公开编号>` 公开、允许收录，旁边总显示数字公开编号（昵称可以重名）；
   注销中的账号例外：只显示"该用户正在注销"的占位页和用户 id，不公开昵称和简介，页面 `noindex`。
 - 新用户登录后先到 `/onboarding`：确认昵称、选填简介、建议再加一种登录方式。点"完成"或"以后再说"后不再显示。
 - 注销（`POST /api/v1/me/deletion`）要求 10 分钟内刚登录过，还要照着输入自己的用户 id。发起后账号立即进入
@@ -145,6 +148,47 @@ bun run test:http    # 启动构建产物，做页面和接口的 HTTP 级测试
   补投会接着清除；死信里的旧任务用 pg-boss 的 `redrive` 放回 `user.purge` 或者删掉都行（清除按用户行判断，多出来的任务什么也不做）。
 - "至少保留一种登录方式"除了钩子里的检查（400 `LAST_LOGIN_METHOD`），数据库里还有一个提交时检查的约束触发器
   （迁移 `0003_login_method_guard.sql`），挡住两个并发的删除把人删到 0 种；撞上的那个请求得到 500。
+
+### 用户数字公开编号（迁移 0013）
+
+- 用户与谱面使用各自独立的自增序列，均从 1 开始。现有用户按 `created_at, id` 顺序补号；
+  新注册由数据库触发器在同一事务中分配。序列允许事务回滚产生空号，不承诺连续无缺口。
+- `user_public_ids` 不设用户外键，注销后永久保留编号；内部 10 位 ID、会话和文件归属继续沿用。
+  新内部 ID 至少有一个字母；迁移分配会跳过极少数历史纯数字短 ID，防止旧地址歧义。
+- `/u/<旧短 ID>` 在确认账号仍存在后临时跳转到数字地址，保留语言与查询参数，响应 `private, no-store`；
+  API 两种 ID 均兼容。主页、个人资料、导航、谱面作者和注销确认显示数字编号。
+- `user_public_id` 事实只含内部用户 ID 与公开编号，沿用加密外部日志；公开主页等待编号事实持久导出。
+  新注册首次读 `/me` 会触发已有日志屏障；既有账号无需重复导出。注销不抹除编号预约。
+- 恢复旧快照时，先用外部已验证事实为缺失或已删除的用户保留编号，再重放注销，最后给存活的旧用户补号。
+  新补号须从目标数据库导出后才 OPEN。未知快照编号事实不能借恢复导出，恢复保持关闭。
+- **首发切换需停止旧 web/control/media 读者**，再迁移并用新版本导出日志，之后启动新进程。
+  旧版本不能识别 `user_public_id` 事实，导出后不可直接降级到旧日志读者。
+- 发布前集中检查迁移补号/并发注册、
+  原用户链接/语言/分享/删除状态、登录与注销、签名日志读回及旧快照恢复；确认生成器元数据与 schema 无漂移。
+
+## 自制谱后台（迁移 0014）
+
+社区站后台入口是 `/dash`，支持现有语言前缀，与 web 主站的 Dash 独立。
+包含概览、用户列表、公开谱面下架，以及只读的运行与备份状态。
+
+- 管理员由 `COMMUNITY_ADMIN_PUBLIC_IDS` 配置数字公开用户编号，逗号分隔，默认空值拒绝所有访问。
+  当前首批管理员选定为用户 `1`，正式发布时配置 `COMMUNITY_ADMIN_PUBLIC_IDS=1`。
+  只有仍处于正常状态的登录账号可访问；菜单标记仅用于显示，每个后台 API 都重新鉴权。
+- 用户列表只显示公开编号、昵称、头像、账号状态、注册时间和谱面数量，不显示登录身份或会话信息。
+  谱面列表只包含当前公开内容及已下架的公开快照，不提供私有草稿或原始文件读取权限。
+- 下架需最近登录、填写原因并明确确认。记录操作人、原因、时间及当时的公开信息；首次决定保持不变，首版不提供撤销。
+  下架停止公开页面、资源和下载访问，并阻止原谱面重新发布，作者仍可编辑私有草稿。
+  日志持久导出完成前不显示下架确认成功；旧备份及注销保留重放也不得恢复已下架内容。
+- 运行状态只提供依赖、角色心跳、队列、日志和维护状态，不提供执行命令或任务的入口。
+  缺失角色心跳显示未知。备份状态由真实备份流程写入；没有记录或运行状态超过 30 分钟时显示未知，失败保留上次成功证据。
+  数据量是清单中的原件与两份数据库 dump 的逻辑总大小，不是 restic 仓库占用。
+  恢复快照时将遗留的运行中状态作废为未知；成功备份记录也不代表已完成恢复演练。
+- 页面与接口禁止缓存和搜索收录。迁移和 schema 生成器元数据须在发布前集中核对。
+  **首次发布前停止旧 web/control/media 日志读者，再迁移并切换兼容新增 moderation 事实的进程。**
+  新事实导出后不可直接降级到不识别它的旧版本。
+
+日常开发不运行测试、构建或浏览器验收；发布前集中验证权限及数据路由、下架和并发重试、
+所有公开资源路径、旧快照与保留重放、备份失败/并发/过期状态，以及管理员与普通用户的真实浏览器流程。
 
 ## 数据库迁移
 
@@ -226,13 +270,13 @@ pg-boss 的表和队列还没建好时，web 的 `jobs` 就绪检查不过，`/r
 - 端口一律只绑 127.0.0.1：g510 上的 cloudflared 跑在宿主机上，经回环地址连进来。绑到 0.0.0.0 等于让局域网绕过
   Cloudflare，还能自己带 `CF-Connecting-IP` 冒充访客的 IP（限流和登录设备都认这个头）。g510 上给 astrbot 用的 napcat
   容器（WebUI 在宿主机的 6099）和这里的 `napcat` 互不相干。
-- **部署**：在 g510 的 `apps/community` 下 `./deploy.sh`。它只在 `pre` 分支上拉代码（`git pull --ff-only`），检查 compose
-  的变量，构建，先跑迁移（失败就停，旧版本照常服务），再重启 web 和 worker，最后等 `/readyz`（默认最多 60 秒，
-  `READY_TIMEOUT` 可设为 1–2147483647 之间的整数秒）。探针和休眠都只用剩余时间；失败后的诊断请求可额外花最多 5 秒。
-  本机的 `.deploy-revision` 原子记录最近就绪成功的提交，失败和重试都保留它；第一次运行时先以拉取前的 checkout 为基线，
-  所以已有部署第一次改用脚本时，应从当前实际运行的提交开始。不要删除该文件或同时运行多个部署。没就绪时打印
-  回滚办法：`git checkout --detach <记录的提交> && ./deploy.sh --no-pull`，回滚成功也会更新记录。NapCat 和 Umami 不由它重启，要动它们时单独
-  `docker compose up -d napcat`（或 `umami`）。
+- **正式部署**：从仓库根目录执行 `python3 scripts/remote/community-deploy.py`。协调器通过 SSH 启动可断线续跑的任务，
+  拉取 `main`、构建、迁移、做存储预检并切换服务。发布只检查本机 `/readyz`、工作进程、公开首页和 API。
+  `.serving-revision` 表示已切换版本，`.deploy-revision` 表示最近一次通过验证的版本。HTTP 检查失败可从
+  `.release-status.json` 查看状态，保留上次通过的版本和回滚镜像。发布期间持有部署锁。
+  `--verify-current` 只复验当前运行版本，`--status <发布 ID>` 查询断线后的结果。
+  回滚到已确认与当前迁移兼容的版本时，明确检出提交并用 `--no-pull` 执行。详见
+  `docs/verification/community-headless-e2e.md`。
 - `/readyz` 只回答本机的探针：带 `CF-Connecting-IP` 的请求（经 Cloudflare 来的）一律 404。
 - **访问 Google 的代理**：`.env` 里 `OUTBOUND_HTTPS_PROXY=http://host.docker.internal:20171`，compose 把它作为
   `HTTPS_PROXY` 交给 web，`extra_hosts` 让容器里认得 `host.docker.internal`。不在 `.env` 里直接写 `HTTPS_PROXY`：
@@ -258,53 +302,25 @@ pg-boss 的表和队列还没建好时，web 的 `jobs` 就绪检查不过，`/r
 
 ## 备份和恢复
 
-每天东八区 03:30，systemd 定时器（`ops/systemd/`）执行 `docker compose run --rm -T backup`：两个库各 `pg_dump -Fc` 一份，
-交给 restic 存进 `BACKUP_REPO_DIR`，再 `restic forget --prune`（保留 7 份每日、4 份每周、6 份每月）。快照的主机名固定为
-`astrodx-community`、标签 `community-db`。哪一步失败，这次备份就是 failed（`systemctl status astrodx-community-backup`）。
+完整快照使用 `community-full` 标签，包含社区与 Umami 两份独立 PostgreSQL 自定义格式备份、经过逐字节 SHA256/大小验证的私有原件，以及记录存储策略、配方和版本的 manifest。临时分片、派生头像均不进入快照。既有 `community-db` 数据库快照继续保留，但不能用来恢复文件。
 
-装一次（`RESTIC_PASSWORD`、`BACKUP_REPO_DIR` 先在 `.env` 里填好，目录先建好）：
+沿用东八区 03:30 的 `ops/systemd/astrodx-community-backup.timer`，不安装第二个定时器。完整快照按 restic 的 7 daily / 4 weekly / 6 monthly 时间桶保留；失败不会执行保留清理或写完成标记。加密的最小删除/撤回日志保留七个月，并维护认证链锚点。用户浏览器或设备已经保存的副本无法由服务端删除。
 
-```bash
-cd <g510 上的 apps/community>
-docker compose --profile tools build backup
-docker compose run --rm -T --entrypoint restic backup init
-for unit in astrodx-community-backup.service astrodx-community-backup.timer; do
-  sed "s|@COMMUNITY_DIR@|$PWD|" "ops/systemd/$unit" | sudo tee "/etc/systemd/system/$unit" > /dev/null
-done
-sudo systemctl daemon-reload
-sudo systemctl enable --now astrodx-community-backup.timer
-sudo systemctl start astrodx-community-backup.service      # 马上跑一次
-journalctl -u astrodx-community-backup.service -n 50
-docker compose run --rm -T --entrypoint restic backup snapshots
-```
+当前 Task10 实现了导出/恢复协议及新卷演练，但部署接线仍由 Task11 完成：全部 web/media/control 进程的真实 owner-bound 排空协调、持久私有日志与外部恢复闭锁挂载、首次安装初始化和受限恢复进程的生命周期。`backup.sh` 的未接线入口明确失败 `STORAGE_DRAIN_UNAVAILABLE`；正常入口缺少恢复状态或状态关闭时拒绝启动。完成这些接线和 Task12 真实生产边缘验收之前，不启用新镜像或替换现有运行部署。
 
-**恢复演练**（上线前做一次，之后定期做）：把最新的快照恢复到临时库 `community_restore_drill`，和线上的库比一比用户数，再删掉：
+恢复必须先关闭外部闭锁并确认正常进程/IO 已停止，再验证所选完整快照和**快照之外**的认证最新日志。旧签名 head 或快照内副本不能证明日志是最新的。恢复原件、重放删除与撤回事实、取消暂存上传并重算配额、按同一固定原生配方重建缺失头像之后，只运行同一应用镜像的受限恢复入口：公开入口只返回无数据的 404/no-store，内部入口执行真实认证 drain。原有两次清理、两次间隔至少 5 秒的匿名 canonical 404/non-HIT 探测和最终代次检查成功，并停止受限入口、验证不变量后，才原子打开闭锁。
 
-```bash
-docker compose run --rm -T --entrypoint bash backup -c '
-  set -euo pipefail
-  restic restore latest --host astrodx-community --tag community-db --target /tmp/restore
-  ls -l /tmp/restore/dumps
-  createdb community_restore_drill
-  pg_restore --no-owner --dbname=community_restore_drill /tmp/restore/dumps/community.dump
-  echo "restored users: $(psql -d community_restore_drill -Atc "select count(*) from \"user\"")"
-  echo "live users:     $(psql -d community -Atc "select count(*) from \"user\"")"
-  dropdb community_restore_drill
-'
-```
+完整操作约束、失败锁处理、权限及容量要求见 [备份恢复运行说明](ops/backup/README.md)。禁止沿用旧的“直接 pg_restore 后启动正常网页”步骤，它会绕过删除日志与公开媒体恢复屏障。
 
-两个数应当一样（备份之后新注册的用户除外）。`umami.dump` 同样可以这样恢复到临时库检查。
+## 文件存储运行时
 
-**真正的恢复**（库坏了、误删了数据）：先停 web 和 worker，用指定的快照（`restic snapshots` 里的 ID）重建库，再部署一次：
+上传与头像的首次初始化、四角色权限、受限磁盘临时目录、容量门槛、备份/恢复互锁、部署与回滚见 [存储运行手册](ops/seaweed/README.md)。本次仅完成本地集成；生产容量与 Task12 的真实边缘验收仍是上线前置条件。现有 NapCat 复用 overlay 与每日03:30备份任务保持。
 
-```bash
-docker compose stop web worker
-docker compose run --rm -T --entrypoint bash backup -c '
-  set -euo pipefail
-  restic restore <快照 ID> --target /tmp/restore
-  dropdb --force community
-  createdb community
-  pg_restore --no-owner --dbname=community /tmp/restore/dumps/community.dump
-'
-./deploy.sh --no-pull
-```
+
+### 慢速公网链路的上传分片
+
+新建头像和谱面上传会话协商 1 MiB 分片，使慢速隧道下的单次请求更容易在代理超时前完成。客户端按响应的 `partSize` 切片；已存在的 4 MiB 会话继续按保存的大小恢复。HTTP 接收上限仍为 4 MiB，文件大小、用户配额及预约计费不变。数据库迁移 `0010_upload_part_sizes` 只扩宽兼容约束，不改写已有会话。
+
+### AWMC login
+
+Set `AWMC_CLIENT_ID` and `AWMC_CLIENT_SECRET` together in the private server `.env`; unset both to hide the login/link entry. Register `${PUBLIC_ORIGIN}/api/auth/callback/awmc` at the AWMC client (production: `https://adxc.saop.cc/api/auth/callback/awmc`). Use authorization-code grant and `user:read`; keep password grant and skip-consent disabled. Endpoints are `https://bbs.wmc.pub/audapi/oauth2/authorize`, `/api/audapi-oauth2/token` and `/api/me`. The stable subject is `me.user_id`; nickname uses `me.username`. Provider email is ignored; accounts link only through explicit authenticated binding, and provider tokens are never stored. Token/user-info transport and parser failures are redacted before returning to the login page. Existing users explicitly link AWMC in account settings. No database migration or avatar import is required.

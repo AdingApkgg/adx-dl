@@ -27,7 +27,7 @@ POLICY = {
     "repository": REPOSITORY,
     "repository_id": 1267897301,
     "owner_id": 119665355,
-    "trusted_branches": ["main", "dev", "pre"],
+    "trusted_branches": ["main", "dev"],
     "workflows": [
         ".github/workflows/web-check.yml",
         ".github/workflows/community-check.yml",
@@ -78,7 +78,7 @@ class JobPolicyTests(unittest.TestCase):
         return job_policy.validate_job(copy.deepcopy(policy or POLICY), event, env)
 
     def test_push_allows_only_trusted_branches(self):
-        for branch, allowed in [("main", True), ("dev", True), ("pre", True),
+        for branch, allowed in [("main", True), ("dev", True), ("pre", False),
                                 ("feature", False), ("main/attack", False)]:
             with self.subTest(branch=branch):
                 event, env = fixture(branch=branch)
@@ -139,7 +139,7 @@ class JobPolicyTests(unittest.TestCase):
                 self.assertFalse(self.decision(event, env).allowed)
 
     def test_dispatch_allows_bare_or_full_branch_ref(self):
-        for branch in ["main", "dev", "pre"]:
+        for branch in ["main", "dev"]:
             for event_ref in [branch, f"refs/heads/{branch}"]:
                 event, env = fixture("workflow_dispatch", branch)
                 event["ref"] = event_ref

@@ -60,13 +60,13 @@ export const account = pgTable(
   "account",
   {
     id: uuid().primaryKey().default(sql`uuidv7()`),
-    // Google 的 sub 或 QQ 号。
+    // 第三方账号标识、已验证的登录邮箱、TOTP 的数字编号或用户名。
     accountId: text().notNull(),
     providerId: text().notNull(),
     userId: text()
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    // 以下六列是 Better Auth 的标准字段。我们不存第三方令牌，也没有密码登录，始终为空。
+    // 不存第三方令牌。password 存密码哈希，或 TOTP 加密后的密钥与已使用的时间步。
     accessToken: text(),
     refreshToken: text(),
     idToken: text(),

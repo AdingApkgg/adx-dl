@@ -1,8 +1,9 @@
+import { PUBLIC_B2_DOWNLOAD_ORIGIN } from "@/shared/downloads";
 import { NONCE, secureHeaders } from "hono/secure-headers";
 
 const TURNSTILE = "https://challenges.cloudflare.com";
 
-// spec 第 8.2 节的 CSP 基线。外部来源只放行 Turnstile：Google 登录是整页跳转，
+// Turnstile 执行脚本和 iframe，公开 B2 谱包只通过 fetch 读取。
 // 统计脚本走本站的 /_s/。style-src 带 'unsafe-inline' 是因为 React 渲染出的
 // style 属性也受它约束。
 const contentSecurityPolicy = {
@@ -10,8 +11,9 @@ const contentSecurityPolicy = {
   scriptSrc: ["'self'", NONCE, TURNSTILE],
   frameSrc: [TURNSTILE],
   styleSrc: ["'self'", "'unsafe-inline'"],
-  imgSrc: ["'self'", "data:", "blob:"],
-  connectSrc: ["'self'"],
+  imgSrc: ["'self'", "data:", "blob:", PUBLIC_B2_DOWNLOAD_ORIGIN],
+  mediaSrc: ["'self'", "blob:", PUBLIC_B2_DOWNLOAD_ORIGIN],
+  connectSrc: ["'self'", PUBLIC_B2_DOWNLOAD_ORIGIN],
   objectSrc: ["'none'"],
   baseUri: ["'self'"],
   formAction: ["'self'"],

@@ -1,7 +1,8 @@
 import { betterAuth, type BetterAuthRateLimitStorage } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError } from "better-auth/api";
-import { bearer } from "better-auth/plugins";
+import { bearer, genericOAuth } from "better-auth/plugins";
+import { createAwmcProvider } from "./awmc";
 
 import { describeError } from "@/shared/describe-error";
 import type { Logger } from "@/shared/log";
@@ -13,6 +14,7 @@ import type { RateLimitStore } from "../middleware/rate-limit";
 import { countryOf } from "../services/account";
 import { throttledErrorLog } from "../throttled-log";
 import { withTimeout } from "../with-timeout";
+import { localLogin, type LocalLoginDeps } from "./local-login";
 import { accountRules } from "./account-rules";
 import { accountAdditionalFields, sessionAdditionalFields, userAdditionalFields } from "./fields";
 import { passkeyPlugin } from "./passkey";
@@ -21,7 +23,7 @@ import type { QqHasher } from "./qq/hasher";
 import { qqLogin } from "./qq/plugin";
 import type { QqSender } from "./qq/sender";
 import { withSafeAuthErrors } from "./safe-handler";
-import { shortId } from "./short-id";
+import { userShortId } from "./short-id";
 import type { TurnstileVerifier } from "./turnstile";
 
 export type AuthDeps = {
@@ -31,12 +33,14 @@ export type AuthDeps = {
   publicOrigin: string;
   secret: string;
   google: { clientId: string; clientSecret: string };
+  awmc?: { clientId: string; clientSecret: string } | null;
   /** Better Auth 自带限流的计数存储。线上和 /api/* 的限流共用 Redis，测试用内存。 */
   rateLimitStore: RateLimitStore;
   /** Better Auth 自带的限流默认只在 NODE_ENV=production 时开；测试要测它就显式传 true。 */
   rateLimitEnabled: boolean;
   /** QQ 发码、只用通行密钥注册之前的人机验证。 */
   verifyTurnstile: TurnstileVerifier;
+  emailLogin?: LocalLoginDeps["email"];
   qq: { codes: QqCodeStore; sender: QqSender; hasher: QqHasher };
 };
 
@@ -83,7 +87,7 @@ function emailFromIdToken(idToken: string): string | null {
 export function createAuth(deps: AuthDeps) {
   const { db, log } = deps;
   const auth = betterAuth({
-    appName: "AstroDX Community",
+    appName: "INOTE Community",
     baseURL: deps.publicOrigin,
     basePath: "/api/auth",
     secret: deps.secret,
@@ -124,7 +128,7 @@ export function createAuth(deps: AuthDeps) {
         // "平台绑定 + 通行密钥至少留一个"由 accountRules 自己数；Better Auth 只数平台绑定。
         allowUnlinkingAll: true,
         // 不加的话，绑定一个邮箱未验证的 Google 账号会失败。
-        trustedProviders: ["google"],
+        trustedProviders: ["google", ...(deps.awmc ? ["awmc"] : [])],
       },
       additionalFields: accountAdditionalFields,
     },
@@ -142,7 +146,7 @@ export function createAuth(deps: AuthDeps) {
       disableCSRFCheck: false,
       database: {
         // user 用 10 位短 id；其余表返回 false，由数据库的 uuidv7() 生成。
-        generateId: ({ model }) => (model === "user" ? shortId() : false),
+        generateId: ({ model }) => (model === "user" ? userShortId() : false),
         // 读会话时用一条 SQL 连带取出用户（schema 里的 relations 就是为它准备的）。
         joins: true,
       },
@@ -150,8 +154,7 @@ export function createAuth(deps: AuthDeps) {
     onAPIError: {
       // OAuth 回调在读到 state 之前出错时跳到这里（带 ?error=…），不用 Better Auth 自带的错误页。
       errorURL: `${deps.publicOrigin}/login`,
-      // 1.7.14 会吞掉 onError 回调抛出的异常。让未知错误向外抛，由下面的 HTTP 边界安全处理；
-      // APIError 仍由 better-call 转成原有响应，普通认证失败和跳转的语义不变。
+      // 把未处理的异常交给下方 handler，避免 better-call 打印带 SQL 参数的原始错误。
       throw: true,
     },
     // 只挡 HTTP 入口（返回 404），服务端的 auth.api.* 照样能调。只支持精确路径。
@@ -198,14 +201,14 @@ export function createAuth(deps: AuthDeps) {
           // 让这一次建号失败（500），用户重试即可。spec 写的"插入冲突时重试"做不到：失败时 Better Auth 的
           // 流程已经中断。唯一性由主键保证。
           before: async (data) => {
-            const id = shortId();
+            const id = userShortId();
             return {
               data: {
                 ...data,
                 id,
                 email: `${id}@placeholder.invalid`,
                 emailVerified: false,
-                // Google 会带头像地址进来；子项目 2 之前一律为空。
+                // Provider images never create storage associations; only the explicit avatar service publishes.
                 image: null,
                 name: normalizeNickname(data.name) || id,
               },
@@ -215,6 +218,9 @@ export function createAuth(deps: AuthDeps) {
         update: {
           // 保险：任何路径都不许改 email。
           before: async (data) => {
+            if (data.image !== undefined) {
+              throw new APIError("BAD_REQUEST", { code: "AVATAR_EXPLICIT_REQUIRED", message: "Use the avatar endpoint" });
+            }
             if ("email" in data) {
               throw new APIError("BAD_REQUEST", { code: "EMAIL_IMMUTABLE", message: "Email cannot be changed" });
             }
@@ -290,6 +296,7 @@ export function createAuth(deps: AuthDeps) {
     },
     socialProviders: {
       google: {
+        overrideUserInfoOnSignIn: false,
         clientId: deps.google.clientId,
         clientSecret: deps.google.clientSecret,
         // 浏览器里登着多个 Google 账号时，登录和绑定都让用户选。
@@ -299,13 +306,15 @@ export function createAuth(deps: AuthDeps) {
     // 顺序有要求：accountRules 要排在 passkeyPlugin 后面（见 account-rules.ts）。
     plugins: [
       bearer({ requireSignature: true }),
+      ...(deps.awmc ? [genericOAuth({ config: [createAwmcProvider(deps.awmc)] })] : []),
       passkeyPlugin({
         publicOrigin: deps.publicOrigin,
-        rpName: "AstroDX Community",
+        rpName: "INOTE Community",
         verifyTurnstile: deps.verifyTurnstile,
       }),
       accountRules({ db }),
       qqLogin({ ...deps.qq, verifyTurnstile: deps.verifyTurnstile, log }),
+      localLogin({ db, limits: deps.rateLimitStore, verifyTurnstile: deps.verifyTurnstile, hasher: deps.qq.hasher, email: deps.emailLogin, log }),
     ],
   });
   auth.handler = withSafeAuthErrors(auth.handler, log);

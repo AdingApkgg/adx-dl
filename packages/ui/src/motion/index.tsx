@@ -1,6 +1,6 @@
 "use client";
 
-export { AnimatePresence, motion } from "framer-motion";
+export { AnimatePresence, MotionConfig, motion, useAnimate, useInView, useSpring } from "framer-motion";
 export { MOTION_MODES, type MotionMode } from "./constants";
 export { motionConfigPreference, parseMotionMode, resolveReducedMotion, getStaggerDelay } from "./policy";
 export { motionTokens, type MotionScheme, type MotionTempo } from "./tokens";

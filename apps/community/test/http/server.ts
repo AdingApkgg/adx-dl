@@ -1,4 +1,10 @@
+import { storageFixtureConfig } from "../storage/fixture";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { initializeRestoreState } from "../../ops/backup/restore";
 import { fileURLToPath } from "node:url";
+import { createServer } from "node:net";
 
 import { RedisClient } from "bun";
 
@@ -16,6 +22,16 @@ const appRoot = fileURLToPath(new URL("../..", import.meta.url));
 /** 构建产物用的 BETTER_AUTH_SECRET：测试要自己签会话 Cookie 时用它。 */
 export const HTTP_TEST_AUTH_SECRET = "http-test-secret-http-test-secret-0123456789";
 
+// Reserve both listeners while checking: fixture PostgreSQL/S3 ports may occupy the internal offset.
+async function freePortPair():Promise<number>{
+ for(let attempt=0;attempt<100;attempt++){
+  const port=40000+Math.floor(Math.random()*10000),listeners:ReturnType<typeof createServer>[]=[];
+  try{for(const selected of [port,port+10000]){const server=createServer();listeners.push(server);await new Promise<void>((resolve,reject)=>{server.once("error",reject);server.listen(selected,"127.0.0.1",()=>resolve());});}return port;}
+  catch{}finally{await Promise.all(listeners.map(server=>new Promise<void>(resolve=>{if(server.listening)server.close(()=>resolve());else resolve();})));}
+ }
+ throw Error("HTTP_TEST_PORT_PAIR_UNAVAILABLE");
+}
+
 // 启动 bun run build 的产物。必须在 apps/community 下启动：静态资源的路径相对于当前目录。
 // extraEnv 盖在默认的环境变量上（比如开统计的那组）。
 export async function startBuiltServer(extraEnv: Record<string, string> = {}): Promise<RunningServer> {
@@ -28,7 +44,10 @@ export async function startBuiltServer(extraEnv: Record<string, string> = {}): P
   await redis.send("FLUSHDB", []);
   redis.close();
 
-  const port = 40_000 + Math.floor(Math.random() * 10_000);
+  const restoreStateDirectory = await mkdtemp(join(tmpdir(), "community-http-restore-state-"));
+  await initializeRestoreState(restoreStateDirectory);
+  const storage=await storageFixtureConfig();
+  const port = await freePortPair();
   const origin = `http://127.0.0.1:${port}`;
   const proc = Bun.spawn(["bun", "./build/server/index.js"], {
     cwd: appRoot,
@@ -42,6 +61,15 @@ export async function startBuiltServer(extraEnv: Record<string, string> = {}): P
       DATABASE_URL: testDatabaseUrl(),
       REDIS_URL: httpTestRedisUrl(),
       BETTER_AUTH_SECRET: HTTP_TEST_AUTH_SECRET,
+      STORAGE_RESTORE_STATE_DIR: restoreStateDirectory,
+      STORAGE_INTERNAL_PORT: String(port+10000),
+      STORAGE_S3_ENDPOINT: storage.endpoint,
+      STORAGE_WEB_ACCESS_KEY_ID: storage.accessKeyId,
+      STORAGE_WEB_SECRET_ACCESS_KEY: storage.secretAccessKey,
+      STORAGE_TEMP_DIR: storage.tempDir,
+      STORAGE_CAPACITY_DIR: storage.tempDir,
+      STORAGE_RECIPE_BUILD: storage.recipeBuild,
+      STORAGE_INTERNAL_MEDIA_SECRET: "http-test-internal-media-secret-0123456789",
       GOOGLE_CLIENT_ID: "http-test-google-client",
       GOOGLE_CLIENT_SECRET: "http-test-google-secret",
       TURNSTILE_SITE_KEY: "1x00000000000000000000AA",
@@ -64,11 +92,13 @@ export async function startBuiltServer(extraEnv: Record<string, string> = {}): P
   async function stop() {
     proc.kill();
     await proc.exited;
+    await rm(restoreStateDirectory, { recursive: true, force: true });
   }
 
   const deadline = Date.now() + 20_000;
   while (Date.now() < deadline) {
     if (proc.exitCode !== null) {
+      await rm(restoreStateDirectory, { recursive: true, force: true });
       throw new Error(`server exited early with code ${proc.exitCode}`);
     }
     try {

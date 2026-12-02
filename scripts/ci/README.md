@@ -49,7 +49,7 @@ Keep pull-request jobs on GitHub-hosted runners. The management command does not
 
 Job containers share persistent work/tool volumes. Use `container.options: --user 1001:123` for this runner image, matching the volumes' owner. Running checkout or setup actions as container root can leave files that later runner-host jobs cannot clean up. See `runner-smoke.yml` for a Node job-container example.
 
-Calling `add` again for an existing instance preserves its registration and caches. `add` and `start` regenerate Compose from the instance manifest and shared network settings, recreating both containers when that configuration changes; use them only while the runner is idle. The initial default branch plus `main`, `dev`, and `pre` are trusted; scheduled jobs are denied by default for newly added repositories. Review and explicitly update the instance's policy to add scheduled workflows or additional workflow filenames.
+Calling `add` again for an existing instance preserves its registration and caches. `add` and `start` regenerate Compose from the instance manifest and shared network settings, recreating both containers when that configuration changes; use them only while the runner is idle. The initial default branch plus `main` and `dev` are trusted; scheduled jobs are denied by default for newly added repositories. Review and explicitly update the instance's policy to add scheduled workflows or additional workflow filenames.
 
 ## Shared network routing
 

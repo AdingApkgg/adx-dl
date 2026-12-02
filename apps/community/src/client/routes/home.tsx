@@ -1,16 +1,27 @@
+import { MotionGroup, MotionSurface } from "../components/motion-ui";
+import { MotionHeroBackdrop } from "../components/motion-hero";
+import {DiscoverySearch} from "../components/discovery-search";
+import {DiscoverySections, RandomDiscovery} from "../components/discovery-ui";
+import {discoveryApi} from "../queries/discovery";
+import type {DiscoveryPage} from "@/shared/discovery-search";
+import {libraryApi} from "../queries/library";
+import {PublicListCard} from "../components/library-ui";
+import type {PublicListSummary} from "@/shared/library";
+import type {FeaturedState,NoticePage,PublicNotice} from "@/shared/community-site";
+import {siteApi} from "../queries/community-site";
+import {SiteNoticeList} from "../components/site-notice-list";
 import { Button } from "@astrodx/ui/components/button";
-import { Card, CardContent } from "@astrodx/ui/components/card";
-import { dehydrate, HydrationBoundary, useQuery } from "@tanstack/react-query";
+import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 import { Link } from "react-router";
 
 import { m } from "@/paraglide/messages.js";
 import { getLocale, localizeHref } from "@/paraglide/runtime.js";
+import type { PublicChartsPageDto } from "@/shared/charts";
 import { apiContext, queryClientContext } from "@/shared/router-context";
 
-import { Avatar } from "../components/avatar";
-import { PageTitle, textLinkClass } from "../components/page-title";
-import { getBrowserApi, getBrowserQueryClient, getRenderApi } from "../lib/browser";
-import { loginHref } from "../lib/require-user";
+import { PUBLIC_CHART_GRID_CLASS, PublicChartCard } from "../components/public-chart-card";
+import { publicChartsApi } from "../queries/public-charts";
+import { getBrowserApi, getBrowserQueryClient } from "../lib/browser";
 import { canonicalLink, localeAlternates, openGraph, originFrom } from "../lib/seo";
 import { meQuery } from "../queries/me";
 import { metaQuery } from "../queries/meta";
@@ -22,8 +33,11 @@ import type { Route } from "./+types/home";
 export async function loader({ context }: Route.LoaderArgs) {
   const queryClient = context.get(queryClientContext);
   const api = context.get(apiContext);
-  await Promise.all([queryClient.query(metaQuery(api)), queryClient.query(meQuery(api)).catch(() => undefined)]);
-  return { dehydratedState: dehydrate(queryClient) };
+  const [publicCharts,featured,notices,lists,discovery] = await Promise.all([
+    publicChartsApi(api).list(undefined, 8).catch(() => null), siteApi(api).featured().catch(()=>null),siteApi(api).notices().catch(()=>null),libraryApi(api).publicLists().catch(()=>null),discoveryApi(api).discover().catch(()=>null),
+    queryClient.query(metaQuery(api)), queryClient.query(meQuery(api)).catch(() => undefined),
+  ]);
+  return { dehydratedState: dehydrate(queryClient), publicCharts,featured,notices,lists,discovery };
 }
 
 // 站内切换：缓存里有就直接用，哪怕已经过期（staleTime: "static"），跳转不用等请求；
@@ -31,11 +45,12 @@ export async function loader({ context }: Route.LoaderArgs) {
 // me 和 loader 一样：取不到就渲染成"未登录"，组件挂载后 useQuery 会重试。
 export async function clientLoader() {
   const queryClient = getBrowserQueryClient();
-  await Promise.all([
+  const [publicCharts,featured,notices,lists,discovery] = await Promise.all([
+    publicChartsApi(getBrowserApi()).list(undefined, 8).catch(() => null), siteApi(getBrowserApi()).featured().catch(()=>null),siteApi(getBrowserApi()).notices().catch(()=>null),libraryApi(getBrowserApi()).publicLists().catch(()=>null),discoveryApi(getBrowserApi()).discover().catch(()=>null),
     queryClient.query({ ...metaQuery(getBrowserApi()), staleTime: "static" }),
     queryClient.query({ ...meQuery(getBrowserApi()), staleTime: "static" }).catch(() => undefined),
   ]);
-  return { dehydratedState: null };
+  return { dehydratedState: null, publicCharts,featured,notices,lists,discovery };
 }
 
 export function meta({ matches, location }: Route.MetaArgs) {
@@ -59,48 +74,27 @@ export function meta({ matches, location }: Route.MetaArgs) {
 export default function Home({ loaderData }: Route.ComponentProps) {
   return (
     <HydrationBoundary state={loaderData.dehydratedState ?? undefined}>
-      <HomeContent />
+      <HomeContent publicCharts={loaderData.publicCharts} featured={loaderData.featured} notices={loaderData.notices} lists={loaderData.lists?.items??null} discovery={loaderData.discovery} />
     </HydrationBoundary>
   );
 }
 
-function HomeContent() {
-  const { data } = useQuery(metaQuery(getRenderApi()));
-  const { data: me } = useQuery(meQuery(getRenderApi()));
-
-  // 内容不变，只是排版（spec 第 7.5 节）。登录状态这一行和页头的账号区重复，按 spec 保留。
-  return (
-    <main className="space-y-6">
-      <PageTitle>{m.site_name()}</PageTitle>
-      <Card size="sm">
-        <CardContent className="flex flex-wrap items-center gap-x-1.5 gap-y-2">
-          {me ? (
-            <>
-              <Avatar id={me.id} name={me.name} size={32} /> {m.home_signed_in_as({ name: me.name })} ·{" "}
-              <Link to={localizeHref(`/u/${me.id}`)} className={textLinkClass}>
-                {m.home_my_page()}
-              </Link>{" "}
-              ·{" "}
-              <Link to={localizeHref("/settings/profile")} className={textLinkClass}>
-                {m.home_profile_settings()}
-              </Link>{" "}
-              ·{" "}
-              <Link to={localizeHref("/settings/account")} className={textLinkClass}>
-                {m.home_account_settings()}
-              </Link>
-            </>
-          ) : (
-            <Button asChild size="sm">
-              <Link to={loginHref(localizeHref("/"))}>{m.home_sign_in()}</Link>
-            </Button>
-          )}
-        </CardContent>
-      </Card>
-      <p className="text-muted-foreground">{m.home_description()}</p>
-      <Link to={localizeHref("/privacy")} className={textLinkClass}>
-        {m.privacy_link()}
-      </Link>
-      {data ? <p className="text-xs text-muted-foreground">{m.home_api_version({ version: data.apiVersion })}</p> : null}
-    </main>
-  );
+function HomeContent({ publicCharts,featured,notices,lists,discovery }: { publicCharts: PublicChartsPageDto | null;featured:FeaturedState|null;notices:NoticePage<PublicNotice>|null;lists:PublicListSummary[]|null;discovery:DiscoveryPage|null }) {
+  const daily=discovery?.daily;
+  return <main className="space-y-10">
+    <section className="community-hero" aria-labelledby="community-home-title">
+      <MotionHeroBackdrop />
+      <MotionGroup className="community-hero-copy space-y-6">
+        <MotionSurface className="community-hero-eyebrow"><span className="community-hero-beat" aria-hidden="true"><i/><i/><i/><i/></span><p className="text-xs font-semibold tracking-[.18em] text-primary">INOTE COMMUNITY</p></MotionSurface>
+        <MotionSurface tone="title" className="space-y-4"><h1 id="community-home-title" className="community-hero-title">{m.ui_home_title()}</h1><p className="max-w-xl text-pretty text-sm leading-7 text-muted-foreground sm:text-base">{m.ui_home_intro()}</p></MotionSurface>
+        <DiscoverySearch compact/>
+        <MotionSurface className="community-toolbar"><Button asChild><Link to={localizeHref("/charts")}>{m.public_charts_browse()}</Link></Button><RandomDiscovery/><Button asChild variant="outline"><Link to={localizeHref("/me/charts/new")}>{m.chart_new()}</Link></Button><Link to={localizeHref("/help")} className="inline-flex min-h-11 items-center px-3 text-sm font-medium text-muted-foreground hover:text-foreground">{m.site_help()}</Link></MotionSurface>
+      </MotionGroup>
+      {daily?<div className="community-hero-media space-y-3"><p className="text-xs font-semibold text-muted-foreground">{m.discovery_daily()}</p><PublicChartCard chart={daily} motionTone="feature" headingLevel={2} selectable={false}/></div>:null}
+    </section>
+    {notices?.items.length?<section aria-label={m.site_notices()} className="community-panel"><SiteNoticeList items={notices.items.slice(0,1)}/></section>:notices===null?<p role="status" className="text-sm text-muted-foreground">{m.site_notices_unavailable()}</p>:null}
+    {featured?.items.length?<section className="space-y-4"><MotionSurface className="community-section-heading"><h2 className="text-xl font-semibold">{m.site_featured()}</h2><Link className="text-sm font-medium text-primary" to={localizeHref("/charts")}>{m.discovery_more()}</Link></MotionSurface><MotionGroup as="ul" className={PUBLIC_CHART_GRID_CLASS}>{featured.items.map(chart=><li key={chart.id}><PublicChartCard chart={chart} headingLevel={3} selectable={false}/></li>)}</MotionGroup></section>:featured===null?<p role="status" className="text-sm text-muted-foreground">{m.site_featured_unavailable()}</p>:null}
+    {discovery?<DiscoverySections value={discovery} home/>:<section className="space-y-4"><MotionSurface className="community-section-heading"><h2 className="text-xl font-semibold">{m.ui_latest_charts()}</h2><Link className="text-sm text-primary" to={localizeHref("/charts")}>{m.discovery_more()}</Link></MotionSurface>{publicCharts?.items.length?<MotionGroup as="ul" className={PUBLIC_CHART_GRID_CLASS}>{publicCharts.items.map(chart=><li key={chart.id}><PublicChartCard chart={chart} headingLevel={3} selectable={false}/></li>)}</MotionGroup>:<p className="community-empty">{publicCharts===null?m.public_charts_unavailable():m.public_charts_empty()}</p>}</section>}
+    {!discovery&&lists?.length?<section className="space-y-4"><h2 className="text-xl font-semibold">{m.library_public_title()}</h2><MotionGroup as="ul" className="grid gap-4 sm:grid-cols-2">{lists.slice(0,4).map(list=><li key={list.publicId}><PublicListCard list={list}/></li>)}</MotionGroup></section>:null}
+  </main>;
 }

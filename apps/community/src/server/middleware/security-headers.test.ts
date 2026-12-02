@@ -20,6 +20,7 @@ describe("securityHeaders", () => {
     expect(csp).toContain("https://challenges.cloudflare.com");
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).toContain("object-src 'none'");
+    expect(csp).toContain("connect-src 'self' https://adxc-s3.saop.cc");
     expect(res.headers.get("content-security-policy-report-only")).toBeNull();
   });
 

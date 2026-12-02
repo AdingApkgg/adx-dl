@@ -4,6 +4,7 @@
 #   scripts/remote/verify.sh                      # working tree (incl. uncommitted and untracked files), default checks
 #   scripts/remote/verify.sh --ref HEAD~1         # a specific commit instead
 #   scripts/remote/verify.sh -- 'cd apps/web && bun test src/lib/notices.test.ts'
+#   scripts/remote/verify.sh --host-command -- 'docker build -f apps/community/Dockerfile .'
 #   scripts/remote/verify.sh --keep               # leave the remote run directory in place to poke at
 #
 # The Mac is not a build machine (see the repo-root AGENTS.md): installs, full
@@ -26,11 +27,13 @@ DEFAULT_CMD='bun install --frozen-lockfile && bun scripts/generate-motion-css.ts
 
 ref=""
 keep=0
+host_command=0
 cmd="$DEFAULT_CMD"
 while [ $# -gt 0 ]; do
   case "$1" in
     --ref) ref="${2:?--ref needs a commit}"; shift 2 ;;
     --keep) keep=1; shift ;;
+    --host-command) host_command=1; shift ;;
     --) shift; cmd="$*"; break ;;
     -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
     *) echo "verify.sh: unknown argument: $1 (see --help)" >&2; exit 2 ;;
@@ -72,7 +75,7 @@ git archive --format=tar "$tree" | ssh -o BatchMode=yes -o ConnectTimeout=15 "$H
 # loses the log or exit status; reconnect using the printed job directory.
 cmd_b64="$(printf '%s' "$cmd" | base64 | tr -d '\n')"
 set +e
-ssh -o BatchMode=yes -o ConnectTimeout=15 "$HOST" 'bash -s' -- "$run" "$cmd_b64" "$keep" <<REMOTE
+ssh -o BatchMode=yes -o ConnectTimeout=15 "$HOST" 'bash -s' -- "$run" "$cmd_b64" "$keep" "$host_command" <<REMOTE
 set -euo pipefail
 run="\$1"; keep="\$3"
 [ "\$(uname -n)" = '$EXPECT_HOSTNAME' ] || { echo 'verify.sh: unexpected remote host' >&2; exit 90; }
@@ -81,6 +84,7 @@ mkdir -p "\$job"
 chmod 700 "\$job"
 printf '%s' "\$2" > "\$job/command.b64"
 printf '%s' "\$keep" > "\$job/keep"
+printf '%s' "\$4" > "\$job/host-command"
 printf '%s\n' "\$(uname -n)" > "\$job/host"
 cat > "\$job/run.sh" <<'JOB'
 #!/usr/bin/env bash
@@ -100,6 +104,9 @@ export PATH="/usr/local/bin:/usr/bin:/bin:\$PATH"
 trap 'status=\$?; printf "%s\n" "\$status" > "\$job/exit-code"; date -Is > "\$job/finished"' EXIT
 mkdir -p "\$root/bun-cache"
 cmd="\$(base64 -d < "\$job/command.b64")"
+if [ "\$(cat "\$job/host-command")" = 1 ]; then
+  (cd "\$dir" && bash -c "\$cmd")
+else
 docker run --rm --pull=never --network host \
   --user "\$(id -u):\$(id -g)" \
   --cpus 16 --memory 16g --pids-limit 4096 \
@@ -107,6 +114,7 @@ docker run --rm --pull=never --network host \
   -e http_proxy -e https_proxy -e HTTP_PROXY -e HTTPS_PROXY -e no_proxy -e NO_PROXY \
   -v "\$dir:/repo" -v "\$root/bun-cache:/cache" -w /repo \
   --entrypoint sh '$IMAGE' -c "\$cmd"
+fi
 status=\$?
 if [ "\$(cat "\$job/keep")" = 1 ]; then
   echo "verify.sh: kept \$dir"

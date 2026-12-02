@@ -214,7 +214,7 @@ def main():
             "repository": args.repository,
             "repository_id": payload["repository_id"],
             "owner_id": payload["owner_id"],
-            "trusted_branches": sorted(set(["main", "dev", "pre", payload.get("default_branch", "main")])),
+            "trusted_branches": sorted(set(["main", "dev", payload.get("default_branch", "main")])),
             "workflows": payload.get("workflows", []),
             "schedule_workflows": payload.get("schedule_workflows", []),
             "schedules": payload.get("schedules", []),

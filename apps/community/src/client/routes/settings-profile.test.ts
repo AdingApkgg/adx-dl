@@ -20,7 +20,7 @@ const USER = {
   createdAt: "2026-09-29T00:00:00.000Z",
   deletionPurgeAt: null,
 };
-const PROFILE = { name: "阿丁", bio: "写谱的", onboardedAt: "2026-09-29T00:00:00.000Z" };
+const PROFILE = { image: null, avatarRevision: 0, name: "阿丁", bio: "写谱的", onboardedAt: "2026-09-29T00:00:00.000Z" };
 
 type LoaderArgs = Parameters<typeof loader>[0];
 type LoaderData = Awaited<ReturnType<typeof loader>>;
@@ -82,7 +82,7 @@ describe("个人资料页", () => {
 
     const byKey = Object.fromEntries(data.dehydratedState.queries.map((query) => [query.queryKey.join("/"), query.state.data]));
     expect(byKey.me).toEqual(USER);
-    expect(byKey["me/profile"]).toEqual(PROFILE);
+    expect(byKey[`me/profile/${USER.id}`]).toEqual(PROFILE);
     const html = render(data);
     expect(html).toContain('<svg width="64"');
     expect(html).toContain(m.user_page_id({ id: USER.id }));

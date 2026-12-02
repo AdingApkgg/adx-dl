@@ -1,15 +1,14 @@
 name: Community check
 
-# 社区站的检查：lint、类型检查、单元与集成测试、构建、对构建产物的 HTTP 测试、
-# Docker 构建（只构建不推送）。部署是在 g510 上手动做的，不经 GitHub。
+# 社区站检查 lint、类型、单元和集成测试、构建及 HTTP 路由。
 on:
   push:
     branches:
       - main
       - dev
-      - pre
     paths:
       - "apps/community/**"
+      - "scripts/remote/community-*"
       - "packages/**"
       - "patches/**"
       - "package.json"
@@ -19,6 +18,7 @@ on:
   pull_request:
     paths:
       - "apps/community/**"
+      - "scripts/remote/community-*"
       - "packages/**"
       - "patches/**"
       - "package.json"
@@ -36,9 +36,8 @@ concurrency:
 
 jobs:
   check:
-    # 公开仓库的 PR 留在 GitHub runner；自托管 runner 另有主机侧事件白名单。
-    runs-on: ${{ fromJSON(((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && contains(fromJSON('["refs/heads/main","refs/heads/dev","refs/heads/pre"]'), github.ref)) && '["self-hosted","linux","x64","astrodx-ci"]' || '["ubuntu-26.04"]') }}
-    timeout-minutes: 20
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:18
@@ -52,7 +51,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
         ports:
-          - "5432"
+          - 5432:5432
       redis:
         image: redis:8
         options: >-
@@ -61,17 +60,11 @@ jobs:
           --health-timeout 5s
           --health-retries 10
         ports:
-          - "6379"
+          - 6379:6379
+    env:
+      TEST_DATABASE_URL: postgres://community:community@localhost:5432/community_test
+      TEST_REDIS_URL: redis://localhost:6379
     steps:
-      # 同一物理机的多个 runner 可以并发运行，服务不能抢固定宿主端口。
-      # job.services 在 step 中才可用，不能放进 job 级 env。
-      - name: Configure test service endpoints
-        env:
-          TEST_DATABASE_URL: postgres://community:community@localhost:${{ job.services.postgres.ports['5432'] }}/community_test
-          TEST_REDIS_URL: redis://localhost:${{ job.services.redis.ports['6379'] }}
-        run: |
-          printf 'TEST_DATABASE_URL=%s\nTEST_REDIS_URL=%s\n' "$TEST_DATABASE_URL" "$TEST_REDIS_URL" >> "$GITHUB_ENV"
-
       - name: Checkout
         uses: actions/checkout@v7.0.1
 
@@ -79,12 +72,6 @@ jobs:
         uses: oven-sh/setup-bun@v2.2.0
         with:
           bun-version-file: package.json
-
-      # 自托管镜像不预装系统 Node；依赖安装、CLI 的 node shebang 和 vitest 都需要它。
-      - name: Setup Node
-        uses: actions/setup-node@v7.1.0
-        with:
-          node-version: 26
 
       - name: Cache Bun packages
         uses: actions/cache@v6.1.0
@@ -96,15 +83,36 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      # 共享界面包的测试和社区站的交互测试（test/dom）用 vitest，它跑在 Node 上（vitest 5 要求 Node ^22.12 || ^24 || >=26）。
+      # 要排在下面两步之前：社区站 check 的最后一步就是 vitest run。
+      - name: Setup Node
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 26
+
       # 共享界面包（@astrodx/ui）的类型检查和测试；它的 lint 由仓库根目录的 biome（web-check）负责。
       - name: Typecheck and test the shared UI package
         working-directory: packages/ui
         run: bun run check
 
-      # check：lint、编译文案、类型检查、bun test（单元、集成、服务端渲染），最后是 vitest run（交互测试）。
-      - name: Lint, typecheck and test
+      - name: Lint, types, unit and DOM tests
         working-directory: apps/community
-        run: bun run check
+        run: |
+          bun run lint
+          bun run i18n
+          bun run typegen
+          bun run tsc --noEmit
+          bun test --timeout 30000 src/client src/shared test/ops src/server/charts/package-validation.test.ts
+          bun run vitest run
+
+      - name: CAS publication and last-reference cleanup
+        working-directory: apps/community
+        run: |
+          bun test --timeout 30000 test/acceptance/local-draft-publish.test.ts
+          bun test --timeout 30000 src/worker/public-cas-sweep.test.ts
+
+      - name: Central chart parser regressions
+        run: bun test packages/maimai-chart-engine
 
       - name: Build
         working-directory: apps/community
@@ -115,10 +123,9 @@ jobs:
         working-directory: apps/community
         run: bun run test:http
 
-      # 生产的 compose 文件只在 g510 上用。拿 .env.example 把空着的项填上占位值，确认它解析得了、它要的变量
-      # .env.example 里都有（缺了会报 required variable … is missing a value）。
-      - name: Validate the production compose file
+      - name: Validate release configuration
         working-directory: apps/community
         run: |
           sed -E 's/^([A-Z0-9_]+)=$/\1=ci-placeholder/' .env.example > "$RUNNER_TEMP/compose.env"
           docker compose --env-file "$RUNNER_TEMP/compose.env" -f compose.yaml config --quiet
+          python3 test/ops/release-gate.test.py

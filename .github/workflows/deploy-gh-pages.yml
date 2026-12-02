@@ -1,7 +1,7 @@
 name: Build and Publish gh-pages
 
 # 推送不触发部署，发布是一个手动动作：
-# - workflow_dispatch：发布所选分支的最新提交。GitHub 的 Actions 页、`gh workflow run`、
+# - workflow_dispatch：发布 main 的最新提交。GitHub 的 Actions 页、`gh workflow run`、
 #   dash 的 Actions 面板都能触发。成功后把 `pages-live` 标签移到这个提交上。
 # - schedule：重建 `pages-live` 指向的提交，只为轮换首页精选、吃进上游新数据，
 #   不会把 main 上还没发布的代码带上线。
@@ -50,6 +50,10 @@ jobs:
               echo "::warning::pages-live 标签还不存在（还没有手动发布过），跳过这次定时重建。"
             fi
           else
+            if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+              echo "::error::生产 Pages 只发布 main 分支。"
+              exit 1
+            fi
             build_sha="${{ github.sha }}"
           fi
 

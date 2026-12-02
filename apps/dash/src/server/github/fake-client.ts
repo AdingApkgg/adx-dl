@@ -67,10 +67,9 @@ function createDefaultRepoSeed(): RepoSeed {
   return {
     repo: { owner: "AdingApkgg", repo: "adx-dl", defaultBranch: "main" },
     repoError: null,
-    // dev → pre → main：仓库真实的分支模型（见 Change 4 的分支选择器）。
+    // dev → main：仓库真实的分支模型（见 Change 4 的分支选择器）。
     branches: [
       { name: "main", protected: true },
-      { name: "pre", protected: false },
       { name: "dev", protected: false },
     ],
   };

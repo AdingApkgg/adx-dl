@@ -5,12 +5,10 @@ name: Dash check
 # —— 部署是 g510 上手动 docker compose 拉起的，不经 GitHub。
 on:
   push:
-    # Check on main, dev, and pre. The pre branch is what the g510 deployment
-    # is built from, so it must not receive unchecked commits.
+    # dev 用于开发验证，main 用于生产发布。
     branches:
       - main
       - dev
-      - pre
     paths:
       - "apps/dash/**"
       - "packages/content-schema/**"
@@ -44,7 +42,7 @@ concurrency:
 jobs:
   check:
     # 公开仓库的 PR 留在 GitHub runner；自托管 runner 另有主机侧事件白名单。
-    runs-on: ${{ fromJSON(((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && contains(fromJSON('["refs/heads/main","refs/heads/dev","refs/heads/pre"]'), github.ref)) && '["self-hosted","linux","x64","astrodx-ci"]' || '["ubuntu-26.04"]') }}
+    runs-on: ${{ fromJSON(((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && contains(fromJSON('["refs/heads/main","refs/heads/dev"]'), github.ref)) && '["self-hosted","linux","x64","astrodx-ci"]' || '["ubuntu-26.04"]') }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1

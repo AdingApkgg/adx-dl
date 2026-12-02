@@ -1,3 +1,8 @@
+import { dashAccess } from "../services/dash";
+import { eq } from "drizzle-orm";
+import { storageJournalProgress, userPublicIds } from "../db/schema";
+import { awaitChartJournal as awaitIdentityJournal } from "../charts/publication-journal";
+import { notifyCurrentUserAvatar } from "../storage/deletion";
 import { Hono } from "hono";
 import { validator } from "hono/validator";
 import { z } from "zod";
@@ -38,10 +43,21 @@ export const meRoutes = new Hono<AppEnv>()
     currentAuth(c);
     await next();
   })
-  .get("/", (c) => {
+  .get("/", async (c) => {
     const { user } = currentAuth(c);
+    const services = c.get("services");
+    const [identity] = await services.db.select({
+      publicId: userPublicIds.publicId, journalSequence: userPublicIds.journalSequence,
+      exportedSequence: storageJournalProgress.exportedSequence,
+    }).from(userPublicIds)
+      .leftJoin(storageJournalProgress, eq(storageJournalProgress.id, "global"))
+      .where(eq(userPublicIds.userId, user.id));
+    if (identity && identity.journalSequence > (identity.exportedSequence ?? 0) && services.storage)
+      await awaitIdentityJournal(services.storage, identity.journalSequence);
     return c.json({
+      isAdmin: Boolean(await dashAccess(services, user.id)),
       id: user.id,
+      publicId: identity?.publicId.toString() ?? null,
       name: user.name,
       image: user.image ?? null,
       status: user.status,
@@ -56,7 +72,7 @@ export const meRoutes = new Hono<AppEnv>()
     if (!profile) {
       return jsonError(c, 404, "NOT_FOUND", "User not found");
     }
-    return c.json(profile);
+    return c.json({ ...profile, ...(c.get("services").storage?.publicCas ? { compactAvatar: true } : {}) });
   })
   // 改昵称、简介，或者记下"引导页看过了"（spec 第 10.5 节、第 10.3 节）。没给的字段不动。
   .patch(
@@ -94,7 +110,7 @@ export const meRoutes = new Hono<AppEnv>()
       if (!profile) {
         return jsonError(c, 404, "NOT_FOUND", "User not found");
       }
-      return c.json(profile);
+      return c.json({ ...profile, ...(c.get("services").storage?.publicCas ? { compactAvatar: true } : {}) });
     }
   )
   // 发起注销（spec 第 10.6 节）：敏感操作，要求 10 分钟内刚登录过；还要照着输入自己的用户 id。
@@ -114,7 +130,10 @@ export const meRoutes = new Hono<AppEnv>()
       }
       const { deleteContent, confirmId } = c.req.valid("json");
       if (confirmId !== user.id) {
-        return jsonError(c, 400, "DELETION_CONFIRM_MISMATCH", "Type your user ID to confirm");
+        const [identity] = await c.get("services").db.select({ publicId: userPublicIds.publicId })
+          .from(userPublicIds).where(eq(userPublicIds.userId, user.id));
+        if (confirmId !== identity?.publicId.toString())
+          return jsonError(c, 400, "DELETION_CONFIRM_MISMATCH", "Type your user ID to confirm");
       }
       const services = c.get("services");
       const result = await requestDeletion(
@@ -149,9 +168,12 @@ export const meRoutes = new Hono<AppEnv>()
   // 重试，或者另一个标签页已经撤销）也返回 200：结果和撤销成功一样，不能对用户说"冷静期已经结束"。
   .delete("/deletion", async (c) => {
     const { user } = currentAuth(c);
-    if ((await cancelDeletion(c.get("services"), user.id)) === "not_cancellable") {
+    const services = c.get("services");
+    const result = await cancelDeletion({ ...services, handlers: services.deletionHandlers }, user.id);
+    if (result === "not_cancellable") {
       return jsonError(c, 409, "DELETION_NOT_CANCELLABLE", "This deletion can no longer be cancelled");
     }
+    if (services.storage) await notifyCurrentUserAvatar(services.storage, user.id);
     return c.json({ status: "active" as const });
   })
   .get("/logins", async (c) => {

@@ -13,6 +13,8 @@ export type CommunityEnv = {
   host: string;
   /** 浏览器看到的站点地址，如 https://community.example.com。CSRF 校验和 Better Auth 都用它。 */
   publicOrigin: string;
+  adminPublicIds: readonly string[];
+  publicB2VerifiedArchives: ReadonlySet<string>;
   /** 公开展示在隐私说明中的联系邮箱，生产环境必填。 */
   publicContactEmail: string | null;
   databaseUrl: string;
@@ -20,10 +22,12 @@ export type CommunityEnv = {
   /** Better Auth 签 Cookie 和令牌用的密钥。 */
   betterAuthSecret: string;
   google: { clientId: string; clientSecret: string };
+  awmc: { clientId: string; clientSecret: string } | null;
   turnstile: { siteKey: string; secretKey: string };
   /** QQ 验证码只以 HMAC(这把密钥, …) 的形式存进 Redis（spec 第 10.3 节）。 */
   qqCodeHmacKey: string;
   qq: QqEnv;
+  emailLogin: { apiKey: string; from: string } | null;
   /** 没设 UMAMI_WEBSITE_ID 时是 null：不放统计脚本，/_s/* 返回 404。 */
   umami: UmamiEnv | null;
 };
@@ -60,16 +64,23 @@ const schema = z.object({
     .regex(/^https?:\/\/[^/]+$/, "必须是 scheme://host[:port]，不带路径")
     // 还得和浏览器 Origin 头的写法一字不差，即 new URL(值).origin。
     .refine(isCanonicalOrigin, "必须是规范写法：主机名小写，不写默认端口，不带查询串和用户名"),
+  COMMUNITY_ADMIN_PUBLIC_IDS: z.string().default("").refine(value => value === "" || value.split(",").every(id => /^[1-9][0-9]{0,18}$/.test(id.trim()) && BigInt(id.trim()) <= 9223372036854775807n), "必须是逗号分隔的正整数用户编号"),
+  COMMUNITY_PUBLIC_B2_VERIFIED_ARCHIVES: z.string().default("").transform(value => value.trim() ? value.split(",").map(hash => hash.trim()) : [])
+    .pipe(z.array(z.string().regex(/^[0-9a-f]{64}$/u))),
   PUBLIC_CONTACT_EMAIL: z.email({ error: "必须是有效的邮箱地址" }).optional(),
   DATABASE_URL: z.string().regex(/^postgres(ql)?:\/\//, "必须以 postgres:// 或 postgresql:// 开头"),
   REDIS_URL: z.string().regex(/^rediss?:\/\//, "必须以 redis:// 或 rediss:// 开头"),
   BETTER_AUTH_SECRET: secretKey,
   GOOGLE_CLIENT_ID: z.string(),
   GOOGLE_CLIENT_SECRET: z.string(),
+  AWMC_CLIENT_ID: z.string().min(1).optional(),
+  AWMC_CLIENT_SECRET: z.string().min(32).optional(),
   TURNSTILE_SITE_KEY: z.string(),
   TURNSTILE_SECRET_KEY: z.string(),
   QQ_SENDER: z.enum(["napcat", "console"], { error: "只能是 napcat 或 console" }),
   QQ_CODE_HMAC_KEY: secretKey,
+  EMAIL_LOGIN_RESEND_API_KEY: z.string().min(1).optional(),
+  EMAIL_LOGIN_FROM: z.email().optional(),
   NAPCAT_HTTP_URL: z.string().regex(/^https?:\/\//, "必须以 http:// 或 https:// 开头").optional(),
   NAPCAT_WS_URL: z.string().regex(/^wss?:\/\//, "必须以 ws:// 或 wss:// 开头").optional(),
   NAPCAT_ACCESS_TOKEN: secretKey.optional(),
@@ -154,10 +165,20 @@ export function parseEnv(source: Record<string, string | undefined>): CommunityE
     }
   }
 
+  if (Boolean(read("AWMC_CLIENT_ID")) !== Boolean(read("AWMC_CLIENT_SECRET"))) {
+    problems.push("AWMC_CLIENT_ID 和 AWMC_CLIENT_SECRET 必须同时设置");
+  }
+
+  if (Boolean(read("EMAIL_LOGIN_RESEND_API_KEY")) !== Boolean(read("EMAIL_LOGIN_FROM"))) {
+    problems.push("EMAIL_LOGIN_RESEND_API_KEY 和 EMAIL_LOGIN_FROM 必须同时设置");
+  }
+
   const result = schema.safeParse({
     NODE_ENV: read("NODE_ENV"),
     PORT: read("PORT"),
     HOST: read("HOST"),
+    COMMUNITY_ADMIN_PUBLIC_IDS: read("COMMUNITY_ADMIN_PUBLIC_IDS"),
+    COMMUNITY_PUBLIC_B2_VERIFIED_ARCHIVES: read("COMMUNITY_PUBLIC_B2_VERIFIED_ARCHIVES"),
     PUBLIC_ORIGIN: read("PUBLIC_ORIGIN")?.replace(/\/+$/, ""),
     PUBLIC_CONTACT_EMAIL: read("PUBLIC_CONTACT_EMAIL"),
     DATABASE_URL: read("DATABASE_URL"),
@@ -165,10 +186,14 @@ export function parseEnv(source: Record<string, string | undefined>): CommunityE
     BETTER_AUTH_SECRET: read("BETTER_AUTH_SECRET"),
     GOOGLE_CLIENT_ID: read("GOOGLE_CLIENT_ID"),
     GOOGLE_CLIENT_SECRET: read("GOOGLE_CLIENT_SECRET"),
+    AWMC_CLIENT_ID: read("AWMC_CLIENT_ID"),
+    AWMC_CLIENT_SECRET: read("AWMC_CLIENT_SECRET"),
     TURNSTILE_SITE_KEY: read("TURNSTILE_SITE_KEY"),
     TURNSTILE_SECRET_KEY: read("TURNSTILE_SECRET_KEY"),
     QQ_SENDER: read("QQ_SENDER"),
     QQ_CODE_HMAC_KEY: read("QQ_CODE_HMAC_KEY"),
+    EMAIL_LOGIN_RESEND_API_KEY: read("EMAIL_LOGIN_RESEND_API_KEY"),
+    EMAIL_LOGIN_FROM: read("EMAIL_LOGIN_FROM"),
     NAPCAT_HTTP_URL: read("NAPCAT_HTTP_URL"),
     NAPCAT_WS_URL: read("NAPCAT_WS_URL"),
     NAPCAT_ACCESS_TOKEN: read("NAPCAT_ACCESS_TOKEN"),
@@ -204,14 +229,18 @@ export function parseEnv(source: Record<string, string | undefined>): CommunityE
     port: env.PORT,
     host: env.HOST,
     publicOrigin: env.PUBLIC_ORIGIN,
+    adminPublicIds: env.COMMUNITY_ADMIN_PUBLIC_IDS.split(",").map(id => id.trim()).filter(Boolean),
+    publicB2VerifiedArchives: new Set(env.COMMUNITY_PUBLIC_B2_VERIFIED_ARCHIVES),
     publicContactEmail: env.PUBLIC_CONTACT_EMAIL ?? null,
     databaseUrl: env.DATABASE_URL,
     redisUrl: env.REDIS_URL,
     betterAuthSecret: env.BETTER_AUTH_SECRET,
     google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET },
+    awmc: env.AWMC_CLIENT_ID && env.AWMC_CLIENT_SECRET ? { clientId: env.AWMC_CLIENT_ID, clientSecret: env.AWMC_CLIENT_SECRET } : null,
     turnstile: { siteKey: env.TURNSTILE_SITE_KEY, secretKey: env.TURNSTILE_SECRET_KEY },
     qqCodeHmacKey: env.QQ_CODE_HMAC_KEY,
     qq: qqEnv(env),
+    emailLogin: env.EMAIL_LOGIN_RESEND_API_KEY && env.EMAIL_LOGIN_FROM ? { apiKey: env.EMAIL_LOGIN_RESEND_API_KEY, from: env.EMAIL_LOGIN_FROM } : null,
     umami: umamiEnv(env),
   };
 }

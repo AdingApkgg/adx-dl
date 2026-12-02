@@ -6,6 +6,16 @@ const MESSAGES: Record<string, () => string> = {
   REAUTH_REQUIRED: m.error_reauth_required,
   SESSION_NOT_FRESH: m.error_reauth_required,
   SESSION_REQUIRED: m.error_reauth_required,
+  LOCAL_LOGIN_UNAVAILABLE: m.login_local_unavailable,
+  LOCAL_LOGIN_CAPTCHA_FAILED: m.error_captcha_failed,
+  LOCAL_LOGIN_RATE_LIMITED: m.error_rate_limited,
+  LOCAL_LOGIN_CODE_INVALID: m.login_local_invalid_code,
+  LOCAL_LOGIN_ENROLLMENT_EXPIRED: m.login_totp_expired,
+  LOCAL_LOGIN_ALREADY_LINKED: m.login_local_already_linked,
+  PASSWORD_LOGIN_INVALID: m.error_password_invalid,
+  PASSWORD_USERNAME_TAKEN: m.error_password_username_taken,
+  PASSWORD_LOGIN_NOT_LINKED: m.error_password_not_linked,
+  PASSWORD_CONFIRMATION_MISMATCH: m.error_password_mismatch,
   LAST_LOGIN_METHOD: m.error_last_login_method,
   QQ_CAPTCHA_FAILED: m.error_captcha_failed,
   SIGNUP_CAPTCHA_FAILED: m.error_captcha_failed,
@@ -23,7 +33,7 @@ const MESSAGES: Record<string, () => string> = {
   ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED: m.error_passkey_already_registered,
   CURRENT_SESSION: m.error_current_session,
   RATE_LIMITED: m.error_rate_limited,
-  account_already_linked_to_different_user: m.error_google_already_linked,
+  account_already_linked_to_different_user: m.error_social_already_linked,
   NICKNAME_INVALID: m.error_nickname_invalid,
   BIO_TOO_LONG: m.error_bio_too_long,
   ACCOUNT_PENDING_DELETION: m.error_account_pending_deletion,
@@ -74,7 +84,7 @@ export function errorMessage(error: unknown): string | null {
   }
   // Google 回调出错时 Better Auth 在地址里带小写的错误码（state_mismatch、unable_to_create_user 等）。
   if (code && /^[a-z_]+$/.test(code)) {
-    return m.error_google_failed();
+    return m.error_social_failed();
   }
   return m.error_unknown();
 }

@@ -104,8 +104,11 @@ describe("页面", () => {
     }
   });
 
-  test("首页经由进程内 API 拿到了数据", async () => {
-    expect(await (await fetch(server.url("/"))).text()).toContain("接口版本 v1");
+  test("首页服务端输出单一搜索和公开浏览入口", async () => {
+    const html=await (await fetch(server.url("/"))).text();
+    expect(html.match(/role="search"/g)).toHaveLength(1);
+    expect(html).toContain('href="/charts"');
+    expect(html).not.toContain("接口版本 v1");
   });
 
   // 首页的 loader 经进程内 API 问了当前用户（没登录是 401），页面据此显示"登录"链接。
@@ -122,10 +125,10 @@ describe("页面", () => {
     const ja = await (await fetch(server.url("/ja/"))).text();
 
     expect(en).toContain('<html lang="en"');
-    expect(en).toContain("AstroDX Community");
-    expect(en).toContain("API v1");
+    expect(en).toContain("INOTE Community");
+    expect(en).toContain("Find your next chart. Share your creation.");
     expect(ja).toContain('<html lang="ja"');
-    expect(ja).toContain("AstroDX コミュニティ");
+    expect(ja).toContain("INOTE コミュニティ");
   });
 
   test("/zh 前缀 301 到不带前缀的地址，不缓存", async () => {
@@ -171,6 +174,20 @@ describe("页面", () => {
     expect((await fetch(server.url("/EN"))).status).toBe(404);
   });
 
+  test("生产构建提供首页声明的 OG 图片和 favicon", async () => {
+    const html = await (await fetch(server.url("/"))).text();
+    expect(html).toContain(`content="${server.origin}/opengraph-image.png"`);
+    expect(html).toContain('href="/favicon.ico"');
+
+    for (const filename of ["opengraph-image.png", "favicon.ico"]) {
+      const response = await fetch(server.url(`/${filename}`));
+      expect(response.status, filename).toBe(200);
+      expect(response.headers.get("content-type")).toMatch(/^image\//);
+      const source = Bun.file(new URL(`../../public/${filename}`, import.meta.url));
+      expect(Buffer.from(await response.arrayBuffer())).toEqual(Buffer.from(await source.arrayBuffer()));
+    }
+  });
+
   test("构建产物带 immutable", async () => {
     const html = await (await fetch(server.url("/"))).text();
     const asset = /\/assets\/[^"']+\.js/.exec(html)?.[0];
@@ -210,10 +227,10 @@ describe("接口和健康检查", () => {
     expect(res.status).toBe(415);
   });
 
-  test("/readyz：PG、Redis 和任务队列都可用", async () => {
+  test("/readyz：缺少实际媒体进程时保持未就绪", async () => {
     const res = await fetch(server.url("/readyz"));
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true, checks: { db: "ok", redis: "ok", jobs: "ok" } });
+    expect(res.status).toBe(503);
+    expect(await res.json()).toMatchObject({ ok: false, checks: { db: "ok", redis: "ok", jobs: "ok",media:"fail" } });
   });
 
   test("/readyz 不回答经 Cloudflare 来的请求", async () => {

@@ -36,6 +36,8 @@ describe("parseEnv", () => {
   test("解析完整配置，并填上默认值", () => {
     expect(parseEnv(complete)).toEqual({
       nodeEnv: "development",
+      adminPublicIds: [],
+      publicB2VerifiedArchives: new Set(),
       port: 3000,
       host: "127.0.0.1",
       publicOrigin: "https://community.example.com",
@@ -44,9 +46,11 @@ describe("parseEnv", () => {
       redisUrl: "redis://redis:6379",
       betterAuthSecret: SECRET,
       google: { clientId: "google-id", clientSecret: "google-secret" },
+      awmc: null,
       turnstile: { siteKey: "site-key", secretKey: "turnstile-secret" },
       qqCodeHmacKey: SECRET,
       qq: { sender: "console" },
+      emailLogin: null,
       umami: null,
     });
   });
@@ -189,4 +193,20 @@ describe("parseEnv", () => {
     expect(() => parseEnv({ ...complete, HTTPS_PROXY: "host.docker.internal:20171" })).toThrow(/HTTPS_PROXY/);
     expect(() => parseEnv({ ...complete, HTTPS_PROXY: "http://proxy:8080/path" })).toThrow(/HTTPS_PROXY/);
   });
+});
+
+
+test("dashboard admin configuration defaults closed and accepts only permanent positive numeric IDs", () => {
+  expect(parseEnv(complete).adminPublicIds).toEqual([]);
+  expect(parseEnv({ ...complete, COMMUNITY_ADMIN_PUBLIC_IDS: "1, 9007199254740993" }).adminPublicIds).toEqual(["1", "9007199254740993"]);
+  for (const value of ["0", "01", "-1", "1e3", "1,", "9223372036854775808", "first-user"])
+    expect(() => parseEnv({ ...complete, COMMUNITY_ADMIN_PUBLIC_IDS: value })).toThrow(/COMMUNITY_ADMIN_PUBLIC_IDS/);
+});
+
+test("AWMC optional credentials are all-or-nothing and never enter validation errors", () => {
+  expect(parseEnv({ ...complete, AWMC_CLIENT_ID: "fixture-id", AWMC_CLIENT_SECRET: SECRET }).awmc).toEqual({ clientId: "fixture-id", clientSecret: SECRET });
+  for (const partial of [{ AWMC_CLIENT_ID: "fixture-id" }, { AWMC_CLIENT_SECRET: SECRET }]) {
+    expect(() => parseEnv({ ...complete, ...partial })).toThrow("AWMC_CLIENT_ID 和 AWMC_CLIENT_SECRET 必须同时设置");
+    try { parseEnv({ ...complete, ...partial }); } catch (error) { expect(String(error)).not.toContain(SECRET); }
+  }
 });

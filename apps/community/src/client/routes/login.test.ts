@@ -133,7 +133,8 @@ describe("登录页 loader：当前用户取不到", () => {
 
       expect(data.dehydratedState.queries.map((query) => String(query.queryKey[0]))).toEqual(["login-options"]);
       expect(html).toContain(m.login_google());
-      expect(html).toContain(m.login_passkey_signup());
+      expect(html).toContain(m.login_passkey_signup_heading());
+      expect(html).toMatch(/autocomplete="current-password"/i);
     });
   }
 });
@@ -159,14 +160,17 @@ function renderLoaderData(data: LoaderData, search = ""): string {
 }
 
 describe("登录页渲染", () => {
-  test("未登录：Google、QQ、通行密钥登录和只用通行密钥注册都在", async () => {
+  test("未登录：默认渲染密码表单，其他登录和注册入口可见", async () => {
     const html = await renderLogin(false);
 
     expect(html).toContain(m.login_google());
-    expect(html).toContain(m.login_qq_heading());
+    expect(html).toContain('-trigger-qq"');
     expect(html).toContain(m.login_passkey_sign_in());
     expect(html).toContain(m.login_passkey_signup_heading());
-    expect(html).toContain(m.login_passkey_signup());
+    expect(html).toContain('id="login-password"');
+    expect(html).toMatch(/autocomplete="current-password"/i);
+    expect(html).not.toContain('id="login-qq"');
+    expect(html).not.toContain('name="nickname"');
     expect(html).not.toContain(m.login_reauth_notice());
   });
 
@@ -176,25 +180,25 @@ describe("登录页渲染", () => {
     const html = await renderLogin(true, "?reauth=1&next=%2Fsettings%2Faccount");
 
     expect(html).toContain(m.login_reauth_notice());
-    expect(html).toContain(m.login_passkey_heading());
+    expect(html).toContain('id="login-passkey"');
     expect(html).toContain(m.login_passkey_sign_in());
     expect(html).not.toContain(m.login_passkey_signup_heading());
     expect(html).not.toContain(m.login_passkey_signup());
     expect(html).not.toContain('name="nickname"');
     // 其他登录方式不受影响。
     expect(html).toContain(m.login_google());
-    expect(html).toContain(m.login_qq_heading());
+    expect(html).toContain('-trigger-qq"');
   });
 
   test("已登录、reauth=1、Google 出错回来：错误提示看得到", async () => {
     const html = await renderLogin(true, "?next=%2Fsettings%2Faccount&reauth=1&error=state_mismatch");
 
-    expect(html).toContain(m.error_google_failed());
+    expect(html).toContain(m.error_social_failed());
   });
 
   test("已登录、没有 reauth、Google 出错回来（全局的 errorURL）：错误提示也看得到", async () => {
     const html = await renderLogin(true, "?error=state_mismatch");
 
-    expect(html).toContain(m.error_google_failed());
+    expect(html).toContain(m.error_social_failed());
   });
 });

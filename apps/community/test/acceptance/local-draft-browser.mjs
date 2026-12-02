@@ -1,0 +1,132 @@
+import assert from "node:assert/strict";
+import { join } from "node:path";
+import { chooseFiles, publishLocalChartDraft, saveLocalChartDraft } from "./browser-input.mjs";
+
+/** Complete author writes run only in the disposable synthetic acceptance project. */
+export async function exerciseLocalChartDrafts({ owner, other, anonymous, origin, step, zip, evidenceDirectory }) {
+  const page = await other.newPage();
+  const errors = [];
+  const writes = [];
+  page.on("pageerror", error => errors.push(error.message));
+  page.on("request", request => {
+    if (new URL(request.url()).pathname.startsWith("/api/v1/") && request.method() !== "GET") writes.push(request);
+  });
+  const url = path => new URL(path, origin).href;
+  const get = async (context, path, status = 200) => {
+    const response = await context.request.get(url(path));
+    assert.equal(response.status(), status, path);
+    return response.json();
+  };
+  const firstTitle = "Creator local first";
+  const secondTitle = "Creator local updated";
+  const archive = zip(firstTitle);
+  const original = { title: firstTitle, name: "creator-local.zip", buffer: archive };
+  let switchedContext;
+  let firstChart;
+  let publicChart;
+  try {
+    await step("author_batch_saves_file_bytes_locally_without_requests", async () => {
+      await page.goto(url("/me/imports"));
+      await chooseFiles(page.getByLabel("添加 ADX / ZIP（可多选）", { exact: true }), [
+        { name: "creator-batch-a.zip", mimeType: "application/zip", buffer: archive },
+        { name: "creator-batch-b.adx", mimeType: "application/zip", buffer: zip("Creator B") },
+      ]);
+      await page.getByLabel("谱面文件（必选）", { exact: true }).setInputFiles({
+        name: "parts.txt", mimeType: "text/plain", buffer: Buffer.from("&title=Creator parts\n&inote_4=(120){4}1,3,E\n"),
+      });
+      await page.getByRole("button", { name: "添加这组零散文件", exact: true }).click();
+      await page.getByText("chart.zip", { exact: true }).waitFor();
+      await page.getByRole("button", { name: "保存到本机", exact: true }).click();
+      await page.getByText("已保存到本机。", { exact: true }).waitFor();
+      await page.reload();
+      const row = page.getByRole("link", { name: "creator-batch-a", exact: true });
+      await row.click();
+      await page.getByText(/creator-batch-a\.zip/).waitFor();
+      assert.equal(await page.getByRole("textbox", { name: "标题", exact: true }).inputValue(), "creator-batch-a");
+      const actual = await page.evaluate(async () => {
+        const open = indexedDB.open("adxc-author-drafts", 1);
+        const db = await new Promise((resolve, reject) => { open.onsuccess = () => resolve(open.result); open.onerror = () => reject(open.error); });
+        try {
+          const query = db.transaction("drafts", "readonly").objectStore("drafts").getAll();
+          const rows = await new Promise((resolve, reject) => { query.onsuccess = () => resolve(query.result); query.onerror = () => reject(query.error); });
+          const file = rows.find(row => row.id === new URL(location.href).searchParams.get("draft")).file;
+          return Array.from(new Uint8Array(await file.arrayBuffer()));
+        } finally { db.close(); }
+      });
+      assert.deepEqual(Buffer.from(actual), archive);
+      assert.equal(writes.length, 0);
+    });
+    await step("author_saved_files_are_account_scoped_in_one_browser", async () => {
+      switchedContext = await other.browser().newContext();
+      await switchedContext.addCookies(await other.cookies());
+      const switched = await switchedContext.newPage();
+      await switched.goto(url("/me/charts/new"));
+      await saveLocalChartDraft(switched, original);
+      await switchedContext.clearCookies();
+      await switchedContext.addCookies(await owner.cookies());
+      await switched.reload();
+      await switched.getByText("这个浏览器找不到该账号下的草稿。", { exact: true }).waitFor();
+      assert.equal(await switched.getByText(/creator-local\.zip/).count(), 0);
+      await switchedContext.close();
+      switchedContext = null;
+    });
+    await step("author_publish_lost_response_uses_one_chart_and_explicit_replay", async () => {
+      await page.goto(url("/me/charts/new"));
+      await saveLocalChartDraft(page, original);
+      await page.reload();
+      await page.getByText(/creator-local\.zip/).waitFor();
+      const pattern = "**/api/v1/me/charts/publish";
+      const loseResponse = async route => {
+        const response = await route.fetch();
+        assert.equal(response.status(), 201, await response.text());
+        firstChart = await response.json();
+        await route.abort("failed");
+      };
+      await page.route(pattern, loseResponse, { times: 1 });
+      const before = writes.length;
+      await page.getByRole("button", { name: "公开发布", exact: true }).click();
+      await page.getByRole("alertdialog", { name: "确认发布", exact: true }).waitFor();
+      assert.equal(writes.length, before, "Opening confirmation does not publish");
+      await page.getByRole("alertdialog").getByRole("button", { name: "确认发布", exact: true }).click();
+      await page.getByText("上次发布结果待确认。再次确认发布可按原内容重试。", { exact: true }).waitFor({ timeout: 120000 });
+      await page.reload();
+      await page.getByText("上次发布结果待确认。再次确认发布可按原内容重试。", { exact: true }).waitFor();
+      assert.equal(writes.length, before + 1, "Reload does not replay the old request");
+      assert.equal((await publishLocalChartDraft(page)).id, firstChart.id);
+      assert.equal(writes.length, before + 2);
+      await get(owner, `/api/v1/me/charts/${firstChart.id}`, 404);
+      publicChart = await get(anonymous, `/api/v1/charts/${firstChart.publicId}`);
+      assert.equal(publicChart.title, firstTitle);
+    });
+    await step("author_replaces_same_public_chart_without_version_history", async () => {
+      await page.getByRole("link", { name: "编辑作品或替换谱面", exact: true }).click();
+      await saveLocalChartDraft(page, { title: secondTitle, name: "creator-new.zip", buffer: zip(secondTitle, true) });
+      assert.equal((await get(anonymous, `/api/v1/charts/${firstChart.publicId}`)).versionId, publicChart.versionId);
+      const next = await publishLocalChartDraft(page);
+      assert.equal(next.id, firstChart.id);
+      assert.equal(next.publicId, firstChart.publicId);
+      assert.ok(next.revision > firstChart.revision);
+      const detail = await get(other, `/api/v1/me/charts/${next.id}`);
+      assert.equal(detail.versions.length, 1);
+      assert.notEqual(detail.versions[0].id, publicChart.versionId);
+      assert.equal((await get(anonymous, `/api/v1/charts/${next.publicId}`)).title, secondTitle);
+      assert.equal(writes.some(request => new URL(request.url()).pathname.startsWith("/api/v1/uploads")), false);
+      if (evidenceDirectory) await page.screenshot({ path: join(evidenceDirectory, "author-publication.png"), fullPage: true });
+    });
+    for (const prefix of ["", "/en", "/ja"]) for (const path of ["/me/workbench", "/me/imports", "/me/charts/new"]) {
+      await page.goto(url(prefix + path));
+      await page.locator("main h1").waitFor();
+      for (const width of [320, 390, 1280]) {
+        await page.setViewportSize({ width, height: 900 });
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${prefix}${path} at ${width}px`);
+      }
+    }
+    assert.deepEqual(errors, []);
+  } catch (error) {
+    if (evidenceDirectory) await page.screenshot({ path: join(evidenceDirectory, "author-failure.png"), fullPage: true, timeout: 5000 }).catch(() => {});
+    throw error;
+  } finally {
+    await page.close();
+    await switchedContext?.close();
+  }
+}

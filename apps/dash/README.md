@@ -303,7 +303,7 @@ workflow-list API doesn't report whether a workflow accepts
 422 text is clear enough that this is tolerable. Separately, dispatch
 always targets the repository's default branch; the UI has no ref
 picker even though `POST /api/workflows/:workflowId/dispatch` accepts
-one — a real gap now that the repo uses a `dev` → `pre` → `main` model,
+one — a real gap now that the repo uses a `dev` → `main` model,
 but not a checklist failure.
 
 **Known unverified item:** `DASH_PUBLIC_ORIGIN` and the `hono/csrf` check it

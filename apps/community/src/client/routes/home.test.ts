@@ -5,11 +5,11 @@ import { renderToStaticMarkup } from "react-dom/server.edge";
 import { MemoryRouter, RouterContextProvider } from "react-router";
 
 import { m } from "@/paraglide/messages.js";
+import type { PublicChartDto } from "@/shared/charts";
 import type { ApiClient } from "@/shared/api-client";
 import { makeQueryClient } from "@/shared/query-client";
 import { apiContext, queryClientContext } from "@/shared/router-context";
 
-import { loginHref } from "../lib/require-user";
 import Home, { loader } from "./home";
 
 const USER = { id: "abc2345678", name: "阿丁", image: null, status: "active", createdAt: "2026-09-29T00:00:00.000Z" };
@@ -18,14 +18,18 @@ const META = { name: "astrodx-community", apiVersion: 1 };
 type LoaderArgs = Parameters<typeof loader>[0];
 type LoaderData = Awaited<ReturnType<typeof loader>>;
 /** 让某个接口返回这个错误状态码（限流 429、服务端出错 5xx）。 */
-type Failures = { meStatus?: number; metaStatus?: number };
+type Failures = { meStatus?: number; metaStatus?: number; chartsStatus?: number; publicCharts?: PublicChartDto[]; onChartsRequest?: (query: unknown, options: unknown) => void };
 
-// 只实现首页 loader 会调用的两个接口（/api/v1/meta 和 /api/v1/me）。QueryClient 用真的
+// 只实现首页 loader 会调用的 meta、me 和公开谱面列表接口。QueryClient 用真的
 // （和服务端每个请求一份的那个一样）。
-function contextFor(signedIn: boolean, { meStatus, metaStatus }: Failures = {}) {
+function contextFor(signedIn: boolean, { meStatus, metaStatus, chartsStatus, publicCharts = [], onChartsRequest }: Failures = {}) {
   const api = {
     api: {
       v1: {
+        charts: { $get: async (args: unknown, options: unknown) => {
+          onChartsRequest?.(args, options);
+          return chartsStatus ? new Response(null, { status: chartsStatus }) : Response.json({ items: publicCharts, nextCursor: null });
+        } },
         meta: { $get: async () => (metaStatus ? new Response(null, { status: metaStatus }) : Response.json(META)) },
         me: {
           $get: async () => {
@@ -91,20 +95,21 @@ function links(html: string): { href: string | undefined; text: string }[] {
   }));
 }
 
-// 首页只有 /api/v1/meta 是必须的。当前用户取不到（429 限流、5xx）时页面照常渲染成"未登录"：
+// 首页只有 /api/v1/meta 是必须的。公开列表和当前用户取不到（429 限流、5xx）时页面照常渲染成"未登录"：
 // 不进错误边界；没进 dehydrate 的 me，浏览器里的 useQuery 会在 hydrate 之后重试。
 describe("首页 loader：当前用户取不到", () => {
   // 500 会被查询客户端重试一次（间隔约 1 秒）才算失败，429 这类 4xx 不重试。
   for (const status of [500, 429]) {
-    test(`/api/v1/me 返回 ${status}：loader 不抛，dehydrate 里有 meta、没有 me，页面渲染出'登录'链接`, async () => {
+    test(`/api/v1/me 返回 ${status}：loader 不抛，dehydrate 里有 meta、没有 me，页面保留浏览和创作入口`, async () => {
       // 用户其实登录着也一样：取不到就当没登录，不能猜。
       const data = await visit(true, { meStatus: status });
       const html = renderLoaderData(data);
 
       expect(dataByKey(data).meta).toEqual(META);
       expect(dataByKey(data)).not.toHaveProperty("me");
-      expect(links(html)).toEqual([{ href: loginHref("/"), text: m.home_sign_in() }, { href: "/privacy", text: m.privacy_link() }]);
-      expect(html).toContain(m.home_api_version({ version: 1 }));
+      expect(links(html)).toContainEqual({href:"/charts",text:m.public_charts_browse()});
+      expect(links(html)).toContainEqual({href:"/me/charts/new",text:m.chart_new()});
+      expect(html).not.toContain(m.home_api_version({version:1}));
     });
   }
 
@@ -113,36 +118,54 @@ describe("首页 loader：当前用户取不到", () => {
   });
 });
 
-describe("首页渲染：登录入口", () => {
-  test("未登录：登录后回到首页，并有公开隐私入口", async () => {
-    const html = await renderHome(false);
+describe("homepage content hierarchy",()=>{
+ test("one search and one title lead to browsing and creation, without account metadata",async()=>{
+  for(const signedIn of [false,true]){
+   const html=await renderHome(signedIn);
+   expect(html.match(/role="search"/g)).toHaveLength(1);
+   expect(html.match(/<h1\b/g)).toHaveLength(1);
+   expect(links(html)).toContainEqual({href:"/charts",text:m.public_charts_browse()});
+   expect(links(html)).toContainEqual({href:"/me/charts/new",text:m.chart_new()});
+   expect(html).toContain(m.ui_home_intro());
+   expect(html).not.toContain(m.home_api_version({version:1}));
+   expect(html).not.toContain(m.home_signed_in_as({name:USER.name}));
+  }
+ });
+});
 
-    expect(links(html)).toEqual([{ href: loginHref("/"), text: m.home_sign_in() }, { href: "/privacy", text: m.privacy_link() }]);
-    expect(loginHref("/")).toBe("/login?next=%2F");
-    expect(html).not.toContain(m.home_signed_in_as({ name: "阿丁" }));
-  });
-
-  test("已登录：显示默认头像和'已登录：昵称'，链接到我的主页、个人资料和账号设置，没有登录链接", async () => {
-    const html = await renderHome(true);
-
-    expect(html).toContain('<svg width="32" height="32"');
-    expect(html).toContain(">阿</text>");
-    expect(html).toContain(m.home_signed_in_as({ name: "阿丁" }));
-    expect(links(html)).toEqual([
-      { href: "/u/abc2345678", text: m.home_my_page() },
-      { href: "/settings/profile", text: m.home_profile_settings() },
-      { href: "/settings/account", text: m.home_account_settings() },
-      { href: "/privacy", text: m.privacy_link() },
-    ]);
-  });
-
-  test("原有内容不变：站名、简介和接口版本", async () => {
-    for (const signedIn of [false, true]) {
-      const html = await renderHome(signedIn);
-
-      expect(html).toContain(m.site_name());
-      expect(html).toContain(m.home_description());
-      expect(html).toContain(m.home_api_version({ version: 1 }));
-    }
-  });
+const PUBLIC_CHART: PublicChartDto = { description:'',credits:'',tags:[],releaseNote:'',
+  id: "public-chart", publicId: "42", versionId: "published", ordinal: 1, title: "Published song", artist: "Public artist", sourceSize: 100,
+  publishedAt: "2026-10-10T00:00:00.000Z", updatedAt: "2026-10-11T00:00:00.000Z", author: null,
+  summary: { title: "Unpublished import title", artist: "", maidataMd5Base64: "hash", difficulties: [], warnings: [], audio: null, hasCover: false },
+};
+test("homepage SSR fetches at most eight current public charts without caching and renders snapshot cards", async () => {
+  const requests: unknown[] = [];
+  const data = await visit(false, { publicCharts: [PUBLIC_CHART], onChartsRequest: (...args) => requests.push(args) });
+  expect(requests).toEqual([[{ query: { limit: "8" } }, { init: { cache: "no-store" } }]]);
+  expect(data.publicCharts?.items).toEqual([PUBLIC_CHART]);
+  const html = renderLoaderData(data);
+  expect(html).toContain('href="/charts/42"');
+  expect(html).toContain('<h3');
+  expect(html).toContain("Published song");
+  expect(html).not.toContain("Unpublished import title");
+  expect(html).not.toContain("还没有公开谱面。");
+});
+test("homepage distinguishes public API failure from an empty catalog while preserving creation and browsing", async () => {
+  const data = await visit(false, { chartsStatus: 503 });
+  expect(data.publicCharts).toBeNull();
+  const html = renderLoaderData(data);
+  expect(html).toContain("暂时无法加载公开谱面，请稍后重试。");
+  expect(html).not.toContain("还没有公开谱面。");
+  expect(links(html)).toContainEqual({ href: "/charts", text: m.public_charts_browse() });
+  expect(links(html)).toContainEqual({href:"/me/charts/new",text:m.chart_new()});
+});
+test("homepage reads a fresh public list after withdrawal even with the same request context", async () => {
+  const items = [PUBLIC_CHART];
+  const context = contextFor(false, { publicCharts: items });
+  const args = { context } as unknown as LoaderArgs;
+  expect((await loader(args)).publicCharts?.items).toHaveLength(1);
+  items.length = 0;
+  const current = await loader(args);
+  expect(current.publicCharts?.items).toEqual([]);
+  expect(renderLoaderData(current)).toContain("还没有公开谱面。");
 });

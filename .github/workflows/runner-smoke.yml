@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   smoke:
-    if: contains(fromJSON('["refs/heads/main","refs/heads/dev","refs/heads/pre"]'), github.ref)
+    if: contains(fromJSON('["refs/heads/main","refs/heads/dev"]'), github.ref)
     runs-on: [self-hosted, linux, x64, astrodx-ci]
     timeout-minutes: 10
     services:
@@ -81,7 +81,7 @@ jobs:
 
   # GitHub 的 job container 还要能访问 /__w、/__e 和 /__t，不能只验证 docker run。
   container_smoke:
-    if: contains(fromJSON('["refs/heads/main","refs/heads/dev","refs/heads/pre"]'), github.ref)
+    if: contains(fromJSON('["refs/heads/main","refs/heads/dev"]'), github.ref)
     runs-on: [self-hosted, linux, x64, astrodx-ci]
     timeout-minutes: 10
     container:

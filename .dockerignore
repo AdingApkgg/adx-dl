@@ -44,3 +44,9 @@
 /.superpowers
 /apps/web/public
 /apps/web/src
+
+# Local authenticated development storage configuration.
+**/.storage-dev
+
+# Disposable acceptance secrets, journals and bounded scratch never enter build contexts.
+/public-acceptance

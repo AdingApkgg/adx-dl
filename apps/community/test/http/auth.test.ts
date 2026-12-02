@@ -1,3 +1,4 @@
+import { exportTestUserIds } from "../../src/server/testing/user-public-ids";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { makeSignature } from "better-auth/crypto";
 import { RedisClient } from "bun";
@@ -20,6 +21,7 @@ async function seedSessionDueForRenewal(name: string) {
   const { db } = testDbHandle();
   const id = shortId();
   await db.insert(user).values({ id, name, email: `${id}@placeholder.invalid` });
+  await exportTestUserIds();
   const token = crypto.randomUUID().replaceAll("-", "");
   const now = Date.now();
   await db.insert(session).values({
@@ -54,7 +56,7 @@ beforeAll(async () => {
 afterAll(() => server.stop());
 
 describe("登录页", () => {
-  test("200、不缓存、不收录，三种登录方式都在", async () => {
+  test("200、不缓存、不收录，默认密码表单和其他入口都在", async () => {
     const res = await fetch(server.url("/login"));
     const html = await res.text();
 
@@ -63,10 +65,11 @@ describe("登录页", () => {
     expect(html).toContain('<meta name="robots" content="noindex"/>');
     expect(html).toContain("用 Google 登录");
     // React 19 的服务端渲染保留驼峰，输出的是 autoComplete，所以不区分大小写地匹配。
-    expect(html).toMatch(/autocomplete="username webauthn"/i);
+    expect(html).toMatch(/autocomplete="current-password"/i);
+    expect(html).toContain('id="login-password"');
+    expect(html).toContain('-trigger-qq"');
     expect(html).toContain("用通行密钥登录");
-    // HTTP 测试用 napcat 模式启动，Redis 里没有机器人状态时当作可用，显示机器人的 QQ 号。
-    expect(html).toContain("10001");
+    expect(html).not.toContain('id="login-qq"');
   });
 
   test("/en/login 是英文", async () => {
@@ -142,12 +145,13 @@ describe("账号接口", () => {
     expect(body.url?.startsWith("https://accounts.google.com/")).toBe(true);
   });
 
-  test("/api/v1/login-options 给出 Turnstile 站点密钥和 QQ 状态", async () => {
+  test("/api/v1/login-options 给出 Turnstile 站点密钥、QQ 状态和 TOTP 入口", async () => {
     const res = await fetch(server.url("/api/v1/login-options"));
 
     expect(await res.json()).toEqual({
       turnstileSiteKey: "1x00000000000000000000AA",
       qq: { available: true, botQq: "10001" },
+      totp: { available: true },
     });
   });
 
@@ -177,7 +181,7 @@ describe("服务端渲染时的会话续期", () => {
     const html = await res.text();
 
     expect(res.status).toBe(200);
-    expect(html).toContain("已登录：续期测试");
+    expect(html).toContain("aria-label=\"账号菜单：续期测试\"");
     const renewed = sessionCookiesIn(res);
     expect(renewed).toHaveLength(1);
     expect(renewed[0]).toContain("Max-Age=2592000");

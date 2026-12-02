@@ -37,7 +37,6 @@ describe("GET /api/branches", () => {
     const body = (await res.json()) as BranchSummary[];
     expect(body).toEqual([
       { name: "main", protected: true },
-      { name: "pre", protected: false },
       { name: "dev", protected: false },
     ]);
   });

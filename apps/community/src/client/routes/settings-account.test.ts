@@ -132,8 +132,8 @@ describe("账号设置页 loader", () => {
 
     const byKey = Object.fromEntries(dehydratedState.queries.map((query) => [query.queryKey.join("/"), query.state.data]));
     expect(byKey.me).toEqual(USER);
-    expect(byKey["me/logins"]).toEqual({ accounts, passkeys: [] });
-    expect(byKey["me/sessions"]).toEqual({ sessions: devices });
+    expect(byKey[`me/logins/${USER.id}`]).toEqual({ accounts, passkeys: [] });
+    expect(byKey[`me/sessions/${USER.id}`]).toEqual({ sessions: devices });
     expect(byKey["login-options"]).toEqual(OPTIONS);
   });
 });
@@ -226,7 +226,7 @@ describe("账号设置页渲染：登录方式", () => {
     const withoutEmail = await renderPage({ accounts: [googleAccount(null)] });
 
     expect(withEmail).toContain(m.settings_login_google({ email: "a@example.com" }));
-    expect(listItems(withoutEmail)[0]).toStartWith("Google ");
+    expect(listItems(withoutEmail)[0]?.replace(/<[^>]+>/g, "")).toStartWith("Google");
     expect(withoutEmail).not.toContain(m.settings_login_google({ email: "" }));
   });
 
@@ -328,9 +328,9 @@ describe("账号设置页渲染：登录设备", () => {
 describe("账号设置页渲染：顶部提示", () => {
   // Google 绑定出错时 Better Auth 把用户送回 errorCallbackURL 并在后面接上 ?error=。
   test("?error= 显示 Google 绑定失败的原因", async () => {
-    expect(await renderPage({}, "?error=account_already_linked_to_different_user")).toContain(m.error_google_already_linked());
-    expect(await renderPage({}, "?error=state_mismatch")).toContain(m.error_google_failed());
-    expect(await renderPage({})).not.toContain(m.error_google_failed());
+    expect(await renderPage({}, "?error=account_already_linked_to_different_user")).toContain(m.error_social_already_linked());
+    expect(await renderPage({}, "?error=state_mismatch")).toContain(m.error_social_failed());
+    expect(await renderPage({})).not.toContain(m.error_social_failed());
   });
 });
 
