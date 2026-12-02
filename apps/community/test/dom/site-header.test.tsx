@@ -176,7 +176,7 @@ describe("grouped site navigation",()=>{
  });
 });
 
-describe("Material navigation sidebar", () => {
+describe("Fluent navigation sidebar", () => {
   test("public navigation exposes secondary pages without opening a settings dialog", () => {
     renderHeader("/en/help/upload", null);
     const nav = screen.getByRole("navigation", { name: m.ui_group_site({}, { locale: "en" }) });
@@ -209,7 +209,7 @@ describe("Material navigation sidebar", () => {
     const create = within(dialog).getByRole("navigation", { name: m.ui_group_create() });
     await user.click(within(create).getByRole("link", { name: `${m.author_workbench()} · ${m.ui_group_create()}` }));
     expect(screen.queryByRole("dialog")).toBeNull();
-    const sidebar = screen.getByRole("navigation", { name: m.ui_group_create() });
+    const sidebar = await screen.findByRole("navigation", { name: m.ui_group_create() });
     expect(within(sidebar).getByRole("link", { name: `${m.author_workbench()} · ${m.ui_group_create()}` }).getAttribute("aria-current")).toBe("page");
   });
 });
