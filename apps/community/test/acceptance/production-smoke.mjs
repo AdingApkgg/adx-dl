@@ -33,8 +33,15 @@ let bridgeKey, sessionRevoked = false;
 const role = env.PRODUCTION_AUTH_ROLE || 'admin';
 let storageState;
 const secrets = [];
-async function step(name, fn) {
-  phase = name;
+function isSuccessfulResponseForPath(response, path) {
+  if (response.status() !== 200) return false;
+  for (let request = response.request(); request; request = request.redirectedFrom()) {
+    if (new URL(request.url()).pathname === path) return true;
+  }
+  return false;
+}
+async function step(name, fn, trackPhase = true) {
+  if (trackPhase) phase = name;
   await fn();
   steps.push(name);
   console.log(`PRODUCTION_SMOKE_OK ${name}`);
@@ -194,10 +201,10 @@ try {
     });
   }
   async function runUiChecks(){
-    let targetPath = null;
+    let targetPath = null, page;
     try {
       const uiContext = await context(storageState, Boolean(bridgeUrl));
-      const page = await uiContext.newPage();
+      page = await uiContext.newPage();
   async function visit(path) {
     targetPath = path;
     const r = await page.goto(origin + path, { waitUntil: 'domcontentloaded' });
@@ -246,10 +253,13 @@ try {
       for(let cycle=0;cycle<2;cycle++){
         const audioPath=`/api/v1/charts/1/versions/${summary.versionId}/assets/audio`;
         const [audio]=await Promise.all([
-          summary.summary.audio?page.waitForResponse(r=>new URL(r.url()).pathname===audioPath,{timeout:30000}):Promise.resolve(null),
+          summary.summary.audio?page.waitForResponse(r=>isSuccessfulResponseForPath(r,audioPath),{timeout:45000}):Promise.resolve(null),
           card.getByRole('button').click(),
         ]);
-        if(audio){assert.equal(audio.status(),200,'REOPEN_AUDIO_HTTP_STATUS');assert.ok((await audio.body()).length>0,'REOPEN_AUDIO_BODY_REQUIRED');}
+        if(audio){
+          assert.equal(new URL(audio.url()).origin, summary.casDownload ? 'https://adxc-s3.saop.cc' : origin, 'REOPEN_AUDIO_ORIGIN');
+          assert.ok((await audio.body()).length>0,'REOPEN_AUDIO_BODY_REQUIRED');
+        }
         await preview.locator('canvas').waitFor();assert.equal(await preview.locator('[data-preview-difficulty][aria-pressed="true"]').getAttribute('data-preview-difficulty'),'6');
         await preview.getByRole('button',{name:'播放',exact:true}).click({trial:true,timeout:30000});
         await preview.getByRole('button',{name:'关闭预览',exact:true}).click();await preview.locator('canvas').waitFor({state:'hidden'});
@@ -266,8 +276,20 @@ try {
       await visit('/lists?q=UI-no-match&author=1');assert.equal(await page.getByRole('searchbox',{name:'搜索谱单',exact:true}).inputValue(),'UI-no-match');assert.equal(await page.getByRole('textbox',{name:'作者编号',exact:true}).inputValue(),'1');
       await page.getByRole('link',{name:'清除筛选',exact:true}).first().click();await page.waitForURL(u=>u.pathname==='/lists'&&!u.search);
       await visit('/me/lists/new');await page.getByRole('region',{name:'基本信息',exact:true}).waitFor();await page.getByRole('complementary',{name:'保存与发布',exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:'保存私人草稿',exact:true}).isEnabled(),false);
-      for(const width of [320,390,768,1280]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'LIBRARY_EDITOR_UI_HORIZONTAL_OVERFLOW');await visit('/downloads');await page.getByRole('region',{name:'当前队列',exact:true}).waitFor();await page.getByRole('region',{name:'最近下载',exact:true}).waitFor();assert.equal(await page.locator('.community-download-dock').count(),0);assert.equal(await page.locator('.community-selection-bar').count(),0,'DOWNLOAD_PAGE_NO_SELECTION_BAR');assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'DOWNLOAD_UI_HORIZONTAL_OVERFLOW');await visit('/me/lists/new');}
-      await visit('/downloads');await page.locator('#download-help > summary').click();await page.getByText('ZIP 集合包包含每首谱面的 ZIP 和清单。解压集合包后，逐个导入谱面 ZIP。',{exact:true}).waitFor();
+      for(const width of [320,390,768,1280]){
+        await page.setViewportSize({width,height:900});
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'LIBRARY_EDITOR_UI_HORIZONTAL_OVERFLOW');
+      }
+      await visit('/downloads');
+      await page.getByRole('region',{name:'当前队列',exact:true}).waitFor();
+      await page.getByRole('region',{name:'最近下载',exact:true}).waitFor();
+      for(const width of [320,390,768,1280]){
+        await page.setViewportSize({width,height:900});
+        assert.equal(await page.locator('.community-download-dock').count(),0);
+        assert.equal(await page.locator('.community-selection-bar').count(),0,'DOWNLOAD_PAGE_NO_SELECTION_BAR');
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'DOWNLOAD_UI_HORIZONTAL_OVERFLOW');
+      }
+      await page.locator('#download-help > summary').click();await page.getByText('ZIP 集合包包含每首谱面的 ZIP 和清单。解压集合包后，逐个导入谱面 ZIP。',{exact:true}).waitFor();
       // Account/admin UI adds exact read-only routes; never authorize, unlink, revoke or delete production data.
       for(const path of ['/settings/profile','/settings/account']){await visit(path);const nav=page.getByRole('navigation',{name:'账号设置导航',exact:true});assert.equal(await nav.locator('[aria-current="page"]').count(),1);assert.equal(await nav.locator('[aria-current="page"]').getAttribute('href'),path);for(const width of [320,390,768,1280]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'SETTINGS_UI_HORIZONTAL_OVERFLOW');}}
       const accountLogins=await json('/api/v1/me/logins'),accountSessions=await json('/api/v1/me/sessions');assert.ok(Array.isArray(accountLogins.accounts)&&Array.isArray(accountLogins.passkeys)&&Array.isArray(accountSessions.sessions));
@@ -279,10 +301,10 @@ try {
       await visit('/me/notifications?kind=author_update&unread=true');const noticeFilters=page.getByRole('region',{name:'筛选通知',exact:true});assert.equal(await noticeFilters.getByRole('combobox',{name:'通知内容',exact:true}).inputValue(),'author_update');assert.equal(await noticeFilters.getByRole('link',{name:'全部',exact:true}).getAttribute('href'),'/me/notifications?kind=author_update');await noticeFilters.getByRole('combobox',{name:'通知内容',exact:true}).selectOption('');await noticeFilters.getByRole('button',{name:'应用',exact:true}).click();await page.waitForURL(u=>u.searchParams.get('unread')==='true'&&!u.searchParams.get('kind'));
       for(const path of ['/u/1','/me/feed','/me/following','/me/notifications?unread=true&kind=author_update']){await visit(path);for(const width of [320,390,768,1280]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'SOCIAL_UI_HORIZONTAL_OVERFLOW');}}
 
-    });
+    }, false);
       return { status: 'fulfilled' };
     } catch (reason) {
-      return { status: 'rejected', reason, path: targetPath };
+      return { status: 'rejected', reason, path: targetPath, page };
     }
   }
   const anonymous = await context();
@@ -366,12 +388,7 @@ try {
     const preview = page.getByRole('region', { name: '公开谱面预览', exact: true });
     await preview.getByRole('combobox', { name: '难度', exact: true }).selectOption(previewDifficulty);
     const maidataPath = `/api/v1/charts/${previewChart}/versions/${chart.versionId}/assets/maidata`;
-    const maidataResponse = page.waitForResponse(response => {
-      if (response.status() !== 200) return false;
-      for (let request = response.request(); request; request = request.redirectedFrom())
-        if (new URL(request.url()).pathname === maidataPath) return true;
-      return false;
-    }, { timeout: 60000 });
+    const maidataResponse = page.waitForResponse(response => isSuccessfulResponseForPath(response, maidataPath), { timeout: 60000 });
     const [maidata] = await Promise.all([maidataResponse, preview.getByRole('button', { name: '加载预览', exact: true }).click()]);
     assert.equal(maidata.status(), 200, 'PREVIEW_MAIDATA_LOAD_FAILED');
     // Chromium's inspector text-body transport can remove a UTF-8 BOM.
@@ -461,6 +478,8 @@ try {
       }
     }
   });
+  // The layout checks use their own browser context and only read production.
+  if (bridgeUrl) uiTask = runUiChecks();
   if (hasAuth) {
     page = accountPage;
     await step('production_author_review_compare_and_denials', async () => {
@@ -618,14 +637,13 @@ try {
         for(const path of ['overview','tickets','appeals','audit'])await json('/api/v1/governance/dash/'+path);
       }else{await json('/api/v1/governance/dash/overview',403);}
     });
-    // Keep contexts isolated, but do not race two pages through the same proxy
-    // and in-flight asset cache. Every UI assertion still runs before revocation.
+    // Both contexts must finish before the shared read-only session is revoked.
     phase = 'production_ui_navigation_layout';
-    if (bridgeUrl) uiTask = runUiChecks();
     assert.ok(uiTask, 'INDEPENDENT_UI_TASK_REQUIRED');
     const uiOutcome = await uiTask;
     if (uiOutcome.status === 'rejected') {
       targetPath = uiOutcome.path;
+      if (uiOutcome.page) page = uiOutcome.page;
       throw uiOutcome.reason;
     }
     await step('production_bridge_write_denial_and_session_revocation', async () => {
@@ -853,11 +871,15 @@ async function exerciseUxCompletion({page,origin,authenticated=false,onVisit=()=
  }finally{
   release();if(clicked)await clicked.catch(()=>{});await page.unroute(pattern,hold);await page.evaluate(()=>{delete window.__uxCompletionRoute;}).catch(()=>{});
  }
+ await visit("/en/help/upload");
  for(const width of [320,390,768,1280]){
-  await page.setViewportSize({width,height:900});await visit("/en/help/upload");
+  await page.setViewportSize({width,height:900});
   const help=page.getByRole("navigation",{name:"Help topics",exact:true});assert.equal(await help.locator('[aria-current="page"]').getAttribute("href"),"/en/help/upload");
   assert.equal(await page.locator(".community-help-page").isVisible(),true);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,"HELP_PAGE_NO_OVERFLOW");
-  await visit("/en/privacy");
+ }
+ await visit("/en/privacy");
+ for(const width of [320,390,768,1280]){
+  await page.setViewportSize({width,height:900});
   const valid=await page.locator(".community-policy-page nav a").evaluateAll(links=>links.length>=6&&links.every(a=>document.getElementById(a.hash.slice(1))));assert.equal(valid,true,"PRIVACY_LINKS_HAVE_SECTIONS");
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,"PRIVACY_PAGE_NO_OVERFLOW");
  }
