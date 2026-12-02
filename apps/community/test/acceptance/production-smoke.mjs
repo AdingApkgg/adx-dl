@@ -360,18 +360,24 @@ try {
     const preview = page.getByRole('region', { name: '公开谱面预览', exact: true });
     await preview.getByRole('combobox', { name: '难度', exact: true }).selectOption(previewDifficulty);
     const maidataPath = `/api/v1/charts/${previewChart}/versions/${chart.versionId}/assets/maidata`;
-    const maidataResponse = page.waitForResponse(response => new URL(response.url()).pathname === maidataPath, { timeout: 60000 });
+    const maidataResponse = page.waitForResponse(response => {
+      if (response.status() !== 200) return false;
+      for (let request = response.request(); request; request = request.redirectedFrom())
+        if (new URL(request.url()).pathname === maidataPath) return true;
+      return false;
+    }, { timeout: 60000 });
     const [maidata] = await Promise.all([maidataResponse, preview.getByRole('button', { name: '加载预览', exact: true }).click()]);
-    assert.equal(maidata.status(), chart.casDownload ? 307 : 200, 'PREVIEW_MAIDATA_LOAD_FAILED');
+    assert.equal(maidata.status(), 200, 'PREVIEW_MAIDATA_LOAD_FAILED');
     // Chromium's inspector text-body transport can remove a UTF-8 BOM.
     // Hash the bytes fetch exposes to the application, not re-encoded inspector text.
     const rawSource = await page.evaluate(async path => {
       const response = await fetch(path, { credentials: 'same-origin', cache: 'no-store' });
       const bytes = new Uint8Array(await response.arrayBuffer());
       if (bytes.length > 1048576) throw new Error('PREVIEW_SOURCE_LIMIT');
-      return { status: response.status, bytes: Array.from(bytes) };
+      return { status: response.status, finalOrigin: new URL(response.url).origin, bytes: Array.from(bytes) };
     }, maidataPath);
     assert.equal(rawSource.status, 200, 'PREVIEW_MAIDATA_RAW_LOAD_FAILED');
+    assert.equal(rawSource.finalOrigin, chart.casDownload ? 'https://adxc-s3.saop.cc' : origin, 'PREVIEW_MAIDATA_WRONG_ORIGIN');
     const source = Buffer.from(rawSource.bytes);
     assert.ok(source.length > 0, 'PREVIEW_MAIDATA_EMPTY');
     previewCoverage.maidataLoaded = true;
