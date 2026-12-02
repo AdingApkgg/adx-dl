@@ -1,6 +1,6 @@
 import { Button } from "@/client/components/ui/button";
 import { DownloadIcon, PauseIcon, PlayIcon } from "@/client/components/ui/icons";
-import { ProgressBar } from "@fluentui/react-components";
+import { Accordion, AccordionHeader, AccordionItem, AccordionPanel, ProgressBar } from "@fluentui/react-components";
 import { useRef, useState } from "react";
 import { Link } from "react-router";
 import { m } from "@/paraglide/messages.js";
@@ -34,6 +34,11 @@ export function ChartDownloadAction({ publicId, versionId, size, title, directDo
   const archiveFormat = canBuildAdx ? format : "zip";
   const canSave = !!(job && item && snapshot && !needsLatest &&
     (archiveFormat === "adx" ? item.status === "ready" : canSaveDownloadItem(item, job, snapshot.persistent, hasLocks)));
+  const canChooseFormat = Boolean(scope && canBuildAdx && (!job || item?.status === "ready"));
+  const canDownloadOriginal = Boolean(scope && legacyLink && (!job || view?.needsAttention));
+  const formatLabel = archiveFormat === "adx" ? m.ui_download_format_adx() : m.ui_download_format_zip();
+  // The original ZIP size is accurate for legacy transfers. A CAS transfer size comes from the plan's files.
+  const payloadBytes = view?.total ?? (legacyLink ? size : 0);
 
   async function run(action: "starting" | "saving") {
     if (!downloads || !scope || pending || (action === "saving" && !job)) return;
@@ -68,49 +73,70 @@ export function ChartDownloadAction({ publicId, versionId, size, title, directDo
       received: formatDownloadBytes(view.received), total: formatDownloadBytes(view.total),
     }) : view?.stage === "paused" ? m.download_paused() : view?.needsAttention ? m.download_failed() : "";
 
-  return <div className="min-w-0 basis-full space-y-2">
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      {scope && downloads ? <>
-        {view?.active && job ? (
-          <Button type="button" className="min-h-11" onClick={() => downloads.store.pause(job.id)}>
-            <PauseIcon aria-hidden="true" />{m.download_pause()}
-          </Button>
-        ) : canSave && job ? (
-          <Button type="button" className="min-h-11" disabled={pending || snapshot?.busy} onClick={() => void run("saving")}>
-            <DownloadIcon aria-hidden="true" />
-            {archiveFormat === "adx" ? m.ui_download_save_adx() : legacyLink ? m.download_save_original() : m.ui_download_save_zip()}
-          </Button>
-        ) : job && view?.canResume && !needsLatest ? (
-          <Button type="button" className="min-h-11" onClick={() => downloads.store.resume(job.id)}>
-            <PlayIcon aria-hidden="true" />{m.download_resume()}
-          </Button>
-        ) : !job ? (
-          <Button type="button" className="min-h-11" disabled={pending} onClick={() => void run("starting")}>
-            <DownloadIcon aria-hidden="true" />{m.ui_download_chart()}
-          </Button>
-        ) : null}
-        {canBuildAdx && (!job || item?.status === "ready") ? (
-          <DownloadFormat value={archiveFormat} disabled={pending} onChange={setFormat} />
-        ) : null}
-        {legacyLink && !job && size > 0 ? <span className="text-xs tabular-nums text-muted-foreground">{formatDownloadBytes(size)}</span> : null}
-        {legacyLink && (!job || view?.needsAttention) ? (
-          <Button asChild variant="ghost" className="min-h-11">
-            <a href={publicChartDownloadUrl(publicId)} onClick={() => void recordChartActivity("downloads", [publicId])} download>{m.public_chart_download()}</a>
-          </Button>
-        ) : null}
-      </> : legacyLink ? (
-        <Button asChild className="min-h-11">
-          <a href={publicChartDownloadUrl(publicId)} onClick={() => void recordChartActivity("downloads", [publicId])} download><DownloadIcon aria-hidden="true" />{m.public_chart_download()}</a>
+  let action = { label: m.ui_download_chart(), Icon: DownloadIcon, disabled: !scope || Boolean(job) || pending, activate: () => void run("starting") };
+  if (scope && downloads && job) {
+    if (view?.active) {
+      action = { label: m.download_pause(), Icon: PauseIcon, disabled: false, activate: () => downloads.store.pause(job.id) };
+    } else if (canSave) {
+      action = {
+        label: archiveFormat === "adx" ? m.ui_download_save_adx() : legacyLink ? m.download_save_original() : m.ui_download_save_zip(),
+        Icon: DownloadIcon,
+        disabled: pending || Boolean(snapshot?.busy),
+        activate: () => void run("saving"),
+      };
+    } else if (view?.canResume && !needsLatest) {
+      action = { label: m.download_resume(), Icon: PlayIcon, disabled: false, activate: () => downloads.store.resume(job.id) };
+    }
+  }
+  const { Icon } = action;
+  const showQueue = Boolean(job || current?.status === "error");
+  const originalDownload = () => { void recordChartActivity("downloads", [publicId]); };
+
+  return <div className="community-chart-download-action grid min-w-0 basis-full gap-2">
+    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+      {!scope && legacyLink ? (
+        <Button asChild size="lg" className="community-chart-download-primary min-w-36 max-w-full" style={{ minBlockSize: 48 }}>
+          <a href={publicChartDownloadUrl(publicId)} onClick={originalDownload} download>
+            <DownloadIcon aria-hidden="true" />{m.public_chart_download()}
+          </a>
         </Button>
       ) : (
-        <Button type="button" className="min-h-11" disabled><DownloadIcon aria-hidden="true" />{m.ui_download_chart()}</Button>
+        <Button type="button" size="lg" className="community-chart-download-primary min-w-36 max-w-full" style={{ minBlockSize: 48 }}
+          disabled={action.disabled} onClick={action.activate}>
+          <Icon aria-hidden="true" />{action.label}
+        </Button>
       )}
+      {payloadBytes > 0 && view?.stage !== "fetching" ? (
+        <span className="text-sm tabular-nums text-muted-foreground">{formatDownloadBytes(payloadBytes)}</span>
+      ) : null}
     </div>
     {view?.active ? <ProgressBar thickness="large" aria-label={m.download_progress()} max={view.total || 1} value={view.received} /> : null}
-    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
+    <div className={status || showQueue ? "flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm" : "sr-only"}>
       <span role="status" className="text-muted-foreground empty:sr-only">{status}</span>
-      {job || current?.status === "error" ? <Link className="underline underline-offset-2" to={localizeHref("/downloads")}>{m.download_view_queue()}</Link> : null}
+      {showQueue ? <Link className="underline underline-offset-2" to={localizeHref("/downloads")}>{m.download_view_queue()}</Link> : null}
     </div>
     {current?.status === "error" ? <p role="alert" className="text-sm">{current.message}</p> : null}
+    {canChooseFormat || canDownloadOriginal ? (
+      <Accordion collapsible className="community-chart-download-options min-w-0">
+        <AccordionItem value="format">
+          <AccordionHeader size="small" expandIconPosition="end" button={{
+            "aria-label": `${m.ui_download_format()} · ${formatLabel}`,
+            style: { minBlockSize: 44 },
+          }}>
+            <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+              <span>{m.ui_download_format()}</span><span className="text-sm text-muted-foreground">{formatLabel}</span>
+            </span>
+          </AccordionHeader>
+          <AccordionPanel>
+            <div className="flex flex-wrap items-center gap-2 pb-2">
+              {canChooseFormat ? <DownloadFormat value={archiveFormat} disabled={pending} onChange={setFormat} hideLabel /> : null}
+              {canDownloadOriginal ? <Button asChild variant="ghost" className="min-h-11">
+                <a href={publicChartDownloadUrl(publicId)} onClick={originalDownload} download>{m.public_chart_download()}</a>
+              </Button> : null}
+            </div>
+          </AccordionPanel>
+        </AccordionItem>
+      </Accordion>
+    ) : null}
   </div>;
 }

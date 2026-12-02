@@ -246,22 +246,30 @@ try {
       const box=await bar.boundingBox(),header=await page.locator('.community-header').boundingBox();assert.ok(box.x>=header.x+header.width&&box.y>=0,'SELECTION_BAR_BESIDE_DESKTOP_SIDEBAR');await bar.getByRole('button',{name:'加入下载队列',exact:true}).click({trial:true});await bar.getByRole('button',{name:'清空选择',exact:true}).click();
       // Read-only content UX acceptance stays inside the required UI group.
       await visit('/charts/1');
-      assert.equal(await page.getByRole('navigation',{name:'本页导航',exact:true}).getByRole('link').count(),5);
       const summary=await json('/api/v1/charts/1'),slot=summary.summary.difficulties.find(d=>d.difficulty===6&&d.previewSupported);assert.ok(slot,'REQUIRED_DIFFICULTY_CARD');
-      const card=page.locator(`#chart-difficulties [data-difficulty-slot="${slot.difficulty}"]`);
       const preview=page.locator('#chart-preview');
+      const difficulty=preview.getByRole('combobox',{name:'难度',exact:true});
+      await page.locator('#chart-information').getByRole('heading',{name:'作品信息',exact:true}).waitFor();
+      await page.locator('#chart-difficulties').getByRole('heading',{name:'难度',exact:true}).waitFor();
+      assert.equal(await difficulty.count(),1,'ONE_DIFFICULTY_PICKER');
+      assert.equal(await page.locator('#chart-difficulties').getByRole('button').count(),0,'DIFFICULTY_SUMMARY_IS_INFORMATIONAL');
       for(let cycle=0;cycle<2;cycle++){
+        await difficulty.selectOption(String(slot.difficulty));
         const audioPath=`/api/v1/charts/1/versions/${summary.versionId}/assets/audio`;
         const [audio]=await Promise.all([
           summary.summary.audio?page.waitForResponse(r=>isSuccessfulResponseForPath(r,audioPath),{timeout:45000}):Promise.resolve(null),
-          card.getByRole('button').click(),
+          preview.getByRole('button',{name:'加载预览',exact:true}).click(),
         ]);
         if(audio){
           assert.equal(new URL(audio.url()).origin, summary.casDownload ? 'https://adxc-s3.saop.cc' : origin, 'REOPEN_AUDIO_ORIGIN');
           assert.ok((await audio.body()).length>0,'REOPEN_AUDIO_BODY_REQUIRED');
         }
-        await preview.locator('canvas').waitFor();assert.equal(await preview.locator('[data-preview-difficulty][aria-pressed="true"]').getAttribute('data-preview-difficulty'),'6');
+        await preview.locator('canvas').waitFor();assert.equal(await difficulty.inputValue(),'6');
         await preview.getByRole('button',{name:'播放',exact:true}).click({trial:true,timeout:30000});
+        if(cycle===1)for(const width of [320,390]){
+          await page.setViewportSize({width,height:900});
+          assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'OPEN_PREVIEW_HORIZONTAL_OVERFLOW');
+        }
         await preview.getByRole('button',{name:'关闭预览',exact:true}).click();await preview.locator('canvas').waitFor({state:'hidden'});
       }
       await page.setViewportSize({width:320,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'DETAIL_UI_HORIZONTAL_OVERFLOW');
@@ -339,6 +347,9 @@ try {
       const format = page.getByRole('combobox', { name: '保存格式', exact: true });
       for (const [extension, label] of [['adx', '保存 .adx'], ['zip', '保存 ZIP']]) {
         await page.getByRole('button', { name: '下载谱面', exact: true }).click();
+        await page.getByRole('button', { name: /^保存 (?:\.adx|ZIP)$/ }).waitFor({ timeout: 60000 });
+        const formatDisclosure = page.getByRole('button', { name: /^保存格式 · / });
+        if (await formatDisclosure.getAttribute('aria-expanded') === 'false') await formatDisclosure.click();
         await format.selectOption(extension, { timeout: 60000 });
         const [download] = await Promise.all([
           page.waitForEvent('download', { timeout: 60000 }),
@@ -805,7 +816,7 @@ async function exerciseMotionPlayer({page,preview,playing=false}){
  const stored=await page.evaluate(()=>localStorage.getItem('adx-reduce-motion'));
  const original=stored==='on'?'on':stored==='off'||stored==='1'?'off':'system';
  const names={on:/^开启动画/,off:/^减少动画/,system:/^跟随系统 遵循设备/};
- const canvas=preview.locator('canvas'),seek=preview.getByRole('slider',{name:'拖动预览时间轴',exact:true}),difficulty=await preview.locator('[data-preview-difficulty][aria-pressed="true"]').getAttribute('data-preview-difficulty');
+ const canvas=preview.locator('canvas'),seek=preview.getByRole('slider',{name:'拖动预览时间轴',exact:true}),difficultySelect=preview.getByRole('combobox',{name:'难度',exact:true}),difficulty=await difficultySelect.inputValue();
  await canvas.evaluate(el=>{window.__motionCanvas=el;});await seek.evaluate(el=>{window.__motionSeek=el;});
  async function choose(mode){
   await page.getByRole('button',{name:'打开设置',exact:true}).filter({visible:true}).click();const sheet=page.getByRole('dialog',{name:'设置',exact:true});await sheet.waitFor();await sheet.getByRole('button',{name:names[mode]}).click();
@@ -814,7 +825,7 @@ async function exerciseMotionPlayer({page,preview,playing=false}){
  try{
   for(const mode of ['off','on']){
    const before=Number(await seek.inputValue());await choose(mode);
-   assert.equal(await canvas.evaluate(el=>el===window.__motionCanvas),true,'MOTION_PRESERVES_PLAYER_CANVAS');assert.equal(await seek.evaluate(el=>el===window.__motionSeek),true,'MOTION_PRESERVES_PLAYER_CONTROL');assert.equal(await preview.locator('[data-preview-difficulty][aria-pressed="true"]').getAttribute('data-preview-difficulty'),difficulty);
+   assert.equal(await canvas.evaluate(el=>el===window.__motionCanvas),true,'MOTION_PRESERVES_PLAYER_CANVAS');assert.equal(await seek.evaluate(el=>el===window.__motionSeek),true,'MOTION_PRESERVES_PLAYER_CONTROL');assert.equal(await difficultySelect.inputValue(),difficulty);
    const after=Number(await seek.inputValue());
    if(playing){assert.equal(await preview.getByRole('button',{name:'暂停',exact:true}).isVisible(),true,'MOTION_PRESERVES_PLAYING');assert.ok(after>=before,'MOTION_MUST_NOT_RESET_CLOCK');}
    else{assert.ok(Math.abs(after-before)<=0.03,'MOTION_PRESERVES_PAUSED_POSITION');assert.equal(await preview.getByRole('button',{name:'播放',exact:true}).isEnabled(),true);}

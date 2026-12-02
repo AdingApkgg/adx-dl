@@ -8,6 +8,7 @@ import Downloads from "@/client/routes/downloads";
 import { ChartDownloadAction } from "@/client/components/chart-download-action";
 import {DownloadAddButton,DownloadDock} from "@/client/components/download-actions";
 import {m} from "@/paraglide/messages.js";
+import { publicB2FileUrl } from "@/shared/downloads";
 const fixture=vi.hoisted(()=>({snapshot:null as unknown as DownloadSnapshot,store:{clear:vi.fn(async()=>{}),pauseAll:vi.fn(),pause:vi.fn(),resume:vi.fn(),cancel:vi.fn(async()=>{}),saveItem:vi.fn(async()=>{}),saveCollection:vi.fn(async()=>{}),saveDirectory:vi.fn(async()=>{}),enqueue:vi.fn(async()=>true)}}));
 vi.mock("@/client/downloads/provider",()=>({useDownloads:()=>fixture}));
 const job=(id:string,status:DownloadJob['items'][number]['status'],state:DownloadJob['state']):DownloadJob=>({id,scope:"alice",createdAt:Date.parse('2026-10-21T00:00:00Z'),mode:"files",state,items:[{publicId:id,versionId:"12345678-1234-4234-8234-123456789abc",size:100,received:status==='ready'?100:25,sha256:'a'.repeat(64),url:`/api/v1/charts/${id}/download?expectedVersion=12345678-1234-4234-8234-123456789abc`,status}]});
@@ -87,8 +88,14 @@ test("a single chart starts, pauses, resumes and saves on its detail page", asyn
   const versionId = running.items[0]!.versionId;
   const view = () => <MemoryRouter><ChartDownloadAction publicId="1" versionId={versionId} size={100} title="Example" /></MemoryRouter>;
   const page = render(view());
+  const primary = screen.getByRole("button", { name: m.ui_download_chart() });
+  const optionsLabel = (format: string) => `${m.ui_download_format()} · ${format}`;
   expect(screen.getByText("100 B")).toBeTruthy();
-  await act(async () => fireEvent.click(screen.getByRole("button", { name: m.ui_download_chart() })));
+  const options = screen.getByRole("button", { name: optionsLabel(m.ui_download_format_adx()) });
+  expect(options.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(options);
+  expect(await screen.findByRole("link", { name: m.public_chart_download() })).toBeTruthy();
+  await act(async () => fireEvent.click(primary));
   expect(fixture.store.enqueue).toHaveBeenCalledWith(["1"], "files", { expectedVersion: versionId });
   expect(screen.queryByRole("button", { name: m.download_confirm() })).toBeNull();
 
@@ -97,20 +104,28 @@ test("a single chart starts, pauses, resumes and saves on its detail page", asyn
   const progress = screen.getByRole("progressbar", { name: m.download_progress() });
   expect(progress.getAttribute("aria-valuenow")).toBe("25");
   expect(progress.getAttribute("aria-valuemax")).toBe("100");
-  fireEvent.click(screen.getByRole("button", { name: m.download_pause() }));
+  expect(screen.getByRole("button", { name: m.download_pause() })).toBe(primary);
+  fireEvent.click(primary);
   expect(fixture.store.pause).toHaveBeenCalledWith("1");
 
   fixture.snapshot.jobs = [job("1", "paused", "paused")];
   page.rerender(view());
-  fireEvent.click(screen.getByRole("button", { name: m.download_resume() }));
+  expect(screen.getByRole("button", { name: m.download_resume() })).toBe(primary);
+  fireEvent.click(primary);
   expect(fixture.store.resume).toHaveBeenCalledWith("1");
 
   fixture.snapshot.jobs = [job("1", "ready", "ready")];
   fixture.snapshot.busy = true;
   page.rerender(view());
-  expect(screen.getByRole("option", { name: m.ui_download_format_adx(), selected: true })).toBeTruthy();
-  fireEvent.change(screen.getByRole("combobox", { name: m.ui_download_format() }), { target: { value: "zip" } });
-  expect((screen.getByRole("button", { name: m.download_save_original() }) as HTMLButtonElement).disabled).toBe(true);
+  const saveOptions = screen.getByRole("button", { name: optionsLabel(m.ui_download_format_adx()) });
+  expect(saveOptions.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(saveOptions);
+  const format = await screen.findByRole("combobox", { name: m.ui_download_format() }) as HTMLSelectElement;
+  expect(format.value).toBe("adx");
+  fireEvent.change(format, { target: { value: "zip" } });
+  expect(screen.getByRole("button", { name: optionsLabel(m.ui_download_format_zip()) })).toBe(saveOptions);
+  expect(screen.getByRole("button", { name: m.download_save_original() })).toBe(primary);
+  expect((primary as HTMLButtonElement).disabled).toBe(true);
   fixture.snapshot.busy = false;
   page.rerender(view());
   expect(screen.queryByRole("link", { name: m.public_chart_download() })).toBeNull();
@@ -131,12 +146,18 @@ test("chart details with CAS enabled keep downloads in the browser queue", async
     <MemoryRouter><ChartDownloadAction publicId="1" versionId={versionId} size={100} title="Example" directDownload={false} /></MemoryRouter>
   );
   const page = render(view());
+  expect(screen.queryByText("100 B")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: `${m.ui_download_format()} · ${m.ui_download_format_adx()}` }));
+  expect(await screen.findByRole("combobox", { name: m.ui_download_format() })).toBeTruthy();
   expect(screen.queryByRole("link", { name: m.public_chart_download() })).toBeNull();
   await act(async () => fireEvent.click(screen.getByRole("button", { name: m.ui_download_chart() })));
   expect(fixture.store.enqueue).toHaveBeenCalledWith(["1"], "files", { expectedVersion: versionId });
   const failed = job("1", "failed", "failed");
+  const sha256 = "b".repeat(64);
+  failed.items[0]!.files = [{ path: "maidata.txt", size: 40, sha256, url: publicB2FileUrl(sha256, "txt") }];
   fixture.snapshot.jobs = [failed];
   page.rerender(view());
+  expect(screen.getByText("40 B")).toBeTruthy();
   expect(screen.queryByRole("link", { name: m.public_chart_download() })).toBeNull();
   expect(screen.getByRole("button", { name: m.download_resume() })).toBeTruthy();
 });

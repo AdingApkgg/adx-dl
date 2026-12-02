@@ -44,8 +44,11 @@ export function PreviewTimeline({ notes = EMPTY_NOTES, duration, position, range
     if (point === "start") onRange({ ...range, start: Math.min(seconds, range.end - gap) });
     else onRange({ ...range, end: Math.max(seconds, range.start + gap) });
   }
-  return <div ref={container} className="space-y-2">
-    <p className="text-sm font-medium">{m.chart_preview_density()}</p>
+  return <div ref={container} className="community-preview-timeline">
+    <div className="community-preview-timeline-heading">
+      <p>{m.chart_preview_density()}</p>
+      <p className="tabular-nums">{previewTime(position)} / {previewTime(duration)}</p>
+    </div>
     <div ref={graph} className="relative h-16 rounded border bg-muted/30 focus-within:outline-2 focus-within:outline-ring">
       <svg aria-hidden="true" viewBox={`0 0 ${Math.max(1, bins.length)} 50`} preserveAspectRatio="none" className="absolute inset-x-0 bottom-1 h-12 w-full">
         {bars}
@@ -69,8 +72,7 @@ export function PreviewTimeline({ notes = EMPTY_NOTES, duration, position, range
         </span>
       )) : null}
     </div>
-    <div className="flex justify-between text-xs tabular-nums text-muted-foreground"><span>0:00</span><span>{previewTime(duration)}</span></div>
-    <ul aria-label={m.chart_preview_density_legend()} className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+    <ul aria-label={m.chart_preview_density_legend()} className="community-preview-density-legend">
       {KINDS.map(kind => <li key={kind} className="flex items-center gap-1"><span aria-hidden="true" className="size-2 rounded-full" style={{ backgroundColor: DENSITY_COLORS[kind] }} />{labels[kind]}</li>)}
     </ul>
     {range ? <div className="grid gap-2 sm:grid-cols-2">

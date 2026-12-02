@@ -221,7 +221,7 @@ body.community-fluent {
   background: var(--muted);
 }
 
-.community-fluent :is(.community-library-entry, .community-list-unavailable, .community-recovery, .community-danger-panel, .community-upload-options, .community-difficulty-card, .community-download-items, .community-state-icon, .community-list-icon, .community-status, .community-reply-count) {
+.community-fluent :is(.community-library-entry, .community-list-unavailable, .community-recovery, .community-danger-panel, .community-upload-options, .community-download-items, .community-state-icon, .community-list-icon, .community-status, .community-reply-count) {
   border-color: var(--border);
   border-radius: var(--inote-borderRadiusMedium);
 }

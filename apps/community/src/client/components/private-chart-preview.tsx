@@ -12,12 +12,12 @@ import type { ChartDifficulty, ChartImportSummary } from "@/shared/charts";
 
 import { chartErrorMessage } from "../lib/chart-errors";
 import { accountErrorRedirect } from "../lib/account-errors";
-import { PREVIEW_RATES, previewTime } from "../lib/chart-preview-controls";
+import { PREVIEW_RATES } from "../lib/chart-preview-controls";
 import { createPreviewPlayer, type PreviewPlayer } from "../lib/chart-preview-player";
 import { gifFrameCount, initialPreviewRange, normalizePreviewRange, type PreviewRange } from "../lib/chart-preview-practice";
 import { PreviewTimeline } from "./preview-timeline";
 import { chartAssetUrl } from "../queries/charts";
-import { PublicDifficultyPill, publicDifficultyName } from "./public-chart-card";
+import { hardestDifficulties, publicDifficultyName } from "./public-chart-card";
 
 type Props = {
   id: string; versionId: string; summary: ChartImportSummary; assetUrl?: typeof chartAssetUrl; sectionId?: string;
@@ -61,6 +61,7 @@ function ChartPreview({ id, versionId, summary, assetUrl = chartAssetUrl, sectio
   const [fullscreenFailed, setFullscreenFailed] = useState(false);
   const section = useRef<HTMLElement>(null);
   const fullscreenButton = useRef<HTMLButtonElement>(null);
+  const playbackButton = useRef<HTMLButtonElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const player = useRef<PreviewPlayer | null>(null);
   const duration = (summary.difficulties.find(row => row.difficulty === difficulty)?.durationMs ?? 0) / 1000;
@@ -146,6 +147,7 @@ function ChartPreview({ id, versionId, summary, assetUrl = chartAssetUrl, sectio
     settings.current.mirror = "none"; setMirror("none");
     setOverlayFullscreen(false);
     if (document.fullscreenElement === section.current) void document.exitFullscreen().catch(() => {});
+    requestAnimationFrame(() => playbackButton.current?.focus({ preventScroll: true }));
   }
   function changeRate(value: number) {
     if (!PREVIEW_RATES.some(rate => rate === value)) return;
@@ -169,7 +171,10 @@ function ChartPreview({ id, versionId, summary, assetUrl = chartAssetUrl, sectio
       return;
     }
     if (overlayFullscreen && event.key === "Tab" && section.current) {
-      const focusable = Array.from(section.current.querySelectorAll<HTMLElement>("button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href], summary"));
+      const focusable = Array.from(section.current.querySelectorAll<HTMLElement>("button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href], summary")).filter(element => {
+        const collapsed = element.closest("details:not([open])");
+        return !collapsed || collapsed.querySelector("summary") === element;
+      });
       const first = focusable[0];
       const last = focusable.at(-1);
       if (first && last && (event.shiftKey ? document.activeElement === first || document.activeElement === section.current : document.activeElement === last)) {
@@ -274,95 +279,98 @@ function ChartPreview({ id, versionId, summary, assetUrl = chartAssetUrl, sectio
   const disabled = !ready || exporting;
   const expanded = fullscreen || overlayFullscreen;
   function selectDifficulty(value: ChartDifficulty) {
+    if (value === difficulty || !summary.difficulties.some(row => row.difficulty === value && row.previewSupported)) return;
     initialSeek.current = 0;
     setDifficulty(value);
   }
-  const difficultyPicker = <label className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
-      {m.chart_difficulties()}
-      <Select value={difficulty ?? ""} disabled={!interactive || exporting || controlledDifficulty !== undefined}
-        onChange={event => selectDifficulty(Number(event.target.value) as ChartDifficulty)}
-        className="min-h-11 max-w-full rounded border bg-background px-2 py-1">
-        {!difficulty ? <option value="">{m.chart_unsupported()}</option> : null}
-        {summary.difficulties.map(row => <option key={row.difficulty} value={row.difficulty} disabled={!row.previewSupported}>
-          {publicDifficultyName(row.difficulty)}{row.previewSupported ? "" : ` · ${m.chart_unsupported()}`}
-        </option>)}
-      </Select>
-    </label>;
+  const playbackLabel = opened ? playing ? m.chart_pause() : m.chart_play() : m.chart_preview_load();
+  const selectedDifficulty = summary.difficulties.find(row => row.difficulty === difficulty);
+  function togglePlayback() {
+    if (!opened) setOpened(true);
+    else if (playing) player.current?.pause();
+    else void player.current?.play();
+  }
   return (
     <section ref={section} id={sectionId} tabIndex={0} onKeyDown={shortcuts} aria-label={previewTitle}
     role={overlayFullscreen ? "dialog" : "region"} {...(overlayFullscreen && { "aria-modal": true })}
-    className={`community-chart-preview scroll-mt-24 space-y-4 rounded-xl border bg-background p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-5 ${expanded ? "h-dvh overflow-y-auto" : ""} ${overlayFullscreen ? "community-preview-overlay" : ""}`}>
-    <div className="flex flex-wrap items-center justify-between gap-2">
+    className={`community-chart-preview scroll-mt-24 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${expanded ? "community-preview-expanded" : ""} ${overlayFullscreen ? "community-preview-overlay" : ""}`}>
+    <header className="community-preview-heading">
       <h2 className="community-section-title">{previewTitle}</h2>
-      {opened ? <div className="flex items-center gap-1">
+      {opened ? <div className="community-preview-window-actions">
         <Button ref={fullscreenButton} type="button" variant="ghost" size="icon" className="size-11" disabled={fullscreenPending} onClick={() => void toggleFullscreen()}
           aria-label={expanded ? m.chart_preview_exit_fullscreen() : m.chart_preview_fullscreen()} title={expanded ? m.chart_preview_exit_fullscreen() : m.chart_preview_fullscreen()}>
           {expanded ? <MinimizeIcon aria-hidden="true" /> : <MaximizeIcon aria-hidden="true" />}
         </Button>
         <Button variant="ghost" className="min-h-11" onClick={closePreview}>{m.chart_close()}</Button>
       </div> : null}
-    </div>
-    {!opened ? <>
-      <p className="text-sm text-muted-foreground">{m.chart_preview_hint()}</p>
-      <div className="flex flex-wrap items-center gap-3">
-        {difficultyPicker}
-        <Button className="min-h-11" disabled={!interactive || !difficulty || !summary.difficulties.find(d => d.difficulty === difficulty)?.previewSupported} onClick={() => setOpened(true)}>
-          <PlayIcon aria-hidden="true" />{m.chart_preview_load()}
-        </Button>
-      </div>
-    </> : <div className={`community-preview-workspace ${expanded ? "community-preview-fullscreen" : ""}`}>
-      <div className="community-preview-stage min-w-0 space-y-3">
-      <div className={`mx-auto aspect-square w-full overflow-hidden rounded-xl bg-black ${expanded ? "max-w-[min(65dvh,100%)]" : "max-w-lg"}`}><canvas ref={canvas} aria-label={previewTitle} className="h-full w-full" /></div>
-      {!ready && !error ? <p role="status">{m.chart_preview_loading()}</p> : null}
-      {silent ? <p role="status" className="text-sm">{m.chart_preview_silent()}</p> : null}
-      {coverFailed ? <p role="status" className="text-sm">{m.chart_preview_cover_failed()}</p> : null}
-      <div role="group" aria-label={m.chart_preview_controls()} className="flex flex-wrap items-center justify-center gap-2">
-        <Button type="button" variant="outline" className="size-11" aria-label={m.chart_preview_previous_measure()} title={m.chart_preview_previous_measure()} disabled={disabled} onClick={() => player.current?.stepMeasure(-1)}><SkipBackIcon aria-hidden="true" /></Button>
-        <Button type="button" variant="outline" className="size-11" aria-label={m.chart_preview_previous_position()} title={m.chart_preview_previous_position()} disabled={disabled} onClick={() => player.current?.stepPosition(-1)}><ChevronLeftIcon aria-hidden="true" /></Button>
-        <Button type="button" className="size-11 rounded-full" aria-label={playing ? m.chart_pause() : m.chart_play()} title={playing ? m.chart_pause() : m.chart_play()} disabled={disabled} onClick={() => playing ? player.current?.pause() : void player.current?.play()}>
+    </header>
+    <div className="community-preview-workspace" data-opened={opened}>
+      <div className="community-preview-stage">
+      <div className="community-preview-primary">
+        <label className="community-preview-difficulty">
+          <span>{m.chart_difficulties()}</span>
+          <Select value={difficulty ?? ""} disabled={!interactive || exporting || controlledDifficulty !== undefined}
+            onChange={event => selectDifficulty(Number(event.target.value) as ChartDifficulty)}>
+            {!difficulty ? <option value="">{m.chart_unsupported()}</option> : null}
+            {hardestDifficulties(summary.difficulties).map(row => <option key={row.difficulty} value={row.difficulty} disabled={!row.previewSupported}>
+              {publicDifficultyName(row.difficulty)}{row.level ? ` ${row.level}` : ""}{row.previewSupported ? "" : ` · ${m.chart_unsupported()}`}
+            </option>)}
+          </Select>
+        </label>
+        <Button ref={playbackButton} type="button" className="community-preview-play min-h-11" onClick={togglePlayback}
+          disabled={opened ? disabled : !interactive || !selectedDifficulty?.previewSupported}>
           {playing ? <PauseIcon aria-hidden="true" /> : <PlayIcon aria-hidden="true" />}
+          {playbackLabel}
         </Button>
-        <Button type="button" variant="outline" className="size-11" aria-label={m.chart_preview_next_position()} title={m.chart_preview_next_position()} disabled={disabled} onClick={() => player.current?.stepPosition(1)}><ChevronRightIcon aria-hidden="true" /></Button>
-        <Button type="button" variant="outline" className="size-11" aria-label={m.chart_preview_next_measure()} title={m.chart_preview_next_measure()} disabled={disabled} onClick={() => player.current?.stepMeasure(1)}><SkipForwardIcon aria-hidden="true" /></Button>
-        <Button type="button" variant="ghost" className="size-11" aria-label={m.chart_preview_restart_measure()} title={m.chart_preview_restart_measure()} disabled={disabled} onClick={() => player.current?.stepMeasure(0)}><RotateCcwIcon aria-hidden="true" /></Button>
       </div>
-      <p className="text-center text-sm tabular-nums text-muted-foreground">{previewTime(position)} / {previewTime(duration)}</p>
-      <PreviewTimeline notes={notes} duration={duration} position={position} range={range} disabled={!ready || exporting}
+      {!opened ? <p className="community-preview-note">{m.chart_preview_hint()}</p> : <>
+      <div className="community-preview-canvas"><canvas ref={canvas} aria-label={previewTitle} className="h-full w-full" /></div>
+      {!ready && !error ? <p role="status">{m.chart_preview_loading()}</p> : null}
+      {silent ? <p role="status" className="community-preview-note">{m.chart_preview_silent()}</p> : null}
+      {coverFailed ? <p role="status" className="community-preview-note">{m.chart_preview_cover_failed()}</p> : null}
+      <PreviewTimeline notes={notes} duration={duration} position={position} range={range} disabled={disabled}
         onSeek={seconds => player.current?.seek(seconds)} onRange={value => updateRange(value)} />
+      <div role="group" aria-label={m.chart_preview_controls()} className="community-preview-steps">
+        <Button type="button" variant="ghost" size="icon" className="size-11" aria-label={m.chart_preview_previous_measure()} title={m.chart_preview_previous_measure()} disabled={disabled} onClick={() => player.current?.stepMeasure(-1)}><SkipBackIcon aria-hidden="true" /></Button>
+        <Button type="button" variant="ghost" size="icon" className="size-11" aria-label={m.chart_preview_previous_position()} title={m.chart_preview_previous_position()} disabled={disabled} onClick={() => player.current?.stepPosition(-1)}><ChevronLeftIcon aria-hidden="true" /></Button>
+        <Button type="button" variant="ghost" size="icon" className="size-11" aria-label={m.chart_preview_restart_measure()} title={m.chart_preview_restart_measure()} disabled={disabled} onClick={() => player.current?.stepMeasure(0)}><RotateCcwIcon aria-hidden="true" /></Button>
+        <Button type="button" variant="ghost" size="icon" className="size-11" aria-label={m.chart_preview_next_position()} title={m.chart_preview_next_position()} disabled={disabled} onClick={() => player.current?.stepPosition(1)}><ChevronRightIcon aria-hidden="true" /></Button>
+        <Button type="button" variant="ghost" size="icon" className="size-11" aria-label={m.chart_preview_next_measure()} title={m.chart_preview_next_measure()} disabled={disabled} onClick={() => player.current?.stepMeasure(1)}><SkipForwardIcon aria-hidden="true" /></Button>
       </div>
-      <div className="community-preview-settings min-w-0 space-y-3">
-      <div className="community-preview-panel space-y-3">
-      <h3 className="text-sm font-semibold">{m.chart_preview_settings()}</h3>
-      <div role="group" aria-label={m.chart_difficulties()} className="flex flex-wrap gap-2">
-        {summary.difficulties.map(row => <Button key={row.difficulty} type="button" variant="outline" className="min-h-11 max-w-full px-1.5" data-preview-difficulty={row.difficulty}
-          aria-pressed={difficulty === row.difficulty} disabled={exporting || !row.previewSupported || controlledDifficulty !== undefined}
-          onClick={() => selectDifficulty(row.difficulty)}>
-          <PublicDifficultyPill row={row} />
-        </Button>)}
+      </>}
       </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <label className="flex min-w-0 flex-wrap items-center gap-2 text-sm">{m.chart_preview_rate()}
-          <Select value={rate} disabled={exporting} onChange={event => changeRate(Number(event.target.value))} className="min-h-11 max-w-full rounded border bg-background px-2">
+      {opened ? <div className="community-preview-settings">
+      {enableShare&&assetUrl!==chartAssetUrl&&/^[1-9]\d{0,18}$/.test(id)&&difficulty?<ShareChartButton title={summary.title} publicId={id} copyOnly searchParams={() => previewShareParams({difficulty,seconds:player.current?.position() ?? position}).toString()} label={m.chart_preview_copy_position()}/>:null}
+      <details className="community-preview-disclosure">
+      <summary>{m.chart_preview_settings()}</summary>
+      <div className="community-preview-disclosure-body">
+      <div className="community-preview-options">
+        <label>{m.chart_preview_rate()}
+          <Select value={rate} disabled={exporting} onChange={event => changeRate(Number(event.target.value))}>
             {PREVIEW_RATES.map(rate => <option key={rate} value={rate}>{rate}×</option>)}
           </Select>
         </label>
-        <label className="flex min-w-0 flex-wrap items-center gap-2 text-sm">{m.chart_preview_mirror()}
-          <Select value={mirror} disabled={exporting} onChange={event => changeMirror(event.target.value as MirrorMode)} className="min-h-11 max-w-full rounded border bg-background px-2">
+        <label>{m.chart_preview_mirror()}
+          <Select value={mirror} disabled={exporting} onChange={event => changeMirror(event.target.value as MirrorMode)}>
             {mirrors.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </Select>
         </label>
-        <Button type="button" variant="outline" className="size-11" aria-pressed={muted} disabled={silent} onClick={toggleMuted} aria-label={muted ? m.chart_preview_unmute() : m.chart_preview_mute()}>
+      </div>
+      <div className="community-preview-audio">
+        <Button type="button" variant="ghost" size="icon" className="size-11" aria-pressed={muted} disabled={silent} onClick={toggleMuted} aria-label={muted ? m.chart_preview_unmute() : m.chart_preview_mute()}>
           {muted ? <VolumeXIcon aria-hidden="true" /> : <Volume2Icon aria-hidden="true" />}
         </Button>
-        <label className="flex min-w-0 flex-1 basis-40 items-center gap-2 text-sm">
-          <span className="shrink-0 whitespace-nowrap">{m.chart_preview_volume()}</span>
-          <input type="range" min={0} max={1} step={0.01} value={muted ? 0 : volume} disabled={silent} className="min-h-11 w-full min-w-0" onChange={event => changeVolume(Number(event.target.value))} />
+        <label>{m.chart_preview_volume()}
+          <input type="range" min={0} max={1} step={0.01} value={muted ? 0 : volume} disabled={silent} onChange={event => changeVolume(Number(event.target.value))} />
         </label>
       </div>
-      {rate !== 1 ? <p className="text-xs text-muted-foreground">{m.chart_preview_rate_pitch()}</p> : null}
+      {rate !== 1 ? <p className="community-preview-note">{m.chart_preview_rate_pitch()}</p> : null}
+      <p className="community-preview-note">{m.chart_preview_shortcuts()}</p>
       </div>
-      <div className="community-preview-panel space-y-3">
-      <h3 className="text-sm font-semibold">{m.chart_preview_practice()}</h3>
+      </details>
+      <details className="community-preview-disclosure">
+      <summary>{m.chart_preview_practice()}</summary>
+      <div className="community-preview-disclosure-body">
       <div role="group" aria-label={m.chart_preview_practice()} className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="outline" className="min-h-11" disabled={!ready || exporting || duration <= 0} onClick={() => setPoint("a")}>{m.chart_preview_set_a()}</Button>
         <Button type="button" variant="outline" className="min-h-11" disabled={!ready || exporting || duration <= 0} onClick={() => setPoint("b")}>{m.chart_preview_set_b()}</Button>
@@ -371,9 +379,8 @@ function ChartPreview({ id, versionId, summary, assetUrl = chartAssetUrl, sectio
         <Button type="button" variant="ghost" className="min-h-11" disabled={!range || exporting} onClick={() => updateRange(null, false)}>{m.chart_preview_clear_range()}</Button>
       </div>
       {loopEnabled ? <p role="status" className="text-sm">{m.chart_preview_loop_active()}</p> : null}
-      </div>
-      <div className="community-preview-panel space-y-2">
-        <p className="text-sm text-muted-foreground">{m.chart_preview_export_hint()}</p>
+      <div className="community-preview-export">
+        <p className="community-preview-note">{m.chart_preview_export_hint()}</p>
         <Button type="button" variant="outline" className="min-h-11" disabled={!ready || exporting || !gifAllowed} onClick={() => void startExport()}>{m.chart_preview_export()}</Button>
         {range && !gifAllowed ? <p role="status" className="text-sm">{m.chart_preview_export_range_hint()}</p> : null}
         {!range ? <p className="text-xs text-muted-foreground">{m.chart_preview_export_select()}</p> : null}
@@ -389,10 +396,10 @@ function ChartPreview({ id, versionId, summary, assetUrl = chartAssetUrl, sectio
         {exportState === "failed" ? <p role="alert">{m.chart_preview_export_failed()}</p> : null}
         {download ? <a href={download.url} download={download.name} className="inline-flex min-h-11 items-center underline">{m.chart_preview_export_download()}</a> : null}
       </div>
-      {enableShare&&assetUrl!==chartAssetUrl&&/^[1-9]\d{0,18}$/.test(id)&&difficulty?<ShareChartButton title={summary.title} publicId={id} copyOnly searchParams={() => previewShareParams({difficulty,seconds:player.current?.position() ?? position}).toString()} label={m.chart_preview_copy_position()}/>:null}
-      <p className="text-xs text-muted-foreground">{m.chart_preview_shortcuts()}</p>
       </div>
-    </div>}
+      </details>
+      </div> : null}
+    </div>
     {fullscreenFailed ? <p role="status" className="text-sm text-muted-foreground">{m.chart_preview_fullscreen_failed()}</p> : null}
     {error ? <Alert role="alert" variant="destructive">{assetUrl === chartAssetUrl ? chartErrorMessage(error) : m.public_chart_unavailable()}</Alert> : null}
   </section>);

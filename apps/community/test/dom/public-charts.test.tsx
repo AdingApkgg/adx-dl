@@ -106,9 +106,18 @@ test("public card difficulty pills name the playable difficulty without relying 
 test("public detail has a visible preview shortcut and sharing without eager preview assets", () => {
   const fetcher = vi.fn(async(_input:RequestInfo|URL)=>Response.json({items:[],nextCursor:null,chartId:"42",versionId:"selected",difficulties:[],relatedTopics:[],count:0})); vi.stubGlobal("fetch", fetcher);
   render(<MemoryRouter><Detail loaderData={chart} /></MemoryRouter>);
-  expect(screen.getByRole("link", { name: "预览谱面" }).getAttribute("href")).toBe("#chart-preview");
-  expect(document.getElementById("chart-preview")?.getAttribute("tabindex")).toBe("0");
-  expect(screen.getByRole("button", { name: "分享谱面" })).toBeTruthy();
+  const download = screen.getByRole("link", { name: "下载原始 ZIP" });
+  const previewLink = screen.getByRole("link", { name: "预览谱面" });
+  const share = screen.getByRole("button", { name: "分享谱面" });
+  const preview = document.getElementById("chart-preview")!;
+  const summary = document.getElementById("chart-difficulties")!;
+
+  expect(download.compareDocumentPosition(previewLink) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(download.compareDocumentPosition(share) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(previewLink.getAttribute("href")).toBe("#chart-preview");
+  expect(preview.getAttribute("tabindex")).toBe("0");
+  expect(within(preview).getAllByRole("combobox", { name: "难度", exact: true })).toHaveLength(1);
+  expect(within(summary).queryAllByRole("button")).toHaveLength(0);
   expect(fetcher.mock.calls.every(call => !String(call[0]).includes("/assets/"))).toBe(true);
 });
 test("detail without supported difficulties explains the limit and keeps download and sharing available", () => {

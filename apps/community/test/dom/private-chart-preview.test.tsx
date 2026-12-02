@@ -30,6 +30,11 @@ function fixture() {
   });
 }
 afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); fakes.parse.mockReset(); });
+function openPreviewControls(label: string) {
+  const disclosure = screen.getByText(label, { selector: "summary" }).closest("details")!;
+  disclosure.open = true;
+}
+
 test("SSR preview waits for hydration and the first enabled click loads resources", async () => {
   fixture();
   const fetcher = vi.fn(async () => new Response(new Uint8Array([1, 2, 3])));
@@ -45,9 +50,13 @@ test("SSR preview waits for hydration and the first enabled click loads resource
   const view = render(preview, { container, hydrate: true });
   const load = view.getByRole("button", { name: "加载预览" }) as HTMLButtonElement;
   await waitFor(() => expect(load.disabled).toBe(false));
-  expect((view.getByRole("combobox", { name: "难度" }) as HTMLSelectElement).disabled).toBe(false);
+  const difficulty = view.getByRole<HTMLSelectElement>("combobox", { name: "难度" });
+  expect(difficulty.disabled).toBe(false);
   fireEvent.click(load);
   await waitFor(() => expect((view.getByRole("button", { name: "播放" }) as HTMLButtonElement).disabled).toBe(false));
+  expect(view.getByRole("combobox", { name: "难度" })).toBe(difficulty);
+  expect(difficulty.value).toBe("4");
+  expect(view.getByRole("button", { name: "播放" })).toBe(load);
   expect(fetcher).toHaveBeenCalledTimes(2);
 });
 
@@ -194,6 +203,7 @@ test("controls changed during maidata loading become the actual playback setting
   render(<PrivateChartPreview id="chart" versionId="version" summary={summary} />);
   fireEvent.click(screen.getByRole("button", { name: m.chart_preview_load() }));
   await waitFor(() => expect(release).toBeTypeOf("function"));
+  openPreviewControls(m.chart_preview_settings());
   fireEvent.change(screen.getByRole("combobox", { name: m.chart_preview_rate() }), { target: { value: "2" } });
   fireEvent.click(screen.getByRole("button", { name: m.chart_preview_mute() }));
   release(new Response("&inote_4=(120){4}1,2,3,E"));
@@ -258,6 +268,7 @@ test("engine mirror changes repaint a paused preview and a new chart resets the 
   const { rerender } = render(<PrivateChartPreview id="one" versionId="version" summary={{ ...summary, audio: null }} />);
   fireEvent.click(screen.getByRole("button", { name: m.chart_preview_load() }));
   await waitFor(() => expect((screen.getByRole("button", { name: m.chart_play() }) as HTMLButtonElement).disabled).toBe(false));
+  openPreviewControls(m.chart_preview_settings());
   fireEvent.change(screen.getByRole("combobox", { name: m.chart_preview_mirror() }), { target: { value: "horizontal" } });
   expect(fakes.mirror).toHaveBeenLastCalledWith("horizontal");
   expect(screen.queryByRole("button", { name: m.chart_pause() })).toBeNull();
@@ -273,6 +284,7 @@ test("a paused A/B edit stays paused; seeking outside disables looping and prese
   render(<PrivateChartPreview id="chart" versionId="version" summary={{ ...summary, audio: null }} />);
   fireEvent.click(screen.getByRole("button", { name: m.chart_preview_load() }));
   await waitFor(() => expect((screen.getByRole("button", { name: m.chart_play() }) as HTMLButtonElement).disabled).toBe(false));
+  openPreviewControls(m.chart_preview_practice());
   fireEvent.change(screen.getByRole("slider", { name: m.chart_seek() }), { target: { value: "2" } });
   fireEvent.click(screen.getByRole("button", { name: m.chart_preview_set_a() }));
   fireEvent.click(screen.getByRole("button", { name: m.chart_preview_loop() }));
@@ -307,6 +319,8 @@ test("native audio looping continues across visual wraps at the selected speed w
   render(<PrivateChartPreview id="chart" versionId="version" summary={summary} />);
   fireEvent.click(screen.getByRole("button", { name: m.chart_preview_load() }));
   await waitFor(() => expect((screen.getByRole("button", { name: m.chart_play() }) as HTMLButtonElement).disabled).toBe(false));
+  openPreviewControls(m.chart_preview_practice());
+  openPreviewControls(m.chart_preview_settings());
   fireEvent.change(screen.getByRole("slider", { name: m.chart_seek() }), { target: { value: "2" } });
   fireEvent.click(screen.getByRole("button", { name: m.chart_preview_set_a() }));
   fireEvent.change(screen.getByRole("slider", { name: /区间终点 B/ }), { target: { value: "4" } });
@@ -333,6 +347,7 @@ test("export rechecks the public version and denied access never fetches private
   render(<PrivateChartPreview id="1" versionId="selected" summary={{ ...summary, audio: null }} assetUrl={publicChartAssetUrl} />);
   fireEvent.click(screen.getByRole("button", { name: m.chart_preview_load() }));
   await waitFor(() => expect((screen.getByRole("button", { name: m.chart_play() }) as HTMLButtonElement).disabled).toBe(false));
+  openPreviewControls(m.chart_preview_practice());
   fireEvent.click(screen.getByRole("button", { name: m.chart_preview_set_a() }));
   fireEvent.click(screen.getByRole("button", { name: m.chart_preview_export() }));
   await screen.findByText(m.public_chart_unavailable());
@@ -355,6 +370,7 @@ test("cancelling export aborts version reauthorization and retains the A/B selec
   render(<PrivateChartPreview id="chart" versionId="version" summary={{ ...summary, audio: null }} />);
   fireEvent.click(screen.getByRole("button", { name: m.chart_preview_load() }));
   await waitFor(() => expect((screen.getByRole("button", { name: m.chart_play() }) as HTMLButtonElement).disabled).toBe(false));
+  openPreviewControls(m.chart_preview_practice());
   fireEvent.click(screen.getByRole("button", { name: m.chart_preview_set_a() }));
   fireEvent.click(screen.getByRole("button", { name: m.chart_preview_export() }));
   await waitFor(() => expect(exportSignal).toBeTruthy());
@@ -396,6 +412,7 @@ test("hiding a looping preview pauses it and returning does not silently resume"
   render(<PrivateChartPreview id="chart" versionId="version" summary={{ ...summary, audio: null }} />);
   fireEvent.click(screen.getByRole("button", { name: m.chart_preview_load() }));
   await waitFor(() => expect((screen.getByRole("button", { name: m.chart_play() }) as HTMLButtonElement).disabled).toBe(false));
+  openPreviewControls(m.chart_preview_practice());
   fireEvent.click(screen.getByRole("button", { name: m.chart_preview_loop() }));
   fireEvent.click(screen.getByRole("button", { name: m.chart_play() }));
   await screen.findByRole("button", { name: m.chart_pause() });
@@ -409,7 +426,11 @@ test("hiding a looping preview pauses it and returning does not silently resume"
 
 test('shared difficulty and initial position remain lazy, paused and clamped to current duration',async()=>{
  fixture();const fetcher=vi.fn(async()=>new Response('&inote_4=(120){4}1,2,3,E'));vi.stubGlobal('fetch',fetcher);
- render(<PrivateChartPreview id="chart" versionId="version" summary={summary} initialDifficulty={4} initialPosition={100}/>);
+ const difficulties = [...summary.difficulties, { ...summary.difficulties[0]!, difficulty: 6 as const, level: "13" }];
+ render(<PrivateChartPreview id="chart" versionId="version" summary={{ ...summary, difficulties }} initialDifficulty={4} initialPosition={100}/>);
+ const picker = screen.getByRole<HTMLSelectElement>("combobox", { name: m.chart_difficulties() });
+ expect(Array.from(picker.options, option => option.value)).toEqual(["6", "4"]);
+ expect(picker.value).toBe("4");
  expect(fetcher).not.toHaveBeenCalled();fireEvent.click(screen.getByRole('button',{name:m.chart_preview_load()}));
  await waitFor(()=>expect((screen.getByRole('button',{name:m.chart_play()}) as HTMLButtonElement).disabled).toBe(false));
  expect(Number((screen.getByRole('slider',{name:m.chart_seek()}) as HTMLInputElement).value)).toBe(5);

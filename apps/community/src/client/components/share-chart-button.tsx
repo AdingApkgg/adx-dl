@@ -6,7 +6,7 @@ import { useLocation } from "react-router";
 import { localizeHref } from "@/paraglide/runtime.js";
 import { m } from "@/paraglide/messages.js";
 
-export function ShareChartButton({ title, publicId, resource="charts",searchParams,label,copyOnly = false }: { title: string; publicId: string; resource?: "charts"|"lists"|"u"|"forum"|"search";searchParams?:string | (() => string);label?:string;copyOnly?:boolean }) {
+export function ShareChartButton({ title, publicId, resource="charts",searchParams,label,copyOnly = false, quiet = false }: { title: string; publicId: string; resource?: "charts"|"lists"|"u"|"forum"|"search";searchParams?:string | (() => string);label?:string;copyOnly?:boolean;quiet?:boolean }) {
   const { pathname } = useLocation();
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -36,7 +36,7 @@ export function ShareChartButton({ title, publicId, resource="charts",searchPara
     } finally { setBusy(false); }
   }
   return <>
-    <Button ref={button} type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => void share()}>
+    <Button ref={button} type="button" variant={quiet ? "ghost" : "outline"} className="min-h-11" disabled={busy} onClick={() => void share()}>
       {copyOnly ? <LinkIcon aria-hidden="true" /> : <Share2Icon aria-hidden="true" />}{label??m.public_chart_share()}
     </Button>
     {copied ? <p role="status" className="basis-full text-sm text-muted-foreground">{m.public_chart_link_copied()}</p> : null}
