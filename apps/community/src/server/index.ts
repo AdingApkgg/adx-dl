@@ -137,6 +137,7 @@ const app = createApp({
   auth,
   services: {
     adminPublicIds: env.adminPublicIds,
+    publicB2VerifiedArchives: env.publicB2VerifiedArchives,
     storage,
     db,
     boss: getBoss,

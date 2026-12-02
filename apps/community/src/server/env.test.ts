@@ -37,6 +37,7 @@ describe("parseEnv", () => {
     expect(parseEnv(complete)).toEqual({
       nodeEnv: "development",
       adminPublicIds: [],
+      publicB2VerifiedArchives: new Set(),
       port: 3000,
       host: "127.0.0.1",
       publicOrigin: "https://community.example.com",
