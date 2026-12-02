@@ -14,9 +14,11 @@ vi.mock('@/client/downloads/persistence',()=>({
 }));
 vi.mock('@/client/downloads/transfer',async original=>{const module=await original<any>();return {...module,downloadPlan:vi.fn(async(ids:string[])=>({items:fixture.items.filter(item=>ids.includes(item.publicId))})),reauthorize:vi.fn(async(items: DownloadPlanItem[])=>({items,totalBytes:items.reduce((sum,item)=>sum+item.size,0)})),fetchOriginal:vi.fn(async(item:any)=>({size:item.size} as Blob))};});
 vi.mock('@/client/downloads/worker-client',()=>({hashDownloadBlob:async()=> 'a'.repeat(64),DownloadWorker:class{async hash(){return 'a'.repeat(64);}async collection(){return new Blob(['archive']);}async startHash(){}async chunk(){}async endHash(){return 'a'.repeat(64);}close(){}}}));
+vi.mock('@/client/lib/chart-activity',()=>({recordChartActivity:vi.fn(async()=>true)}));
 import {DownloadStore,type DirectoryHandle} from '@/client/downloads/store';
 import {activateDownloadScope} from '@/client/downloads/persistence';
 import {fetchOriginal, reauthorize} from '@/client/downloads/transfer';
+import {recordChartActivity} from '@/client/lib/chart-activity';
 let store:DownloadStore;
 const item=(publicId:string,size=3)=>({publicId,versionId:'12345678-1234-4234-8234-123456789abc',size,sha256:'a'.repeat(64),url:`/api/v1/charts/${publicId}/download?expectedVersion=12345678-1234-4234-8234-123456789abc`});
 beforeEach(()=>{fixture.persistent=true;fixture.leaseValid=true;fixture.items=[];fixture.files.clear();fixture.jobs.clear();vi.clearAllMocks();Object.defineProperty(navigator,'locks',{value:{request:async(_name:any,_options:any,fn:any)=>fn({name:'test'})},configurable:true});Object.defineProperty(navigator,'onLine',{value:true,configurable:true});vi.stubGlobal('fetch',vi.fn(async()=>new Response(new Uint8Array([1,2,3]))));vi.spyOn(HTMLAnchorElement.prototype,'click').mockImplementation(()=>{});vi.spyOn(URL,'createObjectURL').mockReturnValue('blob:test');vi.spyOn(URL,'revokeObjectURL').mockImplementation(()=>{});store=new DownloadStore();});
@@ -124,4 +126,6 @@ test("directory saving writes a verified CAS ZIP and aborts before committing co
   expect(rejected.close).not.toHaveBeenCalled();
   expect(rejected.abort).toHaveBeenCalledOnce();
   expect(store.getSnapshot().history).toHaveLength(0);
+  expect(recordChartActivity).toHaveBeenCalledTimes(1);
+  expect(recordChartActivity).toHaveBeenCalledWith("downloads", ["1"]);
 });
