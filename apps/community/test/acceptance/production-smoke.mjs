@@ -281,7 +281,7 @@ try {
       // Library and downloads use the same mandatory, read-only UI gate.
       await visit('/me/library');assert.equal(await page.getByRole('navigation',{name:'谱库导航',exact:true}).locator('[aria-current="page"]').count(),1);
       await visit('/me/favorites');assert.equal(await page.getByRole('navigation',{name:'谱库导航',exact:true}).getByRole('link',{name:'我的收藏',exact:true}).getAttribute('aria-current'),'page');
-      await visit('/lists?q=UI-no-match&author=1');assert.equal(await page.getByRole('searchbox',{name:'搜索谱单',exact:true}).inputValue(),'UI-no-match');assert.equal(await page.getByRole('textbox',{name:'作者编号',exact:true}).inputValue(),'1');
+      await visit('/lists?q=UI-no-match&author=1');assert.equal(await page.getByRole('searchbox',{name:'搜索谱单',exact:true}).inputValue(),'UI-no-match');assert.equal(await page.getByRole('textbox',{name:'谱单创建者编号',exact:true}).inputValue(),'1');
       await page.getByRole('link',{name:'清除筛选',exact:true}).first().click();await page.waitForURL(u=>u.pathname==='/lists'&&!u.search);
       await visit('/me/lists/new');await page.getByRole('region',{name:'基本信息',exact:true}).waitFor();await page.getByRole('complementary',{name:'保存与发布',exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:'保存私人草稿',exact:true}).isEnabled(),false);
       for(const width of [320,390,768,1280]){
@@ -304,7 +304,7 @@ try {
       assert.equal(await page.locator('#account-danger input[name="deleteContent"]').isChecked(),false);assert.equal(await page.locator('#account-danger button[type="submit"]').isEnabled(),false);
       for(const path of ['/dash','/dash/status','/dash/lists']){await visit(path);for(const width of [320,390,768,1280]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'ADMIN_UI_HORIZONTAL_OVERFLOW');}assert.equal(await page.locator('.community-dash-nav > div a[aria-current="page"]').getAttribute('href'),path);}
       // Profile, following and notification UX remains strictly read-only in production.
-      await visit('/u/1');await page.getByRole('region',{name:'作者资料',exact:true}).waitFor();assert.equal(await page.locator('form[role="search"] [name="author"]').count(),0);assert.equal(await page.getByRole('button',{name:'分享主页',exact:true}).count(),1);
+      await visit('/u/1');await page.getByRole('region',{name:'用户资料',exact:true}).waitFor();assert.equal(await page.locator('form[role="search"] [name="author"]').count(),0);assert.equal(await page.getByRole('button',{name:'分享主页',exact:true}).count(),1);
       for(const path of ['/me/feed','/me/following','/me/notifications']){await visit(path);const nav=page.getByRole('navigation',{name:'关注与通知导航',exact:true});assert.equal(await nav.locator('[aria-current="page"]').count(),1);assert.equal(await nav.locator('[aria-current="page"]').getAttribute('href'),path);}
       await visit('/me/notifications?kind=author_update&unread=true');const noticeFilters=page.getByRole('region',{name:'筛选通知',exact:true});assert.equal(await noticeFilters.getByRole('combobox',{name:'通知内容',exact:true}).inputValue(),'author_update');assert.equal(await noticeFilters.getByRole('link',{name:'全部',exact:true}).getAttribute('href'),'/me/notifications?kind=author_update');await noticeFilters.getByRole('combobox',{name:'通知内容',exact:true}).selectOption('');await noticeFilters.getByRole('button',{name:'应用',exact:true}).click();await page.waitForURL(u=>u.searchParams.get('unread')==='true'&&!u.searchParams.get('kind'));
       for(const path of ['/u/1','/me/feed','/me/following','/me/notifications?unread=true&kind=author_update']){await visit(path);for(const width of [320,390,768,1280]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'SOCIAL_UI_HORIZONTAL_OVERFLOW');}}
@@ -566,7 +566,7 @@ try {
         page.on('response', recordResponse);
         try {
           await visit(`/u/${target.publicId}`);
-          await page.getByRole('button', { name: state.following ? '取消关注' : '关注作者', exact: true }).waitFor({ timeout: 30000 });
+          await page.getByRole('button', { name: state.following ? '取消关注' : '关注', exact: true }).waitFor({ timeout: 30000 });
         } catch (error) {
           console.error('FOLLOW_CONTROL_RESOURCES', JSON.stringify({
             relationStatus: browserResources.get(relationPath) ?? null,
@@ -577,7 +577,7 @@ try {
         } finally {
           page.off('response', recordResponse);
         }
-        if(state.following)await page.getByRole('checkbox',{name:'接收站内更新提醒',exact:true}).waitFor();
+        if(state.following)await page.getByRole('checkbox',{name:'接收站内发布提醒',exact:true}).waitFor();
       }
       await visit('/me/following');
       for(const width of [320,390]){await page.setViewportSize({width,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);}
@@ -602,7 +602,7 @@ try {
       else await json('/api/v1/dash/lists',403);
     });
     await step('production_author_workbench_and_imports', async () => {
-      await visit('/me/workbench');await page.getByRole('heading',{level:1,name:'创作者工作台',exact:true}).waitFor();
+      await visit('/me/workbench');await page.getByRole('heading',{level:1,name:'谱面工作台',exact:true}).waitFor();
       const mine=await json('/api/v1/me/charts/workbench');assert.ok(Array.isArray(mine.items)&&mine.items.length<=20);assert.ok(mine.counts.total>=mine.items.length);authorCoverage.workbench=true;
       await visit('/me/imports');await page.getByRole('heading',{level:1,name:'批量导入',exact:true}).waitFor();await page.getByLabel('添加 ADX / ZIP（可多选）',{exact:true}).waitFor();authorCoverage.imports=true;
       for(const prefix of ['/en','/ja'])for(const path of ['/me/workbench','/me/imports'])await visit(prefix+path);
@@ -626,7 +626,7 @@ try {
       assert.notEqual(status.backup.status, 'failed');
       assert.equal(status.library?.ready,true);assert.equal(status.library?.pendingControls,0);
       assert.equal(status.following?.ready,true);assert.equal(status.following.pendingControls,0);
-      await page.getByRole('heading',{name:'作者更新与私有控制',exact:true}).waitFor();
+      await page.getByRole('heading',{name:'发布动态与私有控制',exact:true}).waitFor();
     });
   }
   if (bridgeUrl) {

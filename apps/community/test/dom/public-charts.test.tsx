@@ -1,3 +1,4 @@
+import { reasonLabel } from "@/client/components/discovery-search";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { makeQueryClient } from "@/shared/query-client";
 import { m } from "@/paraglide/messages.js";
@@ -50,7 +51,7 @@ test("public detail exposes original download, selected version, author and sile
   render(<MemoryRouter><Detail loaderData={chart} /></MemoryRouter>);
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Published title");
   expect(screen.getByRole("link", { name: "下载原始 ZIP" }).getAttribute("href")).toBe("/api/v1/charts/42/download");
-  expect(screen.getByRole("link", { name: /作者：Alice/ }).getAttribute("href")).toBe("/u/1");
+  expect(screen.getByRole("link", { name: /发布者：Alice/ }).getAttribute("href")).toBe("/u/1");
   expect(screen.getByText("公开版本 ID：selected")).toBeTruthy();
   expect(screen.getByText("未附带（可静音预览）")).toBeTruthy();
   expect((within(document.getElementById("chart-preview")!).getByRole("option", { name: /MASTER/ }) as HTMLOptionElement).disabled).toBe(true);
@@ -217,4 +218,12 @@ test("published description and credits render as text and share metadata reads 
   const head = detailMeta({ loaderData: snapshot, matches, location: { pathname: "/charts/42" } } as unknown as Parameters<typeof detailMeta>[0]);
   expect(head).toContainEqual({ name: "description", content: "<script>escaped</script> Public description" });
   expect(JSON.stringify(head)).not.toContain("Private artist");
+});
+
+test("search identifies a chart publisher, a list creator, and a forum poster by their roles", () => {
+  expect(reasonLabel("author", "charts")).toBe("发布者");
+  expect(reasonLabel("author", "lists")).toBe("谱单创建者");
+  expect(reasonLabel("author", "topics")).toBe("发帖人");
+  expect(reasonLabel("artist", "charts")).toBe("曲师");
+  expect(reasonLabel("designer", "charts")).toBe("谱师");
 });

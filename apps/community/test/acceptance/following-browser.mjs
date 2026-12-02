@@ -32,13 +32,13 @@ export async function exerciseFollowing({owner,other,anonymous,origin,step,zip,e
  try {
   await step("following_private_relationship_and_default_off_alerts",async()=>{
    const guest=await anonymous.newPage();await guest.goto(url(`/u/${identity.publicId}`));
-   const href=await guest.getByRole("link",{name:"关注作者",exact:true}).getAttribute("href");assert.ok(href.includes("/login?"));assert.ok((await guest.getByRole("link",{name:"关注作者",exact:true}).boundingBox()).height>=44);await guest.close();
+   const href=await guest.getByRole("link",{name:"关注",exact:true}).getAttribute("href");assert.ok(href.includes("/login?"));assert.ok((await guest.getByRole("link",{name:"关注",exact:true}).boundingBox()).height>=44);await guest.close();
    for(const path of ["/api/v1/me/following","/api/v1/me/following/feed",relation])assert.equal((await anonymous.request.get(url(path))).status(),401);
    await reader.goto(url(`/u/${identity.publicId}`));
-   await reader.getByRole("region",{name:"作者资料",exact:true}).waitFor();assert.equal(await reader.locator('form[role="search"] [name="author"]').count(),0);assert.equal(await reader.getByRole("button",{name:"分享主页",exact:true}).count(),1);await layout(reader,"profile");
+   await reader.getByRole("region",{name:"用户资料",exact:true}).waitFor();assert.equal(await reader.locator('form[role="search"] [name="author"]').count(),0);assert.equal(await reader.getByRole("button",{name:"分享主页",exact:true}).count(),1);await layout(reader,"profile");
 
-   assert.ok((await reader.getByRole("button",{name:"关注作者",exact:true}).boundingBox()).height>=44);
-   const followed=await mutate(reader,relation,"PUT",()=>reader.getByRole("button",{name:"关注作者",exact:true}).click());assert.equal(followed.following,true);assert.equal(followed.notify,false);
+   assert.ok((await reader.getByRole("button",{name:"关注",exact:true}).boundingBox()).height>=44);
+   const followed=await mutate(reader,relation,"PUT",()=>reader.getByRole("button",{name:"关注",exact:true}).click());assert.equal(followed.following,true);assert.equal(followed.notify,false);
    assert.equal((await get(owner,"/api/v1/me/following")).items.length,0);
    await writer.goto(url("/me/charts/new"));await chooseFiles(writer.getByLabel("选择 ADX / ZIP",{exact:true}),{name:"following.zip",mimeType:"application/zip",buffer:zip("Following browser release")});
    await writer.getByRole("button",{name:"保存私有草稿",exact:true}).waitFor({timeout:90000});
@@ -56,13 +56,13 @@ export async function exerciseFollowing({owner,other,anonymous,origin,step,zip,e
   await step("following_enable_new_version_notify_and_durable_read",async()=>{
    await reader.goto(url("/me/following"));
    await socialCurrent(reader,"/me/following");await layout(reader,"following");
-   const enabled=await mutate(reader,relation,"PUT",()=>reader.getByRole("checkbox",{name:"接收站内更新提醒",exact:true}).click());assert.equal(enabled.notify,true);
+   const enabled=await mutate(reader,relation,"PUT",()=>reader.getByRole("checkbox",{name:"接收站内发布提醒",exact:true}).click());assert.equal(enabled.notify,true);
    await reader.waitForFunction(()=>document.querySelector('input[type="checkbox"]')?.checked===true);
    assert.equal((await get(other,"/api/v1/discussions/notifications?kind=author_update")).items.length,0);
    await append("Following browser second version");
    const deadline=Date.now()+80000;
    for(;;){const n=await get(other,"/api/v1/discussions/notifications?kind=author_update");if(n.items.some(n=>n.update?.chart?.versionId===chart.currentVersionId))break;assert.ok(Date.now()<deadline,"actual following worker must deliver new version");await new Promise(r=>setTimeout(r,1000));}
-   await reader.goto(url("/me/notifications?kind=author_update"));await reader.getByRole("heading",{level:3,name:/作者更新/}).waitFor();
+   await reader.goto(url("/me/notifications?kind=author_update"));await reader.getByRole("heading",{level:3,name:/发布动态/}).waitFor();
    await socialCurrent(reader,"/me/notifications");
    await reader.getByRole("link",{name:"未读",exact:true}).click();await reader.waitForURL(u=>u.searchParams.get("unread")==="true"&&u.searchParams.get("kind")==="author_update");
    const unreadFilters=reader.getByRole("region",{name:"筛选通知",exact:true}).locator('form').filter({has:reader.locator('input[name="unread"][value="true"]')});
@@ -81,7 +81,7 @@ export async function exerciseFollowing({owner,other,anonymous,origin,step,zip,e
    const feed=await get(other,"/api/v1/me/following/feed");assert.equal(feed.items.filter(e=>e.chart.id===chart.id).length,1);
    assert.equal((await get(other,"/api/v1/discussions/notifications?kind=author_update&unread=true")).items.length,0);
    await reader.goto(url("/me/following"));await mutate(reader,relation,"PUT",()=>reader.getByRole("button",{name:"取消关注",exact:true}).click());
-   await reader.getByText("还没有关注的作者。从作者主页或谱面详情页开始关注。",{exact:true}).waitFor();
+   await reader.getByText("还没有关注的用户。可在用户主页或谱面详情页关注。",{exact:true}).waitFor();
    await append("Following browser after unfollow");
    const deadline=Date.now()+80000;
    for(;;){const status=await get(owner,"/api/v1/dash/status");if(status.following.pendingEvents===0)break;assert.ok(Date.now()<deadline,"following outbox must drain");await new Promise(r=>setTimeout(r,1000));}

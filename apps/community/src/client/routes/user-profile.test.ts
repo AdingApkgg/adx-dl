@@ -195,5 +195,5 @@ test("profile keeps sharing with identity and fixes author scope outside the sea
   expect(html).toContain('href="/lists?author=1"');
   expect(html).not.toContain('name="author"');
   expect(html).toContain(m.ui_social_share_profile());
-  expect(html).not.toContain(m.discovery_reason_author() + " #1");
+  expect(html).not.toContain(`${m.discovery_reason_publisher()} #1`);
 });
