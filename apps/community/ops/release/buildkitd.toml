@@ -1,0 +1,6 @@
+[worker.oci]
+  max-parallelism = 1
+  networkMode = "host"
+  reservedSpace = "2GB"
+  maxUsedSpace = "8GB"
+  minFreeSpace = "12GB"

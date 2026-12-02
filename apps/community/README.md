@@ -271,13 +271,14 @@ pg-boss 的表和队列还没建好时，web 的 `jobs` 就绪检查不过，`/r
   Cloudflare，还能自己带 `CF-Connecting-IP` 冒充访客的 IP（限流和登录设备都认这个头）。g510 上给 astrbot 用的 napcat
   容器（WebUI 在宿主机的 6099）和这里的 `napcat` 互不相干。
 - **正式部署**：在仓库根目录检出要发布的 `main` 提交，执行 `python3 scripts/remote/community-deploy.py`。
-  协调器用已登录的 `gh` 下载该提交通过的 Community check 镜像产物，经 rsync 送到生产，再通过 SSH 启动可断线续跑的任务。
-  生产校验归档摘要和两个镜像的提交号，然后迁移、做存储预检并切换服务。发布只检查本机 `/readyz`、工作进程、公开首页和 API。
-  如果 `main` 上的提交未触发 Community check，可在 `main` 手动运行该工作流。镜像产物保留 7 天。
+  协调器通过 SSH 启动可断线续跑的任务。生产机拉取源码，用专用 BuildKit 串行构建 Web 和备份镜像，再迁移、预检和切换。
+  BuildKit 限用 2 个 CPU 核心、3 GiB 内存，不分配 swap，并保留自己的缓存。在限额无效或启动余量不足时停止发布。
+  Git、BuildKit 和构建步骤使用生产主机已有的出站代理。默认 `http://127.0.0.1:20171`，可在生产主机的发布环境用
+  `COMMUNITY_BUILD_PROXY` 覆盖。发布检查本机 `/readyz`、工作进程、公开首页和 API。
   `.serving-revision` 表示已切换版本，`.deploy-revision` 表示最近一次通过验证的版本。HTTP 检查失败可从
   `.release-status.json` 查看状态，保留上次通过的版本和回滚镜像。发布期间持有部署锁。
   `--verify-current` 只复验当前运行版本，`--status <发布 ID>` 查询断线后的结果。
-  回滚到已确认与当前迁移兼容的版本时，明确检出提交并用 `--no-pull` 执行。镜像产物已过期或需要紧急重建时，可显式加 `--build-local`。详见
+  回滚到已确认与当前迁移兼容的版本时，明确检出提交并用 `--no-pull` 执行。详见
   `docs/verification/community-headless-e2e.md`。
 - `/readyz` 只回答本机的探针：带 `CF-Connecting-IP` 的请求（经 Cloudflare 来的）一律 404。
 - **访问 Google 的代理**：`.env` 里 `OUTBOUND_HTTPS_PROXY=http://host.docker.internal:20171`，compose 把它作为

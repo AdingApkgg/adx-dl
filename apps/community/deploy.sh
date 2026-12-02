@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # g510 上的受控部署。仓库根目录正式入口：python3 scripts/remote/community-deploy.py
 #   1. 拉 main 分支（git pull --ff-only）；
-#   2. 检查 compose 的变量，加载 CI 对该提交构建的镜像；
+#   2. 检查 compose 的变量，在生产机以固定限额构建该提交的镜像；
 #   3. 跑迁移（docker compose run --rm migrate），失败就停：web 和 worker 不动，旧版本照常服务；
 #   4. 重启 web 和 worker；
 #   5. /readyz 后写 .serving-revision；验证公开首页和 API。
@@ -78,7 +78,8 @@ else
   save_revision "$previous"
 fi
 if [ "$pull" = 1 ]; then
-  git pull --ff-only
+  proxy="${COMMUNITY_BUILD_PROXY:-http://127.0.0.1:20171}"
+  HTTPS_PROXY="$proxy" https_proxy="$proxy" git pull --ff-only
 fi
 current="$(git rev-parse HEAD)"
 if [ "$verify_current" = 1 ]; then current="$(cat .serving-revision 2>/dev/null || cat .deploy-revision)"; fi
@@ -87,7 +88,6 @@ echo "== 部署 ${current}（部署前是 ${previous}）"
 rollback_hint() {
   echo "已保留实际镜像 astrodx-community:rollback-${previous}。使用 COMPOSE_FILE 原有 overlay，仅回滚应用服务。" >&2
   echo "确认迁移与日志读者兼容后回滚：git checkout --detach ${previous}，再在控制端运行 python3 scripts/remote/community-deploy.py --no-pull" >&2
-  echo "当该提交没有 CI 镜像时，可以显式加 --build-local。" >&2
   echo "修好以后回到 main：git checkout main，再在控制端运行 python3 scripts/remote/community-deploy.py" >&2
 }
 
@@ -107,35 +107,11 @@ if [ -n "$serving" ]; then
     docker image tag "$image_id" "astrodx-community:rollback-$previous"
   fi
 fi
-backup_image=astrodx-community-backup:latest
-if [ "${COMMUNITY_BUILD_LOCAL:-0}" = 1 ]; then
-  echo "== 在生产主机构建镜像"
-  docker compose build web backup
-else
-  echo "== 加载 CI 镜像 $current"
-  image_dir="$COMMUNITY_RELEASE_DIR"
-  web_image="astrodx-community:ci-$current"
-  backup_image="astrodx-community-backup:ci-$current"
-  (
-    cd "$image_dir"
-    expected="$(cat community-images.sha256)"
-    actual="$(sha256sum community-images.tar.gz)"
-    [ "$expected" = "$actual" ] || { echo "CI_IMAGE_ARCHIVE_CHECKSUM_MISMATCH" >&2; exit 1; }
-    docker image load --input community-images.tar.gz
-  )
-  revision_label='{{ index .Config.Labels "org.opencontainers.image.revision" }}'
-  for image in "$web_image" "$backup_image"; do
-    [ "$(docker image inspect --format "$revision_label" "$image")" = "$current" ] ||
-      { echo "CI_IMAGE_REVISION_MISMATCH $image" >&2; exit 1; }
-  done
-  docker image tag "$web_image" astrodx-community:latest
-  rm -- "$image_dir/community-images.tar.gz" "$image_dir/community-images.sha256"
-fi
-if [ "$legacy_offline" = 0 ] &&
-  { [ "${COMMUNITY_BUILD_LOCAL:-0}" = 1 ] ||
-    ! docker image inspect astrodx-community-seaweed:latest >/dev/null 2>&1; }; then
-  docker compose build seaweedfs
-fi
+echo "== 在生产机限额构建镜像 $current"
+bash ops/release/build-images.sh "$current" "$legacy_offline"
+web_image="astrodx-community:release-$current"
+backup_image="astrodx-community-backup:release-$current"
+docker image tag "$web_image" astrodx-community:latest
 
 echo "== 迁移"
 if ! docker compose run --rm --pull never migrate; then
@@ -153,9 +129,7 @@ COMMUNITY_BACKUP_IMAGE="$backup_image" docker compose run --rm --no-deps --pull 
 
 echo "== 重启 web、worker 和 media-worker"
 docker compose up -d --pull never --no-build --no-deps web worker media-worker
-if [ "$backup_image" != astrodx-community-backup:latest ]; then
-  docker image tag "$backup_image" astrodx-community-backup:latest
-fi
+docker image tag "$backup_image" astrodx-community-backup:latest
 
 fi
 

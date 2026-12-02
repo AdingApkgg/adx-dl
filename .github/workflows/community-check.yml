@@ -37,7 +37,7 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-26.04
-    timeout-minutes: 25
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:18
@@ -64,7 +64,6 @@ jobs:
     env:
       TEST_DATABASE_URL: postgres://community:community@localhost:5432/community_test
       TEST_REDIS_URL: redis://localhost:6379
-      DOCKER_BUILD_RECORD_UPLOAD: "false"
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -130,62 +129,3 @@ jobs:
           sed -E 's/^([A-Z0-9_]+)=$/\1=ci-placeholder/' .env.example > "$RUNNER_TEMP/compose.env"
           docker compose --env-file "$RUNNER_TEMP/compose.env" -f compose.yaml config --quiet
           python3 test/ops/release-gate.test.py
-
-      - name: Prepare tested build and translations
-        if: github.ref == 'refs/heads/main'
-        run: |
-          mkdir -p "$RUNNER_TEMP/community-output" "$RUNNER_TEMP/community-release"
-          test -s apps/community/build/client/favicon.ico
-          test -s apps/community/build/client/opengraph-image.png
-          cp -a apps/community/build apps/community/src/paraglide "$RUNNER_TEMP/community-output/"
-
-      - name: Set up Buildx
-        if: github.ref == 'refs/heads/main'
-        uses: docker/setup-buildx-action@v4.4.1
-
-      - name: Package the tested web build
-        if: github.ref == 'refs/heads/main'
-        uses: docker/build-push-action@v7.4.0
-        with:
-          context: .
-          file: apps/community/Dockerfile
-          build-contexts: verified=${{ runner.temp }}/community-output
-          build-args: COMMUNITY_BUILD_STAGE=verified-build
-          labels: org.opencontainers.image.revision=${{ github.sha }}
-          tags: astrodx-community:ci-${{ github.sha }}
-          load: true
-          cache-from: type=gha,scope=community-web
-          cache-to: type=gha,scope=community-web,mode=max
-
-      - name: Package the backup image
-        if: github.ref == 'refs/heads/main'
-        uses: docker/build-push-action@v7.4.0
-        with:
-          context: .
-          file: apps/community/ops/backup/Dockerfile
-          build-contexts: verified=${{ runner.temp }}/community-output
-          build-args: COMMUNITY_TRANSLATIONS_STAGE=verified-translations
-          labels: org.opencontainers.image.revision=${{ github.sha }}
-          tags: astrodx-community-backup:ci-${{ github.sha }}
-          load: true
-          cache-from: type=gha,scope=community-backup
-          cache-to: type=gha,scope=community-backup,mode=max
-
-      - name: Archive production images
-        if: github.ref == 'refs/heads/main'
-        run: |
-          cd "$RUNNER_TEMP/community-release"
-          set -o pipefail
-          docker image save "astrodx-community:ci-$GITHUB_SHA" "astrodx-community-backup:ci-$GITHUB_SHA" \
-            | gzip -1 > community-images.tar.gz
-          sha256sum community-images.tar.gz > community-images.sha256
-
-      - name: Upload production images
-        if: github.ref == 'refs/heads/main'
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: community-images-${{ github.sha }}
-          path: ${{ runner.temp }}/community-release/
-          compression-level: 0
-          retention-days: 7
-          if-no-files-found: error
