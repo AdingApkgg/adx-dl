@@ -17,8 +17,19 @@ deployment = pathlib.Path('/home/i/astrodx-dash-src/apps/community')
 exit_file = root / 'deploy-exit-code'
 log = root / 'deploy.log'
 
-if task['action'] == 'launch':
+def prepare():
+    root.mkdir(mode=0o700, parents=True)
+    (root / '.owner').write_text(release_id + '\n')
+
+def check_owner():
+    assert (root / '.owner').read_text().strip() == release_id and root.stat().st_uid == os.getuid()
+
+if task['action'] == 'prepare':
+    prepare()
+    print(json.dumps({'prepared': True}))
+elif task['action'] == 'launch':
     assert task['mode'] in ('', '--no-pull', '--verify-current')
+    assert isinstance(task['buildLocal'], bool)
     assert re.fullmatch('[a-f0-9]{40}', task['baseCommit'])
     if task['mode'] != '--verify-current':
         assert not subprocess.check_output(['git', '-C', str(deployment), 'status',
@@ -27,8 +38,12 @@ if task['action'] == 'launch':
     assert set(files) == {'apps/community/deploy.sh', 'apps/community/ops/release/await-acceptance.py'}
     digest = hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()
     assert digest == task['toolsDigest']
-    root.mkdir(mode=0o700, parents=True)
-    (root / '.owner').write_text(release_id + '\n')
+    if task['mode'] == '--verify-current' or task['buildLocal']:
+        prepare()
+    else:
+        check_owner()
+        for name in ('community-images.tar.gz', 'community-images.sha256'):
+            assert (root / name).is_file(), f'MISSING_RELEASE_ARTIFACT {name}'
     for name, encoded in files.items():
         target = root / name
         target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -40,6 +55,7 @@ if task['action'] == 'launch':
         'COMMUNITY_RELEASE_ID': release_id,
         'COMMUNITY_RELEASE_DIR': str(root),
         'COMMUNITY_RELEASE_SOURCE_REVISION': task['baseCommit'],
+        'COMMUNITY_BUILD_LOCAL': '1' if task['buildLocal'] else '0',
     }
     if (deployment / '.superpowers/napcat-reuse.compose.yaml').is_file():
         env['COMPOSE_FILE'] = 'compose.yaml:.superpowers/napcat-reuse.compose.yaml'
@@ -72,7 +88,7 @@ if task['action'] == 'launch':
     subprocess.run(['tmux', 'new-session', '-d', '-s', 'adxc-release-' + release_id, 'bash', str(runner)], check=True)
     print(json.dumps({'started': True}))
 elif task['action'] == 'status':
-    assert (root / '.owner').read_text().strip() == release_id and root.stat().st_uid == os.getuid()
+    check_owner()
     proof_path = root / 'complete.json'
     code = int(exit_file.read_text()) if exit_file.exists() else None
     proof = json.loads(proof_path.read_text()) if code == 0 and proof_path.is_file() else None

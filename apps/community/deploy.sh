@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # g510 上的受控部署。仓库根目录正式入口：python3 scripts/remote/community-deploy.py
 #   1. 拉 main 分支（git pull --ff-only）；
-#   2. 检查 compose 的变量（缺了直接报出来），构建镜像；
+#   2. 检查 compose 的变量，加载 CI 对该提交构建的镜像；
 #   3. 跑迁移（docker compose run --rm migrate），失败就停：web 和 worker 不动，旧版本照常服务；
 #   4. 重启 web 和 worker；
 #   5. /readyz 后写 .serving-revision；验证公开首页和 API。
@@ -43,7 +43,7 @@ previous="$(git rev-parse HEAD)"
 if [ "$pull" = 1 ]; then
   branch="$(git rev-parse --abbrev-ref HEAD)"
   if [ "$branch" != main ]; then
-    echo "当前在 $branch，不是 main：部署只从 main 拉代码。回滚时通过正式入口 --no-pull" >&2
+    echo "当前在 ${branch}，部署只从 main 拉代码。回滚时通过正式入口 --no-pull" >&2
     exit 1
   fi
 fi
@@ -82,11 +82,12 @@ if [ "$pull" = 1 ]; then
 fi
 current="$(git rev-parse HEAD)"
 if [ "$verify_current" = 1 ]; then current="$(cat .serving-revision 2>/dev/null || cat .deploy-revision)"; fi
-echo "== 部署 $current（部署前是 $previous）"
+echo "== 部署 ${current}（部署前是 ${previous}）"
 
 rollback_hint() {
-  echo "已保留实际镜像 astrodx-community:rollback-$previous；使用 COMPOSE_FILE 原有 overlay，仅回滚应用服务。" >&2
-  echo "确认迁移与日志读者兼容后回滚：git checkout --detach $previous，再在控制端运行 python3 scripts/remote/community-deploy.py --no-pull" >&2
+  echo "已保留实际镜像 astrodx-community:rollback-${previous}。使用 COMPOSE_FILE 原有 overlay，仅回滚应用服务。" >&2
+  echo "确认迁移与日志读者兼容后回滚：git checkout --detach ${previous}，再在控制端运行 python3 scripts/remote/community-deploy.py --no-pull" >&2
+  echo "当该提交没有 CI 镜像时，可以显式加 --build-local。" >&2
   echo "修好以后回到 main：git checkout main，再在控制端运行 python3 scripts/remote/community-deploy.py" >&2
 }
 
@@ -98,7 +99,6 @@ docker compose config --quiet
 legacy_offline="$(docker compose config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["services"]["web"]["environment"].get("STORAGE_LEGACY_OFFLINE", "0"))')"
 [[ "$legacy_offline" =~ ^[01]$ ]] || { echo "STORAGE_LEGACY_OFFLINE 必须为 0 或 1" >&2; exit 2; }
 
-echo "== 构建镜像"
 # Preserve the actual serving image; repeated failed attempts cannot overwrite this rollback tag.
 serving="$(docker compose ps -q web)"
 if [ -n "$serving" ]; then
@@ -107,28 +107,55 @@ if [ -n "$serving" ]; then
     docker image tag "$image_id" "astrodx-community:rollback-$previous"
   fi
 fi
-if [ "$legacy_offline" = 1 ]; then
+backup_image=astrodx-community-backup:latest
+if [ "${COMMUNITY_BUILD_LOCAL:-0}" = 1 ]; then
+  echo "== 在生产主机构建镜像"
   docker compose build web backup
 else
-  docker compose build web backup seaweedfs
+  echo "== 加载 CI 镜像 $current"
+  image_dir="$COMMUNITY_RELEASE_DIR"
+  web_image="astrodx-community:ci-$current"
+  backup_image="astrodx-community-backup:ci-$current"
+  (
+    cd "$image_dir"
+    expected="$(cat community-images.sha256)"
+    actual="$(sha256sum community-images.tar.gz)"
+    [ "$expected" = "$actual" ] || { echo "CI_IMAGE_ARCHIVE_CHECKSUM_MISMATCH" >&2; exit 1; }
+    docker image load --input community-images.tar.gz
+  )
+  revision_label='{{ index .Config.Labels "org.opencontainers.image.revision" }}'
+  for image in "$web_image" "$backup_image"; do
+    [ "$(docker image inspect --format "$revision_label" "$image")" = "$current" ] ||
+      { echo "CI_IMAGE_REVISION_MISMATCH $image" >&2; exit 1; }
+  done
+  docker image tag "$web_image" astrodx-community:latest
+  rm -- "$image_dir/community-images.tar.gz" "$image_dir/community-images.sha256"
+fi
+if [ "$legacy_offline" = 0 ] &&
+  { [ "${COMMUNITY_BUILD_LOCAL:-0}" = 1 ] ||
+    ! docker image inspect astrodx-community-seaweed:latest >/dev/null 2>&1; }; then
+  docker compose build seaweedfs
 fi
 
 echo "== 迁移"
-if ! docker compose run --rm migrate; then
+if ! docker compose run --rm --pull never migrate; then
   echo "迁移失败：web 和 worker 没有重启，旧版本照常服务。看上面的报错，修好以后再跑正式入口。" >&2
   exit 1
 fi
 
 echo "== 存储预检"
 if [ "$legacy_offline" = 0 ]; then
-  docker compose run --rm --no-deps storage-config
-  docker compose up -d seaweedfs
+  docker compose run --rm --no-deps --pull never storage-config
+  docker compose up -d --no-build seaweedfs
 fi
 # Existing state must be explicitly initialized by the first-install runbook; never auto-adopt it.
-docker compose run --rm --no-deps backup bun ops/backup/preflight.ts
+COMMUNITY_BACKUP_IMAGE="$backup_image" docker compose run --rm --no-deps --pull never backup bun ops/backup/preflight.ts
 
 echo "== 重启 web、worker 和 media-worker"
-docker compose up -d --no-deps web worker media-worker
+docker compose up -d --pull never --no-build --no-deps web worker media-worker
+if [ "$backup_image" != astrodx-community-backup:latest ]; then
+  docker image tag "$backup_image" astrodx-community-backup:latest
+fi
 
 fi
 
@@ -147,11 +174,11 @@ while true; do
       mv -f "$serving_tmp" .serving-revision
       echo "$body"
       if ! "$release_gate" --complete "$current"; then
-        echo "公开 HTTP 验证失败，保留上次验收通过版本 $previous。" >&2
+        echo "公开 HTTP 验证失败，保留上次验收通过版本 ${previous}。" >&2
         rollback_hint
         exit 1
       fi
-      echo "== 部署完成：$current（生产 HTTP 检查已通过）"
+      echo "== 部署完成：${current}（生产 HTTP 检查已通过）"
       exit 0
     fi
     break

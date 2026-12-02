@@ -334,7 +334,7 @@ services:
     build:
       context: ../..
       dockerfile: apps/community/ops/backup/Dockerfile
-    image: astrodx-community-backup:latest
+    image: ${COMMUNITY_BACKUP_IMAGE:-astrodx-community-backup:latest}
     profiles: [tools]
     restart: "no"
     logging: *logging
