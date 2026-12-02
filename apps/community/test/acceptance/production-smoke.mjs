@@ -213,8 +213,9 @@ try {
     await step('production_ui_navigation_layout',async()=>{
       await exerciseMotion({page,origin,authenticated:true});
       await exerciseUxCompletion({page,origin,authenticated:true,onVisit:path=>{targetPath=path;}});
+      await visit('/');
       for(const width of [320,390,768,1024,1280]){
-        await page.setViewportSize({width,height:900});await visit('/');
+        await page.setViewportSize({width,height:900});
         assert.equal(await page.getByRole('search').count(),1,'ONE_HOMEPAGE_SEARCH');
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'UI_HORIZONTAL_OVERFLOW');
         const nav=page.locator('.community-bottom-nav');assert.equal(await nav.isVisible(),width<1024);
@@ -304,6 +305,7 @@ try {
     const anonymousPage = page;
     page = await signedIn.newPage();
     await step('production_author_review_compare_and_denials', async () => {
+      await visit('/me/workbench');
       const mine=await json('/api/v1/me/charts/workbench'),missing='ffffffff-ffff-4fff-afff-ffffffffffff';
       await json(`/api/v1/me/charts/${missing}`,404);
       if(mine.items.length){
@@ -528,7 +530,8 @@ try {
         }
         if(state.following)await page.getByRole('checkbox',{name:'接收站内更新提醒',exact:true}).waitFor();
       }
-      for(const width of [320,390]){await page.setViewportSize({width,height:844});await visit('/me/following');assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);}
+      await visit('/me/following');
+      for(const width of [320,390]){await page.setViewportSize({width,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);}
       await page.setViewportSize({width:1280,height:900});
     });
     await step('production_library_and_public_lists', async () => {
@@ -539,7 +542,8 @@ try {
       const lists=await json('/api/v1/lists');assert.ok(Array.isArray(lists.items));
       if(lists.items.length){await visit('/lists/'+lists.items[0].publicId);await page.getByRole('heading',{level:1,name:lists.items[0].name,exact:true}).waitFor();}
       else await json('/api/v1/lists/9223372036854775807',404);
-      for(const width of [320,390]){await page.setViewportSize({width,height:844});await visit('/lists');assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);}
+      await visit('/lists');
+      for(const width of [320,390]){await page.setViewportSize({width,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);}
       await page.setViewportSize({width:1280,height:900});
     });
     await step('production_download_center_and_list_admin', async () => {
@@ -553,7 +557,7 @@ try {
       const mine=await json('/api/v1/me/charts/workbench');assert.ok(Array.isArray(mine.items)&&mine.items.length<=20);assert.ok(mine.counts.total<=50);authorCoverage.workbench=true;
       await visit('/me/imports');await page.getByRole('heading',{level:1,name:'批量导入',exact:true}).waitFor();await page.getByLabel('添加 ADX / ZIP（可多选）',{exact:true}).waitFor();authorCoverage.imports=true;
       for(const prefix of ['/en','/ja'])for(const path of ['/me/workbench','/me/imports'])await visit(prefix+path);
-      for(const width of [320,390]){await page.setViewportSize({width,height:844});for(const path of ['/me/workbench','/me/imports']){await visit(path);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);}}
+      for(const path of ['/me/workbench','/me/imports']){await visit(path);for(const width of [320,390]){await page.setViewportSize({width,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);}}
       await page.setViewportSize({width:1280,height:900});
     });
     await step('production_dashboard_permissions_and_pages', async () => {
