@@ -59,7 +59,7 @@ jobs:
 
       # 显式选择 Node 版本，保持依赖安装、CLI 和测试环境一致。
       - name: Setup Node
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: 26
 
