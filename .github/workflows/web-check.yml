@@ -32,6 +32,11 @@ on:
       - "biome.jsonc"
       - ".github/workflows/web-check.yml"
   workflow_dispatch:
+    inputs:
+      full_build:
+        description: Rebuild and check the full catalog export
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -64,13 +69,13 @@ jobs:
           node-version: 26
 
       - name: Setup Python
-        if: github.event_name == 'workflow_dispatch'
+        if: inputs.full_build
         uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.15"
 
       - name: Build catalog
-        if: github.event_name == 'workflow_dispatch'
+        if: inputs.full_build
         working-directory: pipeline
         # Falls back to the committed catalog (with a warning) when the origin on
         # alice is unreachable; other failures still fail the job.
@@ -88,13 +93,13 @@ jobs:
 
       # 同部署工作流：详情页的物量、时长、BPM 等数字都靠这一步，构建前必须跑。
       - name: Enrich chart details
-        if: github.event_name == 'workflow_dispatch'
+        if: inputs.full_build
         working-directory: apps/web
         run: bun run enrich:details
 
       # Colour metadata only: no full-size cover mirror, no browser pixel work.
       - name: Cache cover palettes
-        if: github.event_name == 'workflow_dispatch'
+        if: inputs.full_build
         uses: actions/cache@v6.1.0
         with:
           path: data/catalog/cover-palettes.json
@@ -102,12 +107,12 @@ jobs:
           restore-keys: cover-palettes-v1-
 
       - name: Enrich cover palettes
-        if: github.event_name == 'workflow_dispatch'
+        if: inputs.full_build
         working-directory: apps/web
         run: bun run enrich:palettes
 
       - name: Cache Next.js build
-        if: github.event_name == 'workflow_dispatch'
+        if: inputs.full_build
         uses: actions/cache@v6.1.0
         with:
           path: apps/web/.next/cache
@@ -129,7 +134,7 @@ jobs:
           bun run check
 
       - name: Build site
-        if: github.event_name == 'workflow_dispatch'
+        if: inputs.full_build
         working-directory: apps/web
         # 与已验证的托管构建配置一致：4 个静态生成 worker。
         env:
@@ -151,7 +156,7 @@ jobs:
       # Remove the duplicate generated server files while their metadata is hot,
       # before packaging can evict it and the next checkout has to cold-delete it.
       - name: Inspect export and trim static build intermediates
-        if: github.event_name == 'workflow_dispatch'
+        if: inputs.full_build
         run: |
           python3 - <<'PY'
           import json
