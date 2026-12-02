@@ -6,7 +6,7 @@ export type FeedbackStatus = typeof feedbackStatuses[number];
 export type FeedbackKind = typeof feedbackKinds[number];
 
 function publicText(max: number) {
-  return z.string().trim().min(1).max(max).refine(value => !/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/u.test(value));
+  return z.string().trim().min(1).max(max).refine(value => !/\p{Cc}/u.test(value.replace(/[\t\r\n]/gu, "")));
 }
 const fields = { title: publicText(120), body: publicText(4000) };
 export const ticketInput = z.object({ ...fields, kind: z.enum(["bug", "suggestion"]) }).strict();

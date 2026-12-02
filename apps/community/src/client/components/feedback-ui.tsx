@@ -1,7 +1,7 @@
 import { Button } from "@astrodx/ui/components/button";
 import { Input } from "@astrodx/ui/components/input";
 import { Textarea } from "@astrodx/ui/components/textarea";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useId, useRef, useState } from "react";
 import { Form, Link, useLocation, useNavigate, useRevalidator, useSearchParams } from "react-router";
 import { m } from "@/paraglide/messages.js";
 import { localizeHref } from "@/paraglide/runtime.js";
@@ -84,25 +84,26 @@ function FeedbackComposer({ admin }: { admin: boolean }) {
   const titleRef = useId(), [title, setTitle] = useState("");
   const [questions, setQuestions] = useState(["question-1"]);
   const [invalid, setInvalid] = useState(false);
+  const created = useRef<{ id: string; existing: boolean } | null>(null);
   const base = basePath(admin);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
     const body = String(fields.get("body") ?? "");
     const api = feedbackApi(getBrowserApi());
-    let created: Awaited<ReturnType<typeof api.ticket>> | undefined;
     if (admin) {
       const input = surveyInput.safeParse({ title, body, questions: questions.map(id => ({
         title: fields.get(id), options: String(fields.get(id + "-options")).split("\n").map(line => line.trim()).filter(Boolean),
       })) });
       setInvalid(!input.success);
       if (!input.success) return;
-      if (!await task.run(async () => { created = await api.survey(input.data); })) return;
+      if (!await task.run(async () => { created.current = await api.survey(input.data); })) return;
     } else {
       const kind = fields.get("kind") === "bug" ? "bug" : "suggestion";
-      if (!await task.run(async () => { created = await api.ticket({ kind, title, body }); })) return;
+      if (!await task.run(async () => { created.current = await api.ticket({ kind, title, body }); })) return;
     }
-    if (created) void navigate(base + "/" + created.id, { state: { existing: created.existing } });
+    const result = created.current;
+    if (result) void navigate(base + "/" + result.id, { state: { existing: result.existing } });
   }
   return <details className="community-panel">
     <summary className="cursor-pointer font-semibold">{admin ? m.feedback_new_survey() : m.feedback_new()}</summary>

@@ -11,7 +11,7 @@
   "chart_new": "Upload a chart",
   "chart_detail": "Private chart",
   "chart_upload_title": "Upload chart files",
-  "chart_upload_hint": "Choose a single-chart ADX, ZIP or complete folder, or assemble individual assets below. Packages: up to 64 MiB; personal chart quota: 256 MiB, including version history. After validation, save explicitly as a private draft.",
+  "chart_upload_hint": "Select one ADX, ZIP or complete chart folder, or add individual assets. Each package can be up to 64 MiB. Default personal chart storage is 10 GiB. You can save a draft after validation.",
   "chart_choose_zip": "Choose ADX / ZIP",
   "chart_choose_folder": "Choose chart folder",
   "chart_packing": "Assembling chart package…",
@@ -1040,7 +1040,7 @@
   "author_phase_paused": "Paused / reselect file",
   "author_phase_failed": "Failed",
   "author_phase_cancelled": "Cancelled",
-  "author_help": "The creator workbench summarizes your charts, warnings, private changes and capacity. Batch import supports10 rows and256 MiB of raw files, processing one archive at a time. Explicitly map each row to a new chart or an existing chart version, then save ready rows privately. Import never publishes automatically.\nReview reads source with the central parser; viewing history does not change the current version. Comparison is owner-only and falls back to summaries and independent source when budgets are exceeded. Review and explicitly save release-note drafts. Publication always requires a separate version choice and confirmation; warnings are advisory.",
+  "author_help": "The creator workbench shows charts, warnings, changes and storage usage. Personal storage defaults to 10 GiB and can be adjusted by an administrator. Batch source files can total up to 256 MiB, at 64 MiB per package. Choose whether to publish a new chart or replace an existing one. Drafts stay in this browser until you publish.\nUse review and compare to inspect sources and the current release.",
   "author_privacy": "Import plans keep bounded metadata on this device for24 hours, without original files, source or credentials; they are not server backups. Refresh, sign-out and account changes stop processing. Recovery requires original-file verification or reconciliation with current server results. Review and comparison are session-derived, adding no cloud history or historical public access.",
   "discovery_title": "Discover charts",
   "discovery_intro": "Find your next chart through creators, lists and discussions.",
@@ -1460,5 +1460,7 @@
   "stats_daily_table": "Show daily data table",
   "stats_date": "Date (UTC)",
   "stats_period_ranking": "Chart ranking for this period",
-  "stats_public_totals": "Totals for currently public charts"
+  "stats_public_totals": "Totals for currently public charts",
+  "stats_privacy": "Chart views and downloads are aggregated by chart and date. The statistics table stores no visitor IP addresses or account IDs. Likes and bookmarks are linked to your account and are shown publicly as totals.",
+  "feedback_privacy": "Feedback tickets publicly show your display name and message. Survey responses are tied to your account. Other users see the aggregate results."
 }

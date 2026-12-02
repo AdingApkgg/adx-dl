@@ -24,7 +24,7 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
     { id: "account", title: m.privacy_login_heading(), paragraphs: [m.privacy_google(), m.privacy_awmc(), m.privacy_qq(), m.privacy_passkey(), m.privacy_local_login(), m.privacy_profile()] },
     { id: "author", title: m.author_workbench(), paragraphs: [m.author_privacy()] },
     { id: "security", title: m.privacy_security_heading(), paragraphs: [m.privacy_session(), m.privacy_preferences()] },
-    { id: "analytics", title: m.privacy_analytics_heading(), paragraphs: [m.privacy_analytics(), m.privacy_analytics_disabled()] },
+    { id: "analytics", title: m.privacy_analytics_heading(), paragraphs: [m.privacy_analytics(), m.privacy_analytics_disabled(), m.stats_privacy()] },
     { id: "services", title: m.privacy_services_heading(), paragraphs: [m.privacy_services()] },
     { id: "deletion", title: m.privacy_deletion_heading(), paragraphs: [m.privacy_manage(), m.privacy_delete(), m.privacy_backups()] },
   ];
@@ -53,6 +53,6 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
         </p>
       </section>
     <section id="search" className="community-policy-section space-y-3"><h2 className="font-semibold">{m.discovery_search_label()}</h2><p className="whitespace-pre-line">{m.discovery_privacy()}</p></section>
-    <section id="community" className="community-policy-section space-y-3"><h2 className="font-semibold">{m.site_help_community_title()}</h2><p className="whitespace-pre-line">{m.site_help_community_body()}</p></section></main>
+    <section id="community" className="community-policy-section space-y-3"><h2 className="font-semibold">{m.site_help_community_title()}</h2><p className="whitespace-pre-line">{m.site_help_community_body()}</p><p>{m.feedback_privacy()}</p></section></main>
   );
 }

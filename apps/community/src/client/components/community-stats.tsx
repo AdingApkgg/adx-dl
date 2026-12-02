@@ -35,8 +35,9 @@ export function ChartEngagement({ publicId }: { publicId: string }) {
     return () => document.removeEventListener("visibilitychange", visible);
   }, [publicId]);
 
-  if (!stats.data) return null;
-  const active = me?.status === "active", { liked } = stats.data;
+  const currentStats = stats.data;
+  if (!currentStats) return null;
+  const active = me?.status === "active", { liked } = currentStats;
   async function toggle() {
     await task.run(async () => {
       const saved = await statsApi(getBrowserApi()).like(publicId, !liked);
@@ -50,7 +51,7 @@ export function ChartEngagement({ publicId }: { publicId: string }) {
         return <div className="flex items-center gap-1.5 rounded-md border px-2.5 py-1" key={metric}>
           <Icon className="size-4 text-muted-foreground" aria-hidden="true" />
           <dt className="text-muted-foreground">{metricName(metric)}</dt>
-          <dd className="font-medium tabular-nums">{statNumber(stats.data[metric])}</dd>
+          <dd className="font-medium tabular-nums">{statNumber(currentStats[metric])}</dd>
         </div>;
       })}
     </dl>
