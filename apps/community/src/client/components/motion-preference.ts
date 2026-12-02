@@ -33,11 +33,11 @@ const finePointer = () => Boolean(window.matchMedia?.(FINE_POINTER).matches);
 /** No motion-valued styles are attached until hydration and boot preference agree. */
 export function useMotionEnabled() {
   const reduced = useReducedMotion();
-  const { ready } = useMotionPreference();
+  const { ready, hasProvider } = useMotionPreference();
   const foreground = useSyncExternalStore(subscribeVisibility, visible, serverFalse);
   // React preference is authoritative after sync. Reading data-motion here
   // would observe the previous mode because the Provider writes it in an effect.
-  return ready && foreground && !reduced;
+  return ready && foreground && (hasProvider ? !reduced : !motionBlocked(reduced));
 }
 
 export function useFinePointer() {

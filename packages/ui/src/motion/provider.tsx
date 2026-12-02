@@ -6,6 +6,7 @@ import { MOTION_STORAGE_KEY, type MotionMode } from "./constants";
 import { motionConfigPreference, parseMotionMode, resolveReducedMotion } from "./policy";
 
 type MotionPreference = {
+  hasProvider: boolean;
   forceReducedMotion: boolean;
   ready: boolean;
   mode: MotionMode;
@@ -16,6 +17,7 @@ type MotionPreference = {
 };
 
 const MotionPreferenceContext = React.createContext<MotionPreference>({
+  hasProvider: false,
   forceReducedMotion: false,
   // Standalone primitives work without a provider; mounted providers gate readiness.
   ready: true,
@@ -109,6 +111,7 @@ export function MotionProvider({ children, forceReducedMotion = false }: {
 
   const preference = React.useMemo(
     () => ({
+      hasProvider: true,
       forceReducedMotion,
       ready: preferenceReady,
       mode,

@@ -43,17 +43,24 @@ function setup(publish: (input: RequestInit) => Promise<Response> | Response, en
   return { fetch, router, ...render(<RouterProvider router={router} />) };
 }
 
-async function saveDraft() {
+async function saveDraft(router: ReturnType<typeof createMemoryRouter>) {
   fireEvent.change(await screen.findByLabelText(m.chart_choose_zip()), { target: { files: [new File(["fixture"], "local-chart.adx")] } });
   await screen.findByText(/local-chart\.adx/);
   fireEvent.change(screen.getByRole("textbox", { name: m.chart_title_label() }), { target: { value: "My local chart" } });
   fireEvent.click(screen.getByRole("button", { name: m.local_chart_draft_save() }));
+  await waitFor(() => {
+    expect(router.state.location.search).toMatch(/^\?draft=/);
+    expect(router.state.navigation.state).toBe("idle");
+  });
   await screen.findByText(m.local_chart_draft_saved());
 }
 
 async function confirmPublish() {
-  const button = screen.getByRole<HTMLButtonElement>("button", { name: m.chart_publication() });
-  await waitFor(() => expect(button.disabled).toBe(false));
+  const button = await waitFor(() => {
+    const control = screen.getByRole<HTMLButtonElement>("button", { name: m.chart_publication() });
+    expect(control.disabled).toBe(false);
+    return control;
+  });
   fireEvent.click(button);
   const dialog = await screen.findByRole("alertdialog");
   fireEvent.click(within(dialog).getByRole("button", { name: m.chart_publication_confirm() }));
@@ -62,8 +69,7 @@ async function confirmPublish() {
 test("a saved draft keeps title and file across reload and only confirmed publication sends them", async () => {
   const publish = vi.fn(() => Response.json({ id: "published", publicId: "42", revision: 1 }));
   const first = setup(publish);
-  await saveDraft();
-  await waitFor(() => expect(first.router.state.location.search).toMatch(/^\?draft=/));
+  await saveDraft(first.router);
   const entry = first.router.state.location.pathname + first.router.state.location.search;
   expect(first.fetch.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
   first.unmount();
@@ -90,8 +96,8 @@ test("a saved draft keeps title and file across reload and only confirmed public
 test("an ambiguous publish keeps the original draft payload for an explicit replay", async () => {
   const publish = vi.fn((_: RequestInit) => Response.json({ id: "published", publicId: "42", revision: 1 }));
   publish.mockImplementationOnce(() => { throw new TypeError("Response lost"); });
-  setup(publish);
-  await saveDraft();
+  const draft = setup(publish);
+  await saveDraft(draft.router);
   await confirmPublish();
   await screen.findByText(m.local_chart_draft_publish_retry());
   expect(screen.getByRole("textbox", { name: m.chart_title_label() }).closest("fieldset")?.disabled).toBe(true);
