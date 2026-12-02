@@ -13,7 +13,7 @@ import type { ChartDifficulty, ChartImportSummary } from "@/shared/charts";
 import { chartErrorMessage } from "../lib/chart-errors";
 import { accountErrorRedirect } from "../lib/account-errors";
 import { PREVIEW_RATES } from "../lib/chart-preview-controls";
-import { createPreviewPlayer, type PreviewPlayer } from "../lib/chart-preview-player";
+import { createPreviewPlayer, type LocalPreviewAssets, type PreviewPlayer } from "../lib/chart-preview-player";
 import { gifFrameCount, initialPreviewRange, normalizePreviewRange, type PreviewRange } from "../lib/chart-preview-practice";
 import { useMotionEnabled } from "./motion-preference";
 import { PreviewTimeline } from "./preview-timeline";
@@ -22,21 +22,24 @@ import { hardestDifficulties, publicDifficultyName } from "./public-chart-card";
 
 type Props = {
   id: string; versionId: string; summary: ChartImportSummary; assetUrl?: typeof chartAssetUrl; sectionId?: string;
+  localAssets?: LocalPreviewAssets;
   enableShare?:boolean; initialDifficulty?:ChartDifficulty; controlledDifficulty?: ChartDifficulty; externalSeek?: {token:number;seconds:number}|null; initialPosition?: number; onPosition?: (seconds:number)=>void;
 };
 export function PrivateChartPreview(props: Props) {
   return <ChartPreview key={`${props.id}/${props.versionId}`} {...props} />;
 }
-function ChartPreview({ id, versionId, summary, assetUrl = chartAssetUrl, sectionId, enableShare=false, initialDifficulty, controlledDifficulty, externalSeek, initialPosition = 0, onPosition }: Props) {
+function ChartPreview({ id, versionId, summary, assetUrl = chartAssetUrl, localAssets, sectionId, enableShare=false, initialDifficulty, controlledDifficulty, externalSeek, initialPosition = 0, onPosition }: Props) {
   const motionEnabled = useMotionEnabled();
-  const previewTitle = assetUrl === chartAssetUrl ? m.chart_preview() : m.public_chart_preview();
+  const isLocal = localAssets !== undefined;
+  const isPublic = !isLocal && assetUrl !== chartAssetUrl;
+  const previewTitle = isLocal ? m.ui_author_draft_preview_title() : isPublic ? m.public_chart_preview() : m.chart_preview();
   // SSR controls must wait for their client event handlers before accepting input.
   const [interactive, setInteractive] = useState(false);
   useEffect(() => { setInteractive(true); }, []);
   const [difficulty, setDifficulty] = useState<ChartDifficulty | undefined>(() => controlledDifficulty ?? initialDifficulty ??
     summary.difficulties.reduce<ChartDifficulty | undefined>((highest, row) =>
       row.previewSupported && (highest === undefined || row.difficulty > highest) ? row.difficulty : highest, undefined));
-  const [opened, setOpened] = useState(false);
+  const [opened, setOpened] = useState(() => isLocal && summary.difficulties.some(row => row.difficulty === difficulty && row.previewSupported));
   const [ready, setReady] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [silent, setSilent] = useState(!summary.audio);
@@ -69,18 +72,18 @@ function ChartPreview({ id, versionId, summary, assetUrl = chartAssetUrl, sectio
   const duration = (summary.difficulties.find(row => row.difficulty === difficulty)?.durationMs ?? 0) / 1000;
 
   const positionCallback = useRef(onPosition); positionCallback.current = onPosition;
-  const initialSeek = useRef(initialPosition);
+  const initialSeek = useRef(isLocal ? 0 : initialPosition);
   const appliedExternalSeek = useRef<number|null>(null);
   const discussionSeek = useRef<{ difficulty: ChartDifficulty; ms: number } | null>(null);
   useEffect(() => {
-    if (!externalSeek || appliedExternalSeek.current===externalSeek.token || !difficulty || exporting || !Number.isFinite(externalSeek.seconds) || externalSeek.seconds < 0 || externalSeek.seconds > duration) return;
+    if (isLocal || !externalSeek || appliedExternalSeek.current===externalSeek.token || !difficulty || exporting || !Number.isFinite(externalSeek.seconds) || externalSeek.seconds < 0 || externalSeek.seconds > duration) return;
     appliedExternalSeek.current=externalSeek.token;
     player.current?.pause(); setRange(null);setLoopEnabled(false);player.current?.setRange(null,false);
     if(opened && ready && player.current){player.current.seek(externalSeek.seconds);discussionSeek.current=null;}
     else{discussionSeek.current={difficulty,ms:externalSeek.seconds*1000};setOpened(true);}
-  }, [externalSeek, difficulty, exporting, duration, opened, ready]);
+  }, [isLocal, externalSeek, difficulty, exporting, duration, opened, ready]);
   useEffect(() => {
-    if (assetUrl === chartAssetUrl) return;
+    if (!isPublic) return;
     const seek = (event: Event) => {
       const detail = (event as CustomEvent<{ id: string; versionId: string; difficulty: ChartDifficulty; ms: number }>).detail;
       if (!detail || detail.id !== id || detail.versionId !== versionId || exporting) return;
@@ -103,7 +106,7 @@ function ChartPreview({ id, versionId, summary, assetUrl = chartAssetUrl, sectio
     };
     window.addEventListener("community-preview-seek", seek); window.addEventListener("community-preview-position-request", positionRequest);
     return () => { window.removeEventListener("community-preview-seek", seek); window.removeEventListener("community-preview-position-request", positionRequest); };
-  }, [id, versionId, summary, assetUrl, difficulty, exporting, opened, ready, motionEnabled]);
+  }, [id, versionId, summary, isPublic, difficulty, exporting, opened, ready, motionEnabled]);
 
   useEffect(() => {
     const element = section.current;
@@ -223,7 +226,7 @@ function ChartPreview({ id, versionId, summary, assetUrl = chartAssetUrl, sectio
     settings.current.mirror = value; setMirror(value); player.current?.setMirror(value);
   }
   async function startExport() {
-    if (!range || !ready || exportJob.current || !player.current) return;
+    if (isLocal || !range || !ready || exportJob.current || !player.current) return;
     try { gifFrameCount(range, duration); } catch { return; }
     const job = new AbortController(); exportJob.current = job;
     setExporting(true); setExportProgress(0); setExportState("idle"); clearDownload();
@@ -232,7 +235,7 @@ function ChartPreview({ id, versionId, summary, assetUrl = chartAssetUrl, sectio
         if (exportJob.current === job && !job.signal.aborted) setExportProgress(value);
       });
       if (exportJob.current !== job || job.signal.aborted) return;
-      const numericId = assetUrl !== chartAssetUrl && /^[1-9]\d{0,19}$/.test(id) ? `-${id}` : "";
+      const numericId = isPublic && /^[1-9]\d{0,19}$/.test(id) ? `-${id}` : "";
       const name = `chart${numericId}-d${difficulty}-${Math.round(range.start * 1000)}-${Math.round(range.end * 1000)}.gif`;
       const url = URL.createObjectURL(blob); downloadUrl.current = url; setDownload({ url, name });
       setExportState("done");
@@ -245,7 +248,7 @@ function ChartPreview({ id, versionId, summary, assetUrl = chartAssetUrl, sectio
     }
   }
   let gifAllowed = false;
-  if (range) { try { gifFrameCount(range, duration); gifAllowed = true; } catch {} }
+  if (!isLocal && range) { try { gifFrameCount(range, duration); gifAllowed = true; } catch {} }
   const mirrors: [MirrorMode, string][] = [["none", m.chart_preview_mirror_none()], ["horizontal", m.chart_preview_mirror_h()],
     ["vertical", m.chart_preview_mirror_v()], ["rotate180", m.chart_preview_mirror_180()]];
 
@@ -254,7 +257,8 @@ function ChartPreview({ id, versionId, summary, assetUrl = chartAssetUrl, sectio
     setReady(false); setPlaying(false); setSilent(!summary.audio); setError(undefined); setCoverFailed(false); setPosition(0);
     setNotes([]); setRange(null); setLoopEnabled(false); setExporting(false); setExportState("idle");
     const controller = createPreviewPlayer({
-      id, versionId, difficulty, duration, summary, canvas: canvas.current, assetUrl,
+      id, versionId, difficulty, duration, summary, canvas: canvas.current,
+      ...(localAssets ? { localAssets } : { assetUrl }),
       rate: settings.current.rate, volume: settings.current.muted ? 0 : settings.current.volume, mirror: settings.current.mirror,
       onReady: value => {
         setReady(value); const target = discussionSeek.current ?? (initialSeek.current > 0 && difficulty ? {difficulty,ms:initialSeek.current*1000} : null);
@@ -265,7 +269,7 @@ function ChartPreview({ id, versionId, summary, assetUrl = chartAssetUrl, sectio
       onError: failure => {
         discussionSeek.current = null;
         setPlaying(false); setError(failure);
-        const target = assetUrl === chartAssetUrl ? accountErrorRedirect(failure, `${window.location.pathname}${window.location.search}`) : null;
+        const target = !isLocal && !isPublic ? accountErrorRedirect(failure, `${window.location.pathname}${window.location.search}`) : null;
         if (target) window.location.assign(target);
       },
     });
@@ -276,7 +280,7 @@ function ChartPreview({ id, versionId, summary, assetUrl = chartAssetUrl, sectio
       if (downloadUrl.current) URL.revokeObjectURL(downloadUrl.current);
       downloadUrl.current = null;
     };
-  }, [id, versionId, difficulty, opened, duration, summary, assetUrl]);
+  }, [id, versionId, difficulty, opened, duration, summary, localAssets, assetUrl, isLocal, isPublic]);
   // Revoke rendered download links when a new preview lifetime starts; cleanup above owns the actual URL.
   useEffect(() => { setDownload(null); }, [difficulty, opened, id, versionId, assetUrl]);
   const disabled = !ready || exporting;
@@ -304,7 +308,7 @@ function ChartPreview({ id, versionId, summary, assetUrl = chartAssetUrl, sectio
           aria-label={expanded ? m.chart_preview_exit_fullscreen() : m.chart_preview_fullscreen()} title={expanded ? m.chart_preview_exit_fullscreen() : m.chart_preview_fullscreen()}>
           {expanded ? <MinimizeIcon aria-hidden="true" /> : <MaximizeIcon aria-hidden="true" />}
         </Button>
-        <Button variant="ghost" className="min-h-11" onClick={closePreview}>{m.chart_close()}</Button>
+        <Button type="button" variant="ghost" className="min-h-11" onClick={closePreview}>{m.chart_close()}</Button>
       </div> : null}
     </header>
     <div className="community-preview-workspace" data-opened={opened}>
@@ -326,7 +330,8 @@ function ChartPreview({ id, versionId, summary, assetUrl = chartAssetUrl, sectio
           {playbackLabel}
         </Button>
       </div>
-      {!opened ? <p className="community-preview-note">{m.chart_preview_hint()}</p> : <>
+      {isLocal || !opened ? <p className="community-preview-note">{isLocal ? m.ui_author_draft_preview_hint() : m.chart_preview_hint()}</p> : null}
+      {opened ? <>
       <div className="community-preview-canvas"><canvas ref={canvas} aria-label={previewTitle} className="h-full w-full" /></div>
       {!ready && !error ? <p role="status">{m.chart_preview_loading()}</p> : null}
       {silent ? <p role="status" className="community-preview-note">{m.chart_preview_silent()}</p> : null}
@@ -340,10 +345,10 @@ function ChartPreview({ id, versionId, summary, assetUrl = chartAssetUrl, sectio
         <Button type="button" variant="ghost" size="icon" className="size-11" aria-label={m.chart_preview_next_position()} title={m.chart_preview_next_position()} disabled={disabled} onClick={() => player.current?.stepPosition(1)}><ChevronRightIcon aria-hidden="true" /></Button>
         <Button type="button" variant="ghost" size="icon" className="size-11" aria-label={m.chart_preview_next_measure()} title={m.chart_preview_next_measure()} disabled={disabled} onClick={() => player.current?.stepMeasure(1)}><SkipForwardIcon aria-hidden="true" /></Button>
       </div>
-      </>}
+      </> : null}
       </div>
       {opened ? <div className="community-preview-settings">
-      {enableShare&&assetUrl!==chartAssetUrl&&/^[1-9]\d{0,18}$/.test(id)&&difficulty?<ShareChartButton title={summary.title} publicId={id} copyOnly searchParams={() => previewShareParams({difficulty,seconds:player.current?.position() ?? position}).toString()} label={m.chart_preview_copy_position()}/>:null}
+      {enableShare&&isPublic&&/^[1-9]\d{0,18}$/.test(id)&&difficulty?<ShareChartButton title={summary.title} publicId={id} copyOnly searchParams={() => previewShareParams({difficulty,seconds:player.current?.position() ?? position}).toString()} label={m.chart_preview_copy_position()}/>:null}
       <details className="community-preview-disclosure">
       <summary>{m.chart_preview_settings()}</summary>
       <div className="community-preview-disclosure-body">
@@ -382,7 +387,7 @@ function ChartPreview({ id, versionId, summary, assetUrl = chartAssetUrl, sectio
         <Button type="button" variant="ghost" className="min-h-11" disabled={!range || exporting} onClick={() => updateRange(null, false)}>{m.chart_preview_clear_range()}</Button>
       </div>
       {loopEnabled ? <p role="status" className="text-sm">{m.chart_preview_loop_active()}</p> : null}
-      <div className="community-preview-export">
+      {!isLocal ? <div className="community-preview-export">
         <p className="community-preview-note">{m.chart_preview_export_hint()}</p>
         <Button type="button" variant="outline" className="min-h-11" disabled={!ready || exporting || !gifAllowed} onClick={() => void startExport()}>{m.chart_preview_export()}</Button>
         {range && !gifAllowed ? <p role="status" className="text-sm">{m.chart_preview_export_range_hint()}</p> : null}
@@ -398,12 +403,12 @@ function ChartPreview({ id, versionId, summary, assetUrl = chartAssetUrl, sectio
         {exportState === "cancelled" ? <p role="status">{m.chart_preview_export_cancelled()}</p> : null}
         {exportState === "failed" ? <p role="alert">{m.chart_preview_export_failed()}</p> : null}
         {download ? <a href={download.url} download={download.name} className="inline-flex min-h-11 items-center underline">{m.chart_preview_export_download()}</a> : null}
-      </div>
+      </div> : null}
       </div>
       </details>
       </div> : null}
     </div>
     {fullscreenFailed ? <p role="status" className="text-sm text-muted-foreground">{m.chart_preview_fullscreen_failed()}</p> : null}
-    {error ? <Alert role="alert" variant="destructive">{assetUrl === chartAssetUrl ? chartErrorMessage(error) : m.public_chart_unavailable()}</Alert> : null}
+    {error ? <Alert role="alert" variant="destructive">{isLocal ? m.ui_author_draft_preview_failed() : isPublic ? m.public_chart_unavailable() : chartErrorMessage(error)}</Alert> : null}
   </section>);
 }

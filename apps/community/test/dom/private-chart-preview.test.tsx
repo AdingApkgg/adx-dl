@@ -67,6 +67,62 @@ test("unsupported difficulties cannot load preview resources", () => {
   expect((screen.getByRole("button", { name: "加载预览" }) as HTMLButtonElement).disabled).toBe(true);
   expect(fetcher).not.toHaveBeenCalled();
 });
+
+test("local preview opens without fetching or playing and resets only when the file version changes", async () => {
+  fixture();
+  const fetcher = vi.fn();
+  const resolver = vi.fn(() => "/unexpected-asset");
+  const decodeCover = vi.fn(async () => {});
+  const createAudio = vi.fn();
+  vi.stubGlobal("fetch", fetcher);
+  vi.stubGlobal("Image", class { src = ""; decode = decodeCover; });
+  vi.stubGlobal("AudioContext", class { constructor() { createAudio(); } });
+  const props = { id: "42", summary: { ...summary, hasCover: true }, assetUrl: resolver, enableShare: true, initialPosition: 1 };
+  const files = {
+    maidata: new Blob(["&title=Original\n&inote_4=(120){4}1,2,3,E"]),
+    cover: new Blob(["cover"], { type: "image/jpeg" }),
+    audio: new Blob([new Uint8Array([1, 2, 3])], { type: "audio/mpeg" }),
+  };
+  const { rerender } = render(<PrivateChartPreview {...props} versionId="local-1" localAssets={files} />);
+  const region = screen.getByRole("region", { name: "发布前预览" });
+  expect(region.querySelector("canvas")).toBeTruthy();
+  expect(screen.getAllByRole("combobox", { name: m.chart_difficulties() })).toHaveLength(1);
+  await waitFor(() => expect(screen.getByRole<HTMLButtonElement>("button", { name: m.chart_play() }).disabled).toBe(false));
+  expect(fakes.parse).toHaveBeenCalledWith(expect.stringContaining("&title=Original"));
+  expect(decodeCover).toHaveBeenCalledTimes(1);
+  expect(createAudio).not.toHaveBeenCalled();
+  expect(screen.queryByRole("button", { name: m.chart_preview_copy_position() })).toBeNull();
+  openPreviewControls(m.chart_preview_practice());
+  expect(screen.queryByRole("button", { name: m.chart_preview_export() })).toBeNull();
+
+  fireEvent(window, new CustomEvent("community-preview-seek", {
+    detail: { id: props.id, versionId: "local-1", difficulty: 4, ms: 1500 },
+  }));
+  expect(screen.getByRole<HTMLInputElement>("slider", { name: m.chart_seek() }).value).toBe("0");
+  fireEvent.click(screen.getByRole("button", { name: m.chart_close() }));
+  rerender(<PrivateChartPreview {...props} versionId="local-1" localAssets={files} />);
+  expect(region.querySelector("canvas")).toBeNull();
+
+  const replacement = { ...files, maidata: new Blob(["&title=Replacement\n&inote_4=(120){4}3,2,1,E"]) };
+  rerender(<PrivateChartPreview {...props} versionId="local-2" localAssets={replacement} />);
+  await waitFor(() => expect(screen.getByRole<HTMLButtonElement>("button", { name: m.chart_play() }).disabled).toBe(false));
+  expect(fakes.parse).toHaveBeenLastCalledWith(expect.stringContaining("&title=Replacement"));
+  expect(createAudio).not.toHaveBeenCalled();
+  expect(resolver).not.toHaveBeenCalled();
+  expect(fetcher).not.toHaveBeenCalled();
+});
+
+test("missing local maidata reports a preview error without falling back to remote assets", async () => {
+  fixture();
+  const fetcher = vi.fn();
+  vi.stubGlobal("fetch", fetcher);
+  render(<PrivateChartPreview id="chart" versionId="local" summary={summary} localAssets={{}} />);
+  expect((await screen.findByRole("alert")).textContent).toBe(m.ui_author_draft_preview_failed());
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: m.chart_play() }).disabled).toBe(true);
+  expect(fakes.renderer).not.toHaveBeenCalled();
+  expect(fetcher).not.toHaveBeenCalled();
+});
+
 test("preview loads only after request, decode failure stays silent and close releases playback resources", async () => {
   fixture();
   const fetcher = vi.fn(async () => new Response(new Uint8Array([1, 2, 3])));

@@ -6,6 +6,8 @@ import { PREVIEW_RATES, previewAudioStart } from "./chart-preview-controls";
 import { loopPosition, normalizePreviewRange, type PreviewRange } from "./chart-preview-practice";
 
 type AssetUrl = (id: string, versionId: string, role: ChartAssetRole) => string;
+export type LocalPreviewAssets = Readonly<Partial<Record<ChartAssetRole, Blob>>>;
+
 export type PreviewPlayer = {
   play(): Promise<void>; pause(): void; seek(seconds: number): void;
   stepMeasure(direction: -1 | 0 | 1): void; stepPosition(direction: -1 | 1): void;
@@ -16,15 +18,23 @@ export type PreviewPlayer = {
 };
 type Options = {
   id: string; versionId: string; difficulty: ChartDifficulty; duration: number; summary: ChartImportSummary;
-  canvas: HTMLCanvasElement; assetUrl: AssetUrl; rate: number; volume: number; mirror: MirrorMode;
+  canvas: HTMLCanvasElement; rate: number; volume: number; mirror: MirrorMode;
   onReady(ready: boolean): void; onPlaying(playing: boolean): void; onPosition(position: number): void;
   onNotes(notes: readonly Note[]): void; onSilent(): void; onCoverFailed(): void;
   onLoopDisabled(): void; onError(error: unknown): void;
-};
+} & ({ localAssets: LocalPreviewAssets; assetUrl?: never } | { localAssets?: undefined; assetUrl: AssetUrl });
 /** One instance owns all async work. No shared clock, chart or authorization resolver. */
 export function createPreviewPlayer(options: Options): PreviewPlayer {
-  const { id, versionId, difficulty, duration, summary, canvas, assetUrl } = options;
+  const { id, versionId, difficulty, duration, summary, canvas } = options;
   const aborter = new AbortController();
+  const loadAsset = async (role: ChartAssetRole, signal = aborter.signal) => {
+    if (options.localAssets) {
+      const file = options.localAssets[role];
+      if (!file) throw new Error(`Missing local preview asset: ${role}`);
+      return file;
+    }
+    return expectOk(await fetch(options.assetUrl(id, versionId, role), { signal, cache: "no-store" }));
+  };
   let disposed = false, ready = false, running = false, wantsToPlay = false;
   let time = 0, anchor = 0, started = 0, generation = 0, frame = 0, lastUpdate = 0;
   let speed = options.rate, volume = options.volume, mirror = options.mirror;
@@ -169,14 +179,13 @@ export function createPreviewPlayer(options: Options): PreviewPlayer {
     },
     setMirror(value) { mirror = value; if (!disposed) { renderer?.setMirrorMode(mirror); render(); } },
     async exportGif(selection, signal, progress) {
-      if (disposed || !ready || !chart || exporting || signal.aborted) throw new DOMException("Export unavailable", "AbortError");
+      if (options.localAssets || disposed || !ready || !chart || exporting || signal.aborted) throw new DOMException("Export unavailable", "AbortError");
       pause();
       const job = new AbortController(); exporting = job;
       const cancel = () => job.abort(); signal.addEventListener("abort", cancel, { once: true });
       try {
         // A fresh read reauthorizes this exact version, using only its original resolver.
-        const response = await expectOk(await fetch(assetUrl(id, versionId, "maidata"), { signal: job.signal, cache: "no-store" }));
-        const bytes = await response.arrayBuffer();
+        const bytes = await (await loadAsset("maidata", job.signal)).arrayBuffer();
         if (job.signal.aborted || disposed) throw new DOMException("Export cancelled", "AbortError");
         const engine = await import("@lxns-network/maimai-chart-engine");
         const currentChart = engine.parseSimaiChart(normalizeChartMaidata(new TextDecoder("utf-8", { fatal: true }).decode(bytes)).text, difficulty, { maxNotes: 100000, maxDurationMs: 3600000 });
@@ -197,7 +206,7 @@ export function createPreviewPlayer(options: Options): PreviewPlayer {
   void (async () => {
     const engine = await import("@lxns-network/maimai-chart-engine");
     if (disposed) return;
-    const maidata = await (await expectOk(await fetch(assetUrl(id, versionId, "maidata"), { signal: aborter.signal, cache: "no-store" }))).arrayBuffer();
+    const maidata = await (await loadAsset("maidata")).arrayBuffer();
     if (disposed) return;
     chart = engine.parseSimaiChart(normalizeChartMaidata(new TextDecoder("utf-8", { fatal: true }).decode(maidata)).text, difficulty, { maxNotes: 100000, maxDurationMs: 3600000 });
     timeline = engine.TimingTimeline.fromChart(chart);
@@ -207,7 +216,8 @@ export function createPreviewPlayer(options: Options): PreviewPlayer {
     resize = new ResizeObserver(() => { renderer?.resize(); render(); }); resize.observe(canvas.parentElement!);
     if (summary.hasCover) {
       try {
-        const blob = await (await expectOk(await fetch(assetUrl(id, versionId, "cover"), { signal: aborter.signal, cache: "no-store" }))).blob();
+        const cover = await loadAsset("cover");
+        const blob = "blob" in cover ? await cover.blob() : cover;
         if (disposed) return;
         coverUrl = URL.createObjectURL(blob);
         const image = new Image(); image.src = coverUrl;
@@ -221,8 +231,9 @@ export function createPreviewPlayer(options: Options): PreviewPlayer {
     }
     if (summary.audio) {
       try {
-        audio = await (await expectOk(await fetch(assetUrl(id, versionId, "audio"), { signal: aborter.signal, cache: "no-store" }))).arrayBuffer();
+        const bytes = await (await loadAsset("audio")).arrayBuffer();
         if (disposed) return;
+        audio = bytes;
       } catch (failure) {
         if (disposed) return;
         if (failure instanceof ApiError && failure.status < 500) throw failure;

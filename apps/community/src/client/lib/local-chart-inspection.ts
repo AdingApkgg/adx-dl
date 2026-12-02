@@ -1,7 +1,9 @@
 import { ApiError } from "@/shared/api-client";
-import type { LocalChartMetadata, LocalChartInspectionResult } from "../workers/local-chart-inspection";
+import type { LocalChartInspection, LocalChartInspectionResult } from "../workers/local-chart-inspection";
 
-export function inspectLocalChart(file: File, signal?: AbortSignal): Promise<LocalChartMetadata> {
+export type { LocalChartPreview } from "../workers/local-chart-inspection";
+
+export function inspectLocalChart(file: File, signal?: AbortSignal, { preview = false }: { preview?: boolean } = {}): Promise<LocalChartInspection> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) { reject(signal.reason); return; }
     const worker = new Worker(new URL("../workers/local-chart-inspection.ts", import.meta.url), { type: "module" });
@@ -18,12 +20,12 @@ export function inspectLocalChart(file: File, signal?: AbortSignal): Promise<Loc
     }
     const invalid = { error: "CHART_PACKAGE_INVALID" };
     const abort = () => finish(invalid);
-    const timeout = setTimeout(abort, 15_000);
+    const timeout = setTimeout(abort, preview ? 45_000 : 15_000);
     signal?.addEventListener("abort", abort, { once: true });
     worker.onerror = abort;
     worker.onmessageerror = abort;
     worker.onmessage = (event: MessageEvent<LocalChartInspectionResult>) => finish(event.data);
-    try { worker.postMessage(file); }
+    try { worker.postMessage({ file, preview }); }
     catch { finish(invalid); }
   });
 }

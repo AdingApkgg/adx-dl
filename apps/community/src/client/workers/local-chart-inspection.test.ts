@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import { strToU8, zipSync } from "fflate";
 import { inspectLocalChartArchive } from "./local-chart-inspection";
 
@@ -60,4 +61,48 @@ test("bounds the real expansion even if the central directory falsifies the size
   const index = view.getUint32(compressed.length - 6, true);
   view.setUint32(index + 24, 32, true);
   await expect(inspectLocalChartArchive(archive(compressed))).rejects.toThrow(/^CHART_(?:PACKAGE_INVALID|ASSET_TOO_LARGE)$/);
+});
+
+test("prepares actual playable difficulties and keeps the original maidata bytes", async () => {
+  const mixed = strToU8("&title=Playable\n&lv_4=12+\n&des_4=谱师\n&inote_4=(120){4}1,2,3,E\n&inote_6=(120){4}E");
+  const metadata = await inspectLocalChartArchive(archive(zipSync({ "maidata.txt": mixed })), true);
+  expect(metadata.title).toBe("Playable");
+  expect(metadata.preview?.summary).toMatchObject({
+    maidataMd5Base64: createHash("md5").update(mixed).digest("base64"),
+    difficulties: [{ difficulty: 4, level: "12+", designer: "谱师", durationMs: 3000, noteCount: 3, previewSupported: true }],
+  });
+  expect(new Uint8Array(await metadata.preview!.files.maidata.arrayBuffer())).toEqual(mixed);
+});
+
+test("an empty chart remains eligible for a local draft without a preview", async () => {
+  const files = { "maidata.txt": strToU8("&title=Empty\n&artist=Artist\n&inote_4=(120){4}E") };
+  expect(await inspectLocalChartArchive(archive(zipSync(files)), true)).toEqual({ title: "Empty", artist: "Artist" });
+});
+
+test("reads bounded local audio and cover and skips an oversized decoded image", async () => {
+  const cover = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMB/axWsroAAAAASUVORK5CYII="), byte => byte.charCodeAt(0));
+  const audio = new Uint8Array(46);
+  const wav = new DataView(audio.buffer);
+  for (const [name, offset] of [["RIFF", 0], ["WAVEfmt ", 8], ["data", 36]] as const)
+    audio.set(strToU8(name), offset);
+  wav.setUint32(4, 38, true);
+  wav.setUint32(16, 16, true);
+  wav.setUint16(20, 1, true);
+  wav.setUint16(22, 1, true);
+  wav.setUint32(24, 8000, true);
+  wav.setUint32(28, 16000, true);
+  wav.setUint16(32, 2, true);
+  wav.setUint16(34, 16, true);
+  wav.setUint32(40, 2, true);
+
+  const file = () => archive(zipSync({ "song/maidata.txt": score, "song/track.wav": audio, "song/bg.png": cover }));
+  expect(await inspectLocalChartArchive(file())).toEqual(expected);
+  const { preview } = await inspectLocalChartArchive(file(), true);
+  expect(preview?.summary.audio).toEqual({ size: audio.length, mime: "audio/wav" });
+  expect(preview?.summary.hasCover).toBe(true);
+  expect(preview?.files.cover?.type).toBe("image/png");
+  new DataView(cover.buffer).setUint32(16, 30_000);
+  const largeCover = await inspectLocalChartArchive(file(), true);
+  expect(largeCover.preview?.files.cover).toBeUndefined();
+  expect(largeCover.preview?.summary.difficulties).toHaveLength(1);
 });

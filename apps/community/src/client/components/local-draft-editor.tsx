@@ -22,6 +22,7 @@ import { inspectLocalChart } from "../lib/local-chart-inspection";
 import { localDraftQuery, localDraftsKey, publishLocalDraft } from "../queries/local-drafts";
 import { refreshMe } from "../queries/me";
 import { LocalDraftFiles, packDraftFile } from "./local-draft-files";
+import { LocalDraftPreview, localDraftPreviewId } from "./local-draft-preview";
 
 function draftErrorMessage(error: unknown) {
   if (error instanceof Error && error.message === "LOCAL_DRAFT_CHANGED") return m.local_chart_draft_conflict();
@@ -37,6 +38,7 @@ export function LocalDraftEditor({ ownerId, initial, chart }: { ownerId: string;
   const location = useLocation();
   const navigate = useNavigate();
   const [draft, setDraft] = useState(initial);
+  const [fileRevision, setFileRevision] = useState(0);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState<"packing" | "saving" | "publishing" | "deleting" | null>(null);
   const [confirm, setConfirm] = useState<"publish" | "delete" | null>(null);
@@ -99,6 +101,7 @@ export function LocalDraftEditor({ ownerId, initial, chart }: { ownerId: string;
         title: existingTitle || metadata.title || next.fields.title,
         artist: draft.fields.artist.trim() ? draft.fields.artist : metadata.artist,
       } });
+      setFileRevision(revision => revision + 1);
       setDirty(true);
     });
   }
@@ -207,6 +210,7 @@ export function LocalDraftEditor({ ownerId, initial, chart }: { ownerId: string;
     : busy === "saving" ? m.ui_author_draft_saving()
       : !busy && draft.revision && !dirty ? m.local_chart_draft_saved()
         : dirty ? m.ui_author_draft_unsaved() : null;
+  const previewFile = busy === "packing" ? null : draft.file;
   const readinessHint = !draft.file ? m.ui_author_draft_need_file() : !hasTitle ? m.ui_author_draft_need_title() : null;
   return <div className="community-draft-layout">
     <div className="community-draft-content">
@@ -220,6 +224,9 @@ export function LocalDraftEditor({ ownerId, initial, chart }: { ownerId: string;
           onRemoveFile={() => update("file", null)} />
         {busy === "packing" ? <p className="text-sm text-muted-foreground" role="status">{m.ui_author_draft_checking()}</p> : null}
         {fileError ? <Alert variant="destructive" role="alert">{fileError}</Alert> : null}
+        {previewFile ? <a href={`#${localDraftPreviewId}`} className="community-inline-action justify-self-start px-0">
+          {m.ui_author_draft_preview_title()}
+        </a> : null}
       </section>
 
       <section id="local-draft-details" className="community-draft-panel" aria-labelledby="local-draft-details-title">
@@ -242,6 +249,7 @@ export function LocalDraftEditor({ ownerId, initial, chart }: { ownerId: string;
           </details>
         </fieldset>
       </section>
+      {previewFile ? <LocalDraftPreview key={fileRevision} draftId={draft.id} file={previewFile} /> : null}
     </div>
 
     <section className="community-draft-panel community-draft-actions" aria-labelledby="local-draft-actions-title">

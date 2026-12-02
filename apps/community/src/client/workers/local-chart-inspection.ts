@@ -1,13 +1,25 @@
+import { getAvailableDifficulties, parseSimaiChart } from "@lxns-network/maimai-chart-engine/parser";
+import type { Chart } from "@lxns-network/maimai-chart-engine";
+import { md5 } from "@noble/hashes/legacy.js";
 import { Inflate } from "fflate";
 import { chartPlainText } from "@/shared/chart-metadata";
+import { normalizeChartMaidata } from "@/shared/charts-maidata";
+import type { ChartAssetRole, ChartDiagnostic, ChartImportSummary } from "@/shared/charts";
 
 export type LocalChartMetadata = { title: string; artist: string };
-export type LocalChartInspectionResult = { metadata: LocalChartMetadata } | { error: string };
+export type LocalChartPreview = { summary: ChartImportSummary; files: Partial<Record<ChartAssetRole, Blob>> & { maidata: Blob } };
+export type LocalChartInspection = LocalChartMetadata & { preview?: LocalChartPreview };
+export type LocalChartInspectionResult = { metadata: LocalChartInspection } | { error: string };
 
 const MAX_ARCHIVE = 64 * 1024 * 1024;
 const MAX_ENTRIES = 128;
 const MAX_EXPANDED = 128 * 1024 * 1024;
 const MAX_MAIDATA = 1024 * 1024;
+const MAX_PREVIEW_AUDIO = 8 * 1024 * 1024;
+const MAX_PREVIEW_COVER = 2 * 1024 * 1024;
+const MAX_NOTES = 100_000;
+const MAX_DURATION_MS = 3_600_000;
+const DIFFICULTIES = [1, 2, 3, 4, 5, 6, 7] as const;
 const ZIP64_SIZE = 0xffffffff;
 const utf8 = new TextDecoder("utf-8", { fatal: true });
 const utf8Filename = new TextDecoder("utf-8", { ignoreBOM: true });
@@ -151,18 +163,24 @@ async function readEntries(file: Blob, zip: ZipIndex) {
   return entries;
 }
 
-function findMaidata(entries: Entry[]) {
+function chartFiles(entries: Entry[]) {
   const files = entries.filter(entry => !entry.directory && !entry.ignored);
   if (!files.length) fail("CHART_MAIDATA_MISSING");
   const prefix = `${files[0]!.path.split("/")[0]}/`;
   const wrapped = files.every(entry => entry.path.startsWith(prefix));
-  const names = files.map(entry => wrapped ? entry.path.slice(prefix.length) : entry.path);
-  if (names.some(name => name.includes("/"))) fail();
-  const canonical = files.filter((_, i) => /^maidata\.txt$/i.test(names[i]!));
-  const matches = canonical.length ? canonical : files.filter((_, i) => /\.txt$/i.test(names[i]!));
-  if (matches.length > 1) fail("CHART_ASSET_AMBIGUOUS");
-  if (!matches[0]) return fail("CHART_MAIDATA_MISSING");
-  return matches[0];
+  return files.map(entry => {
+    const name = wrapped ? entry.path.slice(prefix.length) : entry.path;
+    if (name.includes("/")) fail();
+    return { entry, name };
+  });
+}
+
+function chooseAsset(files: ReturnType<typeof chartFiles>, preferred: RegExp, supported: RegExp, required = false) {
+  const canonical = files.filter(({ name }) => preferred.test(name));
+  const matches = canonical.length ? canonical : files.filter(({ name }) => supported.test(name));
+  if (required && matches.length > 1) fail("CHART_ASSET_AMBIGUOUS");
+  if (required && !matches.length) fail("CHART_MAIDATA_MISSING");
+  return matches.length === 1 ? matches[0] : undefined;
 }
 
 async function entryDataOffset(file: Blob, entry: Entry, archiveEnd: number) {
@@ -173,14 +191,14 @@ async function entryDataOffset(file: Blob, entry: Entry, archiveEnd: number) {
   return offset;
 }
 
-async function readMaidata(file: Blob, entry: Entry, offset: number) {
-  if (entry.size < 1 || entry.size > MAX_MAIDATA) return fail("CHART_ASSET_TOO_LARGE");
+async function readEntryBytes(file: Blob, entry: Entry, offset: number, limit: number) {
+  if (entry.size < 1 || entry.size > limit) return fail("CHART_ASSET_TOO_LARGE");
   if (entry.method === 0) return new Uint8Array(await file.slice(offset, offset + entry.packed).arrayBuffer());
 
   const result = new Uint8Array(entry.size);
   let written = 0;
   const inflater = new Inflate(bytes => {
-    if (bytes.length > MAX_MAIDATA - written) fail("CHART_ASSET_TOO_LARGE");
+    if (bytes.length > limit - written) fail("CHART_ASSET_TOO_LARGE");
     if (bytes.length > result.length - written) fail();
     result.set(bytes, written);
     written += bytes.length;
@@ -200,10 +218,13 @@ async function readMaidata(file: Blob, entry: Entry, offset: number) {
   return result;
 }
 
-function extractMetadata(bytes: Uint8Array): LocalChartMetadata {
-  let text: string;
-  try { text = utf8.decode(bytes); }
-  catch { return fail("CHART_INVALID_UTF8"); }
+async function verifiedEntry(file: Blob, entry: Entry, offset: number, limit: number) {
+  const bytes = await readEntryBytes(file, entry, offset, limit);
+  if (bytes.length !== entry.size || crc32(bytes) !== entry.checksum) fail();
+  return bytes;
+}
+
+function extractMetadata(text: string): LocalChartMetadata {
   const fields = new Map<string, string>();
   for (const match of text.matchAll(/(?:^|[\r\n])[^\S\r\n]*&[^\S\r\n]*(title|artist)[^\S\r\n]*=([^\r\n]*)/gi)) {
     const key = match[1]!.toLowerCase();
@@ -220,30 +241,202 @@ function extractMetadata(bytes: Uint8Array): LocalChartMetadata {
   return { title: fields.get("title") ?? "", artist: fields.get("artist") ?? "" };
 }
 
+function chartDuration(chart: Chart) {
+  // Same lead-in and playable endpoint as the persisted import summary.
+  let duration = 240_000 / chart.bpm;
+  for (const note of chart.notes) {
+    let end = note.timingMs;
+    if (note.type === "slide") {
+      for (let i = 0; i < (note.allDurationMs?.length ?? 1); i++)
+        end = Math.max(end, note.timingMs + (note.allDelayMs?.[i] ?? note.delayMs ?? 0) + (note.allDurationMs?.[i] ?? note.durationMs ?? 0));
+    } else if ("isHoldStart" in note && note.isHoldStart) {
+      end += note.duration * 60_000 / note.bpm;
+    }
+    duration = Math.max(duration, end);
+  }
+  return Math.ceil(duration);
+}
+
+function playbackSummary(source: string) {
+  const normalized = normalizeChartMaidata(source);
+  const available = getAvailableDifficulties(normalized.text);
+  const warnings: ChartDiagnostic[] = normalized.legacy ? [{ code: "LEGACY_SINGLE_DIFFICULTY", difficulty: 4 }] : [];
+  const difficulties: ChartImportSummary["difficulties"] = [];
+  for (const difficulty of DIFFICULTIES) {
+    if (!available[difficulty]) continue;
+    try {
+      let unsupported = false;
+      const chart = parseSimaiChart(normalized.text, difficulty, {
+        maxNotes: MAX_NOTES,
+        maxDurationMs: MAX_DURATION_MS,
+        onDiagnostic: () => { unsupported = true; },
+      });
+      const durationMs = chartDuration(chart);
+      if (!unsupported && chart.difficulty === difficulty && chart.notes.length && Number.isSafeInteger(durationMs) && durationMs > 0 && durationMs <= MAX_DURATION_MS) {
+        difficulties.push({
+          difficulty,
+          level: chart.level[`lv_${difficulty}`]?.slice(0, 120) ?? null,
+          designer: chart.designer.slice(0, 120),
+          noteCount: chart.notes.length,
+          durationMs,
+          previewSupported: true,
+        });
+        continue;
+      }
+    } catch { /* The file remains a valid local draft if a slot cannot be previewed. */ }
+    warnings.push({ code: "PREVIEW_UNSUPPORTED", difficulty });
+  }
+  return { difficulties, warnings };
+}
+
+function tagAt(bytes: Uint8Array, offset: number, tag: string) {
+  for (let index = 0; index < tag.length; index++) {
+    if (bytes[offset + index] !== tag.charCodeAt(index)) return false;
+  }
+  return true;
+}
+
+function audioMime(bytes: Uint8Array, name: string) {
+  if (/\.ogg$/i.test(name) && tagAt(bytes, 0, "OggS")) return "audio/ogg";
+  if (/\.wav$/i.test(name) && tagAt(bytes, 0, "RIFF") && tagAt(bytes, 8, "WAVE")) return "audio/wav";
+  if (!/\.mp3$/i.test(name)) return undefined;
+  if (tagAt(bytes, 0, "ID3") || (bytes[0] === 255 && ((bytes[1] ?? 0) & 0xe0) === 0xe0)) return "audio/mpeg";
+  return undefined;
+}
+
+function safeCoverSize(width: number, height: number) {
+  return width >= 1 && height >= 1 && width <= 4096 && height <= 4096 && width * height <= 4_000_000;
+}
+
+function pngCover(bytes: Uint8Array) {
+  if (bytes.length < 33 || bytes[0] !== 0x89 || !tagAt(bytes, 1, "PNG\r\n\x1a\n") || !tagAt(bytes, 12, "IHDR")) return false;
+  const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (data.getUint32(8) !== 13 || !safeCoverSize(data.getUint32(16), data.getUint32(20))) return false;
+  for (let offset = 8; offset + 12 <= bytes.length;) {
+    const end = offset + 12 + data.getUint32(offset);
+    if (end > bytes.length || tagAt(bytes, offset + 4, "acTL")) return false;
+    if (tagAt(bytes, offset + 4, "IDAT")) return true;
+    offset = end;
+  }
+  return false;
+}
+
+function jpegCover(bytes: Uint8Array) {
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return false;
+  const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  for (let offset = 2; offset + 4 <= bytes.length;) {
+    if (bytes[offset] !== 0xff) return false;
+    while (bytes[offset] === 0xff) offset++;
+    const marker = bytes[offset++];
+    if (offset + 2 > bytes.length || marker === 0xda || marker === 0xd9) return false;
+    const length = data.getUint16(offset);
+    if (length < 2 || length > bytes.length - offset) return false;
+    if (marker === 0xc0 || marker === 0xc2) {
+      return length >= 8 && safeCoverSize(data.getUint16(offset + 5), data.getUint16(offset + 3));
+    }
+    offset += length;
+  }
+  return false;
+}
+
+function webpCover(bytes: Uint8Array) {
+  if (bytes.length < 25 || !tagAt(bytes, 0, "RIFF") || !tagAt(bytes, 8, "WEBP")) return false;
+  const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (data.getUint32(4, true) !== bytes.length - 8) return false;
+  let containsImage = false;
+  for (let offset = 12; offset + 8 <= bytes.length;) {
+    const start = offset + 8, length = data.getUint32(offset + 4, true);
+    const end = start + length + (length % 2);
+    if (end > bytes.length || tagAt(bytes, offset, "ANIM") || tagAt(bytes, offset, "ANMF")) return false;
+    if (tagAt(bytes, offset, "VP8X")) {
+      if (length !== 10 || ((bytes[start] ?? 0) & 2)) return false;
+      const width = (data.getUint32(start + 4, true) & 0xffffff) + 1;
+      const height = (data.getUint32(start + 6, true) >>> 8) + 1;
+      if (!safeCoverSize(width, height)) return false;
+    } else if (tagAt(bytes, offset, "VP8 ")) {
+      if (containsImage || length < 10 || bytes[start + 3] !== 0x9d || bytes[start + 4] !== 1 || bytes[start + 5] !== 0x2a ||
+        !safeCoverSize(data.getUint16(start + 6, true) & 0x3fff, data.getUint16(start + 8, true) & 0x3fff)) return false;
+      containsImage = true;
+    } else if (tagAt(bytes, offset, "VP8L")) {
+      if (containsImage || length < 5 || bytes[start] !== 0x2f) return false;
+      const dimensions = data.getUint32(start + 1, true);
+      if (!safeCoverSize((dimensions & 0x3fff) + 1, ((dimensions >>> 14) & 0x3fff) + 1)) return false;
+      containsImage = true;
+    }
+    offset = end;
+  }
+  return containsImage;
+}
+
+function coverMime(bytes: Uint8Array, name: string) {
+  // Encoded size alone does not bound the decoded bitmap or animated frames.
+  if (/\.png$/i.test(name) && pngCover(bytes)) return "image/png";
+  if (/\.jpe?g$/i.test(name) && jpegCover(bytes)) return "image/jpeg";
+  if (/\.webp$/i.test(name) && webpCover(bytes)) return "image/webp";
+  return undefined;
+}
+
+async function optionalAsset(file: Blob, asset: ReturnType<typeof chooseAsset>, offsets: Map<Entry, number>, limit: number,
+  identify: (bytes: Uint8Array, name: string) => string | undefined) {
+  if (!asset || asset.entry.size > limit || asset.entry.packed > limit) return undefined;
+  try {
+    const bytes = await verifiedEntry(file, asset.entry, offsets.get(asset.entry)!, limit);
+    const type = identify(bytes, asset.name);
+    return type ? new Blob([bytes], { type }) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function preparePreview(file: Blob, source: string, bytes: Uint8Array<ArrayBuffer>, metadata: LocalChartMetadata,
+  files: ReturnType<typeof chartFiles>, offsets: Map<Entry, number>): Promise<LocalChartPreview | undefined> {
+  const { difficulties, warnings } = playbackSummary(source);
+  if (!difficulties.length) return undefined;
+  const audio = await optionalAsset(file, chooseAsset(files, /^track\.(mp3|ogg|wav)$/i, /\.(mp3|ogg|wav)$/i), offsets, MAX_PREVIEW_AUDIO, audioMime);
+  const cover = await optionalAsset(file, chooseAsset(files, /^bg\.(jpe?g|png|webp)$/i, /\.(jpe?g|png|webp)$/i), offsets, MAX_PREVIEW_COVER, coverMime);
+  return {
+    summary: {
+      ...metadata,
+      maidataMd5Base64: btoa(String.fromCharCode(...md5(bytes))),
+      difficulties, warnings, audio: audio ? { mime: audio.type, size: audio.size } : null, hasCover: Boolean(cover),
+    },
+    files: { maidata: new Blob([bytes], { type: "text/plain;charset=utf-8" }), ...(audio && { audio }), ...(cover && { cover }) },
+  };
+}
+
 /** A local hint only. Publishing independently checks every CRC, the chart body and media. */
-export async function inspectLocalChartArchive(file: File): Promise<LocalChartMetadata> {
+export async function inspectLocalChartArchive(file: File, preview = false): Promise<LocalChartInspection> {
   if (!/\.(adx|zip)$/i.test(file.name)) fail("CHART_ARCHIVE_UNSUPPORTED");
   if (file.size > MAX_ARCHIVE) fail("FILE_TOO_LARGE");
   const zip = await readIndex(file);
   const entries = await readEntries(file, zip);
-  const maidata = findMaidata(entries);
-  let maidataOffset = 0;
+  const files = chartFiles(entries);
+  const maidata = chooseAsset(files, /^maidata\.txt$/i, /\.txt$/i, true)!.entry;
+  const offsets = new Map<Entry, number>();
   for (const entry of entries) {
     if (entry.directory) continue;
-    const offset = await entryDataOffset(file, entry, zip.offset);
-    if (entry === maidata) maidataOffset = offset;
+    offsets.set(entry, await entryDataOffset(file, entry, zip.offset));
   }
-  let bytes: Uint8Array;
-  try { bytes = await readMaidata(file, maidata, maidataOffset); }
+  let bytes: Uint8Array<ArrayBuffer>;
+  try { bytes = await verifiedEntry(file, maidata, offsets.get(maidata)!, MAX_MAIDATA); }
   catch (error) { if (error instanceof InspectionError) throw error; return fail(); }
-  if (bytes.length !== maidata.size || crc32(bytes) !== maidata.checksum) fail();
-  return extractMetadata(bytes);
+  let source: string;
+  try { source = utf8.decode(bytes); }
+  catch { return fail("CHART_INVALID_UTF8"); }
+  const metadata = extractMetadata(source);
+  if (preview) {
+    try {
+      const prepared = await preparePreview(file, source, bytes, metadata, files, offsets);
+      if (prepared) return { ...metadata, preview: prepared };
+    } catch { /* Keep the original structural validation result available. */ }
+  }
+  return metadata;
 }
 
 if (typeof self !== "undefined" && typeof document === "undefined" && typeof self.postMessage === "function") {
-  self.onmessage = async (event: MessageEvent<File>) => {
+  self.onmessage = async (event: MessageEvent<{ file: File; preview: boolean }>) => {
     let result: LocalChartInspectionResult;
-    try { result = { metadata: await inspectLocalChartArchive(event.data) }; }
+    try { result = { metadata: await inspectLocalChartArchive(event.data.file, event.data.preview) }; }
     catch (error) { result = { error: error instanceof InspectionError ? error.message : "CHART_PACKAGE_INVALID" }; }
     self.postMessage(result);
   };
