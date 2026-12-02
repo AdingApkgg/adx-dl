@@ -25,7 +25,10 @@ if [[ ! "$available_kib" =~ ^[0-9]+$ || ! "$free_kib" =~ ^[0-9]+$ ]] ||
 fi
 
 if ! docker buildx inspect "$builder" >/dev/null 2>&1; then
-  docker buildx create --name "$builder" --driver docker-container +    --buildkitd-config apps/community/ops/release/buildkitd.toml +    --driver-opt "cpu-period=$period,cpu-quota=$quota,memory=$memory,memory-swap=$memory,network=host" +    --driver-opt "env.HTTP_PROXY=$proxy,env.HTTPS_PROXY=$proxy,env.NO_PROXY=$NO_PROXY"
+  docker buildx create --name "$builder" --driver docker-container \
+    --buildkitd-config apps/community/ops/release/buildkitd.toml \
+    --driver-opt "cpu-period=$period,cpu-quota=$quota,memory=$memory,memory-swap=$memory,network=host" \
+    --driver-opt "env.HTTP_PROXY=$proxy" --driver-opt "env.HTTPS_PROXY=$proxy"
 fi
 # 先引导专用构建器，再核验 cgroup 的实际值。任何限额未生效都停止发版。
 timeout 5m docker buildx inspect --bootstrap "$builder"
@@ -43,7 +46,12 @@ fi
 echo '== 构建限额：2 个 CPU 核心、3 GiB 内存、无额外 swap，串行执行'
 
 build() {
-  timeout --signal=INT --kill-after=30s 16m docker buildx build +    --builder "$builder" --load +    --build-arg HTTP_PROXY --build-arg HTTPS_PROXY --build-arg NO_PROXY +    --build-arg http_proxy --build-arg https_proxy --build-arg no_proxy +    --label "org.opencontainers.image.revision=$revision" +    --file "$1" --tag "$2" .
+  timeout --signal=INT --kill-after=30s 16m docker buildx build \
+    --builder "$builder" --load \
+    --build-arg HTTP_PROXY --build-arg HTTPS_PROXY --build-arg NO_PROXY \
+    --build-arg http_proxy --build-arg https_proxy --build-arg no_proxy \
+    --label "org.opencontainers.image.revision=$revision" \
+    --file "$1" --tag "$2" .
 }
 build apps/community/Dockerfile "astrodx-community:release-$revision"
 build apps/community/ops/backup/Dockerfile "astrodx-community-backup:release-$revision"
