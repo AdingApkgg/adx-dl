@@ -1,3 +1,4 @@
+import { LocalTime } from "../components/local-time";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Form, Link, useRevalidator, useSearchParams } from "react-router";
@@ -119,7 +120,7 @@ function FollowerCard({ item, userId }: { item: FollowerItem; userId: string }) 
         <p className="text-xs text-muted-foreground">{m.user_page_id({ id: follower.publicId })}</p>
       </div>
     </Link>
-    <p className="text-xs text-muted-foreground"><time dateTime={followedAt}>{m.ui_social_followed_since({ date: followedAt.slice(0, 10) })} UTC</time></p>
+    <p className="text-xs text-muted-foreground"><LocalTime value={followedAt} dateOnly label={date => m.ui_social_followed_since({ date })} /></p>
     <div className="flex flex-wrap items-center gap-2">
       {relationship.following
       ? <span className="w-fit rounded bg-muted px-2 py-1 text-sm">{m.followers_mutual()}</span>

@@ -13,7 +13,8 @@ import {
   dashMediaSorts,
 } from "@/shared/dash-media";
 import { DashEmpty, DashError, DashFacts, DashFilter, DashFilterField, DashTag, DashViewHeading } from "../components/dash-ui";
-import { dashBytes, dashDate, loadDash } from "../lib/dash";
+import { dashBytes, loadDash } from "../lib/dash";
+import { useViewerDateFormatter } from "../lib/local-time";
 import type { Route } from "./+types/dash-media";
 
 export { headers, shouldRevalidate } from "../lib/dash";
@@ -43,6 +44,7 @@ function kindLabel(kind: DashMediaKind) {
 }
 
 function MediaCard({ item, returnSearch }: { item: DashMediaItem; returnSearch: string }) {
+  const formatDate = useViewerDateFormatter();
   const image = item.mime?.startsWith("image/");
   const audio = item.kinds.includes("preview") && item.mime?.startsWith("audio/");
   const Icon = audio ? MusicIcon : FileIcon;
@@ -81,7 +83,7 @@ function MediaCard({ item, returnSearch }: { item: DashMediaItem; returnSearch: 
           <summary>{m.dash_media_details()}</summary>
           <DashFacts rows={[
             { label: m.dash_media_type(), value: item.mime ?? m.dash_unknown() },
-            { label: m.dash_media_created_at(), value: dashDate(item.createdAt) },
+            { label: m.dash_media_created_at(), value: formatDate(item.createdAt) },
             { label: m.dash_media_bucket(), value: item.bucket },
             { label: m.dash_media_object_key(), value: item.key },
             { label: "SHA-256", value: <code className="select-all">{item.sha256}</code> },

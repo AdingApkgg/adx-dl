@@ -19,7 +19,7 @@ import { PageTitle } from "../components/page-title";
 import { accountErrorRedirect } from "../lib/account-errors";
 import { getRenderApi } from "../lib/browser";
 import { useRoomLive } from "../lib/chat-live";
-import { dashDate } from "../lib/dash";
+import { LocalTime } from "../components/local-time";
 import { loginHref } from "../lib/require-user";
 import { meQuery, refreshMe } from "../queries/me";
 import { roomApi, roomMessagesKey, roomMessagesQuery } from "../queries/room";
@@ -197,7 +197,7 @@ function RoomMessageRow({ message, onDelete }: { message: RoomMessage; onDelete?
     <div className="min-w-0 flex-1 space-y-1">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <Link className="break-words text-sm font-semibold underline-offset-2 hover:underline" to={localizeHref(`/u/${sender.publicId}`)}>{sender.name}</Link>
-        <time className="text-xs text-muted-foreground" dateTime={message.createdAt}>{dashDate(message.createdAt)}</time>
+        <LocalTime className="text-xs text-muted-foreground" value={message.createdAt} />
       </div>
       <p className="whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{message.text}</p>
     </div>

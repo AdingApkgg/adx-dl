@@ -27,6 +27,7 @@ import { errorMessage } from "../lib/auth-errors";
 import { getBrowserApi, getRenderApi, jsonRequest } from "../lib/browser";
 import { loginHref, requireUser } from "../lib/require-user";
 import { useHydrated } from "../lib/use-hydrated";
+import { useViewerTimeZone } from "../lib/local-time";
 import { loginsQuery, sessionsQuery } from "../queries/account";
 import { loginOptionsQuery } from "../queries/login-options";
 import { meQuery } from "../queries/me";
@@ -91,6 +92,7 @@ function SettingsContent({ userId }: { userId: string }) {
   const location = useLocation();
   const [params] = useSearchParams();
   const hydrated = useHydrated();
+  const timeZone = useViewerTimeZone();
   const { data: me } = useQuery(meQuery(api));
   const { data: logins } = useQuery({ ...loginsQuery(api, userId), enabled: me?.id === userId && me.status === "active" });
   const { data: sessions } = useQuery({ ...sessionsQuery(api, userId), enabled: me?.id === userId && me.status === "active" });
@@ -104,7 +106,7 @@ function SettingsContent({ userId }: { userId: string }) {
 
   const locale = htmlLang(getLocale());
   const formatDate = (iso: string | null) =>
-    hydrated && iso ? new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(iso)) : "";
+    hydrated && iso ? new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone }).format(new Date(iso)) : "";
   const placeName = (country: string | null) =>
     country
       ? hydrated
@@ -486,9 +488,10 @@ export function DeleteAccountSection({ userId, publicId, here, onDeleted }: Dele
 // 申请成功：这个浏览器已经退出登录（响应清掉了会话 Cookie）。空账号的清除时间就是申请的时刻，几分钟内由 worker 删掉；
 // 有内容的账号冷静期到了才删。只在点了按钮之后渲染，日期按本地时区显示不会有 hydrate 前后不一致的问题。
 export function DeletionStarted({ purgeAt }: { purgeAt: string }) {
+  const timeZone = useViewerTimeZone();
   const at = new Date(purgeAt);
   const scheduled = at.getTime() - Date.now() > 60_000;
-  const date = new Intl.DateTimeFormat(htmlLang(getLocale()), { dateStyle: "medium", timeStyle: "short" }).format(at);
+  const date = new Intl.DateTimeFormat(htmlLang(getLocale()), { dateStyle: "medium", timeStyle: "short", timeZone }).format(at);
   return (
     <main className="community-reading space-y-6">
       <PageTitle>{m.settings_delete_heading()}</PageTitle>

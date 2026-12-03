@@ -1,3 +1,4 @@
+import { LocalTime } from "./local-time";
 import { MotionSurface } from "./motion-ui";
 import { LibraryIcon } from "@/client/components/ui/icons";
 import { Link, useLocation } from "react-router";
@@ -33,7 +34,7 @@ export function PublicListCard({ list }: { list: PublicListSummary }) {
         <Link className={`${textLinkClass} inline-flex min-h-11 min-w-0 items-center break-words`} to={localizeHref(`/u/${list.author.publicId}`)}>{list.author.name}</Link>
         <span className="community-status">{m.library_count({ count: String(list.total) })}</span>
       </div>
-      <time dateTime={list.publishedAt} className="block text-xs text-muted-foreground">{m.ui_library_published_at({ date: list.publishedAt.slice(0, 10) })}</time>
+      <LocalTime value={list.publishedAt} className="block text-xs text-muted-foreground" dateOnly label={date => m.ui_library_published_at({ date })} />
     </div>
   </MotionSurface>;
 }

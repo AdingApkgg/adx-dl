@@ -9,7 +9,7 @@ import { ErrorCard } from "../components/error-card";
 import { SocialPager } from "../components/social-pager";
 import { getRenderApi } from "../lib/browser";
 import { loadSocial, reportCategory, reportStatus } from "../lib/community-social";
-import { dashDate } from "../lib/dash";
+import { LocalTime } from "../components/local-time";
 import { meQuery } from "../queries/me";
 import type { Route } from "./+types/my-reports";
 export { headers, shouldRevalidate } from "../lib/community-social";
@@ -23,8 +23,8 @@ export default function MyReports({ loaderData }: Route.ComponentProps) {
       <h2 className="break-words font-semibold">{report.chart ? <Link to={localizeHref(`/charts/${report.publicId}`)} className={textLinkClass}>{report.chart.title}</Link> : m.social_chart_number({ id: report.publicId })}</h2>
       {!report.chart ? <p className="text-sm text-muted-foreground">{m.social_chart_unavailable()}</p> : null}
       <p className="text-sm">{reportCategory(report.category)} · {reportStatus(report.status)}</p>
-      <p className="whitespace-pre-wrap break-words text-sm">{report.details}</p><time className="text-xs text-muted-foreground" dateTime={report.createdAt}>{dashDate(report.createdAt)}</time>
-      {report.resolutionNote ? <div className="space-y-1 rounded-lg bg-muted p-3 text-sm"><p>{m.report_resolution_note()}</p><p className="whitespace-pre-wrap break-words">{report.resolutionNote}</p><p className="text-xs">{dashDate(report.resolvedAt)}</p></div> : null}
+      <p className="whitespace-pre-wrap break-words text-sm">{report.details}</p><LocalTime className="text-xs text-muted-foreground" value={report.createdAt} />
+      {report.resolutionNote ? <div className="space-y-1 rounded-lg bg-muted p-3 text-sm"><p>{m.report_resolution_note()}</p><p className="whitespace-pre-wrap break-words">{report.resolutionNote}</p><p className="text-xs"><LocalTime value={report.resolvedAt} /></p></div> : null}
     </li>)}</ul> : <EmptyState title={m.reports_empty()} description={m.ui_reports_empty_hint()}><Link className="community-inline-action" to={localizeHref("/charts")}>{m.public_charts_title()}</Link></EmptyState>}
     <SocialPager base="/me/reports" nextCursor={loaderData.page.nextCursor} />
   </main>;

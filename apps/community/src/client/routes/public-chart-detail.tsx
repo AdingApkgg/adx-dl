@@ -1,3 +1,4 @@
+import { LocalTime } from "../components/local-time";
 import { MotionGroup } from "../components/motion-ui";
 import {discoveryApi} from "../queries/discovery";
 import {parsePreviewShare,previewShareParams,type PreviewShare} from "@/shared/discovery-search";
@@ -171,9 +172,7 @@ export default function PublicChartDetail({ loaderData: chart }: Route.Component
       <div className="community-chart-detail-facts">
         <section id="chart-information" aria-label={m.chart_metadata_heading()} className="community-chart-detail-information">
           <h2 className="community-section-title">{m.ui_chart_overview()}</h2>
-          <time className="text-sm text-muted-foreground" dateTime={chart.updatedAt}>
-            {m.public_chart_updated({ date: chart.updatedAt.slice(0, 10) })}
-          </time>
+          <LocalTime className="text-sm text-muted-foreground" value={chart.updatedAt} dateOnly label={date => m.public_chart_updated({ date })} />
           {chart.tags.length ? <PublicChartTags tags={chart.tags} /> : null}
           <details className="community-chart-download-source">
             <summary>{chart.casDownload ? m.chart_publication_version() : m.ui_source_details()}</summary>

@@ -1,3 +1,4 @@
+import { LocalTime } from "../components/local-time";
 import { Select } from "@/client/components/ui/form-controls";
 import { Alert } from "@/client/components/ui/alert";
 import { Button } from "@/client/components/ui/button";
@@ -63,7 +64,7 @@ function ChartList() {
         <Link to={localizeHref(`/me/charts/${chart.id}`)} className={`${textLinkClass} font-semibold break-words`}>{chart.title}</Link>
         <p className="text-sm text-muted-foreground break-words">{chart.artist}</p>
         <p className="text-sm">{m.chart_difficulties()}: {chart.summary.difficulties.map((row) => `${row.difficulty} (${row.level ?? "—"})`).join(" · ")}</p>
-        <time className="text-xs text-muted-foreground" dateTime={chart.updatedAt}>{chart.updatedAt.slice(0, 10)}</time>
+        <LocalTime className="text-xs text-muted-foreground" value={chart.updatedAt} dateOnly />
       </li>)}</ul>}
       <div className="flex gap-2">
         {cursors.length > 1 ? <Button variant="outline" disabled={isFetching} onClick={() => setCursors((rows) => rows.slice(0, -1))}>{m.chart_previous()}</Button> : null}

@@ -14,7 +14,8 @@ import {
 import { Avatar } from "../components/avatar";
 import { DashEmpty, DashError, DashFilter, DashFilterField, DashPager, DashTag, DashViewHeading } from "../components/dash-ui";
 import { textLinkClass } from "../components/page-title";
-import { dashBytes, dashDate, loadDash } from "../lib/dash";
+import { dashBytes, loadDash } from "../lib/dash";
+import { useViewerDateFormatter } from "../lib/local-time";
 import { getBrowserApi } from "../lib/browser";
 import { dashApi } from "../queries/dash";
 import type { Route } from "./+types/dash-users";
@@ -47,6 +48,7 @@ function quotaLabel(quota: DashUserQuotaFilter) {
 }
 
 export default function DashUsers({ loaderData: page }: Route.ComponentProps) {
+  const formatDate = useViewerDateFormatter();
   const [params] = useSearchParams();
   const revalidator = useRevalidator();
   const [notice, setNotice] = useState("");
@@ -99,7 +101,7 @@ export default function DashUsers({ loaderData: page }: Route.ComponentProps) {
         </div>
         <div className="dash-record-meta flex flex-wrap gap-x-3 gap-y-1">
           <p>{m.dash_user_charts({ total: String(user.charts), published: String(user.publicCharts) })}</p>
-          <p>{m.dash_joined_at({ date: dashDate(user.createdAt) })}</p>
+          <p>{m.dash_joined_at({ date: formatDate(user.createdAt) })}</p>
         </div>
         <UserQuota user={user} onSaved={onSaved} />
       </article></li>)}

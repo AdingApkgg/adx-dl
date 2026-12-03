@@ -14,5 +14,5 @@ export const userRoutes = new Hono<AppEnv>().get("/:id", async (c) => {
   if (!profile) {
     return jsonError(c, 404, "NOT_FOUND", "User not found");
   }
-  return c.json(profile);
+  return c.json(profile, 200, { "Cache-Control": "private, no-store" });
 });

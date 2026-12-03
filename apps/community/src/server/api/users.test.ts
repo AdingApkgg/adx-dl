@@ -53,13 +53,51 @@ describe("GET /api/v1/users/:id", () => {
     expect(((await res.json()) as { bio: string }).bio).toBe("");
   });
 
+  test("国家或地区默认私有，显式公开后可隐藏或清空", async () => {
+    const app = newApp();
+    const owner = new Browser(app, { country: "JP" });
+    await signInWithGoogle(owner, googleProfile());
+    const id = await currentUserId(owner);
+    await exportTestUserIds();
+    const visitor = new Browser(app);
+    const readPublic = () => visitor.request("GET", `/api/v1/users/${id}`);
+    const readOwner = () => owner.request("GET", "/api/v1/me/profile");
+    const save = (body: { countryRegion?: string; showCountryRegion?: boolean; bio?: string }) =>
+      owner.request("PATCH", "/api/v1/me/profile", { body });
+
+    const initiallyPrivate = await save({ countryRegion: "  Côte   d’Ivoire  " });
+    expect(initiallyPrivate.status).toBe(200);
+    expect(initiallyPrivate.json).toMatchObject({ countryRegion: "Côte d’Ivoire", showCountryRegion: false });
+    const hidden = await readPublic();
+    expect(hidden.status).toBe(200);
+    expect(hidden.headers.get("cache-control")).toBe("private, no-store");
+    expect(hidden.json).not.toHaveProperty("countryRegion");
+    expect(hidden.json).not.toHaveProperty("showCountryRegion");
+    expect(hidden.text).not.toContain("Côte d’Ivoire");
+
+    expect((await save({ showCountryRegion: true })).status).toBe(200);
+    const published = await readPublic();
+    expect(published.headers.get("cache-control")).toBe("private, no-store");
+    expect(published.json.countryRegion).toBe("Côte d’Ivoire");
+    expect(published.json).not.toHaveProperty("showCountryRegion");
+
+    expect((await save({ showCountryRegion: false })).status).toBe(200);
+    expect((await save({ bio: "只改简介" })).json).toMatchObject({ countryRegion: "Côte d’Ivoire", showCountryRegion: false });
+    expect((await readOwner()).json).toMatchObject({ countryRegion: "Côte d’Ivoire", showCountryRegion: false });
+    expect((await readPublic()).json).not.toHaveProperty("countryRegion");
+
+    expect((await save({ countryRegion: "", showCountryRegion: true })).status).toBe(200);
+    expect((await readOwner()).json).toMatchObject({ countryRegion: "", showCountryRegion: true });
+    expect((await readPublic()).json).not.toHaveProperty("countryRegion");
+  });
+
   // 冷静期里主页只显示"该用户正在注销"（spec 第 10.5 节），昵称和简介不再公开。
   test("正在注销的用户：只给出 id 和状态", async () => {
     const app = newApp();
     const owner = new Browser(app);
     await signInWithGoogle(owner, googleProfile({ name: "要走的人" }));
     const id = await currentUserId(owner);
-    await owner.request("PATCH", "/api/v1/me/profile", { body: { bio: "再见" } });
+    await owner.request("PATCH", "/api/v1/me/profile", { body: { bio: "再见", countryRegion: "Singapore", showCountryRegion: true } });
     await testDbHandle().db.update(user).set({ status: "pending_deletion" }).where(eq(user.id, id));
 
     await exportTestUserIds();

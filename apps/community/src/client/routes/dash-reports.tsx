@@ -14,7 +14,8 @@ import { accountErrorRedirect } from "../lib/account-errors";
 import { errorCodeOf } from "../lib/auth-errors";
 import { getBrowserApi } from "../lib/browser";
 import { reportCategory, reportStatus, socialError } from "../lib/community-social";
-import { dashDate, loadDash } from "../lib/dash";
+import { loadDash } from "../lib/dash";
+import { useViewerDateFormatter } from "../lib/local-time";
 import { loginHref } from "../lib/require-user";
 import { dashApi } from "../queries/dash";
 import { ChartRow } from "./dash-charts";
@@ -30,6 +31,7 @@ export default function DashReports({ loaderData }: Route.ComponentProps) {
   </section>;
 }
 function ReportRow({ report }: { report: DashReport }) {
+  const formatDate = useViewerDateFormatter();
   const [status, setStatus] = useState<"dismissed" | "actioned">("dismissed"), [note, setNote] = useState(""), [confirmed, setConfirmed] = useState(false);
   const [pending, setPending] = useState(false), [failure, setFailure] = useState<string | null>(null), [reauth, setReauth] = useState(false);
   const location = useLocation(), here = location.pathname + location.search, revalidator = useRevalidator();
@@ -53,7 +55,7 @@ function ReportRow({ report }: { report: DashReport }) {
     <div className="space-y-2"><h3 className="break-words font-semibold">{report.title} · #{report.publicId}</h3>
       <p className="break-words text-sm text-muted-foreground">{report.artist}</p>
       <p className="text-sm">{reportCategory(report.category)} · {reportStatus(report.status)}</p>
-      <p className="text-xs text-muted-foreground">{m.report_reporter({ id: report.reporterPublicId ?? "—" })} · {dashDate(report.createdAt)}</p>
+      <p className="text-xs text-muted-foreground">{m.report_reporter({ id: report.reporterPublicId ?? "—" })} · {formatDate(report.createdAt)}</p>
       <p className="break-all text-xs text-muted-foreground">{m.report_version({ id: report.versionId })}</p>
       <p className="whitespace-pre-wrap break-words rounded-lg bg-muted p-3 text-sm">{report.details}</p>
     </div>
@@ -67,7 +69,7 @@ function ReportRow({ report }: { report: DashReport }) {
       <p className="text-xs text-muted-foreground">{count}/500</p>
       <label className="flex items-start gap-2 text-sm"><Checkbox disabled={pending} checked={confirmed} onChange={event => setConfirmed(event.target.checked)} className="mt-1" />{m.report_resolve_confirm()}</label>
       <Button type="submit" disabled={pending || !confirmed || count < 1 || count > 500 || status === "actioned" && !canAction}>{pending ? m.dash_submitting() : m.report_resolve()}</Button>
-    </form> : <div className="space-y-1 rounded-lg bg-muted p-3 text-sm"><p className="whitespace-pre-wrap break-words">{report.resolutionNote}</p><p className="text-xs">{m.report_resolved_by({ id: report.resolverPublicId ?? "—" })} · {dashDate(report.resolvedAt)}</p></div>}
+    </form> : <div className="space-y-1 rounded-lg bg-muted p-3 text-sm"><p className="whitespace-pre-wrap break-words">{report.resolutionNote}</p><p className="text-xs">{m.report_resolved_by({ id: report.resolverPublicId ?? "—" })} · {formatDate(report.resolvedAt)}</p></div>}
     {failure ? <Alert variant="destructive">{failure} {reauth ? <a href={loginHref(here, { reauth: "1" })} className={textLinkClass}>{m.settings_reauth()}</a> : null}</Alert> : null}
   </article>;
 }

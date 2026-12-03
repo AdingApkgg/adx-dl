@@ -8,6 +8,7 @@ import { validator } from "hono/validator";
 import { z } from "zod";
 
 import { parseBio } from "@/shared/bio";
+import { parseCountryRegion } from "@/shared/country-region";
 import { describeError } from "@/shared/describe-error";
 import { parseNickname } from "@/shared/nickname";
 
@@ -26,6 +27,8 @@ import { UUID_PATTERN } from "../uuid";
 const profilePatch = z.object({
   name: z.string().optional(),
   bio: z.string().optional(),
+  countryRegion: z.string().optional(),
+  showCountryRegion: z.boolean().optional(),
   onboarded: z.literal(true).optional(),
 });
 
@@ -74,7 +77,7 @@ export const meRoutes = new Hono<AppEnv>()
     }
     return c.json({ ...profile, ...(c.get("services").storage?.publicCas ? { compactAvatar: true } : {}) });
   })
-  // 改昵称、简介，或者记下"引导页看过了"（spec 第 10.5 节、第 10.3 节）。没给的字段不动。
+  // 编辑个人资料或标记已看过引导页。没给的字段不动。
   .patch(
     "/profile",
     validator("json", (value, c) => {
@@ -96,6 +99,16 @@ export const meRoutes = new Hono<AppEnv>()
           return jsonError(c, 400, "BIO_TOO_LONG", "Bios can have at most 300 characters");
         }
         update.bio = bio;
+      }
+      if (parsed.data.countryRegion !== undefined) {
+        const countryRegion = parseCountryRegion(parsed.data.countryRegion);
+        if (countryRegion === null) {
+          return jsonError(c, 400, "COUNTRY_REGION_INVALID", "Country or region is too long");
+        }
+        update.countryRegion = countryRegion;
+      }
+      if (parsed.data.showCountryRegion !== undefined) {
+        update.showCountryRegion = parsed.data.showCountryRegion;
       }
       if (parsed.data.onboarded) {
         update.onboarded = true;

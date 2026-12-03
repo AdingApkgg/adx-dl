@@ -56,11 +56,11 @@ async function visit(user: object | null, viewer: object | null = null): Promise
   return result.data;
 }
 
-function render(data: LoaderData): string {
+function render(data: LoaderData, client = makeQueryClient()): string {
   return renderToStaticMarkup(
     createElement(
       QueryClientProvider,
-      { client: makeQueryClient() },
+      { client },
       createElement(
         MemoryRouter,
         { initialEntries: [`/u/${PUBLIC_ID}`] },
@@ -95,6 +95,18 @@ describe("个人主页 loader", () => {
 });
 
 describe("个人主页渲染", () => {
+  test("来源地区跟随本次服务端响应，旧查询缓存不会把已隐藏的值重新带到页面上", async () => {
+    const previouslyPublished = { ...ACTIVE, countryRegion: "Côte d’Ivoire" };
+    const shown = render(await visit(previouslyPublished));
+    expect(shown).toContain(m.user_page_country_region({ region: previouslyPublished.countryRegion }));
+
+    const nowHidden = await visit(ACTIVE);
+    const browser = makeQueryClient();
+    browser.setQueryData(["users", PUBLIC_ID], previouslyPublished);
+    expect(JSON.stringify(nowHidden)).not.toContain(previouslyPublished.countryRegion);
+    expect(render(nowHidden, browser)).not.toContain(previouslyPublished.countryRegion);
+  });
+
   test("头像、昵称、用户 ID、保留换行的简介、注册日期（UTC）", async () => {
     const html = render(await visit(ACTIVE));
 

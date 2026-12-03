@@ -13,6 +13,7 @@ import { getLocale, localizeHref } from "@/paraglide/runtime.js";
 import { apiContext, queryClientContext } from "@/shared/router-context";
 
 import { Avatar } from "../components/avatar";
+import { LocalTime } from "../components/local-time";
 import { PublicChartBrowser, PublicChartSearchForm } from "../components/public-chart-browser";
 import { publicChartsApi } from "../queries/public-charts";
 import { publicListBackState, publicListReturnState } from "../lib/public-chart-navigation";
@@ -72,7 +73,8 @@ export async function loader({ context, params, request }: Route.LoaderArgs) {
       // Profile remains readable, but unavailable works must not look like an empty list.
     }
   }
-  return data({ dehydratedState: dehydrate(queryClient), head, works, worksFilters }, { headers: profileHeaders });
+  const countryRegion = profile.status === "active" ? profile.countryRegion ?? null : null;
+  return data({ dehydratedState: dehydrate(queryClient), head, works, worksFilters, countryRegion }, { headers: profileHeaders });
 }
 
 export function meta({ loaderData, matches, location }: Route.MetaArgs) {
@@ -92,12 +94,14 @@ export function meta({ loaderData, matches, location }: Route.MetaArgs) {
 export default function UserProfile({ loaderData, params }: Route.ComponentProps) {
   return (
     <HydrationBoundary state={loaderData.dehydratedState}>
-      <UserContent id={params.id} works={loaderData.works} worksFilters={loaderData.worksFilters} />
+      <UserContent id={params.id} works={loaderData.works} worksFilters={loaderData.worksFilters} countryRegion={loaderData.countryRegion} />
     </HydrationBoundary>
   );
 }
 
-function UserContent({ id, works, worksFilters }: { id: string; works: PublicChartsPageDto | null; worksFilters: PublicChartFilters | null }) {
+function UserContent({ id, works, worksFilters, countryRegion }: {
+  id: string; works: PublicChartsPageDto | null; worksFilters: PublicChartFilters | null; countryRegion: string | null;
+}) {
   const location = useLocation();
   const returnState = publicListReturnState(location.state);
   const returnHref = returnState?.publicListHref;
@@ -133,7 +137,11 @@ function UserContent({ id, works, worksFilters }: { id: string; works: PublicCha
           <div className="min-w-0 space-y-2">
             <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{m.ui_social_profile()}</p>
             <h1 className="break-words text-2xl font-bold tracking-tight sm:text-3xl">{profile.name}</h1>
-            <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground"><span>{m.user_page_id({ id: profile.publicId })}</span><span>{m.user_page_joined({ date: profile.createdAt.slice(0, 10) })}</span></div>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+              <span>{m.user_page_id({ id: profile.publicId })}</span>
+              <LocalTime value={profile.createdAt} dateOnly label={date => m.user_page_joined({ date })} />
+              {countryRegion ? <span className="min-w-0 break-words">{m.user_page_country_region({ region: countryRegion })}</span> : null}
+            </div>
           </div>
         </div>
         <p className="community-profile-bio break-words text-sm leading-7" style={{ whiteSpace: "pre-line" }}>{profile.bio || m.user_page_no_bio()}</p>

@@ -1,3 +1,4 @@
+import { LocalTime } from "./local-time";
 import { Select, Checkbox } from "@/client/components/ui/form-controls";
 import { Button } from "@/client/components/ui/button";
 import { Input } from "@/client/components/ui/input";
@@ -112,7 +113,7 @@ export function FeedbackIndex(props: FeedbackIndexProps) {
         {badges(item, admin)}
         <ItemHeading className={admin ? "dash-record-title" : "break-words font-semibold"}><Link className={textLinkClass} to={base + "/" + item.id}
           state={admin ? { listSearch: search } satisfies FeedbackRouteState : undefined}>{item.title}</Link></ItemHeading>
-        <p className={admin ? "dash-record-meta" : "text-sm text-muted-foreground"}>{item.author?.name ?? m.feedback_anonymous()} · <time dateTime={item.createdAt}>{item.createdAt.slice(0, 10)}</time></p>
+        <p className={admin ? "dash-record-meta" : "text-sm text-muted-foreground"}>{item.author?.name ?? m.feedback_anonymous()} · <LocalTime value={item.createdAt} dateOnly /></p>
       </li>)}
     </ul> : admin ? <DashEmpty>{m.feedback_empty()}</DashEmpty> : <p role="status" className="community-empty">{m.feedback_empty()}</p>}
     <div className={admin ? "dash-pagination" : "flex flex-wrap gap-3"}>
@@ -202,14 +203,14 @@ export function FeedbackEntry({ entry, admin = false }: { entry: FeedbackDetail;
       {admin ? <DashViewHeading title={entry.title} /> : <PageTitle>{entry.title}</PageTitle>}
       <p className="text-sm text-muted-foreground">
         {entry.author?.publicId ? <Link className={textLinkClass} to={localizeHref("/u/" + entry.author.publicId)}>{entry.author.name}</Link>
-          : entry.author?.name ?? m.feedback_anonymous()} · <time dateTime={entry.createdAt}>{entry.createdAt.slice(0, 10)}</time>
+          : entry.author?.name ?? m.feedback_anonymous()} · <LocalTime value={entry.createdAt} dateOnly />
       </p>
     </header>
     <p className={admin ? "dash-section whitespace-pre-wrap break-words" : "whitespace-pre-wrap break-words"}>{entry.body}</p>
     {entry.response ? <section className={admin ? "dash-section" : "community-panel space-y-2"}>
       <SectionHeading className={admin ? "dash-section-title" : "font-semibold"}>{m.feedback_response()}</SectionHeading>
       <p className="whitespace-pre-wrap break-words">{entry.response}</p>
-      <time className="text-xs text-muted-foreground" dateTime={entry.updatedAt}>{entry.updatedAt.slice(0, 10)}</time>
+      <LocalTime className="text-xs text-muted-foreground" value={entry.updatedAt} dateOnly />
     </section> : null}
     {entry.kind === "survey" ? <SurveyBallot key={entry.id + JSON.stringify(entry.answers)} entry={entry} admin={admin} /> : null}
     {admin ? <ManageEntry key={entry.id + "/" + entry.revision} entry={entry}

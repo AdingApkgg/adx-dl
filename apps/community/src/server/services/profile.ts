@@ -12,6 +12,7 @@ import { chatPreferences, profiles, user, userAvatars, userPublicIds, storageJou
 /** 自己的资料：昵称在 user 表，简介和引导页状态在 profiles 表（没有这一行时按默认值）。 */
 export type MyProfile = {
   name: string; bio: string; onboardedAt: Date | null; image: string | null; avatarRevision: number;
+  countryRegion: string; showCountryRegion: boolean;
 };
 
 export async function getMyProfile(db: Db, userId: string): Promise<MyProfile | null> {
@@ -19,6 +20,7 @@ export async function getMyProfile(db: Db, userId: string): Promise<MyProfile | 
     .select({
       name: user.name, image: user.image, avatarRevision: userAvatars.revision,
       bio: profiles.bio, onboardedAt: profiles.onboardedAt,
+      countryRegion: profiles.countryRegion, showCountryRegion: profiles.showCountryRegion,
     })
     .from(user)
     .leftJoin(profiles, eq(profiles.userId, user.id))
@@ -27,11 +29,12 @@ export async function getMyProfile(db: Db, userId: string): Promise<MyProfile | 
   return row ? {
     name: row.name, image: row.image, avatarRevision: row.avatarRevision ?? 0,
     bio: row.bio ?? "", onboardedAt: row.onboardedAt ?? null,
+    countryRegion: row.countryRegion ?? "", showCountryRegion: row.showCountryRegion ?? false,
   } : null;
 }
 
 /** 已经规整、校验过的改动（见 api/me.ts）：没给的字段不动。 */
-export type ProfileUpdate = { name?: string; bio?: string; onboarded?: true };
+export type ProfileUpdate = { name?: string; bio?: string; onboarded?: true; countryRegion?: string; showCountryRegion?: boolean };
 
 export async function updateMyProfile(db: Db, userId: string, update: ProfileUpdate): Promise<void> {
   await db.transaction(async (tx) => {
@@ -40,18 +43,23 @@ export async function updateMyProfile(db: Db, userId: string, update: ProfileUpd
     if (update.name !== undefined) {
       await tx.update(user).set({ name: update.name }).where(eq(user.id, userId));
     }
-    if (update.bio === undefined && !update.onboarded) {
+    if (update.bio === undefined && !update.onboarded && update.countryRegion === undefined && update.showCountryRegion === undefined) {
       return;
     }
     const now = new Date();
     // 第一次写入时建行；已经有行就只改给了的字段。引导页的时间只记第一次。
     await tx
       .insert(profiles)
-      .values({ userId, bio: update.bio ?? "", onboardedAt: update.onboarded ? now : null })
+      .values({
+        userId, bio: update.bio ?? "", onboardedAt: update.onboarded ? now : null,
+        countryRegion: update.countryRegion, showCountryRegion: update.showCountryRegion,
+      })
       .onConflictDoUpdate({
         target: profiles.userId,
         set: {
           ...(update.bio !== undefined ? { bio: update.bio } : {}),
+          ...(update.countryRegion !== undefined ? { countryRegion: update.countryRegion } : {}),
+          ...(update.showCountryRegion !== undefined ? { showCountryRegion: update.showCountryRegion } : {}),
           ...(update.onboarded ? { onboardedAt: sql`coalesce(${profiles.onboardedAt}, ${now})` } : {}),
           updatedAt: now,
         },
@@ -64,7 +72,7 @@ export async function updateMyProfile(db: Db, userId: string, update: ProfileUpd
  * 昵称、简介在冷静期里就不再公开。
  */
 export type PublicProfile =
-  | { id: string; publicId: string; status: "active"; name: string; image: string | null; bio: string; createdAt: Date; chatRequestPolicy: ChatRequestPolicy }
+  | { id: string; publicId: string; status: "active"; name: string; image: string | null; bio: string; createdAt: Date; chatRequestPolicy: ChatRequestPolicy; countryRegion?: string }
   | { id: string; publicId: string; status: "pending_deletion" };
 
 export async function getPublicProfile(db: Db, id: string): Promise<PublicProfile | null> {
@@ -84,6 +92,8 @@ export async function getPublicProfile(db: Db, id: string): Promise<PublicProfil
       image: user.image,
       createdAt: user.createdAt,
       bio: profiles.bio,
+      countryRegion: sql<string | null>`case when ${user.status} = 'active' and ${profiles.showCountryRegion}
+        then nullif(${profiles.countryRegion}, '') end`,
       chatRequestPolicy: effectiveRequestPolicy,
     })
     .from(user)
@@ -100,5 +110,9 @@ export async function getPublicProfile(db: Db, id: string): Promise<PublicProfil
   if (row.status === "pending_deletion") {
     return { id: row.id, publicId: row.publicId.toString(), status: "pending_deletion" };
   }
-  return { id: row.id, publicId: row.publicId.toString(), status: "active", name: row.name, image: row.image, bio: row.bio ?? "", createdAt: row.createdAt, chatRequestPolicy: row.chatRequestPolicy };
+  return {
+    id: row.id, publicId: row.publicId.toString(), status: "active", name: row.name, image: row.image,
+    bio: row.bio ?? "", createdAt: row.createdAt, chatRequestPolicy: row.chatRequestPolicy,
+    ...(row.countryRegion ? { countryRegion: row.countryRegion } : {}),
+  };
 }

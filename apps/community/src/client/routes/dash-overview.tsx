@@ -3,7 +3,8 @@ import { NavigationLink } from "@/client/components/ui/navigation-link";
 import { m } from "@/paraglide/messages.js";
 import { getLocale, localizeHref } from "@/paraglide/runtime.js";
 import { DashError, DashFacts, DashSection, DashViewHeading } from "../components/dash-ui";
-import { dashBytes, dashDate, loadDash } from "../lib/dash";
+import { dashBytes, loadDash } from "../lib/dash";
+import { useViewerDateFormatter } from "../lib/local-time";
 import type { Route } from "./+types/dash-overview";
 
 export { headers, shouldRevalidate } from "../lib/dash";
@@ -12,6 +13,7 @@ export async function loader({ context, url }: Route.LoaderArgs) {
 }
 
 export default function DashOverview({ loaderData: overview }: Route.ComponentProps) {
+  const formatDate = useViewerDateFormatter();
   const number = new Intl.NumberFormat(getLocale());
   const queue = [
     { label: m.dash_overview_pending_feedback(), icon: MessageSquareIcon, value: overview.pendingFeedback, href: "/dash/feedback?queue=waiting" },
@@ -58,7 +60,7 @@ export default function DashOverview({ loaderData: overview }: Route.ComponentPr
           { label: m.dash_uploads_active(), value: overview.activeUploads },
           { label: m.dash_original_bytes(), value: dashBytes(overview.originalBytes) },
           { label: m.dash_derived_bytes(), value: dashBytes(overview.derivedBytes) },
-          { label: m.dash_captured_at(), value: dashDate(overview.capturedAt) },
+          { label: m.dash_captured_at(), value: formatDate(overview.capturedAt) },
         ]} />
       </div>
     </details>

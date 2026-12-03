@@ -9,9 +9,9 @@ import { localizeHref } from "@/paraglide/runtime.js";
 import { notificationFilterKinds, type DiscussionNotification } from "@/shared/discussions";
 import { DiscussionError, DiscussionPager, PrivateDiscussionGuard, loadDiscussion, queryParams, safeDiscussionHref, useDiscussionTask } from "../components/discussion-ui";
 import { PageTitle } from "../components/page-title";
-import { groupSocialDays, notificationFilterHref, SocialEmpty, SocialNavigation } from "../components/social-ui";
+import { useSocialDayGroups, notificationFilterHref, SocialEmpty, SocialNavigation } from "../components/social-ui";
 import { getBrowserApi } from "../lib/browser";
-import { dashDate } from "../lib/dash";
+import { LocalTime } from "../components/local-time";
 import { discussionApi } from "../queries/discussions";
 import type { Route } from "./+types/notifications";
 export { headers, shouldRevalidate } from "../components/discussion-ui";
@@ -25,6 +25,7 @@ function NotificationCenter({ page, userId }: { page: Route.ComponentProps["load
   const kind = notificationFilterKinds.find(value => value === params.get("kind")), filtered = unread || !!kind;
   const task = useDiscussionTask(), revalidator = useRevalidator(), [completedAt, setCompletedAt] = useState<string | null>(null);
   const refresh = () => { void revalidator.revalidate(); }, unreadIds = page.items.filter(item => !item.read).map(item => item.id);
+  const groups = useSocialDayGroups(page.items, item => item.eventAt);
   async function readPage() {
     setCompletedAt(null);
     if (await task.run(() => discussionApi(getBrowserApi()).read(unreadIds))) { setCompletedAt(location.key); refresh(); }
@@ -44,7 +45,7 @@ function NotificationCenter({ page, userId }: { page: Route.ComponentProps["load
     <div className="community-section-heading"><p className="text-sm text-muted-foreground">{m.ui_social_notice_page({ count: String(page.items.length), unread: String(unreadIds.length) })}</p><Button variant="outline" className="min-h-11" disabled={task.pending || unreadIds.length === 0} onClick={() => { void readPage(); }}>{m.discussion_read_page()}</Button></div>
     {page.followingUnavailable ? <Alert variant="destructive">{m.following_unavailable()}</Alert> : null}{task.feedback}
     {completedAt === location.key ? <p role="status" className="text-sm text-muted-foreground">{m.ui_social_notice_done()}</p> : null}
-    {page.items.length ? groupSocialDays(page.items, item => item.eventAt).map(([day, items]) => <section key={day} aria-labelledby={`notifications-${day}`} className="space-y-3"><div className="community-social-day"><h2 id={`notifications-${day}`} className="font-semibold"><time dateTime={day}>{day}</time> <span className="text-xs font-normal text-muted-foreground">UTC</span></h2></div>{items.map(item => <NotificationRow key={`${userId}/${item.id}/${item.eventAt}`} item={item} refresh={refresh} />)}</section>) : !page.followingUnavailable ? <SocialEmpty title={filtered ? m.ui_social_notice_no_match() : m.ui_social_notice_empty()}>{filtered ? <Button asChild variant="outline" className="min-h-11"><Link to={localizeHref("/me/notifications")}>{m.ui_clear_filters()}</Link></Button> : <><Button asChild variant="outline" className="min-h-11"><Link to={localizeHref("/me/feed")}>{m.following_feed_title()}</Link></Button><Button asChild variant="outline" className="min-h-11"><Link to={localizeHref("/forum")}>{m.discussion_forum()}</Link></Button></>}</SocialEmpty> : null}
+    {page.items.length ? groups.map(([day, items]) => <section key={day} aria-labelledby={`notifications-${day}`} className="space-y-3"><div className="community-social-day"><h2 id={`notifications-${day}`} className="font-semibold"><time dateTime={day || undefined}>{day || "—"}</time></h2></div>{items.map(item => <NotificationRow key={`${userId}/${item.id}/${item.eventAt}`} item={item} refresh={refresh} />)}</section>) : !page.followingUnavailable ? <SocialEmpty title={filtered ? m.ui_social_notice_no_match() : m.ui_social_notice_empty()}>{filtered ? <Button asChild variant="outline" className="min-h-11"><Link to={localizeHref("/me/notifications")}>{m.ui_clear_filters()}</Link></Button> : <><Button asChild variant="outline" className="min-h-11"><Link to={localizeHref("/me/feed")}>{m.following_feed_title()}</Link></Button><Button asChild variant="outline" className="min-h-11"><Link to={localizeHref("/forum")}>{m.discussion_forum()}</Link></Button></>}</SocialEmpty> : null}
     <DiscussionPager nextCursor={page.nextCursor} />
   </main>;
 }
@@ -53,7 +54,7 @@ function NotificationRow({ item, refresh }: { item: DiscussionNotification; refr
   const kind = { direct_reply: m.discussion_notice_reply, chart_comment: m.discussion_notice_chart, subscription: m.discussion_notice_subscription, moderation: m.discussion_notice_moderation, report_resolution: m.discussion_notice_resolution, author_update: m.following_updates, new_follower: m.follow_notice_title, chart_feedback: m.chart_feedback_title }[item.kind]();
   const feedback = item.feedback;
   return <MotionSurface as="article" className={`community-notification space-y-4 ${item.read ? "" : "is-unread"}`}>
-    <div className="community-notification-head"><h3 className="text-sm font-semibold">{kind}</h3><span className={`community-status ${item.read ? "" : "is-accent"}`}>{item.read ? m.ui_social_notice_read() : m.discussion_unread()}</span><time className="text-xs text-muted-foreground" dateTime={item.eventAt}>{dashDate(item.eventAt)}</time></div>
+    <div className="community-notification-head"><h3 className="text-sm font-semibold">{kind}</h3><span className={`community-status ${item.read ? "" : "is-accent"}`}>{item.read ? m.ui_social_notice_read() : m.discussion_unread()}</span><LocalTime className="text-xs text-muted-foreground" value={item.eventAt} /></div>
     <div className="community-notification-body space-y-3">{item.available ? <>
       {item.kind === "new_follower" && item.followerName ? <p className="break-words font-medium">{m.follow_notice_body({ name: item.followerName })}</p> : null}
       {feedback ? <p className="break-words font-medium">{feedback.status === "fixed" && feedback.versionNumber !== null

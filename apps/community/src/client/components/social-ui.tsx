@@ -5,6 +5,7 @@ import { Link } from "react-router";
 import { m } from "@/paraglide/messages.js";
 import { localizeHref } from "@/paraglide/runtime.js";
 import { notificationFilterKinds, type NotificationFilterKind } from "@/shared/discussions";
+import { useViewerTimeZone, viewerDay } from "../lib/local-time";
 
 export function SocialNavigation({ view }: { view: "feed" | "following" | "followers" | "notifications" | "settings" }) {
   return <nav className="community-content-nav" aria-label={m.ui_social_navigation()}>
@@ -12,9 +13,15 @@ export function SocialNavigation({ view }: { view: "feed" | "following" | "follo
   </nav>;
 }
 
-export function groupSocialDays<T>(items: T[], date: (item: T) => string): [string, T[]][] {
+export function useSocialDayGroups<T>(items: T[], date: (item: T) => string): [string, T[]][] {
+  const timeZone = useViewerTimeZone();
   const groups = new Map<string, T[]>();
-  for (const item of items) { const day = date(item).slice(0, 10), group = groups.get(day); if (group) group.push(item); else groups.set(day, [item]); }
+  for (const item of items) {
+    const day = viewerDay(date(item), timeZone) ?? "";
+    const group = groups.get(day);
+    if (group) group.push(item);
+    else groups.set(day, [item]);
+  }
   return [...groups];
 }
 

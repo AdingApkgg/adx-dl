@@ -40,7 +40,7 @@ describe("GET /api/v1/me/profile", () => {
     const res = await browser.request("GET", "/api/v1/me/profile");
 
     expect(res.status).toBe(200);
-    expect(res.json).toEqual({ name: "阿丁", bio: "", onboardedAt: null, image: null, avatarRevision: 0 });
+    expect(res.json).toEqual({ name: "阿丁", bio: "", onboardedAt: null, image: null, avatarRevision: 0, countryRegion: "", showCountryRegion: false });
     expect(await profileRow(userId)).toEqual([]);
   });
 });
@@ -62,7 +62,7 @@ describe("PATCH /api/v1/me/profile", () => {
     });
 
     expect(res.status).toBe(200);
-    expect(res.json).toEqual({ name: "新昵称", bio: "第一行\n第二行", onboardedAt: null, image: null, avatarRevision: 0 });
+    expect(res.json).toEqual({ name: "新昵称", bio: "第一行\n第二行", onboardedAt: null, image: null, avatarRevision: 0, countryRegion: "", showCountryRegion: false });
     expect((await browser.request("GET", "/api/v1/me")).json.name).toBe("新昵称");
     const [row] = await profileRow(userId);
     expect(row?.bio).toBe("第一行\n第二行");
@@ -74,7 +74,7 @@ describe("PATCH /api/v1/me/profile", () => {
     await browser.request("PATCH", "/api/v1/me/profile", { body: { bio: "简介" } });
     const res = await browser.request("PATCH", "/api/v1/me/profile", { body: { name: "改过的昵称" } });
 
-    expect(res.json).toEqual({ name: "改过的昵称", bio: "简介", onboardedAt: null, image: null, avatarRevision: 0 });
+    expect(res.json).toEqual({ name: "改过的昵称", bio: "简介", onboardedAt: null, image: null, avatarRevision: 0, countryRegion: "", showCountryRegion: false });
   });
 
   test("昵称空白、超过 24 个字符：400 NICKNAME_INVALID，什么也没改", async () => {
@@ -100,6 +100,19 @@ describe("PATCH /api/v1/me/profile", () => {
     expect(exact.json.bio).toBe("😀".repeat(300));
   });
 
+  test("国家或地区按码点校验长度，非法值不会改变公开选项", async () => {
+    const { browser, userId } = await signedIn();
+    const limit = "𨭎".repeat(64);
+    const invalid = await browser.request("PATCH", "/api/v1/me/profile", {
+      body: { countryRegion: limit + "𨭎", showCountryRegion: true },
+    });
+    expect([invalid.status, invalid.json.error.code]).toEqual([400, "COUNTRY_REGION_INVALID"]);
+    expect(await profileRow(userId)).toEqual([]);
+    const valid = await browser.request("PATCH", "/api/v1/me/profile", { body: { countryRegion: limit } });
+    expect(valid.status).toBe(200);
+    expect(valid.json).toMatchObject({ countryRegion: limit, showCountryRegion: false });
+  });
+
   // 长度规则只在 parseNickname、parseBio 里：请求体的 zod 形状不设长度上限。过去 zod 的上限（昵称 1000、简介 10000）
   // 会让更长的值得到 BAD_REQUEST，前端就分不出是哪一项超了。
   test("昵称超过 1000 个字符、简介超过 10000 个字符：照样是各自的错误码，什么也没改", async () => {
@@ -118,7 +131,7 @@ describe("PATCH /api/v1/me/profile", () => {
   test("字段类型不对、onboarded 不是 true：400 BAD_REQUEST", async () => {
     const { browser } = await signedIn();
 
-    for (const body of [{ name: 123 }, { bio: null }, { onboarded: false }]) {
+    for (const body of [{ name: 123 }, { bio: null }, { onboarded: false }, { countryRegion: 12 }, { showCountryRegion: "true" }]) {
       const res = await browser.request("PATCH", "/api/v1/me/profile", { body });
       expect([res.status, res.json.error.code], JSON.stringify(body)).toEqual([400, "BAD_REQUEST"]);
     }

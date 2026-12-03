@@ -2,15 +2,19 @@ import { MotionSurface } from "../components/motion-ui";
 import { Alert } from "@/client/components/ui/alert";
 import { Button } from "@/client/components/ui/button";
 import { CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from "@/client/components/ui/card";
+import { Checkbox } from "@/client/components/ui/form-controls";
+import { Input } from "@/client/components/ui/input";
+import { Label } from "@/client/components/ui/label";
 import { toast } from "@/client/components/ui/sonner";
 import { dehydrate, HydrationBoundary, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useId, useState } from "react";
 import { Link, useLocation } from "react-router";
 
 import { m } from "@/paraglide/messages.js";
 import { localizeHref } from "@/paraglide/runtime.js";
 import { okJson } from "@/shared/api-client";
 import { parseBio } from "@/shared/bio";
+import { COUNTRY_REGION_MAX, parseCountryRegion } from "@/shared/country-region";
 import { parseNickname } from "@/shared/nickname";
 import { apiContext, queryClientContext } from "@/shared/router-context";
 
@@ -62,16 +66,23 @@ function ProfileContent({ userId }: { userId: string }) {
       <SettingsNavigation view="profile" />
       <div className="community-panel flex min-w-0 items-center gap-4"><Avatar image={profile.image} id={me.id} name={profile.name} size={64} /><div className="min-w-0 space-y-1"><p className="break-words font-semibold">{profile.name}</p><p className="text-sm text-muted-foreground">{m.user_page_id({ id: me.publicId ?? me.id })}</p></div></div>
       <section id="settings-avatar" aria-labelledby="settings-avatar-title" className="space-y-3"><h2 id="settings-avatar-title" className="community-section-title">{m.ui_account_avatar()}</h2><AvatarUpload userId={me.id} image={profile.image} revision={profile.avatarRevision} compact={profile.compactAvatar} /></section>
-      <ProfileForm key={me.id} initialName={profile.name} initialBio={profile.bio} />
+      <ProfileForm key={me.id} initialName={profile.name} initialBio={profile.bio}
+        initialRegion={{ countryRegion: profile.countryRegion ?? "", showCountryRegion: profile.showCountryRegion ?? false }} />
     </main>
   );
 }
 
-function ProfileForm({ initialName, initialBio }: { initialName: string; initialBio: string }) {
+type RegionPreferences = { countryRegion: string; showCountryRegion: boolean };
+
+function ProfileForm({ initialName, initialBio, initialRegion }: { initialName: string; initialBio: string; initialRegion: RegionPreferences }) {
   const queryClient = useQueryClient();
   const location = useLocation();
   const [name, setName] = useState(initialName);
   const [bio, setBio] = useState(initialBio);
+  const [region, setRegion] = useState(initialRegion);
+  const [savedRegion, setSavedRegion] = useState(initialRegion);
+  const regionInput = useId();
+  const regionHint = useId();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -88,14 +99,30 @@ function ProfileForm({ initialName, initialBio }: { initialName: string; initial
       setError(m.error_bio_too_long());
       return;
     }
+    const countryRegion = parseCountryRegion(region.countryRegion);
+    if (countryRegion === null) {
+      setError(m.error_profile_country_region_invalid({ max: COUNTRY_REGION_MAX }));
+      return;
+    }
+    // 只提交本表单修改过的地区字段，避免较早打开的标签页在保存简介时重新公开地区。
+    const regionChanges = {
+      ...(countryRegion !== savedRegion.countryRegion ? { countryRegion } : {}),
+      ...(region.showCountryRegion !== savedRegion.showCountryRegion ? { showCountryRegion: region.showCountryRegion } : {}),
+    };
     setPending(true);
     setError(null);
     try {
-      const updated = await okJson(await getBrowserApi().api.v1.me.profile.$patch({ json: { name: nickname, bio: cleanBio } }));
+      const updated = await okJson(await getBrowserApi().api.v1.me.profile.$patch({ json: { name: nickname, bio: cleanBio, ...regionChanges } }));
       setName(updated.name);
       setBio(updated.bio);
-      // 昵称也显示在首页、个人主页上：["me"] 下的查询都刷新。
-      await queryClient.invalidateQueries({ queryKey: ["me"] });
+      const preferences = { countryRegion: updated.countryRegion ?? "", showCountryRegion: updated.showCountryRegion ?? false };
+      setRegion(preferences);
+      setSavedRegion(preferences);
+      // 刷新账号与公开主页缓存，避免个人设置保存后仍显示旧数据。
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["me"] }),
+        queryClient.invalidateQueries({ queryKey: ["users"] }),
+      ]);
       // 成功用 toast 提示，出错仍然显示在表单旁边（spec 第 7.3 节）。
       toast.success(m.profile_saved());
     } catch (failure) {
@@ -116,6 +143,17 @@ function ProfileForm({ initialName, initialBio }: { initialName: string; initial
       <MotionSurface as="card"><CardHeader><CardTitle asChild><h2 id="settings-details-title">{m.ui_account_details()}</h2></CardTitle><CardDescription>{m.ui_account_details_hint()}</CardDescription></CardHeader>
         <CardContent className="space-y-5">
           <ProfileFields name={name} bio={bio} onNameChange={setName} onBioChange={setBio} />
+          <div className="space-y-2">
+            <Label htmlFor={regionInput}>{m.profile_country_region()}</Label>
+            <Input id={regionInput} name="countryRegion" value={region.countryRegion} autoComplete="off" aria-describedby={regionHint}
+              onChange={({ target: { value } }) => setRegion(current => ({ ...current, countryRegion: value }))} />
+            <p id={regionHint} className="text-xs text-muted-foreground">{m.profile_country_region_hint()}</p>
+            <label className="flex min-h-11 items-center gap-2 text-sm">
+              <Checkbox name="showCountryRegion" checked={region.showCountryRegion}
+                onChange={({ currentTarget: { checked } }) => setRegion(current => ({ ...current, showCountryRegion: checked }))} />
+              <span>{m.profile_show_country_region()}</span>
+            </label>
+          </div>
           {error ? <Alert variant="destructive">{error}</Alert> : null}
         </CardContent>
         <CardFooter>

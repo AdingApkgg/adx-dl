@@ -19,6 +19,7 @@ import { errorMessage } from "../lib/auth-errors";
 import { getBrowserApi, getRenderApi, jsonRequest } from "../lib/browser";
 import { requireUser } from "../lib/require-user";
 import { useHydrated } from "../lib/use-hydrated";
+import { useViewerTimeZone } from "../lib/local-time";
 import { meQuery } from "../queries/me";
 import type { Route } from "./+types/account-deletion";
 
@@ -51,6 +52,7 @@ function DeletionContent() {
   const location = useLocation();
   // 剩下几天、还能不能撤销取决于现在的时间：等浏览器 hydrate 之后再算，服务端和浏览器渲染出的文字才一致。
   const hydrated = useHydrated();
+  const timeZone = useViewerTimeZone();
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
 
@@ -94,7 +96,7 @@ function DeletionContent() {
     window.location.assign(localizeHref("/"));
   }
 
-  const date = new Intl.DateTimeFormat(htmlLang(getLocale()), { dateStyle: "medium", timeStyle: "short" }).format(purgeAt);
+  const date = new Intl.DateTimeFormat(htmlLang(getLocale()), { dateStyle: "medium", timeStyle: "short", timeZone }).format(purgeAt);
   // "撤销注销"是主按钮，"退出登录"是次要按钮（spec 第 7.5 节）。
   return (
     <main className="community-reading space-y-6 py-4">

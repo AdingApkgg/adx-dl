@@ -10,7 +10,8 @@ import { apiContext } from "@/shared/router-context";
 import { DashEmpty, DashError, DashFacts, DashSection, DashViewHeading } from "../components/dash-ui";
 import { PrivateDiscussionGuard, useDiscussionTask } from "../components/discussion-ui";
 import { getRenderApi } from "../lib/browser";
-import { dashDate, dashHeaders } from "../lib/dash";
+import { dashHeaders } from "../lib/dash";
+import { useViewerDateFormatter } from "../lib/local-time";
 import { loginHref, requireUser } from "../lib/require-user";
 import { adminChatApi } from "../queries/chat";
 import type { Route } from "./+types/dash-chat-reports";
@@ -39,6 +40,7 @@ export default function DashChatReports({ loaderData }: Route.ComponentProps) {
 const reportPath = "/dash/chat-reports";
 
 function ReportQueue({ accountId, reports, status }: Route.ComponentProps["loaderData"]) {
+  const formatDate = useViewerDateFormatter();
   const [selected, select] = useState<string | null>(null);
   const revalidator = useRevalidator();
   const active = reports.find(report => report.id === selected);
@@ -54,7 +56,7 @@ function ReportQueue({ accountId, reports, status }: Route.ComponentProps["loade
           onClick={() => select(report.id)} aria-current={active?.id === report.id ? "true" : undefined}
           className="min-h-11 w-full justify-start whitespace-normal text-start">
           {m.chat_admin_report_entry({
-            reporter: report.reporterPublicId ?? m.dash_unknown(), reported: report.reportedPublicId ?? m.dash_unknown(), time: dashDate(report.createdAt),
+            reporter: report.reporterPublicId ?? m.dash_unknown(), reported: report.reportedPublicId ?? m.dash_unknown(), time: formatDate(report.createdAt),
           })}
         </Button>
       </li>)}
@@ -67,6 +69,7 @@ function ReportQueue({ accountId, reports, status }: Route.ComponentProps["loade
 }
 
 function ReportEvidence({ accountId, reportId, onResolved }: { accountId: string; reportId: string; onResolved: () => void }) {
+  const formatDate = useViewerDateFormatter();
   const api = adminChatApi(getRenderApi(), accountId);
   const location = useLocation();
   const task = useDiscussionTask();
@@ -92,7 +95,7 @@ function ReportEvidence({ accountId, reportId, onResolved }: { accountId: string
       <DashFacts rows={[
         { label: m.chat_report_reason(), value: <span className="whitespace-pre-wrap break-words">{report.reason}</span> },
         { label: m.chat_admin_evidence(), value: <span className="whitespace-pre-wrap break-words">{report.evidenceText ?? m.chat_unavailable()}</span> },
-        { label: m.chat_admin_message_time(), value: dashDate(report.messageCreatedAt) },
+        { label: m.chat_admin_message_time(), value: formatDate(report.messageCreatedAt) },
       ]} />
       {report.status === "pending" ? <div className="flex flex-wrap gap-2">
         <Button type="button" onClick={() => void resolve("handled")} disabled={task.pending}>{m.chat_admin_mark_handled()}</Button>

@@ -16,10 +16,6 @@ export async function loadDash<T>(context: Readonly<RouterContextProvider>, url:
     throw data(null, { status: error instanceof ApiError && error.status < 500 ? error.status : 503, headers: dashHeaders });
   }
 }
-export function dashDate(value: string | null): string {
-  if (!value || !Number.isFinite(Date.parse(value))) return m.dash_unknown();
-  return `${new Date(value).toISOString().slice(0, 19).replace("T", " ")} UTC`;
-}
 export function dashBytes(bytes: number | null): string {
   if (bytes === null || !Number.isFinite(bytes) || bytes < 0) return m.dash_unknown();
   if (bytes < 1024) return `${bytes} B`;

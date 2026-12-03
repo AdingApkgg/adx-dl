@@ -95,10 +95,12 @@ test("profile search locks the author without producing an unremovable chip", ()
   render(<MemoryRouter><PublicChartSearchForm lockedAuthor base="/u/7" filters={{ q: "", sort: "updated", author: "7" }} /></MemoryRouter>);
   const form = screen.getByRole("search"); expect(form.querySelector('[name="author"]')).toBeNull(); expect(screen.queryByRole("link", { name: /#7/ })).toBeNull(); expect(form.getAttribute("action")).toBe("/u/7");
 });
-test("feed groups by UTC day, uses level-three cards and exposes author profiles", () => {
+test("feed groups by the viewer's local day, uses level-three cards and exposes author profiles", () => {
+  const options = Intl.DateTimeFormat().resolvedOptions();
+  vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({ ...options, timeZone: "America/Los_Angeles" });
   const client = makeQueryClient(); client.setQueryData(["me"], { id: "viewer", status: "active" });
   const chart = { id: "chart", publicId: "2", title: "Grouped chart", artist: "artist", versionId: "v1", author: { id: "author", publicId: "7", name: "Author" }, summary: { hasCover: false, difficulties: [] }, tags: [] } as unknown as PublicChartDto;
   const Feed = FollowingFeed as unknown as ComponentType<{ loaderData: { userId: string; page: { items: { id: string; occurredAt: string; chart: PublicChartDto }[]; nextCursor: null } } }>;
-  render(<QueryClientProvider client={client}><MemoryRouter><Feed loaderData={{ userId: "viewer", page: { items: [{ id: "a", occurredAt: "2026-10-21T00:00:00Z", chart }, { id: "b", occurredAt: "2026-10-21T20:00:00Z", chart: { ...chart, id: "chart2", publicId: "3" } }], nextCursor: null } }} /></MemoryRouter></QueryClientProvider>);
-  expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(1); expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(2); expect(screen.getAllByRole("link", { name: m.ui_social_visit_author({ name: "Author" }) })[0]?.getAttribute("href")).toBe("/u/7");
+  render(<QueryClientProvider client={client}><MemoryRouter><Feed loaderData={{ userId: "viewer", page: { items: [{ id: "a", occurredAt: "2026-10-22T01:00:00Z", chart }, { id: "b", occurredAt: "2026-10-21T20:00:00Z", chart: { ...chart, id: "chart2", publicId: "3" } }], nextCursor: null } }} /></MemoryRouter></QueryClientProvider>);
+  expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(1); expect(screen.getByRole("heading", { name: "2026-10-21", level: 2 })).toBeTruthy(); expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(2); expect(screen.getAllByRole("link", { name: m.ui_social_visit_author({ name: "Author" }) })[0]?.getAttribute("href")).toBe("/u/7");
 });

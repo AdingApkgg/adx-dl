@@ -8,7 +8,7 @@ import { localizeHref } from "@/paraglide/runtime.js";
 import type { GovernanceAppeal, GovernanceDecision } from "@/shared/governance";
 import { getBrowserApi } from "../lib/browser";
 import { governanceError } from "../lib/governance";
-import { dashDate } from "../lib/dash";
+import { LocalTime } from "./local-time";
 import { governanceApi } from "../queries/governance";
 import { useDiscussionLocalDraft, useDiscussionTask } from "./discussion-ui";
 export const governanceStatus=(status:string)=>({open:m.governance_open,upheld:m.governance_upheld,review_required:m.governance_review_required,dismissed:m.report_dismissed,actioned:m.report_actioned} as Record<string,()=>string>)[status]?.()??m.dash_unknown();
@@ -38,7 +38,7 @@ export function AppealComposer({decision}:{decision:GovernanceDecision}){
 }
 export function AppealReviewForm({appeal}:{appeal:GovernanceAppeal}){
  const [form,setForm]=useDiscussionLocalDraft(`appeal-review:${appeal.id}`,()=>({status:'upheld' as 'upheld'|'review_required',note:'',confirmed:false}),v=>v.note.length>0),task=useDiscussionTask(governanceError),revalidator=useRevalidator(),length=[...form.note.trim()].length;
- if(appeal.status!=='open')return <div className="space-y-2 rounded bg-muted p-3"><p>{governanceStatus(appeal.status)}</p><p className="whitespace-pre-wrap break-words">{appeal.resolutionNote}</p><time dateTime={appeal.resolvedAt??undefined}>{dashDate(appeal.resolvedAt)}</time>{form.note?<p className="whitespace-pre-wrap break-words">{m.discussion_unsent_resolution()} · {form.note}</p>:null}</div>;
+ if(appeal.status!=='open')return <div className="space-y-2 rounded bg-muted p-3"><p>{governanceStatus(appeal.status)}</p><p className="whitespace-pre-wrap break-words">{appeal.resolutionNote}</p><LocalTime value={appeal.resolvedAt} />{form.note?<p className="whitespace-pre-wrap break-words">{m.discussion_unsent_resolution()} · {form.note}</p>:null}</div>;
  return <form className="space-y-3 rounded border p-3" onSubmit={async e=>{e.preventDefault();if(!form.confirmed||length<1||length>500)return;
  if(await task.run(async()=>{const saved=await governanceApi(getBrowserApi()).resolve(appeal.id,{expectedRevision:appeal.revision,status:form.status,note:form.note.trim()});if(saved.id!==appeal.id||saved.status!==form.status||saved.resolutionNote!==form.note.trim())throw new Error('Unconfirmed resolution');})){setForm(v=>({...v,note:'',confirmed:false}));void revalidator.revalidate();}}}>
  <label className="grid gap-1 text-sm">{m.governance_result()}<Select disabled={task.pending} className="min-h-11 rounded border bg-background px-2" value={form.status} onChange={e=>setForm(v=>({...v,status:e.target.value as typeof form.status,confirmed:false}))}><option value="upheld">{m.governance_upheld()}</option><option value="review_required">{m.governance_review_required()}</option></Select></label><p className="text-sm text-muted-foreground">{m.governance_no_restore()}</p>
@@ -47,5 +47,5 @@ export function AppealReviewForm({appeal}:{appeal:GovernanceAppeal}){
  </form>;
 }
 export function AppealCard({appeal,staff=false}:{appeal:GovernanceAppeal;staff?:boolean}){
- return <article id={`appeal-${appeal.id}`} className="community-panel space-y-4"><p className="break-all text-xs">{m.governance_reference()} · {appeal.decisionKey}</p><p>{governanceStatus(appeal.status)}</p><time className="text-xs" dateTime={appeal.createdAt}>{dashDate(appeal.createdAt)}</time>{appeal.publicReason?<p className="whitespace-pre-wrap break-words text-sm">{appeal.publicReason}</p>:<p className="text-sm text-muted-foreground">{m.governance_decision_unavailable()}</p>}<p className="whitespace-pre-wrap break-words">{appeal.reason}</p>{staff?<AppealReviewForm appeal={appeal}/>:appeal.resolutionNote?<div className="space-y-2 rounded bg-muted p-3"><p>{m.governance_resolution_note()}</p><p className="whitespace-pre-wrap break-words">{appeal.resolutionNote}</p><time className="text-xs" dateTime={appeal.resolvedAt??undefined}>{dashDate(appeal.resolvedAt)}</time></div>:null}</article>;
+ return <article id={`appeal-${appeal.id}`} className="community-panel space-y-4"><p className="break-all text-xs">{m.governance_reference()} · {appeal.decisionKey}</p><p>{governanceStatus(appeal.status)}</p><LocalTime className="text-xs" value={appeal.createdAt} />{appeal.publicReason?<p className="whitespace-pre-wrap break-words text-sm">{appeal.publicReason}</p>:<p className="text-sm text-muted-foreground">{m.governance_decision_unavailable()}</p>}<p className="whitespace-pre-wrap break-words">{appeal.reason}</p>{staff?<AppealReviewForm appeal={appeal}/>:appeal.resolutionNote?<div className="space-y-2 rounded bg-muted p-3"><p>{m.governance_resolution_note()}</p><p className="whitespace-pre-wrap break-words">{appeal.resolutionNote}</p><LocalTime className="text-xs" value={appeal.resolvedAt} /></div>:null}</article>;
 }

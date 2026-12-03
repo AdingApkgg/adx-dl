@@ -21,7 +21,7 @@ import { PageTitle } from "../components/page-title";
 import { accountErrorRedirect } from "../lib/account-errors";
 import { getRenderApi } from "../lib/browser";
 import { useChatLive } from "../lib/chat-live";
-import { dashDate } from "../lib/dash";
+import { LocalTime } from "../components/local-time";
 import { requireUser } from "../lib/require-user";
 import { chatApi, chatKey, inboxQuery, threadMessagesQuery } from "../queries/chat";
 import { refreshMe } from "../queries/me";
@@ -417,7 +417,7 @@ function Thread({ thread, accountId, onBack, onChange }: {
             <article className={message.authoredByMe ? "rounded-lg bg-primary/10 p-3" : "rounded-lg bg-muted p-3"}>
               <p className="whitespace-pre-wrap break-words text-sm">{message.text}</p>
               <div className="flex flex-wrap items-baseline gap-2">
-                <time className="text-xs text-muted-foreground" dateTime={message.createdAt}>{dashDate(message.createdAt)}</time>
+                <LocalTime className="text-xs text-muted-foreground" value={message.createdAt} />
                 {!message.authoredByMe ? <Button type="button" variant="link" size="sm" onClick={() => startReport(message.sequence, message.text)}>{m.chat_report()}</Button> : null}
               </div>
             </article>

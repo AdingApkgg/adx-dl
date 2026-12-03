@@ -16,7 +16,8 @@ import { textLinkClass } from "../components/page-title";
 import { accountErrorRedirect } from "../lib/account-errors";
 import { errorCodeOf } from "../lib/auth-errors";
 import { getBrowserApi } from "../lib/browser";
-import { dashDate, loadDash } from "../lib/dash";
+import { loadDash } from "../lib/dash";
+import { useViewerDateFormatter } from "../lib/local-time";
 import { loginHref } from "../lib/require-user";
 import { dashApi } from "../queries/dash";
 import type { Route } from "./+types/dash-charts";
@@ -63,6 +64,7 @@ export default function DashCharts({ loaderData: page }: Route.ComponentProps) {
   </section>;
 }
 export function ChartRow({ chart, instanceId }: { chart: DashChart; instanceId?: string }) {
+  const formatDate = useViewerDateFormatter();
   const fieldId = instanceId ?? chart.publicId;
   const [open, setOpen] = useState(false), [reason, setReason] = useState(""), [confirmed, setConfirmed] = useState(false), [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<string | null>(null), [reauth, setReauth] = useState(false);
@@ -97,10 +99,10 @@ export function ChartRow({ chart, instanceId }: { chart: DashChart; instanceId?:
     </div><DashTag tone={chart.pending ? "warning" : chart.status === "moderated" ? "danger" : "success"}>
       {chart.pending ? m.dash_pending() : chart.status === "moderated" ? m.dash_chart_moderated() : m.dash_chart_public()}
     </DashTag></div>
-    <p className="dash-record-meta">{m.dash_published_at({ date: dashDate(chart.publishedAt) })}</p>
+    <p className="dash-record-meta">{m.dash_published_at({ date: formatDate(chart.publishedAt) })}</p>
     {chart.moderation ? <div className="dash-note space-y-1 text-sm">
       <p className="whitespace-pre-wrap break-words">{chart.moderation.reason}</p>
-      <p className="text-xs text-muted-foreground">{m.dash_moderated_by({ id: chart.moderation.actorPublicId, date: dashDate(chart.moderation.createdAt) })}</p>
+      <p className="text-xs text-muted-foreground">{m.dash_moderated_by({ id: chart.moderation.actorPublicId, date: formatDate(chart.moderation.createdAt) })}</p>
     </div> : null}
     {chart.status === "public" && !open ? <div className="dash-inline-actions"><Button variant="outline" onClick={() => setOpen(true)}>{m.dash_take_down()}</Button></div> : null}
     {open && chart.status === "public" ? <form onSubmit={submit} className="dash-moderation space-y-3 border border-destructive/30 p-4">

@@ -1,3 +1,4 @@
+import { LocalTime } from "../components/local-time";
 import { EmptyState } from "../components/ui-states";
 import { LibraryIcon } from "@/client/components/ui/icons";
 import { Button } from "@/client/components/ui/button";
@@ -40,14 +41,14 @@ export default function Library({ loaderData }: Route.ComponentProps) {
         <article className="community-list-card">
           <div className="community-section-heading"><span className="community-list-icon"><LibraryIcon aria-hidden="true" className="size-5" /></span><span className={`community-status ${list.published ? "is-accent" : ""}`}>{list.published ? m.library_has_publication() : m.library_private()}</span></div>
           <div className="min-w-0 space-y-2"><h3 className="break-words text-lg font-semibold leading-snug"><Link className={`${textLinkClass} block min-h-11 py-1`} to={localizeHref(`/me/lists/${list.id}`)}>{list.name}</Link></h3><p className="line-clamp-3 whitespace-pre-wrap break-words text-sm leading-6 text-muted-foreground">{list.description || m.ui_library_no_description()}</p></div>
-          <div className="mt-auto space-y-3 border-t pt-3"><p className="text-sm font-medium">{m.library_count({ count: String(list.count) })}</p><div className="community-section-heading"><time dateTime={list.updatedAt} className="text-xs text-muted-foreground">{m.ui_library_updated_at({ date: list.updatedAt.slice(0, 10) })}</time><Button asChild variant="outline" className="min-h-11"><Link to={localizeHref(`/me/lists/${list.id}`)}>{m.library_edit()}</Link></Button></div></div>
+          <div className="mt-auto space-y-3 border-t pt-3"><p className="text-sm font-medium">{m.library_count({ count: String(list.count) })}</p><div className="community-section-heading"><LocalTime value={list.updatedAt} className="text-xs text-muted-foreground" dateOnly label={date => m.ui_library_updated_at({ date })} /><Button asChild variant="outline" className="min-h-11"><Link to={localizeHref(`/me/lists/${list.id}`)}>{m.library_edit()}</Link></Button></div></div>
         </article>
       </li>)}</ul> : <EmptyState title={m.library_empty()} description={m.ui_library_lists_empty_hint()}><Button asChild variant="outline" className="min-h-11"><Link to={localizeHref("/me/lists/new")}>{m.library_new()}</Link></Button></EmptyState>
         : data.page.items.length ? <ul className="space-y-3">{data.page.items.map(report => <li key={report.id} className="community-panel space-y-3">
           <div className="community-section-heading"><h3 className="font-semibold">#{report.publicId}</h3><span className="community-status">{reportStatus(report.status)}</span></div>
           <p className="whitespace-pre-wrap break-words text-sm leading-6">{report.details}</p>
           {report.resolutionNote ? <p className="whitespace-pre-wrap break-words rounded-lg bg-muted p-3 text-sm leading-6">{report.resolutionNote}</p> : null}
-          <time dateTime={report.createdAt} className="block text-xs text-muted-foreground">{report.createdAt.slice(0, 10)}</time>
+          <LocalTime value={report.createdAt} className="block text-xs text-muted-foreground" dateOnly />
         </li>)}</ul> : <EmptyState title={m.library_empty()} description={m.ui_library_reports_empty_hint()}/>}
     </section>
     <LibraryPager nextCursor={data.page.nextCursor} />

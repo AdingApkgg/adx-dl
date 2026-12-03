@@ -1,3 +1,4 @@
+import { LocalTime } from "./local-time";
 import {Link} from "react-router";
 import {getLocale,localizeHref} from "@/paraglide/runtime.js";
 import {m} from "@/paraglide/messages.js";
@@ -10,7 +11,7 @@ export function SiteNoticeList({items}:{items:PublicNotice[]}){
    <p className="whitespace-pre-wrap break-words text-sm">{body.text}</p>
    {p.href&&p.linkLabel?<Link to={localizeHref(p.href)} className="inline-flex min-h-11 items-center underline">{noticeText(p.linkLabel,getLocale()).text}</Link>:null}
    {title.fallback||body.fallback?<p className="text-xs text-muted-foreground">{m.site_translation_fallback()}</p>:null}
-   <time className="block text-xs text-muted-foreground" dateTime={p.publishedAt}>{p.publishedAt.slice(0,10)}</time>
+   <LocalTime className="block text-xs text-muted-foreground" value={p.publishedAt} dateOnly />
   </li>;
  })}</ul>;
 }

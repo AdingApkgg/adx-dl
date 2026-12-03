@@ -1,3 +1,4 @@
+import { LocalTime } from "../components/local-time";
 import { Select } from "@/client/components/ui/form-controls";
 import { MotionGroup } from "../components/motion-ui";
 import { data, Link, useNavigate } from "react-router";
@@ -39,7 +40,7 @@ export default function PublicListDetail({ loaderData: list }: Route.ComponentPr
     <header className="community-list-detail-header space-y-4">
       <div className="community-toolbar"><span className="community-status">#{list.publicId}</span><span className="community-status is-accent">{m.library_count({ count: String(list.total) })}</span></div>
       <PageTitle>{list.name}</PageTitle>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm"><Link className={`${textLinkClass} inline-flex min-h-11 items-center break-words`} to={localizeHref(`/u/${list.author.publicId}`)}>{list.author.name}</Link><time dateTime={list.publishedAt} className="text-xs text-muted-foreground">{m.ui_library_published_at({ date: list.publishedAt.slice(0, 10) })}</time></div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm"><Link className={`${textLinkClass} inline-flex min-h-11 items-center break-words`} to={localizeHref(`/u/${list.author.publicId}`)}>{list.author.name}</Link><LocalTime value={list.publishedAt} className="text-xs text-muted-foreground" dateOnly label={date => m.ui_library_published_at({ date })} /></div>
       {list.description ? <p className="max-w-3xl whitespace-pre-wrap break-words text-sm leading-7 text-muted-foreground">{list.description}</p> : null}
       <p className="max-w-3xl text-xs leading-6 text-muted-foreground">{m.library_current_version_hint()}</p>
     </header>

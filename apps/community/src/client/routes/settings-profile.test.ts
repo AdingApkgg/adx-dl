@@ -20,7 +20,10 @@ const USER = {
   createdAt: "2026-09-29T00:00:00.000Z",
   deletionPurgeAt: null,
 };
-const PROFILE = { image: null, avatarRevision: 0, name: "阿丁", bio: "写谱的", onboardedAt: "2026-09-29T00:00:00.000Z" };
+const PROFILE = {
+  image: null, avatarRevision: 0, name: "阿丁", bio: "写谱的", onboardedAt: "2026-09-29T00:00:00.000Z",
+  countryRegion: "日本", showCountryRegion: false,
+};
 
 type LoaderArgs = Parameters<typeof loader>[0];
 type LoaderData = Awaited<ReturnType<typeof loader>>;
@@ -88,6 +91,9 @@ describe("个人资料页", () => {
     expect(html).toContain(m.user_page_id({ id: USER.id }));
     expect(html).toContain('value="阿丁"');
     expect(html).toContain("写谱的</textarea>");
+    expect(html).toContain(m.profile_country_region());
+    expect(html).toContain('value="日本"');
+    expect(html).toMatch(/<input\b(?=[^>]*name="showCountryRegion")(?![^>]*checked)[^>]*>/);
     expect(html).toContain(m.profile_save());
   });
 
