@@ -9,13 +9,27 @@ import { localizeHref } from "@/paraglide/runtime.js";
 import { DiscussionPager, DiscussionTopicRow, loadDiscussion, queryParams } from "../components/discussion-ui";
 import { DiscussionError } from "../components/discussion-ui";
 import { PageTitle } from "../components/page-title";
+import { makeBrowserLoaderContext } from "../lib/browser";
+import { takePublicNavigation } from "../lib/public-prefetch";
 import type { Route } from "./+types/forum";
 export { headers, shouldRevalidate } from "../components/discussion-ui";
 export function loader({ context, url, request }: Route.LoaderArgs) {
+  return loadForum(context, url, request);
+}
+
+export function clientLoader({ request, serverLoader }: Route.ClientLoaderArgs) {
+  const prefetchedBoards = takePublicNavigation("boards", request);
+  return prefetchedBoards
+    ? loadForum(makeBrowserLoaderContext(), new URL(request.url), request, prefetchedBoards)
+    : serverLoader();
+}
+
+function loadForum(context: Route.LoaderArgs["context"], url: URL, request: Request, prefetchedBoards?: Promise<DiscussionBoard[] | undefined>) {
   return loadDiscussion(context, url, async api => {
     request.signal.throwIfAborted();
     const listing = api.topics(queryParams(url, ["board", "q", "sort", "unanswered", "chart", "cursor"]), request.signal);
-    const boards = api.boards(request.signal).then(result => result.items).catch(() => []);
+    const readBoards = () => api.boards(request.signal).then(result => result.items).catch(() => []);
+    const boards = prefetchedBoards ? prefetchedBoards.then(items => items ?? readBoards()) : readBoards();
     return { boards, topics: await listing };
   });
 }

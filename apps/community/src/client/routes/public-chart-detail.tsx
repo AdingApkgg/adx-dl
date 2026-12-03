@@ -19,7 +19,7 @@ import { publicListBackState, publicListReturnState } from "../lib/public-chart-
 import { m } from "@/paraglide/messages.js";
 import { getLocale, localizeHref } from "@/paraglide/runtime.js";
 import type { PublicChartDto } from "@/shared/charts";
-import { ApiError } from "@/shared/api-client";
+import { ApiError, type ApiClient } from "@/shared/api-client";
 import { apiContext } from "@/shared/router-context";
 import { Avatar } from "../components/avatar";
 import { ChartSummary } from "../components/chart-summary";
@@ -29,21 +29,31 @@ import { PrivateChartPreview } from "../components/private-chart-preview";
 import { Skeleton } from "../components/ui/skeleton";
 import { canonicalLink, localeAlternates, openGraph, originFrom } from "../lib/seo";
 import { publicChartAssetUrl, publicChartsApi } from "../queries/public-charts";
+import { getBrowserApi } from "../lib/browser";
+import { takePublicNavigation } from "../lib/public-prefetch";
 import { PUBLIC_CHART_GRID_CLASS, PublicChartCard, PublicChartTags, PublicCover } from "../components/public-chart-card";
 import { publicHeaders } from "./public-charts";
 import type { Route } from "./+types/public-chart-detail";
 export function headers() { return publicHeaders; }
 export function shouldRevalidate() { return true; }
 export async function loader({ context, params, request }: Route.LoaderArgs) {
-  const api = context.get(apiContext);
+  return loadDetail(context.get(apiContext), params.id, request);
+}
+
+export function clientLoader({ params, request, serverLoader }: Route.ClientLoaderArgs) {
+  const prefetchedRelated = takePublicNavigation("related", request);
+  return prefetchedRelated ? loadDetail(getBrowserApi(), params.id, request, prefetchedRelated) : serverLoader();
+}
+
+async function loadDetail(api: ApiClient, id: string, request: Request, prefetchedRelated?: Promise<PublicChartDto[] | undefined>) {
   const charts = publicChartsApi(api);
   let chart: PublicChartDto;
-  try { chart = await charts.get(params.id); }
+  try { chart = await charts.get(id, request.signal); }
   catch (error) {
     throw data(null, { status: error instanceof ApiError && error.status < 500 ? error.status : 503, headers: publicHeaders });
   }
   // Authorize first on every visit. A cached permanent redirect must not outlive withdrawal.
-  if (params.id !== chart.publicId) {
+  if (id !== chart.publicId) {
     const target = new URL(request.url);
     target.pathname = target.pathname.replace(/\/charts\/[^/]+\/?$/i, `/charts/${chart.publicId}`);
     return redirect(target.pathname + target.search, { status: 302, headers: publicHeaders });
@@ -52,7 +62,8 @@ export async function loader({ context, params, request }: Route.LoaderArgs) {
   signal.throwIfAborted();
   let share:PreviewShare|null=null,shareInvalid=false;
   try{share=parsePreviewShare(new URL(request.url).searchParams);if(share&&!chart.summary.difficulties.some(d=>d.difficulty===share!.difficulty&&d.previewSupported)){share=null;shareInvalid=true;}}catch{shareInvalid=true;}
-  const related = charts.related(chart.publicId, signal).catch(() => null);
+  const readRelated = () => charts.related(chart.publicId, signal).catch(() => null);
+  const related = prefetchedRelated ? prefetchedRelated.then(items => items ?? readRelated()) : readRelated();
   const other = chart.author?.publicId
     ? charts.list(undefined, 7, { author: chart.author.publicId }, signal)
       .then(page => page.items.filter(item => item.publicId !== chart.publicId).slice(0, 6))

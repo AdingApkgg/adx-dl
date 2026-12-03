@@ -1,6 +1,6 @@
 import { type ApiClient, okJson } from "@/shared/api-client";
 import type { ChartAssetRole, PublicChartDto, PublicChartsPageDto } from "@/shared/charts";
-import {publicChartSearchParams, type PublicChartFilters} from "@/shared/public-chart-search";
+import {publicChartFiltersFromParams, publicChartSearchParams, type PublicChartFilters} from "@/shared/public-chart-search";
 import type { SearchFacets } from "@/shared/discovery-search";
 import type { PublicChartSearchInput } from "@/shared/public-chart-search";
 
@@ -15,8 +15,8 @@ export function publicChartsApi(api: ApiClient) {
       okJson(await routes.tags.$get({ query: { q } }, { init: { cache: "no-store" } })),
     related: async (id: string, signal?: AbortSignal): Promise<PublicChartDto[]> =>
       okJson(await routes[":id"].related.$get({ param: { id } }, { init: { cache: "no-store", signal } })),
-    get: async (id: string): Promise<PublicChartDto> =>
-      okJson(await routes[":id"].$get({ param: { id } }, { init: { cache: "no-store" } })),
+    get: async (id: string, signal?: AbortSignal): Promise<PublicChartDto> =>
+      okJson(await routes[":id"].$get({ param: { id } }, { init: { cache: "no-store", signal } })),
   };
 }
 export function publicChartAssetUrl(id: string, versionId: string, role: ChartAssetRole): string {
@@ -24,4 +24,12 @@ export function publicChartAssetUrl(id: string, versionId: string, role: ChartAs
 }
 export function publicChartDownloadUrl(id: string): string {
   return `/api/v1/charts/${encodeURIComponent(id)}/download`;
+}
+
+export async function readPublicCatalog(api: ApiClient, url: URL, signal: AbortSignal) {
+  const filters = publicChartFiltersFromParams(url.searchParams);
+  const charts = publicChartsApi(api);
+  const listing = charts.list(url.searchParams.get("cursor") ?? undefined, 20, filters, signal);
+  const facets = charts.facets(filters, signal).catch(() => null);
+  return { ...await listing, facets };
 }

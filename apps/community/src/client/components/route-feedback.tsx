@@ -4,6 +4,7 @@ import { createContext, type ReactNode, useContext, useEffect, useRef, useState 
 import { type Path, useLocation, useNavigation, useResolvedPath } from "react-router";
 import { m } from "@/paraglide/messages.js";
 import { useNavigationTiming } from "../lib/navigation-timing";
+import { usePublicNavigationPrefetch } from "../lib/public-prefetch";
 import { useMotionEnabled } from "./motion-preference";
 
 const PendingRoute = createContext<Pick<Path, "pathname" | "search"> | null>(null);
@@ -17,6 +18,7 @@ export function useRoutePending(to: string) {
 /** Keep the previous page mounted while a loader runs; never cache private page labels here. */
 export function RouteFeedback({ children }: { children?: ReactNode }) {
   useNavigationTiming();
+  usePublicNavigationPrefetch();
   const navigation = useNavigation(), location = useLocation(), pending = navigation.state !== "idle";
   const [visible, setVisible] = useState(false);
   const previousPath = useRef(location.pathname);

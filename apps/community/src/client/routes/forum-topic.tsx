@@ -17,6 +17,8 @@ import { discussionApi } from "../queries/discussions";
 import type { Route } from "./+types/forum-topic";
 export { headers, shouldRevalidate } from "../components/discussion-ui";
 export function loader({ context, url, params }: Route.LoaderArgs) { return loadDiscussion(context, url, async api => { const [detail, boards] = await Promise.all([api.topic(params.id, url.searchParams.get("cursor") ?? undefined), api.boards()]); return { ...detail, boards: boards.items }; }); }
+// Leave discussion content to the click. Router can still preload the route module.
+export function clientLoader({ serverLoader }: Route.ClientLoaderArgs) { return serverLoader(); }
 export function meta({ loaderData }: Route.MetaArgs) { return [{ title: `${loaderData?.page.topic.state === "visible" ? loaderData.page.topic.title : m.discussion_removed()} - ${m.site_name()}` }, { name: "robots", content: "noindex, nofollow" }]; }
 export default function ForumTopicRoute(props: Route.ComponentProps) { return <DiscussionDraftBoundary><Topic key={props.loaderData.page.topic.publicId} {...props} /></DiscussionDraftBoundary>; }
 function Topic({ loaderData }: Route.ComponentProps) {

@@ -1,7 +1,9 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { RouterContextProvider } from "react-router";
 
 import { type ApiClient, createApiClient } from "@/shared/api-client";
 import { makeQueryClient } from "@/shared/query-client";
+import { apiContext, queryClientContext } from "@/shared/router-context";
 
 let queryClient: QueryClient | undefined;
 let api: ApiClient | undefined;
@@ -15,6 +17,14 @@ export function getBrowserQueryClient(): QueryClient {
 export function getBrowserApi(): ApiClient {
   api ??= createApiClient(window.location.origin);
   return api;
+}
+
+// The private parts of a partially prefetched route still use a fresh query context.
+export function makeBrowserLoaderContext() {
+  const context = new RouterContextProvider();
+  context.set(apiContext, getBrowserApi());
+  context.set(queryClientContext, makeQueryClient());
+  return context;
 }
 
 // 服务端渲染时 useQuery 不会真的发请求（数据已经由 loader 预取好），这个客户端

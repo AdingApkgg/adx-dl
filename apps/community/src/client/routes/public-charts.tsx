@@ -9,7 +9,8 @@ export { PublicChartCard, PublicCover } from "../components/public-chart-card";
 import { ErrorCard } from "../components/error-card";
 import { PageTitle } from "../components/page-title";
 import { canonicalLink, localeAlternates, originFrom } from "../lib/seo";
-import { publicChartsApi } from "../queries/public-charts";
+import { readPublicCatalog } from "../queries/public-charts";
+import { takePublicNavigation } from "../lib/public-prefetch";
 import type { Route } from "./+types/public-charts";
 
 export const publicHeaders = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
@@ -17,15 +18,15 @@ export function headers() { return publicHeaders; }
 export function shouldRevalidate() { return true; }
 export async function loader({ context, url, request }: Route.LoaderArgs) {
   try {
-    const filters = publicChartFiltersFromParams(url.searchParams);
-    const charts = publicChartsApi(context.get(apiContext));
-    const { signal } = request;
-    const listing = charts.list(url.searchParams.get("cursor") ?? undefined, 20, filters, signal);
-    const facets = charts.facets(filters, signal).catch(() => null);
-    return data({ ...await listing, facets }, { headers: publicHeaders });
+    return data(await readPublicCatalog(context.get(apiContext), url, request.signal), { headers: publicHeaders });
   } catch (error) {
     throw data(null, { status: error instanceof RangeError ? 400 : error instanceof ApiError && error.status < 500 ? error.status : 503, headers: publicHeaders });
   }
+}
+export async function clientLoader({ request, serverLoader }: Route.ClientLoaderArgs) {
+  const page = await takePublicNavigation("catalog", request);
+  request.signal.throwIfAborted();
+  return page ?? serverLoader();
 }
 export function meta({ loaderData, matches, location }: Route.MetaArgs) {
   const origin = originFrom(matches);

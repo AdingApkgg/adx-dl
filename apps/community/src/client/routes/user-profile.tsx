@@ -21,7 +21,8 @@ import { PublicChartBrowser, PublicChartSearchForm } from "../components/public-
 import { publicChartsApi } from "../queries/public-charts";
 import { publicListBackState, publicListReturnState } from "../lib/public-chart-navigation";
 import { PageTitle } from "../components/page-title";
-import { getRenderApi } from "../lib/browser";
+import { getRenderApi, makeBrowserLoaderContext } from "../lib/browser";
+import { takePublicNavigation } from "../lib/public-prefetch";
 import { useProfileObservation } from "../lib/live-profile";
 import { canonicalLink, localeAlternates, openGraph, originFrom } from "../lib/seo";
 import { followingApi } from "../queries/following";
@@ -42,18 +43,34 @@ function summarize(bio: string): string {
 }
 
 // 个人主页（spec 第 10.5 节）：公开，允许收录；不存在的 id 是 404 页。
-export async function loader({ context, params, request }: Route.LoaderArgs) {
+export function loader({ context, params, request }: Route.LoaderArgs) {
+  return loadProfile(context, params.id, request);
+}
+
+export function clientLoader({ params, request, serverLoader }: Route.ClientLoaderArgs) {
+  const prefetchedWorks = takePublicNavigation("works", request);
+  return prefetchedWorks
+    ? loadProfile(makeBrowserLoaderContext(), params.id, request, prefetchedWorks)
+    : serverLoader();
+}
+
+async function loadProfile(
+  context: Route.LoaderArgs["context"],
+  id: string,
+  request: Request,
+  prefetchedWorks?: Promise<PublicChartsPageDto | undefined>,
+) {
   const queryClient = context.get(queryClientContext);
   const api = context.get(apiContext);
   const [profile] = await Promise.all([
-    queryClient.query(userQuery(api, params.id)),
+    queryClient.query(userQuery(api, id)),
     // 访客是不是主页的主人（是的话显示"编辑资料"）。取不到（429、5xx）当作不是，页面照常显示。
     queryClient.query(meQuery(api)).catch(() => null),
   ]);
   if (!profile) {
     throw data(null, { status: 404 });
   }
-  if (params.id !== profile.publicId) {
+  if (id !== profile.publicId) {
     const target = new URL(request.url);
     target.pathname = target.pathname.replace(/\/u\/[^/]+\/?$/i, `/u/${profile.publicId}`);
     return redirect(target.pathname + target.search, { status: 302, headers: profileHeaders });
@@ -71,7 +88,12 @@ export async function loader({ context, params, request }: Route.LoaderArgs) {
     catch { throw data(null, { status: 400, headers: profileHeaders }); }
     request.signal.throwIfAborted();
     const cursor = url.searchParams.get("cursor") ?? undefined;
-    const listing = publicChartsApi(api).list(cursor, 20, worksFilters, request.signal);
+    const filters = worksFilters;
+    const readWorks = () => {
+      request.signal.throwIfAborted();
+      return publicChartsApi(api).list(cursor, 20, filters, request.signal);
+    };
+    const listing = prefetchedWorks ? prefetchedWorks.then(page => page ?? readWorks()) : readWorks();
     if (cursor === undefined) {
       works = listing.catch(() => null);
     } else {
