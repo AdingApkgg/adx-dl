@@ -211,6 +211,7 @@ describe("Fluent navigation sidebar", () => {
     await user.click(within(create).getByRole("link", { name: `${m.author_workbench()} · ${m.ui_group_create()}` }));
     expect(screen.queryByRole("dialog")).toBeNull();
     const sidebar = await screen.findByRole("navigation", { name: m.ui_group_create() });
-    expect(within(sidebar).getByRole("link", { name: `${m.author_workbench()} · ${m.ui_group_create()}` }).getAttribute("aria-current")).toBe("page");
+    const selected = await within(sidebar).findByRole("link", { name: `${m.author_workbench()} · ${m.ui_group_create()}` });
+    expect(selected.getAttribute("aria-current")).toBe("page");
   });
 });
