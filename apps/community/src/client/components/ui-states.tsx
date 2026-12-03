@@ -9,7 +9,7 @@ export function EmptyState({ title, description, children }: { title: string; de
 export function LoadingState({ label, framed = true }: { label: string; framed?: boolean }) {
   return <div className={framed ? "community-panel space-y-4" : "space-y-2"}>
     <p role="status" className="text-sm text-muted-foreground">{label}</p>
-    <div aria-busy="true" aria-hidden="true" className="space-y-3">
+    <div aria-hidden="true" className="space-y-3">
       <Skeleton className="h-5 w-2/3 max-w-64" />
       <Skeleton className="h-4 w-full" />
       <Skeleton className="h-4 w-4/5" />

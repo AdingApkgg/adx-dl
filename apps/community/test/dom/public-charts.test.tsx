@@ -100,6 +100,19 @@ test("public detail opens while related works load and renders each recommendati
   expect(screen.getByRole("region", { name: m.chart_metadata_related() }).hasAttribute("aria-busy")).toBe(false);
 });
 
+test("leaving before the primary chart resolves skips recommendation reads", async () => {
+  const controller = new AbortController();
+  const fetcher = vi.fn(async () => {
+    controller.abort();
+    return Response.json(chart);
+  });
+  vi.stubGlobal("fetch", fetcher);
+  const request = new Request("https://community.test/charts/42", { signal: controller.signal });
+
+  await expect(detailLoader(detailArgs(request))).rejects.toMatchObject({ name: "AbortError" });
+  expect(fetcher).toHaveBeenCalledTimes(1);
+});
+
 test("SSR loaders use only public API, no-store, and fetch fresh state for every navigation", async () => {
   const paths: string[] = []; let current = chart;
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
