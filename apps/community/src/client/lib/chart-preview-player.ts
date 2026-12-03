@@ -204,9 +204,10 @@ export function createPreviewPlayer(options: Options): PreviewPlayer {
     dispose,
   };
   void (async () => {
-    const engine = await import("@lxns-network/maimai-chart-engine");
-    if (disposed) return;
-    const maidata = await (await loadAsset("maidata")).arrayBuffer();
+    const [engine, maidata] = await Promise.all([
+      import("@lxns-network/maimai-chart-engine"),
+      loadAsset("maidata").then(asset => asset.arrayBuffer()),
+    ]);
     if (disposed) return;
     chart = engine.parseSimaiChart(normalizeChartMaidata(new TextDecoder("utf-8", { fatal: true }).decode(maidata)).text, difficulty, { maxNotes: 100000, maxDurationMs: 3600000 });
     timeline = engine.TimingTimeline.fromChart(chart);
@@ -214,7 +215,7 @@ export function createPreviewPlayer(options: Options): PreviewPlayer {
     renderer.setJudgmentLineDesign("simple"); renderer.setMirrorMode(mirror); render();
     options.onNotes(chart.notes);
     resize = new ResizeObserver(() => { renderer?.resize(); render(); }); resize.observe(canvas.parentElement!);
-    if (summary.hasCover) {
+    async function loadCover() {
       try {
         const cover = await loadAsset("cover");
         const blob = "blob" in cover ? await cover.blob() : cover;
@@ -229,7 +230,7 @@ export function createPreviewPlayer(options: Options): PreviewPlayer {
         options.onCoverFailed();
       }
     }
-    if (summary.audio) {
+    async function loadAudio() {
       try {
         const bytes = await (await loadAsset("audio")).arrayBuffer();
         if (disposed) return;
@@ -240,6 +241,11 @@ export function createPreviewPlayer(options: Options): PreviewPlayer {
         options.onSilent();
       }
     }
+    await Promise.all([
+      summary.hasCover ? loadCover() : null,
+      summary.audio ? loadAudio() : null,
+    ]);
+    if (disposed) return;
     ready = true; options.onReady(true);
   })().catch(failure => {
     if (!disposed) { options.onReady(false); options.onError(failure); dispose(); }

@@ -1,6 +1,7 @@
 import { Link as FluentLink, NavItem, type SlotRenderFunction } from "@fluentui/react-components";
 import type { ComponentProps, ReactNode } from "react";
 import { Link as RouterLink, matchPath, NavLink as RouterNavLink } from "react-router";
+import { useRoutePending } from "../route-feedback";
 
 type AnchorProps = ComponentProps<"a">;
 type NavigationLinkProps = Omit<AnchorProps, "href"> & {
@@ -10,12 +11,13 @@ type NavigationLinkProps = Omit<AnchorProps, "href"> & {
 };
 
 export function NavigationLink({ to, trackCurrent, end, children, ...props }: NavigationLinkProps) {
+  const pending = useRoutePending(to);
   // Render Fluent's anchor slot through the router so navigation, prefetch,
   // modified clicks and NavLink's aria-current continue to work.
   const renderRoute: SlotRenderFunction<AnchorProps> = (_, { href: _href, ...anchor }) =>
     trackCurrent
-      ? <RouterNavLink {...anchor} end={end} to={to}>{children}</RouterNavLink>
-      : <RouterLink {...anchor} to={to}>{children}</RouterLink>;
+      ? <RouterNavLink {...anchor} end={end} to={to} data-route-pending={pending || undefined}>{children}</RouterNavLink>
+      : <RouterLink {...anchor} to={to} data-route-pending={pending || undefined}>{children}</RouterLink>;
 
   return (
     <FluentLink {...props} as="a" href={to} appearance="subtle">
@@ -31,6 +33,7 @@ type NavigationItemProps = Omit<AnchorProps, "href" | "type"> & {
 };
 
 export function NavigationItem({ to, value, icon, children, ...props }: NavigationItemProps) {
+  const pending = useRoutePending(to);
   const renderRoute: SlotRenderFunction<AnchorProps> = (_, {
     href: _href,
     type: _type,
@@ -39,7 +42,7 @@ export function NavigationItem({ to, value, icon, children, ...props }: Navigati
     children: iconSlot,
     ...anchor
   }) => (
-    <RouterLink {...anchor} to={to} onKeyDown={props.onKeyDown} onKeyUp={props.onKeyUp}>
+    <RouterLink {...anchor} to={to} data-route-pending={pending || undefined} onKeyDown={props.onKeyDown} onKeyUp={props.onKeyUp}>
       {iconSlot}
       {children ? <span className="community-rail-label">{children}</span> : null}
     </RouterLink>

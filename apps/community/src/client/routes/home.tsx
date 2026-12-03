@@ -1,57 +1,67 @@
-import { MotionGroup } from "../components/motion-ui";
-import {DiscoverySearch} from "../components/discovery-search";
-import {DiscoverySections, PublicCommandLink, RandomDiscovery} from "../components/discovery-ui";
-import {discoveryApi} from "../queries/discovery";
-import type {DiscoveryPage} from "@/shared/discovery-search";
-import {libraryApi} from "../queries/library";
-import {PublicListCard} from "../components/library-ui";
-import type {PublicListSummary} from "@/shared/library";
-import type {FeaturedState,NoticePage,PublicNotice} from "@/shared/community-site";
-import {siteApi} from "../queries/community-site";
-import {SiteNoticeList} from "../components/site-notice-list";
-import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 import { Toolbar } from "@fluentui/react-components";
 import { AddRegular, GridRegular } from "@fluentui/react-icons";
-import { Link } from "react-router";
+import { Suspense } from "react";
+import { Await, Link } from "react-router";
 
 import { m } from "@/paraglide/messages.js";
 import { getLocale, localizeHref } from "@/paraglide/runtime.js";
+import type { ApiClient } from "@/shared/api-client";
 import type { PublicChartsPageDto } from "@/shared/charts";
-import { apiContext, queryClientContext } from "@/shared/router-context";
+import type { FeaturedState, NoticePage, PublicNotice } from "@/shared/community-site";
+import type { DiscoveryPage } from "@/shared/discovery-search";
+import type { PublicListSummary } from "@/shared/library";
+import { apiContext } from "@/shared/router-context";
 
-import { PUBLIC_CHART_GRID_CLASS, PublicChartCard } from "../components/public-chart-card";
+import { DiscoverySearch } from "../components/discovery-search";
+import { DiscoverySections, PublicCommandLink, RandomDiscovery } from "../components/discovery-ui";
+import { PublicListCard } from "../components/library-ui";
+import { MotionGroup } from "../components/motion-ui";
 import { PageTitle } from "../components/page-title";
-import { publicChartsApi } from "../queries/public-charts";
-import { getBrowserApi, getBrowserQueryClient } from "../lib/browser";
+import { PUBLIC_CHART_GRID_CLASS, PublicChartCard } from "../components/public-chart-card";
+import { SiteNoticeList } from "../components/site-notice-list";
+import { Skeleton } from "../components/ui/skeleton";
+import { getBrowserApi } from "../lib/browser";
 import { canonicalLink, localeAlternates, openGraph, originFrom } from "../lib/seo";
-import { meQuery } from "../queries/me";
-import { metaQuery } from "../queries/meta";
+import { siteApi } from "../queries/community-site";
+import { discoveryApi } from "../queries/discovery";
+import { libraryApi } from "../queries/library";
+import { publicChartsApi } from "../queries/public-charts";
 import type { Route } from "./+types/home";
 
-// 首次打开：服务端预取进本次请求的 QueryClient，再整份交给浏览器（spec 第 8.3 节）。
-// meta 请求失败会抛错，页面显示 :lang? 布局的错误边界（页头照样在）。当前用户（me）取不到不算：429 限流、
-// 5xx 时页面照常渲染成"未登录"，没进 dehydrate 的 me，浏览器里的 useQuery 会在 hydrate 之后重试。
-export async function loader({ context }: Route.LoaderArgs) {
-  const queryClient = context.get(queryClientContext);
-  const api = context.get(apiContext);
-  const [publicCharts,featured,notices,lists,discovery] = await Promise.all([
-    publicChartsApi(api).list(undefined, 8).catch(() => null), siteApi(api).featured().catch(()=>null),siteApi(api).notices().catch(()=>null),libraryApi(api).publicLists().catch(()=>null),discoveryApi(api).discover().catch(()=>null),
-    queryClient.query(metaQuery(api)), queryClient.query(meQuery(api)).catch(() => undefined),
-  ]);
-  return { dehydratedState: dehydrate(queryClient), publicCharts,featured,notices,lists,discovery };
+type HomeCatalogData =
+  | { discovery: DiscoveryPage; publicCharts?: never; lists?: never }
+  | { discovery: null; publicCharts: PublicChartsPageDto | null; lists: PublicListSummary[] | null };
+
+const unavailableCatalog: HomeCatalogData = { discovery: null, publicCharts: null, lists: null };
+
+function loadHome(api: ApiClient, navigationSignal: AbortSignal) {
+  const signal = AbortSignal.any([navigationSignal, AbortSignal.timeout(4_500)]);
+  const discovery = discoveryApi(api).discover(signal).catch(() => null);
+  const catalog = discovery.then(async (page): Promise<HomeCatalogData> => {
+    if (page) return { discovery: page };
+    if (signal.aborted) return unavailableCatalog;
+    const [publicCharts, lists] = await Promise.all([
+      publicChartsApi(api).list(undefined, 8, {}, signal).catch(() => null),
+      libraryApi(api).publicLists({}, signal).catch(() => null),
+    ]);
+    return { discovery: null, publicCharts, lists: lists?.items ?? null };
+  });
+  const site = siteApi(api);
+  return {
+    catalog,
+    daily: discovery.then(page => page?.daily ?? null),
+    featured: site.featured(signal).catch(() => null),
+    notices: site.notices(undefined, signal).catch(() => null),
+  };
 }
 
-// 站内切换：缓存里有就直接用，哪怕已经过期（staleTime: "static"），跳转不用等请求；
-// 组件挂载后 useQuery 发现数据过期，会在后台刷新。缓存里没有才等这次请求。
-// me 和 loader 一样：取不到就渲染成"未登录"，组件挂载后 useQuery 会重试。
-export async function clientLoader() {
-  const queryClient = getBrowserQueryClient();
-  const [publicCharts,featured,notices,lists,discovery] = await Promise.all([
-    publicChartsApi(getBrowserApi()).list(undefined, 8).catch(() => null), siteApi(getBrowserApi()).featured().catch(()=>null),siteApi(getBrowserApi()).notices().catch(()=>null),libraryApi(getBrowserApi()).publicLists().catch(()=>null),discoveryApi(getBrowserApi()).discover().catch(()=>null),
-    queryClient.query({ ...metaQuery(getBrowserApi()), staleTime: "static" }),
-    queryClient.query({ ...meQuery(getBrowserApi()), staleTime: "static" }).catch(() => undefined),
-  ]);
-  return { dehydratedState: null, publicCharts,featured,notices,lists,discovery };
+// 账号区由语言布局提供。首页主体先返回搜索和入口，再独立渲染公开内容。
+export function loader({ context, request }: Route.LoaderArgs) {
+  return loadHome(context.get(apiContext), request.signal);
+}
+
+export function clientLoader({ request }: Route.ClientLoaderArgs) {
+  return loadHome(getBrowserApi(), request.signal);
 }
 
 export function meta({ matches, location }: Route.MetaArgs) {
@@ -72,35 +82,103 @@ export function meta({ matches, location }: Route.MetaArgs) {
   ];
 }
 
-export default function Home({ loaderData }: Route.ComponentProps) {
+function DailyContent({ chart }: { chart: DiscoveryPage["daily"] }) {
+  if (!chart) return null;
   return (
-    <HydrationBoundary state={loaderData.dehydratedState ?? undefined}>
-      <HomeContent publicCharts={loaderData.publicCharts} featured={loaderData.featured} notices={loaderData.notices} lists={loaderData.lists?.items??null} discovery={loaderData.discovery} />
-    </HydrationBoundary>
+    <section className="community-home-daily" aria-labelledby="community-home-daily">
+      <h2 id="community-home-daily">{m.discovery_daily()}</h2>
+      <PublicChartCard chart={chart} layout="feature" headingLevel={3} selectable={false} coverPriority />
+    </section>
   );
 }
 
-function HomeContent({ publicCharts,featured,notices,lists,discovery }: { publicCharts: PublicChartsPageDto | null;featured:FeaturedState|null;notices:NoticePage<PublicNotice>|null;lists:PublicListSummary[]|null;discovery:DiscoveryPage|null }) {
-  const daily=discovery?.daily;
-  return <main className="community-home">
-    <header className="community-home-header">
-      <div className="community-home-search">
-        <PageTitle>{m.site_name()}</PageTitle>
-        <DiscoverySearch compact />
-        <Toolbar aria-label={m.ui_group_explore()} className="community-public-commands">
-          <PublicCommandLink to={localizeHref("/charts")} icon={<GridRegular />}>{m.public_charts_browse()}</PublicCommandLink>
-          <RandomDiscovery command />
-          <PublicCommandLink to={localizeHref("/me/charts/new")} icon={<AddRegular />}>{m.chart_new()}</PublicCommandLink>
-        </Toolbar>
+function NoticeContent({ value }: { value: NoticePage<PublicNotice> | null }) {
+  if (value === null) return <p role="status" className="text-sm text-muted-foreground">{m.site_notices_unavailable()}</p>;
+  if (!value.items.length) return null;
+  return <section aria-label={m.site_notices()}><SiteNoticeList items={value.items.slice(0, 1)} /></section>;
+}
+
+function ChartSection({ title, charts, unavailable }: {
+  title: string; charts: PublicChartsPageDto["items"]; unavailable?: boolean;
+}) {
+  return (
+    <section className="community-catalog-section">
+      <header className="community-section-heading community-catalog-section-heading">
+        <h2>{title}</h2>
+        <Link className="community-inline-action" to={localizeHref("/charts")}>{m.discovery_more()}</Link>
+      </header>
+      {charts.length ? (
+        <MotionGroup as="ul" className={PUBLIC_CHART_GRID_CLASS}>
+          {charts.map(chart => <li key={chart.id}><PublicChartCard chart={chart} headingLevel={3} selectable={false} /></li>)}
+        </MotionGroup>
+      ) : <p className="community-empty">{unavailable ? m.public_charts_unavailable() : m.public_charts_empty()}</p>}
+    </section>
+  );
+}
+
+function CatalogContent({ value }: { value: HomeCatalogData }) {
+  if (value.discovery) return <DiscoverySections value={value.discovery} home />;
+  return (
+    <>
+      <ChartSection title={m.ui_latest_charts()} charts={value.publicCharts?.items ?? []} unavailable={value.publicCharts === null} />
+      {value.lists?.length ? (
+        <section className="space-y-4">
+          <h2 className="text-xl font-semibold">{m.library_public_title()}</h2>
+          <MotionGroup as="ul" className="grid gap-4 sm:grid-cols-2">
+            {value.lists.slice(0, 4).map(list => <li key={list.publicId}><PublicListCard list={list} /></li>)}
+          </MotionGroup>
+        </section>
+      ) : null}
+    </>
+  );
+}
+
+function FeaturedContent({ value }: { value: FeaturedState | null }) {
+  if (value === null) return <p role="status" className="text-sm text-muted-foreground">{m.site_featured_unavailable()}</p>;
+  if (!value.items.length) return null;
+  return <ChartSection title={m.site_featured()} charts={value.items} />;
+}
+
+function CatalogPlaceholder() {
+  return (
+    <section className="community-catalog-section" aria-busy="true" aria-label={m.ui_latest_charts()}>
+      <Skeleton className="h-6 w-28" />
+      <div className={PUBLIC_CHART_GRID_CLASS} aria-hidden="true">
+        <Skeleton className="aspect-square w-full rounded-lg" />
+        <Skeleton className="aspect-square w-full rounded-lg" />
+        <Skeleton className="aspect-square w-full rounded-lg" />
+        <Skeleton className="aspect-square w-full rounded-lg" />
       </div>
-      {daily ? <section className="community-home-daily" aria-labelledby="community-home-daily">
-        <h2 id="community-home-daily">{m.discovery_daily()}</h2>
-        <PublicChartCard chart={daily} layout="feature" headingLevel={3} selectable={false} />
-      </section> : null}
-    </header>
-    {notices?.items.length?<section aria-label={m.site_notices()}><SiteNoticeList items={notices.items.slice(0,1)}/></section>:notices===null?<p role="status" className="text-sm text-muted-foreground">{m.site_notices_unavailable()}</p>:null}
-    {discovery?<DiscoverySections value={discovery} home/>:<section className="community-catalog-section"><header className="community-section-heading community-catalog-section-heading"><h2>{m.ui_latest_charts()}</h2><Link className="community-inline-action" to={localizeHref("/charts")}>{m.discovery_more()}</Link></header>{publicCharts?.items.length?<MotionGroup as="ul" className={PUBLIC_CHART_GRID_CLASS}>{publicCharts.items.map(chart=><li key={chart.id}><PublicChartCard chart={chart} headingLevel={3} selectable={false}/></li>)}</MotionGroup>:<p className="community-empty">{publicCharts===null?m.public_charts_unavailable():m.public_charts_empty()}</p>}</section>}
-    {featured?.items.length?<section className="community-catalog-section"><header className="community-section-heading community-catalog-section-heading"><h2>{m.site_featured()}</h2><Link className="community-inline-action" to={localizeHref("/charts")}>{m.discovery_more()}</Link></header><MotionGroup as="ul" className={PUBLIC_CHART_GRID_CLASS}>{featured.items.map(chart=><li key={chart.id}><PublicChartCard chart={chart} headingLevel={3} selectable={false}/></li>)}</MotionGroup></section>:featured===null?<p role="status" className="text-sm text-muted-foreground">{m.site_featured_unavailable()}</p>:null}
-    {!discovery&&lists?.length?<section className="space-y-4"><h2 className="text-xl font-semibold">{m.library_public_title()}</h2><MotionGroup as="ul" className="grid gap-4 sm:grid-cols-2">{lists.slice(0,4).map(list=><li key={list.publicId}><PublicListCard list={list}/></li>)}</MotionGroup></section>:null}
-  </main>;
+    </section>
+  );
+}
+
+export default function Home({ loaderData }: Route.ComponentProps) {
+  return (
+    <main className="community-home">
+      <header className="community-home-header">
+        <div className="community-home-search">
+          <PageTitle>{m.site_name()}</PageTitle>
+          <DiscoverySearch compact />
+          <Toolbar aria-label={m.ui_group_explore()} className="community-public-commands">
+            <PublicCommandLink to={localizeHref("/charts")} icon={<GridRegular />}>{m.public_charts_browse()}</PublicCommandLink>
+            <RandomDiscovery command />
+            <PublicCommandLink to={localizeHref("/me/charts/new")} icon={<AddRegular />}>{m.chart_new()}</PublicCommandLink>
+          </Toolbar>
+        </div>
+        <Suspense fallback={<div className="community-home-daily" aria-hidden="true"><Skeleton className="h-20 w-full" /></div>}>
+          <Await resolve={loaderData.daily} errorElement={null}>{chart => <DailyContent chart={chart} />}</Await>
+        </Suspense>
+      </header>
+      <Suspense fallback={null}>
+        <Await resolve={loaderData.notices} errorElement={<NoticeContent value={null} />}>{value => <NoticeContent value={value} />}</Await>
+      </Suspense>
+      <Suspense fallback={<CatalogPlaceholder />}>
+        <Await resolve={loaderData.catalog} errorElement={<CatalogContent value={unavailableCatalog} />}>{value => <CatalogContent value={value} />}</Await>
+      </Suspense>
+      <Suspense fallback={null}>
+        <Await resolve={loaderData.featured} errorElement={<FeaturedContent value={null} />}>{value => <FeaturedContent value={value} />}</Await>
+      </Suspense>
+    </main>
+  );
 }

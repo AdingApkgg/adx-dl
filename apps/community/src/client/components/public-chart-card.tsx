@@ -53,12 +53,13 @@ export function PublicCover({ chart, priority = false }: { chart: PublicChartDto
       <div className="community-chart-cover-placeholder"><Music2Icon aria-hidden="true" className="size-10 opacity-40"/><span>{m.chart_cover()} · {m.chart_missing()}</span></div>}
   </div>;
 }
-export function PublicChartCard({ chart, headingLevel = 2, query = "", selectable = true, layout = "grid" }: {
+export function PublicChartCard({ chart, headingLevel = 2, query = "", selectable = true, layout = "grid", coverPriority = false }: {
   chart: PublicChartDto;
   headingLevel?: 2 | 3;
   query?: string;
   selectable?: boolean;
   layout?: "grid" | "list" | "feature";
+  coverPriority?: boolean;
 }) {
   const Heading = headingLevel === 3 ? "h3" : "h2";
   const location = useLocation();
@@ -75,7 +76,7 @@ export function PublicChartCard({ chart, headingLevel = 2, query = "", selectabl
       <Link to={localizeHref(`/charts/${chart.publicId}`)} state={{ publicListHref: href, publicListCursors: history }}
         className="community-chart-card-link group min-w-0">
         <div className="community-chart-card-cover">
-          <PublicCover key={`${chart.id}/${chart.versionId}`} chart={chart} />
+          <PublicCover key={`${chart.id}/${chart.versionId}`} chart={chart} priority={coverPriority} />
         </div>
         <div className="community-chart-card-body">
           <div className="community-chart-card-heading">

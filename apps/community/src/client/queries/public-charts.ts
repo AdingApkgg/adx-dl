@@ -6,12 +6,12 @@ import type { PublicChartSearchInput } from "@/shared/public-chart-search";
 export function publicChartsApi(api: ApiClient) {
   const routes = api.api.v1.charts;
   return {
-    list: async (cursor?: string, limit?: number, filters: PublicChartSearchInput | PublicChartFilters = {}): Promise<PublicChartsPageDto> =>
-      okJson(await routes.$get({ query: { ...(typeof filters.difficulty === "number" || Array.isArray(filters.tags) || Array.isArray(filters.levels) || typeof filters.preview === "boolean" || typeof filters.minSeconds === "number" || typeof filters.maxSeconds === "number" ? Object.fromEntries(publicChartSearchParams(filters as PublicChartFilters)) : filters as PublicChartSearchInput), ...(cursor ? { cursor } : {}), ...(limit !== undefined ? { limit: String(limit) } : {}) } }, { init: { cache: "no-store" } })),
+    list: async (cursor?: string, limit?: number, filters: PublicChartSearchInput | PublicChartFilters = {}, signal?: AbortSignal): Promise<PublicChartsPageDto> =>
+      okJson(await routes.$get({ query: { ...(typeof filters.difficulty === "number" || Array.isArray(filters.tags) || Array.isArray(filters.levels) || typeof filters.preview === "boolean" || typeof filters.minSeconds === "number" || typeof filters.maxSeconds === "number" ? Object.fromEntries(publicChartSearchParams(filters as PublicChartFilters)) : filters as PublicChartSearchInput), ...(cursor ? { cursor } : {}), ...(limit !== undefined ? { limit: String(limit) } : {}) } }, { init: { cache: "no-store", signal } })),
     tags: async (q = ""): Promise<{ key: string; label: string; count: number }[]> =>
       okJson(await routes.tags.$get({ query: { q } }, { init: { cache: "no-store" } })),
-    related: async (id: string): Promise<PublicChartDto[]> =>
-      okJson(await routes[":id"].related.$get({ param: { id } }, { init: { cache: "no-store" } })),
+    related: async (id: string, signal?: AbortSignal): Promise<PublicChartDto[]> =>
+      okJson(await routes[":id"].related.$get({ param: { id } }, { init: { cache: "no-store", signal } })),
     get: async (id: string): Promise<PublicChartDto> =>
       okJson(await routes[":id"].$get({ param: { id } }, { init: { cache: "no-store" } })),
   };

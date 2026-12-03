@@ -21,8 +21,10 @@ const chart: PublicChartDto = { description: "", credits: "", tags: [], releaseN
   summary: { title: "Private title must not become metadata", artist: "Private artist", maidataMd5Base64: "hash", difficulties: [{ difficulty: 4, level: "12+", noteCount: 3, durationMs: 5000, previewSupported: true }, { difficulty: 5, level: null, noteCount: null, durationMs: null, previewSupported: false }], warnings: [], audio: null, hasCover: false },
 };
 const Catalog = PublicCharts as unknown as ComponentType<{ loaderData: PublicChartsPageDto }>;
-const DetailComponent = PublicChartDetail as unknown as ComponentType<{ loaderData: PublicChartDto }>;
-function Detail(props: { loaderData: PublicChartDto }) {
+type ChartDetailData = Exclude<Awaited<ReturnType<typeof detailLoader>>, Response>["data"];
+type DetailFixture = PublicChartDto & Partial<Pick<ChartDetailData, "related" | "other" | "lists">>;
+const DetailComponent = PublicChartDetail as unknown as ComponentType<{ loaderData: DetailFixture }>;
+function Detail(props: { loaderData: DetailFixture }) {
   const client = makeQueryClient(); client.setQueryData(["me"], null);
   return <QueryClientProvider client={client}><DetailComponent {...props} /></QueryClientProvider>;
 }
@@ -62,6 +64,42 @@ test("empty catalog remains understandable", () => {
   expect(screen.queryByRole("link", { name: "下一页" })).toBeNull();
 });
 function context() { const context = new RouterContextProvider(); context.set(apiContext, createApiClient("https://community.test")); return context; }
+function detailArgs(request = new Request("https://community.test/charts/42")) {
+  return { context: context(), params: { id: "42" }, request } as unknown as Parameters<typeof detailLoader>[0];
+}
+
+test("public detail opens while related works load and renders each recommendation as it becomes ready", async () => {
+  const related = Promise.withResolvers<Response>();
+  const request = new Request("https://community.test/charts/42");
+  const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = new URL(String(input)).pathname;
+    if (path === "/api/v1/charts/42") return Response.json(chart);
+    if (path === "/api/v1/charts/42/related") {
+      expect(init?.signal).toBe(request.signal);
+      return related.promise;
+    }
+    if (path === "/api/v1/charts") {
+      return Response.json({ items: [chart, { ...chart, id: "other", publicId: "43", title: "Another work by Alice" }], nextCursor: null });
+    }
+    if (path === "/api/v1/charts/42/public-lists") return Response.json([]);
+    return Response.json({}, { status: 404 });
+  });
+  vi.stubGlobal("fetch", fetcher);
+
+  const result = await detailLoader(detailArgs(request));
+  if (result instanceof Response) throw result;
+  expect(fetcher.mock.calls.map(([input]) => new URL(String(input)).pathname)).toContain("/api/v1/charts/42/public-lists");
+  render(<MemoryRouter><Detail loaderData={result.data} /></MemoryRouter>);
+  expect(screen.getByRole("heading", { level: 1, name: chart.title })).toBeTruthy();
+  expect(screen.getByRole("link", { name: m.public_chart_download() })).toBeTruthy();
+  expect(screen.getByRole("region", { name: m.chart_metadata_related() }).getAttribute("aria-busy")).toBe("true");
+  expect(await screen.findByRole("heading", { name: "Another work by Alice" })).toBeTruthy();
+
+  related.resolve(Response.json([{ ...chart, id: "related", publicId: "44", title: "Related chart" }]));
+  expect(await screen.findByRole("heading", { name: "Related chart" })).toBeTruthy();
+  expect(screen.getByRole("region", { name: m.chart_metadata_related() }).hasAttribute("aria-busy")).toBe(false);
+});
+
 test("SSR loaders use only public API, no-store, and fetch fresh state for every navigation", async () => {
   const paths: string[] = []; let current = chart;
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -70,7 +108,7 @@ test("SSR loaders use only public API, no-store, and fetch fresh state for every
     return Response.json(path.endsWith("/related") || path.endsWith("/public-lists") ? [] : path.endsWith("/42") ? current : { items: [current], nextCursor: null });
   }));
   const ctx = context();
-  const args = { context: ctx, params: { id: "42" } } as unknown as Parameters<typeof detailLoader>[0];
+  const args = { ...detailArgs(), context: ctx };
   expect(((await detailLoader(args)) as { data: PublicChartDto }).data.title).toBe("Published title");
   current = { ...chart, title: "Updated snapshot" };
   expect(((await detailLoader(args)) as { data: PublicChartDto }).data.title).toBe("Updated snapshot");
@@ -82,7 +120,7 @@ test("SSR loaders use only public API, no-store, and fetch fresh state for every
 test.each([404, 503])("public detail error %s stays no-store and noindex without private fallback", async status => {
   const fetcher = vi.fn(async () => Response.json({ error: { code: "NOT_FOUND", message: "Unavailable" } }, { status }));
   vi.stubGlobal("fetch", fetcher);
-  const result = await detailLoader({ context: context(), params: { id: "missing" } } as unknown as Parameters<typeof detailLoader>[0]).catch(error => error);
+  const result = await detailLoader({ ...detailArgs(), params: { id: "missing" } }).catch(error => error);
   expect(result.init).toMatchObject({ status, headers: { "Cache-Control": "private, no-store" } });
   expect(detailMeta({ loaderData: undefined } as unknown as Parameters<typeof detailMeta>[0])).toContainEqual({ name: "robots", content: "noindex" });
   expect(fetcher).toHaveBeenCalledTimes(1);
@@ -132,13 +170,15 @@ test("detail without supported difficulties explains the limit and keeps downloa
 
 
 test.each(["/en/charts/12345678-1234-4234-8234-123456789012/", "/en/Charts/12345678-1234-4234-8234-123456789012"])("legacy UUID %s redirects without looping while preserving locale and query", async path => {
-  vi.stubGlobal("fetch", async () => Response.json(chart));
+  const fetcher = vi.fn(async () => Response.json(chart));
+  vi.stubGlobal("fetch", fetcher);
   const args = { context: context(), params: { id: "12345678-1234-4234-8234-123456789012" }, request: new Request(`https://community.test${path}?from=share`) } as unknown as Parameters<typeof detailLoader>[0];
   const response = await detailLoader(args);
   expect(response).toBeInstanceOf(Response);
   expect((response as Response).status).toBe(302);
   expect((response as Response).headers.get("location")).toBe("/en/charts/42?from=share");
   expect((response as Response).headers.get("cache-control")).toBe("private, no-store");
+  expect(fetcher).toHaveBeenCalledTimes(1);
 });
 
 

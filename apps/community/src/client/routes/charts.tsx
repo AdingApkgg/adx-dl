@@ -8,6 +8,7 @@ import { m } from "@/paraglide/messages.js";
 import { localizeHref } from "@/paraglide/runtime.js";
 import { apiContext, queryClientContext } from "@/shared/router-context";
 import { PageTitle, textLinkClass } from "../components/page-title";
+import { LoadingState } from "../components/ui-states";
 import { dashBytes } from "../lib/dash";
 import { getRenderApi } from "../lib/browser";
 import { chartErrorMessage } from "../lib/chart-errors";
@@ -33,7 +34,7 @@ function ChartList() {
   const [history, setHistory] = useState<{ scope: string; cursors: (string | undefined)[] }>({ scope, cursors: [undefined] });
   const cursors = history.scope === scope ? history.cursors : [undefined];
   const setCursors = (update: (string | undefined)[] | ((value: (string | undefined)[]) => (string | undefined)[])) => setHistory({ scope, cursors: typeof update === "function" ? update(cursors) : update });
-  const { data, error, isFetching } = useQuery(chartsQuery(getRenderApi(), cursors.at(-1), filters));
+  const { data, error, isFetching, isPending } = useQuery(chartsQuery(getRenderApi(), cursors.at(-1), filters));
   useEffect(() => {
     if (!error) return;
     const target = accountErrorRedirect(error, `${location.pathname}${location.search}`);
@@ -52,6 +53,7 @@ function ChartList() {
       </Select><Button type="submit">{m.public_charts_search()}</Button>
     </form>
     {error ? <Alert variant="destructive">{chartErrorMessage(error)}</Alert> : null}
+    {isPending ? <LoadingState label={m.ui_route_loading()} /> : null}
     {data ? <>
       <div className="space-y-1 text-sm text-muted-foreground">
         <p>{m.chart_usage({ used: dashBytes(data.usage.usedBytes), quota: dashBytes(data.usage.quotaBytes) })}</p>

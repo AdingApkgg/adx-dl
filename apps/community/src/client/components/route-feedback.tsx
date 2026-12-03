@@ -1,12 +1,20 @@
 import { ProgressBar } from "@fluentui/react-components";
 import { motionTokens } from "@fluentui/react-motion";
-import { useEffect, useRef, useState } from "react";
-import { useLocation, useNavigation } from "react-router";
+import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
+import { type Path, useLocation, useNavigation, useResolvedPath } from "react-router";
 import { m } from "@/paraglide/messages.js";
 import { useMotionEnabled } from "./motion-preference";
 
+const PendingRoute = createContext<Pick<Path, "pathname" | "search"> | null>(null);
+
+export function useRoutePending(to: string) {
+  const pending = useContext(PendingRoute);
+  const destination = useResolvedPath(to);
+  return pending !== null && pending.pathname === destination.pathname && pending.search === destination.search;
+}
+
 /** Keep the previous page mounted while a loader runs; never cache private page labels here. */
-export function RouteFeedback() {
+export function RouteFeedback({ children }: { children?: ReactNode }) {
   const navigation = useNavigation(), location = useLocation(), pending = navigation.state !== "idle";
   const [visible, setVisible] = useState(false);
   const previousPath = useRef(location.pathname);
@@ -38,7 +46,7 @@ export function RouteFeedback() {
     };
   }, [pending, location.pathname, location.hash]);
   const showProgress = pending && visible;
-  return <>
+  return <PendingRoute value={showProgress ? navigation.location ?? null : null}>
     <p role="status" className="sr-only" aria-atomic="true">{showProgress ? m.ui_route_loading() : ""}</p>
     {showProgress ? <ProgressBar
       aria-label={m.ui_route_loading()}
@@ -47,5 +55,6 @@ export function RouteFeedback() {
       indeterminateMotion={motionEnabled ? undefined : null}
       shape="square"
     /> : null}
-  </>;
+    {children}
+  </PendingRoute>;
 }

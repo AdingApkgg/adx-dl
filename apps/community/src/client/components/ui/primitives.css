@@ -89,6 +89,12 @@ html[data-reduced-motion] .community-fluent .fui-SkeletonItem::after {
   animation: none;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-motion="on"]) .community-fluent .fui-SkeletonItem::after {
+    animation: none;
+  }
+}
+
 .community-fluent :is(.community-brand, .community-primary-link, .community-side-link, .community-bottom-link, .dash-nav-link).fui-Link {
   display: flex;
   text-decoration: none;

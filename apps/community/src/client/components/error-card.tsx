@@ -10,6 +10,7 @@ import type { loader as rootLoader } from "../root";
 export function ErrorCard({ error }: { error: unknown }) {
   const requestId = useRouteLoaderData<typeof rootLoader>("root")?.requestId;
   const revalidator = useRevalidator(), heading = useId();
+  const retrying = revalidator.state === "loading";
   const notFound = isRouteErrorResponse(error) && error.status === 404;
   const Icon = notFound ? CompassIcon : CircleAlertIcon;
   return <main className="community-recovery space-y-6" aria-labelledby={heading}>
@@ -18,9 +19,10 @@ export function ErrorCard({ error }: { error: unknown }) {
       <p className="text-pretty text-sm leading-7 text-muted-foreground">{notFound ? m.error_not_found_body() : m.error_server_body()}</p></div>
     {!notFound && requestId ? <p className="rounded-lg border bg-muted/30 p-3 text-xs leading-6 text-muted-foreground">{m.error_request_id()}: <code className="font-mono">{requestId}</code></p> : null}
     <div className="community-toolbar">
-      {!notFound ? <Button type="button" className="min-h-11" aria-busy={revalidator.state === "loading"} disabled={revalidator.state === "loading"} onClick={() => revalidator.revalidate()}>{m.error_retry()}</Button> : null}
+      {!notFound ? <Button type="button" className="min-h-11" aria-busy={retrying} disabled={retrying} onClick={() => revalidator.revalidate()}>{retrying ? m.error_retrying() : m.error_retry()}</Button> : null}
       <Button asChild variant={notFound ? "default" : "outline"} className="min-h-11"><Link to={localizeHref("/charts")}>{m.public_charts_title()}</Link></Button>
       <Button asChild variant="outline" className="min-h-11"><a href={localizeHref("/")}>{m.error_home()}</a></Button>
     </div>
+    {!notFound ? <p role="status" aria-atomic="true" className="sr-only">{retrying ? m.error_retrying() : ""}</p> : null}
   </main>;
 }

@@ -6,6 +6,7 @@ import { Alert } from "@/client/components/ui/alert";
 import { Button } from "@/client/components/ui/button";
 import { ConfirmationDialog } from "@/client/components/ui/confirmation-dialog";
 import { Input } from "@/client/components/ui/input";
+import { Skeleton } from "@/client/components/ui/skeleton";
 import { Textarea } from "@/client/components/ui/textarea";
 import { m } from "@/paraglide/messages.js";
 import { localizeHref } from "@/paraglide/runtime.js";
@@ -393,14 +394,21 @@ function Thread({ thread, accountId, onBack, onChange }: {
     {accepted ? <>
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: Keyboard users need to focus the scrollable history. */}
       <div ref={history} role="region" aria-label={m.chat_history()} tabIndex={0}
-        className="max-h-[52dvh] space-y-3 overflow-y-auto px-1"
+        className="min-h-32 max-h-[52dvh] space-y-3 overflow-y-auto px-1"
         onScroll={event => {
           const pane = event.currentTarget;
           setAtBottom(pane.scrollHeight - pane.clientHeight - pane.scrollTop <= 8);
         }}>
         {messagesQuery.hasNextPage ? <Button type="button" variant="outline" disabled={messagesQuery.isFetchingNextPage}
           onClick={() => void messagesQuery.fetchNextPage()}>{m.chat_load_older()}</Button> : null}
-        {messagesQuery.isPending ? <p role="status" className="text-sm text-muted-foreground">{m.chat_loading()}</p> : null}
+        {messagesQuery.isPending ? <>
+          <p role="status" className="sr-only">{m.chat_loading()}</p>
+          <div aria-hidden="true" className="flex flex-col gap-2 py-2">
+            <Skeleton className="h-7 w-3/5 max-w-72" />
+            <Skeleton className="h-8 w-1/2 max-w-56 self-end" />
+            <Skeleton className="h-7 w-2/5 max-w-48" />
+          </div>
+        </> : null}
         {messagesQuery.isError ? <Alert role="alert" variant="destructive">{chatError(messagesQuery.error)}{" "}
           <Button type="button" variant="link" onClick={() => void messagesQuery.refetch()}>{m.chat_reload()}</Button>
         </Alert> : null}

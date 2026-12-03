@@ -12,7 +12,8 @@ import { ChartEngagement } from "../components/community-stats";
 import { ChartCommunityActions } from "../components/chart-community-actions";
 import { ShareChartButton } from "../components/share-chart-button";
 import { Toolbar, ToolbarButton } from "@fluentui/react-components";
-import { data, Link, redirect, useLocation } from "react-router";
+import { Suspense, type ReactNode } from "react";
+import { Await, data, Link, redirect, useLocation } from "react-router";
 import { publicListBackState, publicListReturnState } from "../lib/public-chart-navigation";
 import { m } from "@/paraglide/messages.js";
 import { getLocale, localizeHref } from "@/paraglide/runtime.js";
@@ -24,6 +25,7 @@ import { ChartSummary } from "../components/chart-summary";
 import { ErrorCard } from "../components/error-card";
 import { PageTitle, textLinkClass } from "../components/page-title";
 import { PrivateChartPreview } from "../components/private-chart-preview";
+import { Skeleton } from "../components/ui/skeleton";
 import { canonicalLink, localeAlternates, openGraph, originFrom } from "../lib/seo";
 import { publicChartAssetUrl, publicChartsApi } from "../queries/public-charts";
 import { PUBLIC_CHART_GRID_CLASS, PublicChartCard, PublicChartTags, PublicCover } from "../components/public-chart-card";
@@ -32,8 +34,10 @@ import type { Route } from "./+types/public-chart-detail";
 export function headers() { return publicHeaders; }
 export function shouldRevalidate() { return true; }
 export async function loader({ context, params, request }: Route.LoaderArgs) {
+  const api = context.get(apiContext);
+  const charts = publicChartsApi(api);
   let chart: PublicChartDto;
-  try { chart = await publicChartsApi(context.get(apiContext)).get(params.id); }
+  try { chart = await charts.get(params.id); }
   catch (error) {
     throw data(null, { status: error instanceof ApiError && error.status < 500 ? error.status : 503, headers: publicHeaders });
   }
@@ -43,13 +47,35 @@ export async function loader({ context, params, request }: Route.LoaderArgs) {
     target.pathname = target.pathname.replace(/\/charts\/[^/]+\/?$/i, `/charts/${chart.publicId}`);
     return redirect(target.pathname + target.search, { status: 302, headers: publicHeaders });
   }
-  let related: PublicChartDto[] | null = null;
-  try { related = await publicChartsApi(context.get(apiContext)).related(chart.publicId); } catch {}
+  const { signal } = request;
+  signal.throwIfAborted();
   let share:PreviewShare|null=null,shareInvalid=false;
   try{share=parsePreviewShare(new URL(request.url).searchParams);if(share&&!chart.summary.difficulties.some(d=>d.difficulty===share!.difficulty&&d.previewSupported)){share=null;shareInvalid=true;}}catch{shareInvalid=true;}
-  const [other,lists]=await Promise.all([chart.author?.publicId?publicChartsApi(context.get(apiContext)).list(undefined,7,{author:chart.author.publicId}).then(p=>p.items.filter(c=>c.publicId!==chart.publicId).slice(0,6)).catch(()=>null):Promise.resolve([]),discoveryApi(context.get(apiContext)).lists(chart.publicId).catch(()=>null)]);
+  const related = charts.related(chart.publicId, signal).catch(() => null);
+  const other = chart.author?.publicId
+    ? charts.list(undefined, 7, { author: chart.author.publicId }, signal)
+      .then(page => page.items.filter(item => item.publicId !== chart.publicId).slice(0, 6))
+      .catch(() => null)
+    : Promise.resolve([]);
+  const lists = discoveryApi(api).lists(chart.publicId, signal).catch(() => null);
   return data({ ...chart, related,other,lists,share,shareInvalid }, { headers: publicHeaders });
 }
+
+function DeferredRecommendation<T>({ items, title, id, children }: {
+  items: Promise<T[] | null>;
+  title: string;
+  id?: string;
+  children: (items: T[] | null) => ReactNode;
+}) {
+  const pending = <section id={id} aria-label={title} aria-busy="true" className="community-catalog-section">
+    <h2 className="community-section-title">{title}</h2>
+    <Skeleton className="h-12 w-full" />
+  </section>;
+  return <Suspense fallback={pending}>
+    <Await resolve={items} errorElement={children(null)}>{children}</Await>
+  </Suspense>;
+}
+
 export function meta({ loaderData: chart, matches, location }: Route.MetaArgs) {
   if (!chart) return [{ title: `${m.public_charts_title()} - ${m.site_name()}` }, { name: "robots", content: "noindex" }];
   const origin = originFrom(matches); const canonical = canonicalLink(origin, location.pathname);
@@ -64,7 +90,6 @@ export default function PublicChartDetail({ loaderData: chart }: Route.Component
   const returnState = publicListReturnState(location.state);
   const returnHref = returnState?.publicListHref;
   const canPreview = chart.summary.difficulties.some(row => row.previewSupported);
-  const showRelated = Boolean(chart.related?.length || chart.related === null || chart.author);
   const returnLabel = !returnHref ? m.public_charts_title()
     : /\/me\/favorites$/.test(returnHref.split("?")[0]!) ? m.my_favorites()
     : /^\/(?:(?:en|ja)\/)?u\//.test(returnHref) ? m.public_chart_back_author()
@@ -173,37 +198,37 @@ export default function PublicChartDetail({ loaderData: chart }: Route.Component
       </div>
       <ChartDiscussion authorId={chart.author?.id} chartId={chart.publicId} versionId={chart.versionId} summary={chart.summary} />
 
-      {showRelated ? (
+      <DeferredRecommendation items={chart.related} title={m.chart_metadata_related()} id="chart-recommendations">{related => related === null || related?.length || authorHref ? (
         <section id="chart-recommendations" className="community-catalog-section" aria-label={m.chart_metadata_related()}>
           <h2 className="community-section-title">{m.chart_metadata_related()}</h2>
-          {chart.related?.length ? (
+          {related?.length ? (
             <MotionGroup as="ul" className={PUBLIC_CHART_GRID_CLASS}>
-              {chart.related.map(item => <li key={item.id}><PublicChartCard chart={item} headingLevel={3} /></li>)}
+              {related.map(item => <li key={item.id}><PublicChartCard chart={item} headingLevel={3} /></li>)}
             </MotionGroup>
-          ) : chart.related === null ? <p role="status">{m.chart_metadata_related_unavailable()}</p>
+          ) : related === null ? <p role="status">{m.chart_metadata_related_unavailable()}</p>
             : authorHref ? <Link className={textLinkClass} to={authorHref}>{m.public_chart_back_author()}</Link> : null}
         </section>
-      ) : null}
-      {chart.other === null || chart.other?.length ? (
+      ) : null}</DeferredRecommendation>
+      <DeferredRecommendation items={chart.other} title={m.discovery_other_works()}>{other => other === null || other?.length ? (
         <section className="community-catalog-section">
           <h2 className="community-section-title">{m.discovery_other_works()}</h2>
-          {chart.other === null ? <p role="status">{m.discovery_unavailable()}</p> : (
+          {other === null ? <p role="status">{m.discovery_unavailable()}</p> : (
             <MotionGroup as="ul" className={PUBLIC_CHART_GRID_CLASS}>
-              {chart.other.map(item => <li key={item.publicId}><PublicChartCard chart={item} headingLevel={3} /></li>)}
+              {other.map(item => <li key={item.publicId}><PublicChartCard chart={item} headingLevel={3} /></li>)}
             </MotionGroup>
           )}
         </section>
-      ) : null}
-      {chart.lists === null || chart.lists?.length ? (
+      ) : null}</DeferredRecommendation>
+      <DeferredRecommendation items={chart.lists} title={m.discovery_containing_lists()}>{lists => lists === null || lists?.length ? (
         <section className="community-catalog-section">
           <h2 className="community-section-title">{m.discovery_containing_lists()}</h2>
-          {chart.lists === null ? <p role="status">{m.discovery_unavailable()}</p> : (
+          {lists === null ? <p role="status">{m.discovery_unavailable()}</p> : (
             <ul className="grid gap-3 sm:grid-cols-2">
-              {chart.lists.map(list => <li key={list.publicId}><PublicListCard list={list} /></li>)}
+              {lists.map(list => <li key={list.publicId}><PublicListCard list={list} /></li>)}
             </ul>
           )}
         </section>
-      ) : null}
+      ) : null}</DeferredRecommendation>
     </main>
   );
 }

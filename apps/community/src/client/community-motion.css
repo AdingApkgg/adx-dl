@@ -25,6 +25,17 @@
   transform: none;
 }
 
+.community-fluent a[data-route-pending="true"] {
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+@media (forced-colors: active) {
+  .community-fluent a[data-route-pending="true"]:not(:focus-visible) {
+    outline: 1px dashed Highlight;
+    outline-offset: -3px;
+  }
+}
+
 html[data-reduced-motion] :is(.community-motion-hover, .community-primary-link, .community-side-link, .community-bottom-link, .community-content-nav a, .community-library-tab, .community-chart-card, .community-list-card, .fui-ProgressBar__bar) {
   transition: none;
 }

@@ -169,6 +169,26 @@ test("temporary audio loading failure still permits silent timeline preview", as
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
+test("preview starts audio loading while the cover is still on the network", async () => {
+  fixture();
+  let releaseCover!: (response: Response) => void;
+  vi.stubGlobal("Image", class { src = ""; decode = async () => {}; });
+  const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+    if (String(input).endsWith("/cover")) return new Promise<Response>(resolve => { releaseCover = resolve; });
+    return new Response("&inote_4=(120){4}1,2,3,E");
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<PrivateChartPreview id="chart" versionId="version" summary={{ ...summary, hasCover: true }} />);
+  fireEvent.click(screen.getByRole("button", { name: m.chart_preview_load() }));
+  await waitFor(() => {
+    expect(releaseCover).toBeTypeOf("function");
+    expect(fetcher.mock.calls.map(([url]) => String(url).split("/").at(-1))).toEqual(["maidata", "cover", "audio"]);
+  });
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: m.chart_play() }).disabled).toBe(true);
+  releaseCover(new Response("cover"));
+  await waitFor(() => expect(screen.getByRole<HTMLButtonElement>("button", { name: m.chart_play() }).disabled).toBe(false));
+});
+
 test("a withdrawn private audio asset stops preview instead of silently bypassing owner checks", async () => {
   fixture();
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => String(input).endsWith("/audio")

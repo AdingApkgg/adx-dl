@@ -69,7 +69,7 @@ export function AccountMenu() {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="icon" className="rounded-full" aria-label={m.nav_account_menu({ name: me.name })}>
-          <Avatar image={me.image} id={me.id} name={me.name} size={28} />
+          <Avatar image={me.image} id={me.id} name={me.name} size={28} priority />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent instant className="min-w-44">

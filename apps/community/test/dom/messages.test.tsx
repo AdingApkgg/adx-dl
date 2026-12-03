@@ -47,6 +47,27 @@ test("the message page does not render another account's inbox", () => {
   expect(screen.queryByText(m.chat_title())).toBeNull();
 });
 
+test("opening a conversation announces pending history and replaces its placeholder with messages", async () => {
+  const accepted: ChatThread = { ...thread, status: "accepted", unread: false };
+  let release!: (response: Response) => void;
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+    if (new URL(String(input)).pathname.endsWith("/messages")) return new Promise<Response>(resolve => { release = resolve; });
+    return Response.json({ enabled: true, threads: [accepted] });
+  });
+  show({ enabled: true, threads: [accepted] });
+  fireEvent.click(screen.getByRole("button", { name: /Publisher/ }));
+  const history = screen.getByRole("region", { name: m.chat_history() });
+  expect(within(history).getByRole("status").textContent).toBe(m.chat_loading());
+  expect(history.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(3);
+  await waitFor(() => expect(release).toBeTypeOf("function"));
+  release(Response.json({
+    messages: [{ sequence: 1, authoredByMe: false, text: "Hello", createdAt: accepted.updatedAt, clientId: null }],
+    hasMore: false,
+  }));
+  expect(await within(history).findByText("Hello")).toBeTruthy();
+  expect(within(history).queryByRole("status")).toBeNull();
+});
+
 test("an incoming request must be accepted before sending a reply and can be reported", async () => {
   let current = thread;
   let messages: ChatMessage[] = [{

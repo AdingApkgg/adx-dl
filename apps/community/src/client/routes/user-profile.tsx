@@ -129,7 +129,7 @@ function UserContent({ id, works, worksFilters }: { id: string; works: PublicCha
       {returnHref && returnHref !== location.pathname + location.search ? <Link to={returnHref} state={returnState ? publicListBackState(returnState) : undefined} className="text-sm underline">{m.public_chart_back_results()}</Link> : null}
       <section id="author-profile" aria-label={m.ui_social_profile()} className="community-profile-panel community-panel">
         <div className="community-profile-identity">
-          <Avatar image={profile.image} id={profile.id} name={profile.name} size={80} />
+          <Avatar image={profile.image} id={profile.id} name={profile.name} size={80} priority />
           <div className="min-w-0 space-y-2">
             <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{m.ui_social_profile()}</p>
             <h1 className="break-words text-2xl font-bold tracking-tight sm:text-3xl">{profile.name}</h1>

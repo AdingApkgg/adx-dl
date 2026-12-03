@@ -33,13 +33,16 @@ describe("Avatar", () => {
     expect(html).toContain(`src="${compactAvatarUrl(digest)}"`);
     expect(html).toContain('width="80"');
     expect(html).toContain('height="80"');
+    expect(html).toContain('loading="lazy"');
+    expect(html).toContain('decoding="async"');
   });
 
   test("外部图片直接使用原 URL", () => {
-    const html = renderToStaticMarkup(<Avatar id="u" name="阿丁" size={28} image="https://example.test/avatar.png" />);
+    const html = renderToStaticMarkup(<Avatar id="u" name="阿丁" size={28} image="https://example.test/avatar.png" priority />);
 
     expect(html).toContain('src="https://example.test/avatar.png"');
     expect(html).toContain('width="28"');
+    expect(html).toContain('loading="eager"');
     expect(html).not.toContain("<picture>");
   });
 });

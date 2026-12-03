@@ -96,8 +96,7 @@ export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <LoginEvent />
-      <RouteFeedback />
-      <Outlet />
+      <RouteFeedback><Outlet /></RouteFeedback>
     </QueryClientProvider>
   );
 }
