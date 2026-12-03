@@ -90,8 +90,9 @@ test("preloads works anonymously but still reads profile settings on click", asy
 test("fresh chart authorization can deny a click despite a warmed recommendation", async () => {
   const calls = fetchFixture();
   prefetchPublicNavigation(url("/charts/42"));
-  await expect(chartDetail({ request: request("/charts/42"), params: { id: "42" }, serverLoader: vi.fn() }
-    as unknown as Parameters<typeof chartDetail>[0])).rejects.toMatchObject({ init: { status: 404 } });
+  const args = { request: request("/charts/42"), params: { id: "42" }, serverLoader: vi.fn() };
+  await expect(chartDetail(args as unknown as Parameters<typeof chartDetail>[0]))
+    .rejects.toMatchObject({ init: { status: 404 } });
   expect(calls.map(call => call.url.pathname)).toEqual(["/api/v1/charts/42/related", "/api/v1/charts/42"]);
 });
 

@@ -13,7 +13,7 @@ type Prefetched = {
   related: PublicChartDto[];
   boards: DiscussionBoard[];
 };
-type Target = { kind: "catalog" | "boards" } | { kind: "works" | "related"; id: string };
+type Target = { kind: "catalog" } | { kind: "boards" } | { kind: "works" | "related"; id: string };
 type Entry = {
   key: string;
   kind: keyof Prefetched;
