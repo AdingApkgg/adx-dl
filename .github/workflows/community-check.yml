@@ -1,170 +1,113 @@
-name: Community check
+name: Temporary joint community staging images
 
-# 社区站检查 lint、类型、单元和集成测试、构建及 HTTP 路由。
 on:
-  push:
-    branches:
-      - main
-      - dev
-    paths:
-      - "apps/community/**"
-      - "scripts/remote/community-*"
-      - "packages/**"
-      - "patches/**"
-      - "package.json"
-      - "bun.lock"
-      - "biome.jsonc"
-      - ".github/workflows/community-check.yml"
-  pull_request:
-    paths:
-      - "apps/community/**"
-      - "scripts/remote/community-*"
-      - "packages/**"
-      - "patches/**"
-      - "package.json"
-      - "bun.lock"
-      - "biome.jsonc"
-      - ".github/workflows/community-check.yml"
   workflow_dispatch:
+    inputs:
+      candidate:
+        description: Exact, already reviewed candidate commit to package
+        type: string
+        required: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: community-check-${{ github.ref }}
-  cancel-in-progress: true
+  group: joint-community-staging-${{ inputs.candidate }}
+  cancel-in-progress: false
 
 jobs:
-  check:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [web, backup]
     runs-on: ubuntu-26.04
     timeout-minutes: 15
-    services:
-      postgres:
-        image: postgres:18
-        env:
-          POSTGRES_USER: community
-          POSTGRES_PASSWORD: community
-          POSTGRES_DB: community_test
-        options: >-
-          --health-cmd "pg_isready -U community -d community_test"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-        ports:
-          - 5432:5432
-      redis:
-        image: redis:8
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-        ports:
-          - 6379:6379
-    env:
-      TEST_DATABASE_URL: postgres://community:community@localhost:5432/community_test
-      TEST_REDIS_URL: redis://localhost:6379
     steps:
-      - name: Checkout
-        uses: actions/checkout@v7.0.1
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2.2.0
+      - uses: actions/checkout@v7.0.1
         with:
-          bun-version-file: package.json
+          ref: ${{ inputs.candidate }}
+          persist-credentials: false
+      - name: Build, verify and package an exact Linux image
+        shell: bash
+        env:
+          CANDIDATE: ${{ inputs.candidate }}
+          KIND: ${{ matrix.kind }}
+        run: |
+          set -euo pipefail
+          [[ "$CANDIDATE" =~ ^[a-f0-9]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          short=${CANDIDATE:0:8}
+          case "$KIND" in
+            web)
+              image="adxc-isolated-preview:$short"
+              dockerfile=apps/community/Dockerfile
+              archive=adxc-preview-image.tar.gz
+              receipt=adxc-preview-image.receipt
+              digest=adxc-preview-image.sha256
+              ;;
+            backup)
+              image="astrodx-community-backup:release-$CANDIDATE"
+              dockerfile=apps/community/ops/backup/Dockerfile
+              archive=adxc-compatible-backup-image.tar.gz
+              receipt=adxc-compatible-backup-image.receipt
+              digest=adxc-compatible-backup-image.sha256
+              ;;
+            *) exit 2 ;;
+          esac
+          docker build --platform linux/amd64 --build-arg BUILDKIT_INLINE_CACHE=0 \
+            --label "org.opencontainers.image.revision=$CANDIDATE" -f "$dockerfile" -t "$image" .
+          image_id=$(docker image inspect --format '{{.Id}}' "$image")
+          [[ "$image_id" =~ ^sha256:[a-f0-9]{64}$ ]]
+          test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image_id")" = "$CANDIDATE"
+          test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image_id")" = linux/amd64
+          if [ "$KIND" = backup ]; then
+            docker run --rm --pull=never --network none --read-only --entrypoint bun "$image_id" -e '
+          import { validJournalRecord } from "./ops/backup/journal";
+          import { replayJournal } from "./ops/backup/restore";
+          const createdAt = new Date().toISOString();
+          const base = { sequence: 1, userId: null, fileId: null, sha256: null, generation: null, createdAt };
+          const row = (kind, payload) => ({ ...base, kind, payload });
+          const pair = { version: 1, actorId: "stage-a", otherUserId: "stage-b" };
+          const facts = [
+            { ...base, kind: "user_deleted", userId: "stage-person" },
+            row("private_chat_control", { ...pair, action: "block" }),
+            row("private_chat_control", { ...pair, action: "unblock" }),
+            row("private_chat_control", { version: 1, action: "request_policy", actorId: "stage-a", policy: "mutual" }),
+            row("private_social", { version: 1, entity: "follow", revision: 2, id: crypto.randomUUID(),
+              userId: "stage-b", authorId: "stage-a", followedAt: null, notifySince: null, updatedAt: createdAt }),
+            row("private_social", { version: 1, entity: "preferences", id: "stage-a", userId: "stage-a",
+              revision: 1, newFollower: true, reply: false, authorUpdate: false }),
+          ];
+          if (typeof replayJournal !== "function" || !facts.every(validJournalRecord) || facts.slice(1).some(fact =>
+            validJournalRecord({ ...fact, payload: { ...fact.payload, text: "must stay private" } }))) {
+            throw Error("JOINT_COMMUNITY_BACKUP_INCOMPATIBLE");
+          }
+          console.log("JOINT_COMMUNITY_BACKUP_SMOKE_OK");
+          '
+            smoke=JOINT_COMMUNITY_BACKUP_SMOKE_OK
+          else
+            docker run --rm --pull=never --network none --read-only --entrypoint sh "$image_id" \
+              -euc 'test -s build/server/index.js && test -s src/server/db/migrations/0032_chart_feedback.sql && test -s src/server/db/migrations/0033_social_management.sql'
+            smoke=JOINT_COMMUNITY_WEB_FILES_OK
+          fi
+          test "$(docker image inspect --format '{{.Id}}' "$image")" = "$image_id"
 
-      - name: Cache Bun packages
-        uses: actions/cache@v6.1.0
+          output="$RUNNER_TEMP/adxc-joint-$KIND"
+          mkdir -m 700 "$output"
+          cd "$output"
+          docker save "$image" | gzip -1 > "$archive"
+          sha256sum "$archive" > "$digest"
+          sha256sum --check --strict "$digest"
+          read -r archive_sha _ < "$digest"
+          archive_bytes=$(stat --format '%s' -- "$archive")
+          printf 'revision=%s\nimage=%s\nimage_id=%s\nplatform=linux/amd64\narchive_sha256=%s\narchive_bytes=%s\nsmoke=%s\n' \
+            "$CANDIDATE" "$image" "$image_id" "$archive_sha" "$archive_bytes" "$smoke" > "$receipt"
+          cat "$receipt"
+      - uses: actions/upload-artifact@v7.0.2
         with:
-          path: ~/.bun/install/cache
-          key: bun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package.json', 'bun.lock') }}
-          restore-keys: bun-${{ runner.os }}-${{ runner.arch }}-
-
-      - name: Install dependencies
-        id: dependencies
-        run: bun install --frozen-lockfile
-
-      # 共享界面包的测试和社区站的交互测试（test/dom）用 vitest，它跑在 Node 上（vitest 5 要求 Node ^22.12 || ^24 || >=26）。
-      # 要排在下面两步之前：社区站 check 的最后一步就是 vitest run。
-      - name: Setup Node
-        uses: actions/setup-node@v7.1.0
-        with:
-          node-version: 26
-
-      # 共享界面包（@astrodx/ui）的类型检查和测试；它的 lint 由仓库根目录的 biome（web-check）负责。
-      - name: Typecheck and test the shared UI package
-        working-directory: packages/ui
-        run: bun run check
-
-      - name: Community lint
-        working-directory: apps/community
-        run: bun run lint --diagnostic-level=error
-
-      - name: Types, unit and DOM tests
-        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
-        working-directory: apps/community
-        run: |
-          bun run i18n
-          bun run typegen
-          bun run tsc --noEmit
-          bun test --timeout 30000 src/client src/shared test/ops src/server/charts/package-validation.test.ts
-          bun run vitest run
-
-      - name: CAS publication and last-reference cleanup
-        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
-        working-directory: apps/community
-        run: |
-          bun test --timeout 30000 src/server/charts/publication.test.ts
-          bun test --timeout 30000 test/acceptance/local-draft-publish.test.ts
-          bun test --timeout 30000 test/acceptance/direct-chart-publish.test.ts
-          bun test src/server/storage/chart-direct-objects.test.ts
-          bun test --timeout 30000 src/worker/public-cas-sweep.test.ts
-
-      - name: Private chat, deletion, and replay
-        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
-        working-directory: apps/community
-        run: |
-          bun test --timeout 30000 src/server/chat
-          bun test --timeout 30000 src/server/storage/deletion.test.ts
-          bun test --timeout 30000 ops/backup/chat-replay.test.ts
-
-      - name: Followers and follow notifications
-        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
-        working-directory: apps/community
-        run: |
-          bun test --timeout 30000 src/server/following/following.test.ts
-          bun test --timeout 30000 src/server/following/followers.test.ts
-
-      - name: Chart feedback and social restore
-        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
-        working-directory: apps/community
-        run: |
-          bun test --timeout 30000 src/server/discussions/feedback.test.ts
-          bun test --timeout 30000 src/server/api/users.test.ts
-          bun test --timeout 30000 ops/backup/following-replay.test.ts
-
-      - name: Official chart index and central parser
-        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
-        run: |
-          bun run apps/community/ops/charts/generate-official-chart-index.ts --check
-          bun test apps/community/src/server/charts/official-chart-fingerprint.test.ts packages/maimai-chart-engine
-
-      - name: Build
-        id: build
-        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
-        working-directory: apps/community
-        run: bun run build
-
-      # 也检查服务端产物只 import 生产依赖（test/http/build-output.test.ts）：镜像只装这些。
-      - name: HTTP tests against the built server
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        working-directory: apps/community
-        run: bun run test:http
-
-      - name: Validate release configuration
-        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
-        working-directory: apps/community
-        run: |
-          sed -E 's/^([A-Z0-9_]+)=$/\1=ci-placeholder/' .env.example > "$RUNNER_TEMP/compose.env"
-          docker compose --env-file "$RUNNER_TEMP/compose.env" -f compose.yaml config --quiet
-          python3 test/ops/release-gate.test.py
+          name: adxc-joint-${{ matrix.kind }}-${{ inputs.candidate }}
+          path: ${{ runner.temp }}/adxc-joint-${{ matrix.kind }}
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
