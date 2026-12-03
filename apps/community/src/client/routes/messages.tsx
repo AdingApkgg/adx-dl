@@ -198,8 +198,10 @@ function Thread({ thread, accountId, onBack, onChange }: {
   const [report, setReport] = useState<{ sequence: number; text: string } | null>(null);
   const [reason, setReason] = useState("");
   const [reported, setReported] = useState(false);
+  const [atBottom, setAtBottom] = useState(true);
   const clientId = useRef<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const history = useRef<HTMLDivElement>(null);
   const textId = useId();
   const reasonId = useId();
   const accepted = thread.status === "accepted";
@@ -210,7 +212,11 @@ function Thread({ thread, accountId, onBack, onChange }: {
 
   useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
   useEffect(() => {
-    if (!thread.unread || !lastVisible) return;
+    const pane = history.current;
+    if (pane && atBottom && lastVisible) pane.scrollTop = pane.scrollHeight;
+  }, [atBottom, lastVisible]);
+  useEffect(() => {
+    if (!thread.unread || !lastVisible || !atBottom) return;
     const controller = new AbortController();
     function markVisible() {
       if (document.visibilityState === "hidden") return;
@@ -224,7 +230,7 @@ function Thread({ thread, accountId, onBack, onChange }: {
       controller.abort();
       document.removeEventListener("visibilitychange", markVisible);
     };
-  }, [accountId, api, client, lastVisible, thread.id, thread.unread]);
+  }, [accountId, api, atBottom, client, lastVisible, thread.id, thread.unread]);
 
   async function mutate(action: () => Promise<unknown>): Promise<boolean> {
     if (!await task.run(action)) return false;
@@ -239,6 +245,7 @@ function Thread({ thread, accountId, onBack, onChange }: {
     if (await mutate(() => chatApi(api, accountId).send(thread.id, clientId.current!, text.trim()))) {
       clientId.current = null;
       setText("");
+      setAtBottom(true);
     }
   }
 
@@ -275,23 +282,31 @@ function Thread({ thread, accountId, onBack, onChange }: {
       </div> : null}
     </div> : null}
     {accepted ? <>
-      {messagesQuery.hasNextPage ? <Button type="button" variant="outline" disabled={messagesQuery.isFetchingNextPage}
-        onClick={() => void messagesQuery.fetchNextPage()}>{m.chat_load_older()}</Button> : null}
-      {messagesQuery.isPending ? <p role="status" className="text-sm text-muted-foreground">{m.chat_loading()}</p> : null}
-      {messagesQuery.isError ? <Alert role="alert" variant="destructive">{chatError(messagesQuery.error)}{" "}
-        <Button type="button" variant="link" onClick={() => void messagesQuery.refetch()}>{m.chat_reload()}</Button>
-      </Alert> : null}
-      <ol aria-label={m.chat_title()} className="flex flex-col gap-3">
-        {messages.map(message => <li key={message.sequence} className={message.authoredByMe ? "max-w-[85%] self-end" : "max-w-[85%] self-start"}>
-          <article className={message.authoredByMe ? "rounded-lg bg-primary/10 p-3" : "rounded-lg bg-muted p-3"}>
-            <p className="whitespace-pre-wrap break-words text-sm">{message.text}</p>
-            <div className="flex flex-wrap items-baseline gap-2">
-              <time className="text-xs text-muted-foreground" dateTime={message.createdAt}>{dashDate(message.createdAt)}</time>
-              {!message.authoredByMe ? <Button type="button" variant="link" size="sm" onClick={() => startReport(message.sequence, message.text)}>{m.chat_report()}</Button> : null}
-            </div>
-          </article>
-        </li>)}
-      </ol>
+      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: Keyboard users need to focus the scrollable history. */}
+      <div ref={history} role="region" aria-label={m.chat_history()} tabIndex={0}
+        className="max-h-[52dvh] space-y-3 overflow-y-auto px-1"
+        onScroll={event => {
+          const pane = event.currentTarget;
+          setAtBottom(pane.scrollHeight - pane.clientHeight - pane.scrollTop <= 8);
+        }}>
+        {messagesQuery.hasNextPage ? <Button type="button" variant="outline" disabled={messagesQuery.isFetchingNextPage}
+          onClick={() => void messagesQuery.fetchNextPage()}>{m.chat_load_older()}</Button> : null}
+        {messagesQuery.isPending ? <p role="status" className="text-sm text-muted-foreground">{m.chat_loading()}</p> : null}
+        {messagesQuery.isError ? <Alert role="alert" variant="destructive">{chatError(messagesQuery.error)}{" "}
+          <Button type="button" variant="link" onClick={() => void messagesQuery.refetch()}>{m.chat_reload()}</Button>
+        </Alert> : null}
+        <ol className="flex flex-col gap-3">
+          {messages.map(message => <li key={message.sequence} className={message.authoredByMe ? "max-w-[85%] self-end" : "max-w-[85%] self-start"}>
+            <article className={message.authoredByMe ? "rounded-lg bg-primary/10 p-3" : "rounded-lg bg-muted p-3"}>
+              <p className="whitespace-pre-wrap break-words text-sm">{message.text}</p>
+              <div className="flex flex-wrap items-baseline gap-2">
+                <time className="text-xs text-muted-foreground" dateTime={message.createdAt}>{dashDate(message.createdAt)}</time>
+                {!message.authoredByMe ? <Button type="button" variant="link" size="sm" onClick={() => startReport(message.sequence, message.text)}>{m.chat_report()}</Button> : null}
+              </div>
+            </article>
+          </li>)}
+        </ol>
+      </div>
       {!messagesQuery.isError ? <form className="space-y-2 border-t pt-3" onSubmit={event => { void send(event); }}>
         <label className="block text-sm font-semibold" htmlFor={textId}>{m.chat_message_label()}</label>
         <Textarea id={textId} className="w-full" rows={3} value={text} disabled={task.pending}

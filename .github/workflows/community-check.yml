@@ -121,8 +121,10 @@ jobs:
           bun test --timeout 30000 src/server/storage/deletion.test.ts
           bun test --timeout 30000 ops/backup/chat-replay.test.ts
 
-      - name: Central chart parser regressions
-        run: bun test packages/maimai-chart-engine
+      - name: Official chart index and central parser
+        run: |
+          bun run apps/community/ops/charts/generate-official-chart-index.ts --check
+          bun test apps/community/src/server/charts/official-chart-fingerprint.test.ts packages/maimai-chart-engine
 
       - name: Build
         working-directory: apps/community

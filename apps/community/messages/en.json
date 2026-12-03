@@ -110,6 +110,7 @@
   "chat_closed": "Conversation closed",
   "chat_view_chart": "View related chart",
   "chat_loading": "Loading messages…",
+  "chat_history": "Message history",
   "chat_load_older": "Load earlier messages",
   "chat_message_label": "Message",
   "chat_send": "Send",

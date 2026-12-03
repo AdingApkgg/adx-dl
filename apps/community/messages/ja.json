@@ -110,6 +110,7 @@
   "chat_closed": "会話は終了しました",
   "chat_view_chart": "関連する譜面を見る",
   "chat_loading": "メッセージを読み込み中…",
+  "chat_history": "メッセージ履歴",
   "chat_load_older": "以前のメッセージを読み込む",
   "chat_message_label": "メッセージ",
   "chat_send": "送信",

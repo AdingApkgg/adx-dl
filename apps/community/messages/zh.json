@@ -110,6 +110,7 @@
   "chat_closed": "会话已结束",
   "chat_view_chart": "查看相关谱面",
   "chat_loading": "正在读取消息…",
+  "chat_history": "消息记录",
   "chat_load_older": "读取更早的消息",
   "chat_message_label": "消息内容",
   "chat_send": "发送",

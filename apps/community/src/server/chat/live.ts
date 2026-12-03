@@ -6,7 +6,7 @@ import type { Db } from "../db/client";
 import { session, user } from "../db/schema/auth";
 import { chatRealtime } from "./realtime";
 
-export function chatLiveEvents(auth: AuthSession, db: Db): WSEvents<WebSocket> {
+export function chatLiveEvents(auth: AuthSession, db: Db): WSEvents {
   let remove: (() => void) | undefined;
   const accountId = auth.user.id;
   const sessionId = auth.session.id;
@@ -14,7 +14,7 @@ export function chatLiveEvents(auth: AuthSession, db: Db): WSEvents<WebSocket> {
     onOpen(_event, socket) {
       remove = chatRealtime.connect(accountId, {
         send(frame) {
-          if ((socket.raw?.bufferedAmount ?? 0) > 32 * 1024) {
+          if (((socket.raw as WebSocket | undefined)?.bufferedAmount ?? 0) > 32 * 1024) {
             throw new Error("Chat socket buffer is full");
           }
           socket.send(frame);

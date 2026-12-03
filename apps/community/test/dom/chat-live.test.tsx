@@ -28,18 +28,18 @@ test("refreshes private chat over a page-scoped socket and catches up on reconne
 
   const [first] = TestSocket.sockets;
   expect(first.url.pathname).toBe("/api/v1/me/chat/live");
-  act(() => first.dispatchEvent(new Event("open")));
-  act(() => first.dispatchEvent(new MessageEvent("message", { data: "{invalid json" })));
+  act(() => { first.dispatchEvent(new Event("open")); });
+  act(() => { first.dispatchEvent(new MessageEvent("message", { data: "{invalid json" })); });
   expect(refresh).toHaveBeenCalledTimes(1);
-  act(() => first.dispatchEvent(new MessageEvent("message", { data: '{"type":"changed"}' })));
+  act(() => { first.dispatchEvent(new MessageEvent("message", { data: '{"type":"changed"}' })); });
   expect(refresh).toHaveBeenCalledTimes(2);
-  act(() => first.dispatchEvent(new CloseEvent("close", { code: 1006 })));
-  act(() => vi.advanceTimersByTime(2000));
+  act(() => { first.dispatchEvent(new CloseEvent("close", { code: 1006 })); });
+  act(() => { vi.advanceTimersByTime(2000); });
 
   const second = TestSocket.sockets[1];
   expect(second).toBeDefined();
   const previousRefreshes = refresh.mock.calls.length;
-  act(() => second.dispatchEvent(new Event("open")));
+  act(() => { second.dispatchEvent(new Event("open")); });
   expect(refresh).toHaveBeenCalledTimes(previousRefreshes + 1);
 
   rerender({ account: "bob" });
@@ -47,11 +47,11 @@ test("refreshes private chat over a page-scoped socket and catches up on reconne
   const current = TestSocket.sockets.at(-1)!;
   expect(current).not.toBe(second);
   const beforeLateEvent = refresh.mock.calls.length;
-  act(() => second.dispatchEvent(new MessageEvent("message", { data: '{"type":"changed"}' })));
+  act(() => { second.dispatchEvent(new MessageEvent("message", { data: '{"type":"changed"}' })); });
   expect(refresh).toHaveBeenCalledTimes(beforeLateEvent);
 
   unmount();
   expect(current.close).toHaveBeenCalledTimes(1);
-  act(() => vi.advanceTimersByTime(60_000));
+  act(() => { vi.advanceTimersByTime(60_000); });
   expect(TestSocket.sockets).toHaveLength(3);
 });

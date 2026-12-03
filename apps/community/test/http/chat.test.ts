@@ -28,7 +28,7 @@ async function seedAccount(name: string) {
   const id = shortId();
   const token = crypto.randomUUID();
   await db.insert(user).values({ id, name, email: `${id}@placeholder.invalid` });
-  await db.insert(session).values({ token, userId: id, expiresAt: new Date(Date.now() + 86400000) });
+  await db.insert(session).values({ token, userId: id, expiresAt: new Date(Date.now() + 30 * 86400000) });
   const [publicId] = await db.select({ value: userPublicIds.publicId }).from(userPublicIds)
     .where(eq(userPublicIds.userId, id));
   const signed = await makeSignature(token, HTTP_TEST_AUTH_SECRET);
@@ -72,10 +72,16 @@ function nextChange(socket: WebSocket): Promise<unknown> {
   });
 }
 
-async function expectChange(socket: WebSocket, operation: () => Promise<Response>, status: number) {
-  const [change, response] = await Promise.all([nextChange(socket), operation()]);
-  expect(change).toEqual({ type: "changed" });
-  expect(response.status).toBe(status);
+async function expectChange(clients: WebSocket[], operation: () => Promise<Response>, status: number) {
+  const changes = Promise.all(clients.map(nextChange));
+  const [frames, response] = await Promise.all([
+    changes,
+    operation().then(result => {
+      expect(result.status).toBe(status);
+      return result;
+    }),
+  ]);
+  for (const frame of frames) expect(frame).toEqual({ type: "changed" });
   return response;
 }
 
@@ -90,15 +96,15 @@ test("构建产物只接受同源已登录的 WS，并在双向收发和断线�
   const a = await connect(sender.cookie);
   const b = await connect(recipient.cookie);
 
-  const request = await expectChange(b, () => chatRequest(sender, "/requests", "POST", {
+  const request = await expectChange([a, b], () => chatRequest(sender, "/requests", "POST", {
     recipientPublicId: recipient.publicId, text: "譜面についてお聞きしたいです",
   }), 201);
   const { thread } = await request.json();
   const threadPath = `/threads/${thread.id}`;
   const messagesPath = `${threadPath}/messages`;
 
-  await expectChange(a, () => chatRequest(recipient, `${threadPath}/accept`, "POST"), 204);
-  await expectChange(b, () => chatRequest(sender, messagesPath, "POST", {
+  await expectChange([a, b], () => chatRequest(recipient, `${threadPath}/accept`, "POST"), 204);
+  await expectChange([a, b], () => chatRequest(sender, messagesPath, "POST", {
     clientId: crypto.randomUUID(), text: "Hello from A",
   }), 201);
   const first = await chatRequest(recipient, `${messagesPath}?after=1`);
@@ -107,7 +113,7 @@ test("构建产物只接受同源已登录的 WS，并在双向收发和断线�
     expect.objectContaining({ sequence: 2, authoredByMe: false, text: "Hello from A", clientId: null }),
   ] });
 
-  await expectChange(a, () => chatRequest(recipient, messagesPath, "POST", {
+  await expectChange([a, b], () => chatRequest(recipient, messagesPath, "POST", {
     clientId: crypto.randomUUID(), text: "收到了",
   }), 201);
   const reply = await chatRequest(sender, `${messagesPath}?after=2`);
@@ -119,15 +125,15 @@ test("构建产物只接受同源已登录的 WS，并在双向收发和断线�
     b.once("close", () => resolve());
     b.terminate();
   });
-  expect((await chatRequest(sender, messagesPath, "POST", {
+  await expectChange([a], () => chatRequest(sender, messagesPath, "POST", {
     clientId: crypto.randomUUID(), text: "离线期间发出的消息",
-  })).status).toBe(201);
+  }), 201);
   const reconnected = await connect(recipient.cookie);
   const backfill = await chatRequest(recipient, `${messagesPath}?after=3`);
   expect(await backfill.json()).toEqual({ hasMore: false, messages: [
     expect.objectContaining({ sequence: 4, authoredByMe: false, text: "离线期间发出的消息" }),
   ] });
-  await expectChange(reconnected, () => chatRequest(sender, messagesPath, "POST", {
+  await expectChange([a, reconnected], () => chatRequest(sender, messagesPath, "POST", {
     clientId: crypto.randomUUID(), text: "重连后的消息",
   }), 201);
 });

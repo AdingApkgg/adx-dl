@@ -117,3 +117,30 @@ test("the SSR inbox API preserves the forwarded login when binding the expected 
   await expect(chatApi(ssrApi, "viewer").inbox()).resolves.toEqual({ enabled: false, threads: [] });
   expect(fetch).toHaveBeenCalledTimes(1);
 });
+
+test("contacting a chart publisher sends one request and opens the pending conversation", async () => {
+  const outgoing = { ...thread, initiatedByMe: true, unread: false, requestText: "Question about this chart." };
+  let threads: ChatThread[] = [];
+  const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = new URL(String(input)).pathname;
+    if (path === "/api/v1/users/2") return Response.json({ id: "publisher", publicId: "2", name: "Publisher", status: "active" });
+    if (path === "/api/v1/me/chat/requests") {
+      expect(JSON.parse(String(init?.body))).toEqual({ recipientPublicId: "2", chartPublicId: "3", text: outgoing.requestText });
+      threads = [outgoing];
+      return Response.json({ thread: outgoing }, { status: 201 });
+    }
+    if (path.replace(/\/$/, "") === "/api/v1/me/chat") return Response.json({ enabled: false, threads });
+    throw new Error(`Unexpected path ${path}`);
+  });
+  vi.stubGlobal("fetch", fetch);
+  const { router } = show({ enabled: false, threads }, { entry: "/me/messages?contact=2&chart=3" });
+  const requestText = await screen.findByRole("textbox", { name: m.chat_request_label() });
+  expect(screen.getByRole("link", { name: m.chat_view_chart() }).getAttribute("href")).toBe("/charts/3");
+  fireEvent.change(requestText, { target: { value: outgoing.requestText } });
+  fireEvent.click(screen.getByRole("button", { name: m.chat_send_request() }));
+
+  expect(await screen.findByText(outgoing.requestText)).toBeTruthy();
+  await waitFor(() => expect(router.state.location.search).toBe(""));
+  expect(screen.queryByRole("textbox", { name: m.chat_message_label() })).toBeNull();
+  expect(fetch.mock.calls.filter(([input]) => new URL(String(input)).pathname.endsWith("/requests"))).toHaveLength(1);
+});
