@@ -99,7 +99,7 @@ describe("个人资料页", () => {
       expect(html).toMatch(new RegExp('<input\\b(?=[^>]*name="' + name + '")(?![^>]*checked)[^>]*>'));
     }
     expect(html).toContain(m.profile_device_preview());
-    expect(html).not.toContain(m.profile_device_browser());
+    expect(html).not.toContain(`aria-label="${m.settings_device_current()}"`);
     expect(html).toContain(m.profile_save());
   });
 
