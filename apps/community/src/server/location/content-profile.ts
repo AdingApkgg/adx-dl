@@ -18,7 +18,7 @@ export async function prepareContentObservation(c: Context<AppEnv>, userId: stri
   return (tx, kind, subjectId) => insertContentObservation(tx, kind, subjectId, userId, pending);
 }
 
-export async function attachContentObservations<T>(
+export async function attachContentObservations<T extends object>(
   db: Db | DbTransaction,
   kind: ContentKind,
   items: T[],

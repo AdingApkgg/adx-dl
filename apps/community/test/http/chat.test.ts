@@ -331,9 +331,8 @@ test("forum topics and replies display their own public send-time metadata", asy
   const replyDraft = { idempotencyKey: crypto.randomUUID(), body: "Original reply" };
   const reply = await publishDiscussion<DiscussionMessage>(replier, replies, replyDraft, firefoxOnLinux);
   expect(reply.profileObservation).toMatchObject({ os: "Linux", browser: "Firefox", observedAt: expect.any(String) });
-  const privateReply = await publishDiscussion<DiscussionMessage>(optedOut, replies, {
-    idempotencyKey: crypto.randomUUID(), body: "Reply with device sharing off",
-  }, chromeOnWindows);
+  const optOutDraft = { idempotencyKey: crypto.randomUUID(), body: "Reply with device sharing off" };
+  const privateReply = await publishDiscussion<DiscussionMessage>(optedOut, replies, optOutDraft, chromeOnWindows);
   expect(privateReply).not.toHaveProperty("profileObservation");
 
   const duplicate = await accountRequest(replier, replies, "POST", replyDraft, { "user-agent": chromeOnWindows });

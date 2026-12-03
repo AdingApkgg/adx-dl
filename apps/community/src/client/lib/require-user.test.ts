@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { RouterContextProvider } from "react-router";
 
 import type { ApiClient } from "@/shared/api-client";
+import { DEFAULT_LIVE_PROFILE_SETTINGS } from "@/shared/live-profile";
 import { makeQueryClient } from "@/shared/query-client";
 import { apiContext, queryClientContext } from "@/shared/router-context";
 
@@ -83,6 +84,7 @@ describe("requireUser", () => {
       status: "active",
       createdAt: "2026-09-29T00:00:00.000Z",
       deletionPurgeAt: null,
+      liveProfile: DEFAULT_LIVE_PROFILE_SETTINGS,
     };
     const { context, queryClient } = contextWithMe(() => Response.json(user));
 
