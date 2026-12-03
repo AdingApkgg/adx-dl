@@ -1,3 +1,4 @@
+import { chatDeletionHandler } from "../chat/deletion";
 import {libraryDeletionHandler} from "../library/deletion";
 import { followingDeletionHandler } from "../following/deletion";
 import {discussionDeletionHandler} from "../discussions/deletion";
@@ -276,8 +277,8 @@ export function createStorageDeletionHandler(
       const [fact] = await ctx.db.select().from(storageTombstones)
         .where(and(eq(storageTombstones.kind, "user_deleted"), eq(storageTombstones.userId, userId)))
         .orderBy(desc(storageTombstones.sequence)).limit(1);
-      // Public-content purges cross the same barrier on first execution and post-commit retry.
-      if (fact?.payload && "retained" in fact.payload) await awaitChartJournal(ctx, fact.sequence);
+      // Final account deletion must not be reversed by restoring an older private chat snapshot.
+      if (fact) await awaitChartJournal(ctx, fact.sequence);
     },
     hasContent: async () => false,
     prepare: async (userId, tx) => {
@@ -392,7 +393,8 @@ export function createDeletionHandlers(
   const following = followingDeletionHandler(ctx);
   const followedModules = modules.some(h=>h.name===following.name)?modules:[...modules,following];
   const library=libraryDeletionHandler(ctx);
-  const allModules=followedModules.some(h=>h.name===library.name)?followedModules:[...followedModules,library];
+  const libraryModules = followedModules.some(h => h.name === library.name) ? followedModules : [...followedModules, library];
+  const allModules = libraryModules.some(h => h.name === chatDeletionHandler.name) ? libraryModules : [...libraryModules, chatDeletionHandler];
   const names = new Set(allModules.map((h) => h.name));
   if (names.size !== allModules.length || names.has("storage"))
     throw new Error("Duplicate deletion registration");

@@ -236,6 +236,24 @@ test("an ambiguous first publish keeps a reloadable draft and replays the origin
   expect(storage.size).toBe(0);
 });
 
+test("an official notation rejection explains why publishing was blocked and leaves the draft editable", async () => {
+  const complete = vi.fn(() => Response.json({
+    error: { code: "CHART_OFFICIAL_NOTATION", message: "Publication blocked" },
+  }, { status: 422 }));
+  const view = setup(() => direct([]), "/me/charts/new", "alice", { complete });
+
+  await chooseArchive();
+  await confirmPublish();
+
+  const alert = await screen.findByText("检测到与官方谱面一致的难度，无法发布。请更换为自制谱面。");
+  expect(alert.closest('[role="alert"]')).not.toBeNull();
+  const [saved] = storage.values();
+  expect(saved?.submitted).toBe(false);
+  expect(view.router.state.location.search).toBe(`?draft=${saved?.id}`);
+  expect(screen.getByRole("textbox", { name: m.chart_title_label() }).closest("fieldset")?.disabled).toBe(false);
+  expect(complete).toHaveBeenCalledTimes(1);
+});
+
 test("a known first publish rejection returns an editable local draft that can be retried", async () => {
   const publish = vi.fn((_: RequestInit) => alreadyPublished());
   publish.mockImplementationOnce(() => Response.json({ error: { code: "FILE_TOO_LARGE", message: "File too large" } }, { status: 422 }));

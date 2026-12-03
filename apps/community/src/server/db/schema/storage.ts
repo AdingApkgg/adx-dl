@@ -1,3 +1,4 @@
+import type { PrivateChatFact } from "@/shared/private-chat-journal";
 import type { PrivateLibraryFact } from "@/shared/private-library-journal";
 import type { PrivateSocialFact } from "@/shared/private-social-journal";
 import type { CommunityContentFact } from "@/shared/community-content-journal";
@@ -464,22 +465,22 @@ export const storageTombstones = pgTable(
   "storage_tombstones",
   {
     sequence: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
-    kind: text({ enum: ["user_deleted", "file_deleted", "hash_blocked", "media_revoked", "avatar_cas_revoked", "chart_permission", "user_public_id", "community_content", "private_social", "private_library"] }).notNull(),
+    kind: text({ enum: ["user_deleted", "file_deleted", "hash_blocked", "media_revoked", "avatar_cas_revoked", "chart_permission", "user_public_id", "community_content", "private_social", "private_library", "private_chat_control"] }).notNull(),
     userId: text(),
     fileId: uuid(),
     sha256: text(),
     generation: bigint({ mode: "number" }),
-    payload: jsonb().$type<ChartJournalPayload | UserPublicIdFact | CommunityContentFact | PrivateSocialFact | PrivateLibraryFact>(),
+    payload: jsonb().$type<ChartJournalPayload | UserPublicIdFact | CommunityContentFact | PrivateSocialFact | PrivateLibraryFact | PrivateChatFact>(),
     createdAt: createdAt(),
   },
   (t) => [
     check(
       "storage_tombstones_kind_check",
-      sql`${t.kind} in ('user_deleted','file_deleted','hash_blocked','media_revoked','avatar_cas_revoked','chart_permission','user_public_id','community_content','private_social','private_library')`,
+      sql`${t.kind} in ('user_deleted','file_deleted','hash_blocked','media_revoked','avatar_cas_revoked','chart_permission','user_public_id','community_content','private_social','private_library','private_chat_control')`,
     ),
     check(
       "storage_tombstones_subject_check",
-      sql`(${t.kind} in ('private_social','private_library') and ${t.payload} is not null) or (${t.kind} = 'community_content' and ${t.payload} is not null) or (${t.kind} = 'user_public_id' and ${t.userId} is not null and ${t.payload} is not null) or (${t.kind} = 'chart_permission' and ${t.payload} is not null) or (${t.kind} = 'user_deleted' and ${t.userId} is not null) or (${t.kind} = 'file_deleted' and ${t.fileId} is not null) or (${t.kind} in ('hash_blocked','media_revoked') and ${t.sha256} is not null) or (${t.kind} = 'avatar_cas_revoked' and ${t.userId} is not null and ${t.fileId} is null and ${t.sha256} is not null and ${t.generation} is not null and ${t.generation} > 0 and ${t.payload} is null)`,
+      sql`(${t.kind} in ('private_social','private_library','private_chat_control') and ${t.payload} is not null) or (${t.kind} = 'community_content' and ${t.payload} is not null) or (${t.kind} = 'user_public_id' and ${t.userId} is not null and ${t.payload} is not null) or (${t.kind} = 'chart_permission' and ${t.payload} is not null) or (${t.kind} = 'user_deleted' and ${t.userId} is not null) or (${t.kind} = 'file_deleted' and ${t.fileId} is not null) or (${t.kind} in ('hash_blocked','media_revoked') and ${t.sha256} is not null) or (${t.kind} = 'avatar_cas_revoked' and ${t.userId} is not null and ${t.fileId} is null and ${t.sha256} is not null and ${t.generation} is not null and ${t.generation} > 0 and ${t.payload} is null)`,
     ),
     check("storage_tombstones_hash_check", sql`${t.sha256} is null or ${t.sha256} ~ '^[0-9a-f]{64}$'`),
     check(

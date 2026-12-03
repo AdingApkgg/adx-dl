@@ -19,6 +19,7 @@ import { meRoutes } from "./me";
 import { userRoutes } from "./users";
 import { publicChartRoutes } from "./public-charts";
 import { chartRoutes } from "./charts";
+import { chatRoutes, dashChatRoutes } from "./chat";
 
 // 必须链式定义：Hono RPC 从链式调用的返回类型里推导出每个接口的类型。
 export const apiV1 = new Hono<AppEnv>()
@@ -35,6 +36,7 @@ export const apiV1 = new Hono<AppEnv>()
   .route("/feedback", feedbackRoutes)
   .route("/stats", statsRoutes)
   .route("/dash/feedback", dashFeedbackRoutes)
+  .route("/dash/chat", dashChatRoutes)
   .route("/me/following", followingRoutes)
   .route("/dash", dashRoutes)
   .route("/governance", governanceRoutes)
@@ -42,6 +44,7 @@ export const apiV1 = new Hono<AppEnv>()
   .route("/files", fileRoutes)
   .route("/me/avatar", avatarRoutes)
   .route("/me/charts", chartRoutes)
+  .route("/me/chat", chatRoutes)
   .route("/me/favorites", favoriteRoutes)
   .route("/me/reports", myReportRoutes)
   .route("/charts", publicChartRoutes)

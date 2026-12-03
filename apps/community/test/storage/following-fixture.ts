@@ -4,10 +4,20 @@ import type { ChartImportSummary, ChartPreviewManifest } from "../../src/shared/
 import { blobs,blobDerivatives,derivedObjects,files,storageUsage,storageBudget } from "../../src/server/db/schema";
 import { chartManifestBytes } from "../../src/server/charts/artifact";
 import { recipeBuildFor,CHART_PREVIEW_MIME } from "../../src/server/charts/recipe";
+import { ObjectMissingError } from "../../src/server/storage/errors";
 import type { readyContext } from "./ready-file";
 export function followingChartFiles(f:Awaited<ReturnType<typeof readyContext>>) {
- const objects=new Map<string,{size:number;sha256:string;mime:string}>();
- f.ctx.driver={...f.ctx.driver,async head({key}){return objects.get(key)??null;}};
+ const objects=new Map<string,{bytes:Buffer;size:number;sha256:string;mime:string}>();
+ f.ctx.driver={
+  ...f.ctx.driver,
+  async head({key}){return objects.get(key)??null;},
+  async get({key,range}){
+   const object=objects.get(key);
+   if(!object)throw new ObjectMissingError();
+   const bytes=new Uint8Array(range?object.bytes.subarray(range.start,range.end+1):object.bytes);
+   return {size:bytes.byteLength,sha256:object.sha256,mime:object.mime,body:new Blob([bytes]).stream()};
+  },
+ };
  return async(ownerId:string,title="Following fixture")=>{
   const original=Buffer.from(crypto.randomUUID()),maidata=Buffer.from(`&title=${title}\n&inote_4=(120){4}1,2,E\n${crypto.randomUUID()}`);
   const hash=(v:Uint8Array)=>createHash("sha256").update(v).digest("hex");
@@ -21,7 +31,7 @@ export function followingChartFiles(f:Awaited<ReturnType<typeof readyContext>>) 
   const [file]=await f.ctx.db.insert(files).values({ownerId,blobId:blob.id,originalName:"fixture.zip",purpose:"chart-source",size:original.length,state:"ready",retainedUntil:new Date(Date.now()+86400000)}).returning();
   await f.ctx.db.insert(storageUsage).values({userId:ownerId,usedBytes:file.size}).onConflictDoUpdate({target:storageUsage.userId,set:{usedBytes:sql`${storageUsage.usedBytes}+${file.size}`}});
   await f.ctx.db.update(storageBudget).set({originalWritten:sql`${storageBudget.originalWritten}+${file.size}`,derivedWritten:sql`${storageBudget.derivedWritten}+${output.size}`}).where(eq(storageBudget.id,"global"));
-  objects.set(blob.key,{size:blob.size,sha256:blob.sha256,mime:"application/zip"});objects.set(output.key,{size:output.size,sha256:output.outputSha256,mime:output.mime});
+  objects.set(blob.key,{bytes:original,size:blob.size,sha256:blob.sha256,mime:"application/zip"});objects.set(output.key,{bytes:artifact,size:output.size,sha256:output.outputSha256,mime:output.mime});
   return file;
  };
 }

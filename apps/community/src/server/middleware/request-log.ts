@@ -4,6 +4,10 @@ import type { Logger } from "@/shared/log";
 
 import type { AppEnv } from "../app-env";
 
+export function requestLogPath(path: string): string {
+  return path.replace(/^(\/api\/v1\/(?:me\/chat\/threads|dash\/chat\/reports))\/[^/]+/u, "$1/:id");
+}
+
 export function requestLog(log: Logger): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     const started = performance.now();
@@ -12,7 +16,7 @@ export function requestLog(log: Logger): MiddlewareHandler<AppEnv> {
     log.info("request", {
       requestId: c.get("requestId"),
       method: c.req.method,
-      path: c.req.path,
+      path: requestLogPath(c.req.path),
       status: c.res.status,
       ms: Math.round(performance.now() - started),
       ip: c.get("clientIp"),

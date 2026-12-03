@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,6 +15,7 @@ import { lockUploadAccounting, storageTime } from "../storage/usage";
 import { sha256Blob, verifiedCasManifest, type CasChartAsset, type CasChartFile } from "./cas-manifest";
 import { allowChartCasDigests, browserChartFingerprint, checkBrowserPublication, finishBrowserPublication, publishBrowserChart, type PublishInput } from "./cas-publish";
 import { ChartImportError } from "./errors";
+import { assertNoOfficialChartNotation } from "./official-chart-policy";
 import { inspectLooseChartAssets, looseChartSourceMime, selectLooseChartAssets } from "./package-validation";
 
 const mib = 1024 * 1024;
@@ -192,6 +194,15 @@ export async function completeDirectChart(ctx: StorageContext, ownerId: string, 
   };
   const release = () => ctx.db.delete(chartDirectUploads)
     .where(and(eq(chartDirectUploads.ownerId, ownerId), eq(chartDirectUploads.id, sessionId)));
+  const cleanStaging = async () => {
+    const cleanup = AbortSignal.timeout(4_000);
+    await forObjects([...verified.values()], async promise => {
+      try {
+        const stagedObject = await promise;
+        if (stagedObject) await direct.remove(stagedObject, cleanup);
+      } catch { ctx.log.warn("chart_staging_cleanup_deferred"); }
+    });
+  };
   try {
     const result = await publishBrowserChart(ctx, ownerId, input, size, archiveSha256, JSON.stringify(files), async () => {
       const scratch = await mkdtemp(join(tmpdir(), "adxc-direct-chart-"));
@@ -216,13 +227,20 @@ export async function completeDirectChart(ctx: StorageContext, ownerId: string, 
           return object.stage ? direct.read(object.stage, range, signal)
             : readPublicRange(store, object.key, range.start, range.end, signal);
         };
+        const maidata = await read(assets.maidata, assets.maidata.size);
+        if (createHash("sha256").update(maidata).digest("hex") !== assets.maidata.sha256)
+          throw new StorageUnavailableError();
+        // Reuse the exact bytes for admission and the publication policy.
+        const readAsset = (file: LooseFile, length: number, start = 0) =>
+          file === assets.maidata ? Promise.resolve(maidata.subarray(start, start + length)) : read(file, length, start);
         await forObjects(objects, async ({ file }) => {
           // Existing canonical payloads already passed hashing. Their contents may have
           // been accepted by another feature, so validate them as chart files as well.
-          const header = file.size ? await read(file, Math.min(512, file.size)) : new Uint8Array();
+          const header = file.size ? await readAsset(file, Math.min(512, file.size)) : new Uint8Array();
           if (isNestedChartArchive(file.path, header)) throw new ChartImportError("CHART_ARCHIVE_UNSUPPORTED");
         });
-        const { summary, cover } = await inspectLooseChartAssets(files, assets, scratch, read, signal);
+        const { summary, cover } = await inspectLooseChartAssets(files, assets, scratch, readAsset, signal);
+        assertNoOfficialChartNotation(maidata);
         const copyJobs = new Map(objects.flatMap(object => object.key && object.stage
           ? [[object.key, { file: object.file, mime: object.mime, stage: object.stage }] as const] : []));
         await forObjects([...copyJobs], async ([key, { file, mime, stage }]) =>
@@ -249,16 +267,15 @@ export async function completeDirectChart(ctx: StorageContext, ownerId: string, 
       }
     }, signal);
     await release();
-    const cleanup = AbortSignal.timeout(4_000);
-    await forObjects([...verified.values()], async promise => {
-      try {
-        const stagedObject = await promise;
-        if (stagedObject) await direct.remove(stagedObject, cleanup);
-      } catch { ctx.log.warn("chart_staging_cleanup_deferred"); }
-    });
+    await cleanStaging();
     return result;
   } catch (error) {
-    if (error instanceof StorageError && error.status === 400) await release();
+    if (error instanceof StorageError) {
+      if (error.code === "CHART_OFFICIAL_NOTATION") {
+        await release();
+        await cleanStaging();
+      } else if (error.status === 400) await release();
+    }
     throw error;
   }
 }

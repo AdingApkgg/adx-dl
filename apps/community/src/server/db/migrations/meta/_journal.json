@@ -211,6 +211,20 @@
       "when": 1796205607000,
       "tag": "0029_chart_direct_uploads",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796205608000,
+      "tag": "0030_private_chat",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796205609000,
+      "tag": "0031_chat_privacy_journal",
+      "breakpoints": true
     }
   ]
 }

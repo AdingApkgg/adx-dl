@@ -20,6 +20,7 @@ import {
 import { resetTestDatabase } from "../testing/test-db";
 import { prepareTestQueues } from "../testing/test-boss";
 import { readyContext, readyOwner as readyOwnerFixture } from "../../../test/storage/ready-file";
+import { officialChartFixture } from "../../../test/storage/official-chart-fixture";
 import { chartManifestBytes } from "./artifact";
 import { recipeBuildFor, CHART_PREVIEW_MIME } from "./recipe";
 import { createChart as createChartInService } from "./service";
@@ -98,6 +99,7 @@ async function chartFile(
   input: {
     title?: string;
     designer?: string;
+    maidata?: Uint8Array;
     build?: string;
     state?: "ready" | "processing";
     purpose?: "avatar" | "chart-source";
@@ -106,7 +108,7 @@ async function chartFile(
   const { ctx, policy } = fixture;
   const original = Buffer.from(crypto.randomUUID());
   const sourceSha = createHash("sha256").update(original).digest("hex");
-  const maidata = Buffer.from(
+  const maidata = input.maidata ? Buffer.from(input.maidata) : Buffer.from(
     `&title=${input.title ?? ""}\n&inote_4=(120){4}1,2,E\n${crypto.randomUUID()}`,
   );
   const summary: ChartImportSummary = {
@@ -215,6 +217,40 @@ test("private DTO explicitly reports unpublished state and publication requires 
     source = await chartFile(id),
     chart = await createChart(fixture.ctx, id, source.file.id);
   expect(chart).toHaveProperty("publication", null);
+});
+test("publication rejects official notation in a legacy server draft", async () => {
+  const { publishChart, getPublicChart } = await import("./publication");
+  const ctx = fixture.ctx, id = await readyOwner(ctx);
+  const source = await chartFile(id, { maidata: await officialChartFixture() });
+  const chart = await createChart(ctx, id, source.file.id);
+  await expect(publishChart(ctx, id, chart.id, {
+    expectedRevision: chart.revision,
+    versionId: chart.currentVersionId!,
+    confirmOriginalArchive: true,
+  })).rejects.toMatchObject({ status: 422, code: "CHART_OFFICIAL_NOTATION" });
+  await expect(getPublicChart(ctx, chart.id)).rejects.toMatchObject({ status: 404 });
+});
+test("publication rejects maidata bytes that disagree with the verified legacy source", async () => {
+  const { publishChart, getPublicChart } = await import("./publication");
+  const ctx = fixture.ctx, id = await readyOwner(ctx), source = await chartFile(id);
+  const chart = await createChart(ctx, id, source.file.id);
+  const corrupted = {
+    ...ctx,
+    driver: {
+      ...ctx.driver,
+      async get(input: Parameters<typeof ctx.driver.get>[0]) {
+        const read = await ctx.driver.get(input);
+        await read.body.cancel();
+        return { ...read, body: new Blob([new Uint8Array(read.size)]).stream() };
+      },
+    },
+  };
+  await expect(publishChart(corrupted, id, chart.id, {
+    expectedRevision: chart.revision,
+    versionId: chart.currentVersionId!,
+    confirmOriginalArchive: true,
+  })).rejects.toMatchObject({ status: 503 });
+  await expect(getPublicChart(ctx, chart.id)).rejects.toMatchObject({ status: 404 });
 });
 test("author publication route binds the explicitly selected version", async () => {
   const id = await readyOwner(fixture.ctx),

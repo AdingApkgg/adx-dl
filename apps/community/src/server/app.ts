@@ -1,11 +1,12 @@
 import {sitemapIndex,sitemapPart,publicFeed} from "./discovery/xml";
 import { createDeletionHandlers } from "./storage/deletion";
-import { Hono } from "hono";
+import { Hono, type MiddlewareHandler } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { HTTPException } from "hono/http-exception";
 import { requestId } from "hono/request-id";
 
 import { describeError } from "@/shared/describe-error";
+import { CHAT_LIVE_PATH } from "@/shared/chat";
 import type { Logger } from "@/shared/log";
 
 import { createMediaDrain, type MediaDrain } from "./storage/drain";
@@ -24,7 +25,7 @@ import { clientIp, rateLimitKeyForIp } from "./middleware/client-ip";
 import { csrfGuard, isMultipartUploadRequest } from "./middleware/csrf";
 import { pendingDeletionGuard } from "./middleware/pending-deletion";
 import { rateLimit, uploadRateLimits, type RateLimitStore } from "./middleware/rate-limit";
-import { requestLog } from "./middleware/request-log";
+import { requestLog, requestLogPath } from "./middleware/request-log";
 import { securityHeaders } from "./middleware/security-headers";
 import { umamiProxy } from "./middleware/umami";
 import type { ApiServices } from "./services/api-services";
@@ -58,6 +59,7 @@ export type AppDeps = {
   services: Omit<ApiServices, "auth" | "log">;
   /** Task11 also mounts this same instance on the internal-only listener. */
   mediaDrain?: MediaDrain;
+  chatUpgrade?: MiddlewareHandler<AppEnv>;
 };
 
 // 中间件顺序是 spec 第 8.1 节定的，改动前先对照 spec。
@@ -93,8 +95,8 @@ export function createApp(deps: AppDeps) {
   app.use("*", async (c, next) => {
     const privateDash = /^\/(?:(?:zh|en|ja)\/)?dash(?:\/|\.data$|$)/.test(c.req.path)
       || /^\/api\/v1\/dash(?:\/|$)/.test(c.req.path)
-      || /^\/(?:(?:zh|en|ja)\/)?me\/(?:favorites|reports|workbench|imports|charts)(?:\/|\.data$|$)/.test(c.req.path)
-      || /^\/api\/v1\/me\/(?:favorites|reports|workbench|imports|charts)(?:\/|$)/.test(c.req.path);
+      || /^\/(?:(?:zh|en|ja)\/)?me\/(?:favorites|reports|workbench|imports|charts|messages)(?:\/|\.data$|$)/.test(c.req.path)
+      || /^\/api\/v1\/me\/(?:favorites|reports|workbench|imports|charts|chat)(?:\/|$)/.test(c.req.path);
     await next();
     if (privateDash) {
       c.res.headers.set("Cache-Control", "private, no-store");
@@ -135,6 +137,7 @@ export function createApp(deps: AppDeps) {
   app.use("*", securityHeaders({
     isProduction: deps.isProduction,
     chartUploadOrigin: (deps.services.publicCas ?? deps.services.storage?.publicCas)?.direct?.origin,
+    chatOrigin: deps.chatUpgrade ? deps.publicOrigin : undefined,
   }));
 
   // 服务端渲染时 loader 经进程内 API 调 /api/v1（in-process-api.ts）。会话满一天时续期发生在那次进程内
@@ -281,6 +284,16 @@ export function createApp(deps: AppDeps) {
   })) app.use("/api/v1/*", middleware);
   // spec 第 10.6 节：注销冷静期里除了几个接口，一律 403 ACCOUNT_PENDING_DELETION。
   app.use("/api/v1/*", pendingDeletionGuard());
+  if (deps.chatUpgrade) {
+    app.get(CHAT_LIVE_PATH, async (c, next) => {
+      if (!c.get("auth")) return jsonError(c, 401, "UNAUTHORIZED", "Sign in required");
+      if (c.req.header("origin") !== new URL(deps.publicOrigin).origin)
+        return jsonError(c, 403, "FORBIDDEN", "Invalid WebSocket origin");
+      if (c.req.header("upgrade")?.toLowerCase() !== "websocket")
+        return jsonError(c, 400, "BAD_REQUEST", "WebSocket upgrade required");
+      await next();
+    }, deps.chatUpgrade);
+  }
   app.use("/api/v1/search/suggestions",rateLimit<AppEnv>({store:deps.rateLimitStore,name:"search-suggestions-ip",limit:60,windowSec:60,key:c=>rateLimitKeyForIp(c.get("clientIp")),onStoreError:onRateLimitStoreError}));
   app.use("/api/v1/stats/activity", rateLimit<AppEnv>({
     store: deps.rateLimitStore, name: "stats-activity-ip", limit: 60, windowSec: 60,
@@ -307,7 +320,7 @@ export function createApp(deps: AppDeps) {
     deps.log.error("unhandled_error", {
       requestId: c.get("requestId"),
       method: c.req.method,
-      path: c.req.path,
+      path: requestLogPath(c.req.path),
       ...describeError(error),
     });
     return jsonError(c, 500, "INTERNAL", "Internal server error");

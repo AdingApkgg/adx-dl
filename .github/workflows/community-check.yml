@@ -108,10 +108,18 @@ jobs:
       - name: CAS publication and last-reference cleanup
         working-directory: apps/community
         run: |
+          bun test --timeout 30000 src/server/charts/publication.test.ts
           bun test --timeout 30000 test/acceptance/local-draft-publish.test.ts
           bun test --timeout 30000 test/acceptance/direct-chart-publish.test.ts
           bun test src/server/storage/chart-direct-objects.test.ts
           bun test --timeout 30000 src/worker/public-cas-sweep.test.ts
+
+      - name: Private chat, deletion, and replay
+        working-directory: apps/community
+        run: |
+          bun test --timeout 30000 src/server/chat
+          bun test --timeout 30000 src/server/storage/deletion.test.ts
+          bun test --timeout 30000 ops/backup/chat-replay.test.ts
 
       - name: Central chart parser regressions
         run: bun test packages/maimai-chart-engine

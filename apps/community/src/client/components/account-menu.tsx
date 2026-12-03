@@ -10,7 +10,7 @@ import {
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
 import { toast } from "@/client/components/ui/sonner";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router";
 
 import { m } from "@/paraglide/messages.js";
@@ -29,7 +29,9 @@ import { Avatar } from "./avatar";
 // - 没登录：一个"登录"按钮，登录后回到当前页（已经在登录页上就不显示，/login/ 这样带斜杠的也算）；
 // - 登录了：头像菜单。待注销的用户只能停在注销提示页，菜单里只有"退出登录"。
 export function AccountMenu() {
-  const { data: me } = useQuery(meQuery(getRenderApi()));
+  const userQuery = meQuery(getRenderApi());
+  const { data: me } = useQuery(userQuery);
+  const client = useQueryClient();
   const location = useLocation();
 
   if (me === undefined) {
@@ -54,6 +56,8 @@ export function AccountMenu() {
       toast.error(errorMessage(error) ?? m.error_unknown());
       return;
     }
+    await client.cancelQueries({ queryKey: userQuery.queryKey, exact: true });
+    client.setQueryData(userQuery.queryKey, null);
     await clearDeviceImports();
     await clearDeviceDownloads();
     if (me) clearUploadRecords(me.id);
@@ -75,6 +79,7 @@ export function AccountMenu() {
             <DropdownMenuItem asChild><Link to={localizeHref("/me/library")}>{m.library_title()}</Link></DropdownMenuItem>
             <DropdownMenuItem asChild><Link to={localizeHref("/me/workbench")}>{m.author_workbench()}</Link></DropdownMenuItem>
             <DropdownMenuItem asChild><Link to={localizeHref("/me/feed")}>{m.following_feed_title()}</Link></DropdownMenuItem>
+            <DropdownMenuItem asChild><Link to={localizeHref("/me/messages")}>{m.chat_title()}</Link></DropdownMenuItem>
             <DropdownMenuSeparator />
             {me.isAdmin ? <DropdownMenuItem asChild><Link to={localizeHref("/dash")}>{m.dash_title()}</Link></DropdownMenuItem> : null}
             <DropdownMenuItem asChild>

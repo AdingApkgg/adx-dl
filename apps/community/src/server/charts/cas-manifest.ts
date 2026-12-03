@@ -1,11 +1,12 @@
 import { createHash } from "node:crypto";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { isNestedChartArchive } from "@/shared/chart-archive";
 import type { ChartAssetRole } from "@/shared/charts";
 import { publicCasKey, publicCasUrl, type PublicCasStore } from "../storage/public-cas";
 import { StorageUnavailableError } from "../storage/errors";
 import { ChartImportError } from "./errors";
+import { assertNoOfficialChartNotation } from "./official-chart-policy";
 import { chartEntryStagingPath, inspectLooseChartPackage } from "./package-validation";
 
 const hashPattern = /^[a-f0-9]{64}$/u;
@@ -94,6 +95,9 @@ export async function stageCasChart(input: {
 function persistLooseChart(input: Parameters<typeof stageCasChart>[0], directory: string) {
   const { store, signal } = input;
   return inspectLooseChartPackage(input.archivePath, directory, async (summary, assets, entries) => {
+    const maidata = assets.find(asset => asset.role === "maidata");
+    if (!maidata) throw new StorageUnavailableError();
+    assertNoOfficialChartNotation(await readFile(maidata.inputPath, { signal }));
     const data = entries.map((entry, index) => ({
       entry,
       body: Bun.file(chartEntryStagingPath(directory, index)),

@@ -20,10 +20,21 @@ const contentSecurityPolicy = {
   frameAncestors: ["'none'"],
 };
 
-export function securityHeaders({ isProduction, chartUploadOrigin }: { isProduction: boolean; chartUploadOrigin?: string }) {
-  const policy = chartUploadOrigin && /^https:\/\/s3\.[a-z\d-]+\.backblazeb2\.com$/u.test(chartUploadOrigin)
-    ? { ...contentSecurityPolicy, connectSrc: [...contentSecurityPolicy.connectSrc, chartUploadOrigin] }
-    : contentSecurityPolicy;
+export function securityHeaders({ isProduction, chartUploadOrigin, chatOrigin }: {
+  isProduction: boolean;
+  chartUploadOrigin?: string;
+  chatOrigin?: string;
+}) {
+  const connectSrc = [...contentSecurityPolicy.connectSrc];
+  if (chartUploadOrigin && /^https:\/\/s3\.[a-z\d-]+\.backblazeb2\.com$/u.test(chartUploadOrigin)) {
+    connectSrc.push(chartUploadOrigin);
+  }
+  if (chatOrigin) {
+    const origin = new URL(chatOrigin);
+    const scheme = origin.protocol === "https:" ? "wss" : "ws";
+    connectSrc.push(`${scheme}://${origin.host}`);
+  }
+  const policy = { ...contentSecurityPolicy, connectSrc };
   return secureHeaders({
     // 开发环境 Vite 会注入不带 nonce 的脚本，只报告不拦截。
     ...(isProduction

@@ -16,6 +16,7 @@ import { testAppDeps } from "../../src/server/testing/app-deps";
 import { testDatabaseUrl } from "../../src/server/testing/services";
 import { resetTestDatabase } from "../../src/server/testing/test-db";
 import { storageFixtureConfig } from "../storage/fixture";
+import { officialChartFixture } from "../storage/official-chart-fixture";
 
 function sha256(bytes: Uint8Array | string) {
   return createHash("sha256").update(bytes).digest("hex");
@@ -120,6 +121,21 @@ test("direct publication uploads only missing loose CAS objects and replays with
     const ownerId = shortId();
     await ctx.db.insert(user).values({ id: ownerId, name: "Direct test", email: `${ownerId}@placeholder.invalid` });
 
+    const official = await officialChartFixture();
+    const blocked = await prepareDirectChart(ctx, ownerId, {
+      input: { draftId: crypto.randomUUID(), title: "Renamed official chart" },
+      archiveSha256: sha256("another browser snapshot"),
+      files: [{ path: "maidata.txt", size: official.byteLength, sha256: sha256(official) }],
+    });
+    if (blocked.mode !== "direct") throw Error("Expected a new direct upload");
+    const [signed] = blocked.uploads;
+    const stagedOfficial = b2.browserPut(signed.url, official);
+    await expect(completeDirectChart(ctx, ownerId, blocked.sessionId)).rejects.toMatchObject({ status: 422, code: "CHART_OFFICIAL_NOTATION" });
+    expect(b2.promoted).toHaveLength(0);
+    expect(b2.canonical.size).toBe(0);
+    expect(await b2.store.direct!.verify(stagedOfficial)).toBeNull();
+    expect(await ctx.db.select().from(charts).where(eq(charts.ownerId, ownerId))).toHaveLength(0);
+
     const track = new Uint8Array(2 * 1024 * 1024);
     track.set([0xff, 0xfb, 0x90, 0x44]);
     const score = new TextEncoder().encode("&title=Direct fixture\n&inote_4=(120){4}1,2,E\n");
@@ -138,10 +154,11 @@ test("direct publication uploads only missing loose CAS objects and replays with
       files: Object.entries(contents).map(([path, file]) => ({ path, size: file.byteLength, sha256: sha256(file) })),
     };
     const usedBytes = request.files.reduce((total, file) => total + file.size, 0);
+    const signaturesBeforeQuotaCheck = b2.signed.size;
 
     await ctx.db.execute(sql`insert into chart_upload_quotas (user_id, quota_bytes) values (${ownerId}, ${usedBytes - 1})`);
     await expect(prepareDirectChart(ctx, ownerId, request)).rejects.toMatchObject({ code: "QUOTA_EXCEEDED" });
-    expect(b2.signed.size).toBe(0);
+    expect(b2.signed.size).toBe(signaturesBeforeQuotaCheck);
     await ctx.db.execute(sql`delete from chart_upload_quotas where user_id=${ownerId}`);
 
     const prepared = await prepareDirectChart(ctx, ownerId, request);

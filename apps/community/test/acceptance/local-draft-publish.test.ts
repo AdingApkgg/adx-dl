@@ -18,6 +18,7 @@ import { Browser } from "../../src/server/testing/auth-browser";
 import { testDatabaseUrl } from "../../src/server/testing/services";
 import { resetTestDatabase } from "../../src/server/testing/test-db";
 import { storageFixtureConfig } from "../storage/fixture";
+import { officialChartFixture } from "../storage/official-chart-fixture";
 
 function inMemoryCas() {
   const objects = new Map<string, PublicCasObject & { bytes: ArrayBuffer }>();
@@ -93,6 +94,13 @@ test("explicit multipart publication creates one CAS chart, replays it, replaces
     expect((await post({ actor: "other-user" })).status).toBe(403);
     expect((await post({ origin: "https://foreign.example.test" })).status).toBe(403);
     expect((await post({ fetchSite: "cross-site" })).status).toBe(403);
+    const officialMaidata = await officialChartFixture();
+    const official = new File([new Uint8Array(zipSync({ "maidata.txt": officialMaidata }))], "renamed.zip");
+    const rejected = await post({ file: official });
+    expect(rejected.status).toBe(422);
+    expect(await rejected.json()).toMatchObject({ error: { code: "CHART_OFFICIAL_NOTATION" } });
+    expect(objects.size).toBe(0);
+    expect(await storage.db.select().from(charts).where(eq(charts.ownerId, ownerId))).toHaveLength(0);
     await storage.db.execute(sql`insert into chart_upload_quotas (user_id, quota_bytes) values (${ownerId}, ${archive.size - 1})`);
     const declined = await post();
     expect(declined.status).toBe(409);
@@ -158,6 +166,21 @@ test("explicit multipart publication creates one CAS chart, replays it, replaces
     }
     expect(seen.size).toBe(52);
     expect(cursor).toBeNull();
+
+    const [storedDraft] = await storage.db.select().from(chartVersions).where(eq(chartVersions.chartId, additional[0].id));
+    const manifest = storedDraft.casManifest!;
+    const digest = createHash("sha256").update(officialMaidata).digest("hex");
+    const { key, size, sha256, mime } = await store.put({ body: new Blob([officialMaidata]), sha256: digest, mime: "text/plain; charset=utf-8" });
+    await storage.db.update(chartVersions).set({ casManifest: {
+      ...manifest,
+      files: manifest.files.map(file => file.path.endsWith("/maidata.txt") ? { ...file, key, size, sha256 } : file),
+      preview: manifest.preview.map(asset => asset.role === "maidata" ? { ...asset, key, size, sha256, mime } : asset),
+    } }).where(eq(chartVersions.id, storedDraft.id));
+    const existing = await browser.request("PUT", `/api/v1/me/charts/${additional[0].id}/publication`, { body: {
+      expectedRevision: 1, versionId: storedDraft.id, confirmOriginalArchive: true,
+    } });
+    expect(existing.status).toBe(422);
+    expect(existing.json).toMatchObject({ error: { code: "CHART_OFFICIAL_NOTATION" } });
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

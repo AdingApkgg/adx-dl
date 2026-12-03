@@ -70,3 +70,11 @@ Appeals, their private feedback and minimal administrative activity records use 
 Appeal result notifications read feedback from the current recipient-owned appeal instead of duplicating private feedback into retained decision anchors. Account purge removes appeal text through the account foreign key and removes its notification anchors through the shared live/replay cleanup. Minimal activity records contain no private text or internal user ID.
 
 Release verification includes snapshot-time appeal/audit preservation, exclusion of post-snapshot private records, unchanged audit counts after replay, and all existing durable visibility/deletion proofs. After the upgrade, verify the normal full post-release backup; no extra backup schedule or recovery service is introduced.
+
+## 私聊恢复控制（迁移 0030–0031）
+
+私聊正文和用户主动提交的单条举报证据随社区 PostgreSQL 快照备份，沿用现有每日备份的恢复点目标。外部加密日志的 `private_chat_control` 仅保存拉黑和拒绝所需的账号、会话标识及操作，不包含正文、举报证据或原因。
+
+恢复先重放控制再开放站点。拒绝过的会话即使不在所选快照中，也会恢复同一账号对的拒绝记录。终止注销以现有 `user_deleted` 事实为准，清除涉及该账号的私聊正文和举报证据。已确认的拒绝、拉黑或注销不会因恢复旧快照而失效。发现私聊控制超出认证日志头时，恢复保持关闭。已有快照中的数据按原保留周期到期。
+
+发布前确认 web、control 与 backup/restore 均能识别新日志类型。首条该类型事实导出后，旧镜像会拒绝读取日志，回滚应使用兼容版本或前向修复。

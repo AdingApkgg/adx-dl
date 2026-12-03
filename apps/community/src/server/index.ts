@@ -1,4 +1,5 @@
 import { serve, type ServerType } from "@hono/node-server";
+import type { Context, MiddlewareHandler } from "hono";
 import type { Socket } from "node:net";
 import { createStorageContext } from "./storage/runtime";
 import { assertLegacyStorageCanStop } from "./storage/legacy-offline";
@@ -39,6 +40,9 @@ import { connectRedis, getRedis, pingRedis } from "./redis/client";
 import { createLoginOptions } from "./services/login-options";
 import { DELETION_HANDLERS } from "./services/user-deletion";
 import { throttledErrorLog } from "./throttled-log";
+import { chatLiveEvents } from "./chat/live";
+import { chatRealtime } from "./chat/realtime";
+import { currentAuth } from "./auth/mount";
 
 await assertNormalStorageStartup();
 const env = parseEnv(process.env);
@@ -100,6 +104,8 @@ const mediaDrain = createMediaDrain({db,secret:storage.config.internalMediaSecre
 const role = await startStorageRole({databaseUrl:env.databaseUrl,role:"web",tracker});
 let publicServer: ServerType | undefined;
 let internalServer: ServerType | undefined;
+let chatHeartbeat: ReturnType<typeof setInterval> | undefined;
+let chatUpgrade: MiddlewareHandler<AppEnv>;
 const sockets = new Set<Socket>();
 const observe = (server: ServerType) => {
  server.on("connection",socket=>{sockets.add(socket);socket.once("close",()=>sockets.delete(socket));});
@@ -109,6 +115,8 @@ function shutdown(): Promise<void> {
  if (stopping) return stopping;
  stopping = (async () => {
  tracker.pause();controller.abort();mediaDrain.shutdown();
+ if (chatHeartbeat) clearInterval(chatHeartbeat);
+ if (chatRealtime.stop()) await Bun.sleep(150);
  const closed=[publicServer,internalServer].map(server=>server ? new Promise<void>(resolve=>server.close(()=>resolve())) : Promise.resolve());
  for(const socket of sockets)socket.destroy();
  await Promise.all(closed);
@@ -122,6 +130,7 @@ superviseStorageRole(role.failure, shutdown, 35000);
 
 const app = createApp({
   mediaDrain,
+  chatUpgrade: (c, next) => chatUpgrade(c, next),
   log,
   isProduction: env.nodeEnv === "production",
   publicOrigin: env.publicOrigin,
@@ -171,8 +180,16 @@ const honoApp = await createHonoServer<AppEnv>({
   port: env.port,
   hostname: env.host,
   overrideGlobalObjects: false,
+  useWebSocket: true,
+  configure(_server, { upgradeWebSocket, wss }) {
+    wss.options.maxPayload = 1024;
+    wss.options.perMessageDeflate = false;
+    chatUpgrade = upgradeWebSocket(c => chatLiveEvents(currentAuth(c as Context<AppEnv>), db));
+  },
   onServe(server) {
     publicServer=server; observe(server);
+    chatHeartbeat = setInterval(() => { void chatRealtime.heartbeat(); }, 25_000);
+    chatHeartbeat.unref();
     internalServer=serve({hostname:env.host,port:Number(process.env.STORAGE_INTERNAL_PORT ?? 3001),overrideGlobalObjects:false,fetch:request=>mediaDrain.handle(request)});
     observe(internalServer);
   },

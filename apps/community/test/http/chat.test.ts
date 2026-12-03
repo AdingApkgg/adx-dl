@@ -1,0 +1,133 @@
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { makeSignature } from "better-auth/crypto";
+import { eq } from "drizzle-orm";
+import { WebSocket } from "ws";
+
+import { shortId } from "../../src/server/auth/short-id";
+import { session, user, userPublicIds } from "../../src/server/db/schema";
+import { testDbHandle } from "../../src/server/testing/test-db";
+import { exportTestUserIds } from "../../src/server/testing/user-public-ids";
+import { CHAT_LIVE_PATH } from "../../src/shared/chat";
+import { HTTP_TEST_AUTH_SECRET, type RunningServer, startBuiltServer } from "./server";
+
+const chatPath = "/api/v1/me/chat";
+let server: RunningServer;
+const sockets = new Set<WebSocket>();
+
+beforeAll(async () => {
+  server = await startBuiltServer();
+}, 60_000);
+
+afterAll(async () => {
+  for (const socket of sockets) socket.terminate();
+  await server?.stop();
+});
+
+async function seedAccount(name: string) {
+  const { db } = testDbHandle();
+  const id = shortId();
+  const token = crypto.randomUUID();
+  await db.insert(user).values({ id, name, email: `${id}@placeholder.invalid` });
+  await db.insert(session).values({ token, userId: id, expiresAt: new Date(Date.now() + 86400000) });
+  const [publicId] = await db.select({ value: userPublicIds.publicId }).from(userPublicIds)
+    .where(eq(userPublicIds.userId, id));
+  const signed = await makeSignature(token, HTTP_TEST_AUTH_SECRET);
+  return { id, publicId: publicId.value.toString(), cookie: `adxc.session_token=${encodeURIComponent(`${token}.${signed}`)}` };
+}
+
+function chatRequest(account: Awaited<ReturnType<typeof seedAccount>>, path: string, method = "GET", body?: unknown) {
+  const headers = new Headers({ cookie: account.cookie, "x-astrodx-actor": account.id, origin: server.origin });
+  if (method !== "GET") headers.set("content-type", "application/json");
+  return fetch(server.url(`${chatPath}${path}`), { headers, method, body: body === undefined ? undefined : JSON.stringify(body) });
+}
+
+function connect(cookie?: string, origin = server.origin): Promise<WebSocket> {
+  const socket = new WebSocket(server.url(CHAT_LIVE_PATH).replace(/^http:/, "ws:"), {
+    origin,
+    headers: cookie ? { cookie } : undefined,
+    handshakeTimeout: 5000,
+  });
+  sockets.add(socket);
+  socket.once("close", () => sockets.delete(socket));
+  return new Promise((resolve, reject) => {
+    socket.once("open", () => resolve(socket));
+    socket.once("error", reject);
+  });
+}
+
+function nextChange(socket: WebSocket): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      socket.off("message", onMessage);
+      reject(new Error("Timed out waiting for the next chat notification"));
+    }, 5000);
+    function onMessage(data: Buffer) {
+      const frame = JSON.parse(data.toString());
+      if (frame.type === "heartbeat") return;
+      clearTimeout(timer);
+      socket.off("message", onMessage);
+      resolve(frame);
+    }
+    socket.on("message", onMessage);
+  });
+}
+
+async function expectChange(socket: WebSocket, operation: () => Promise<Response>, status: number) {
+  const [change, response] = await Promise.all([nextChange(socket), operation()]);
+  expect(change).toEqual({ type: "changed" });
+  expect(response.status).toBe(status);
+  return response;
+}
+
+test("构建产物只接受同源已登录的 WS，并在双向收发和断线后补齐私聊", async () => {
+  const sender = await seedAccount("Chart player");
+  const recipient = await seedAccount("譜面作者");
+  await exportTestUserIds();
+
+  await expect(connect()).rejects.toThrow("Unexpected server response: 401");
+  await expect(connect(sender.cookie, "https://other.example.test")).rejects.toThrow("Unexpected server response: 403");
+  expect((await chatRequest(recipient, "/preferences", "PUT", { enabled: true })).status).toBe(204);
+  const a = await connect(sender.cookie);
+  const b = await connect(recipient.cookie);
+
+  const request = await expectChange(b, () => chatRequest(sender, "/requests", "POST", {
+    recipientPublicId: recipient.publicId, text: "譜面についてお聞きしたいです",
+  }), 201);
+  const { thread } = await request.json();
+  const threadPath = `/threads/${thread.id}`;
+  const messagesPath = `${threadPath}/messages`;
+
+  await expectChange(a, () => chatRequest(recipient, `${threadPath}/accept`, "POST"), 204);
+  await expectChange(b, () => chatRequest(sender, messagesPath, "POST", {
+    clientId: crypto.randomUUID(), text: "Hello from A",
+  }), 201);
+  const first = await chatRequest(recipient, `${messagesPath}?after=1`);
+  expect(first.headers.get("cache-control")).toBe("private, no-store");
+  expect(await first.json()).toEqual({ hasMore: false, messages: [
+    expect.objectContaining({ sequence: 2, authoredByMe: false, text: "Hello from A", clientId: null }),
+  ] });
+
+  await expectChange(a, () => chatRequest(recipient, messagesPath, "POST", {
+    clientId: crypto.randomUUID(), text: "收到了",
+  }), 201);
+  const reply = await chatRequest(sender, `${messagesPath}?after=2`);
+  expect(await reply.json()).toEqual({ hasMore: false, messages: [
+    expect.objectContaining({ sequence: 3, authoredByMe: false, text: "收到了" }),
+  ] });
+
+  await new Promise<void>(resolve => {
+    b.once("close", () => resolve());
+    b.terminate();
+  });
+  expect((await chatRequest(sender, messagesPath, "POST", {
+    clientId: crypto.randomUUID(), text: "离线期间发出的消息",
+  })).status).toBe(201);
+  const reconnected = await connect(recipient.cookie);
+  const backfill = await chatRequest(recipient, `${messagesPath}?after=3`);
+  expect(await backfill.json()).toEqual({ hasMore: false, messages: [
+    expect.objectContaining({ sequence: 4, authoredByMe: false, text: "离线期间发出的消息" }),
+  ] });
+  await expectChange(reconnected, () => chatRequest(sender, messagesPath, "POST", {
+    clientId: crypto.randomUUID(), text: "重连后的消息",
+  }), 201);
+});

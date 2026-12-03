@@ -1,0 +1,258 @@
+import { and, count, desc, eq, getTableColumns, gt, inArray, lt, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+import { HTTPException } from "hono/http-exception";
+import type { ChatMessage, ChatThread } from "@/shared/chat";
+import { publicChartAllowed, publicChartVisibilityQuery } from "../charts/publication";
+import type { Db } from "../db/client";
+import {
+  chatBlocks, chatMessages, chatPreferences, chatReports, chatRequestCutoffs, chatThreads,
+  chartPublications, chartPublicIds, user, userPublicIds,
+} from "../db/schema";
+import { requireActiveSocialUser } from "../services/social-page";
+import type { DbTransaction, StorageContext } from "../storage/contracts";
+import { withStorageTransaction } from "../storage/transactions";
+import { awaitChatPrivacy, recordChatPrivacy } from "./privacy-journal";
+import { chatChanged } from "./realtime";
+
+const messagePageSize = 50;
+const maxRecentRequests = 8;
+const maxPendingIncomingRequests = 15;
+const maxRecentIncomingRequests = 30;
+const maxSequence = 2147483647;
+const peer = alias(user, "chat_peer");
+const requestMessage = alias(chatMessages, "chat_request");
+type ChatDb = Db | DbTransaction;
+type Thread = typeof chatThreads.$inferSelect;
+
+const notFound = () => new HTTPException(404, { message: "Chat unavailable" });
+const conflict = () => new HTTPException(409, { message: "Chat state changed" });
+const recently = sql`now() - interval '24 hours'`;
+const participates = (actor: string) => or(eq(chatThreads.userLowId, actor), eq(chatThreads.userHighId, actor));
+const pairFilter = (low: string, high: string) => and(eq(chatThreads.userLowId, low), eq(chatThreads.userHighId, high));
+const counterpart = (thread: Thread, actor: string) => thread.userLowId === actor ? thread.userHighId : thread.userLowId;
+const peerId = (actor: string) => sql<string>`case when ${chatThreads.userLowId} = ${actor} then ${chatThreads.userHighId} else ${chatThreads.userLowId} end`;
+const readSequence = (actor: string) => sql<number>`case when ${chatThreads.userLowId} = ${actor} then ${chatThreads.lowReadSequence} else ${chatThreads.highReadSequence} end`;
+const journalExported = sql`(select exported_sequence from storage_journal_progress where id = 'global')`;
+const bothActive = sql`2 = (select count(*) from ${user} where ${user.status} = 'active' and ${user.id} in (${chatThreads.userLowId}, ${chatThreads.userHighId}))`;
+const neitherBlocked = sql`not exists (select 1 from ${chatBlocks} where ${chatBlocks.blocked} and
+  ((${chatBlocks.blockerId} = ${chatThreads.userLowId} and ${chatBlocks.blockedId} = ${chatThreads.userHighId}) or
+   (${chatBlocks.blockerId} = ${chatThreads.userHighId} and ${chatBlocks.blockedId} = ${chatThreads.userLowId})))`;
+
+function threadRows(db: ChatDb, actor: string) {
+  return db.select({
+    ...getTableColumns(chatThreads), peerName: peer.name, publicId: userPublicIds.publicId, requestText: requestMessage.text,
+    unread: sql<boolean>`exists (select 1 from ${chatMessages} where ${chatMessages.threadId} = ${chatThreads.id}
+      and ${chatMessages.senderId} <> ${actor} and ${chatMessages.sequence} > ${readSequence(actor)})`,
+  }).from(chatThreads)
+    .innerJoin(peer, eq(peer.id, peerId(actor)))
+    .innerJoin(userPublicIds, and(eq(userPublicIds.userId, peer.id), sql`${userPublicIds.journalSequence} <= ${journalExported}`))
+    .leftJoin(requestMessage, and(eq(requestMessage.threadId, chatThreads.id), eq(requestMessage.sequence, 1)))
+    .$dynamic();
+}
+
+function threadDto(row: Thread & { peerName: string; publicId: bigint; requestText: string | null; unread: boolean }, actor: string): ChatThread {
+  return {
+    id: row.id, status: row.status === "rejected" ? "closed" : row.status,
+    initiatedByMe: row.requesterId === actor, peer: { publicId: row.publicId.toString(), name: row.peerName },
+    chartPublicId: row.chartPublicId?.toString() ?? null, updatedAt: row.updatedAt.toISOString(),
+    unread: row.status !== "rejected" && row.unread,
+    requestText: row.status === "pending" ? row.requestText : null, lastSequence: row.lastSequence,
+  };
+}
+
+function messageDto(row: typeof chatMessages.$inferSelect, actor: string): ChatMessage {
+  const authoredByMe = row.senderId === actor;
+  return { sequence: row.sequence, text: row.text, authoredByMe, createdAt: row.createdAt.toISOString(), clientId: authoredByMe ? row.clientId : null };
+}
+
+async function preference(db: ChatDb, actor: string) {
+  const [row] = await db.select({ enabled: chatPreferences.enabled }).from(chatPreferences).where(eq(chatPreferences.userId, actor));
+  return row?.enabled ?? false;
+}
+
+export async function getChatOverview(db: Db, actor: string) {
+  await requireActiveSocialUser(db, actor);
+  const [enabled, rows] = await Promise.all([
+    preference(db, actor),
+    threadRows(db, actor).where(and(participates(actor), bothActive, neitherBlocked))
+      .orderBy(sql`(${chatThreads.status} = 'pending') desc`, desc(chatThreads.updatedAt), desc(chatThreads.id)).limit(100),
+  ]);
+  return { enabled, threads: rows.map(row => threadDto(row, actor)) };
+}
+
+export async function setChatPreference(db: Db, actor: string, enabled: boolean) {
+  await withStorageTransaction(db, async tx => {
+    await lockActivePair(tx, [actor]);
+    await tx.insert(chatPreferences).values({ userId: actor, enabled }).onConflictDoUpdate({ target: chatPreferences.userId, set: { enabled } });
+  });
+  chatChanged(actor);
+}
+
+async function lockActivePair(tx: DbTransaction, ids: string[]) {
+  const rows = await tx.select({ status: user.status }).from(user).where(inArray(user.id, ids))
+    .orderBy(sql`${user.id} collate "C"`).for("update");
+  if (rows.length !== ids.length || rows.some(row => row.status !== "active")) throw notFound();
+}
+
+async function assertNotBlocked(db: ChatDb, first: string, second: string) {
+  const [row] = await db.select({ blocked: chatBlocks.blocked }).from(chatBlocks).where(and(eq(chatBlocks.blocked, true), or(
+    and(eq(chatBlocks.blockerId, first), eq(chatBlocks.blockedId, second)),
+    and(eq(chatBlocks.blockerId, second), eq(chatBlocks.blockedId, first)),
+  ))).limit(1);
+  if (row) throw notFound();
+}
+
+async function withThreadWrite<T>(db: Db, actor: string, threadId: string,
+  run: (tx: DbTransaction, thread: Thread, other: string) => Promise<T>, allowBlocked = false) {
+  return withStorageTransaction(db, async tx => {
+    const [candidate] = await tx.select().from(chatThreads).where(and(eq(chatThreads.id, threadId), participates(actor)));
+    if (!candidate) throw notFound();
+    const other = counterpart(candidate, actor);
+    await lockActivePair(tx, [candidate.userLowId, candidate.userHighId]);
+    if (!allowBlocked) await assertNotBlocked(tx, actor, other);
+    const [thread] = await tx.select().from(chatThreads).where(eq(chatThreads.id, threadId)).for("update");
+    if (!thread) throw notFound();
+    return { result: await run(tx, thread, other), other };
+  });
+}
+
+export async function createChatRequest(db: Db, actor: string, input: { recipientPublicId: string; chartPublicId?: string; text: string }) {
+  const { result, other } = await withStorageTransaction(db, async tx => {
+    const [target] = await tx.select({ id: userPublicIds.userId }).from(userPublicIds).where(and(
+      eq(userPublicIds.publicId, BigInt(input.recipientPublicId)), sql`${userPublicIds.journalSequence} <= ${journalExported}`,
+    ));
+    if (!target || target.id === actor) throw notFound();
+    const other = target.id;
+    const [low, high] = [actor, other].sort();
+    await lockActivePair(tx, [low, high]);
+    await assertNotBlocked(tx, actor, other);
+    if (!await preference(tx, other)) throw notFound();
+    const [cutoff] = await tx.select({ sequence: chatRequestCutoffs.journalSequence }).from(chatRequestCutoffs).where(and(
+      eq(chatRequestCutoffs.userLowId, low), eq(chatRequestCutoffs.userHighId, high),
+    ));
+    if (cutoff) throw notFound();
+
+    const chartPublicId = input.chartPublicId ? BigInt(input.chartPublicId) : null;
+    const [prior] = await threadRows(tx, actor).where(pairFilter(low, high));
+    if (prior) {
+      if (prior.status === "pending" && prior.requesterId === actor && prior.requestText === input.text && prior.chartPublicId === chartPublicId)
+        return { result: threadDto(prior, actor), other };
+      throw conflict();
+    }
+
+    const [outgoing] = await tx.select({ total: count() }).from(chatThreads).where(and(eq(chatThreads.requesterId, actor), sql`${chatThreads.createdAt} >= ${recently}`));
+    const [incoming] = await tx.select({
+      recent: sql<number>`count(*) filter (where ${chatThreads.createdAt} >= ${recently})::int`,
+      pending: sql<number>`count(*) filter (where ${chatThreads.status} = 'pending')::int`,
+    }).from(chatThreads).where(and(participates(other), sql`${chatThreads.requesterId} <> ${other}`));
+    if (outgoing.total >= maxRecentRequests || incoming.recent >= maxRecentIncomingRequests || incoming.pending >= maxPendingIncomingRequests)
+      throw new HTTPException(429, { message: "Chat request limit reached" });
+
+    if (chartPublicId !== null) {
+      const [chart] = await publicChartVisibilityQuery(tx.select({ id: chartPublicIds.publicId }).from(chartPublications).$dynamic())
+        .where(and(eq(chartPublicIds.publicId, chartPublicId), publicChartAllowed())).limit(1);
+      if (!chart) throw notFound();
+    }
+    const [thread] = await tx.insert(chatThreads).values({ userLowId: low, userHighId: high, requesterId: actor,
+      chartPublicId, lowReadSequence: low === actor ? 1 : 0, highReadSequence: high === actor ? 1 : 0 }).returning();
+    await tx.insert(chatMessages).values({ threadId: thread.id, sequence: 1, senderId: actor, text: input.text });
+    const [row] = await threadRows(tx, actor).where(eq(chatThreads.id, thread.id));
+    return { result: threadDto(row, actor), other };
+  });
+  chatChanged(actor, other);
+  return result;
+}
+
+export async function acceptChatRequest(db: Db, actor: string, threadId: string) {
+  const { other } = await withThreadWrite(db, actor, threadId, async (tx, thread) => {
+    if (thread.requesterId === actor || thread.status === "rejected") throw notFound();
+    if (thread.status === "pending") await tx.update(chatThreads).set({ status: "accepted", updatedAt: new Date() })
+      .where(eq(chatThreads.id, threadId));
+  });
+  chatChanged(actor, other);
+}
+
+export async function rejectChatRequest(ctx: StorageContext, actor: string, threadId: string) {
+  const { result: sequence, other } = await withThreadWrite(ctx.db, actor, threadId, async (tx, thread, otherUserId) => {
+    if (thread.requesterId === actor || thread.status === "accepted") throw notFound();
+    if (thread.status === "rejected") return thread.privacySequence;
+    const sequence = await recordChatPrivacy(tx, { version: 1, action: "reject", threadId, actorId: actor, otherUserId });
+    await tx.insert(chatRequestCutoffs).values({ userLowId: thread.userLowId, userHighId: thread.userHighId, journalSequence: sequence });
+    await tx.update(chatThreads).set({ status: "rejected", privacySequence: sequence, updatedAt: new Date() }).where(eq(chatThreads.id, threadId));
+    return sequence;
+  });
+  chatChanged(actor, other);
+  await awaitChatPrivacy(ctx, sequence);
+}
+
+export async function listChatMessages(db: Db, actor: string, threadId: string, page: { after?: number; before?: number }) {
+  return db.transaction(async tx => {
+    const [thread] = await tx.select({ status: chatThreads.status }).from(chatThreads)
+      .where(and(eq(chatThreads.id, threadId), participates(actor), bothActive, neitherBlocked));
+    if (thread?.status !== "accepted") throw notFound();
+    const ascending = page.after !== undefined;
+    const rows = await tx.select().from(chatMessages).where(and(eq(chatMessages.threadId, threadId),
+      page.after === undefined ? undefined : gt(chatMessages.sequence, page.after),
+      page.before === undefined ? undefined : lt(chatMessages.sequence, page.before)))
+      .orderBy(ascending ? chatMessages.sequence : desc(chatMessages.sequence)).limit(messagePageSize + 1);
+    const messages = rows.slice(0, messagePageSize).map(row => messageDto(row, actor));
+    return { messages: ascending ? messages : messages.reverse(), hasMore: rows.length > messagePageSize };
+  }, { isolationLevel: "repeatable read", accessMode: "read only" });
+}
+
+export async function sendChatMessage(db: Db, actor: string, threadId: string, input: { clientId: string; text: string }) {
+  const { result, other } = await withThreadWrite(db, actor, threadId, async (tx, thread) => {
+    if (thread.status !== "accepted") throw conflict();
+    const [prior] = await tx.select().from(chatMessages).where(and(eq(chatMessages.threadId, threadId),
+      eq(chatMessages.senderId, actor), eq(chatMessages.clientId, input.clientId)));
+    if (prior) {
+      if (prior.text !== input.text) throw conflict();
+      return { message: messageDto(prior, actor), created: false };
+    }
+    if (thread.lastSequence >= maxSequence) throw conflict();
+    const sequence = thread.lastSequence + 1;
+    const [row] = await tx.insert(chatMessages).values({ threadId, sequence, senderId: actor, ...input }).returning();
+    await tx.update(chatThreads).set({ lastSequence: sequence, updatedAt: row.createdAt }).where(eq(chatThreads.id, threadId));
+    return { message: messageDto(row, actor), created: true };
+  });
+  if (result.created) chatChanged(actor, other);
+  return result;
+}
+
+export async function markChatRead(db: Db, actor: string, threadId: string, sequence: number) {
+  const { result } = await withThreadWrite(db, actor, threadId, async (tx, thread) => {
+    if (thread.status === "rejected") throw notFound();
+    const low = thread.userLowId === actor;
+    const current = low ? thread.lowReadSequence : thread.highReadSequence;
+    const next = Math.min(sequence, thread.lastSequence);
+    if (next <= current) return false;
+    await tx.update(chatThreads).set(low ? { lowReadSequence: next } : { highReadSequence: next }).where(eq(chatThreads.id, threadId));
+    return true;
+  });
+  if (result) chatChanged(actor);
+}
+
+export async function blockChatPeer(ctx: StorageContext, actor: string, threadId: string) {
+  const { result: sequence, other } = await withThreadWrite(ctx.db, actor, threadId, async (tx, _thread, otherUserId) => {
+    const key = and(eq(chatBlocks.blockerId, actor), eq(chatBlocks.blockedId, otherUserId));
+    const [prior] = await tx.select().from(chatBlocks).where(key);
+    if (prior?.blocked) return prior.journalSequence;
+    const sequence = await recordChatPrivacy(tx, { version: 1, action: "block", actorId: actor, otherUserId });
+    await tx.insert(chatBlocks).values({ blockerId: actor, blockedId: otherUserId, journalSequence: sequence })
+      .onConflictDoUpdate({ target: [chatBlocks.blockerId, chatBlocks.blockedId], set: { blocked: true, journalSequence: sequence } });
+    return sequence;
+  }, true);
+  chatChanged(actor, other);
+  await awaitChatPrivacy(ctx, sequence);
+}
+
+export async function reportChatMessage(db: Db, actor: string, threadId: string, input: { messageSequence: number; reason: string }) {
+  await withThreadWrite(db, actor, threadId, async (tx, thread, other) => {
+    if (thread.status === "rejected") throw notFound();
+    const [message] = await tx.select().from(chatMessages).where(and(eq(chatMessages.threadId, threadId),
+      eq(chatMessages.sequence, input.messageSequence), eq(chatMessages.senderId, other)));
+    if (!message) throw notFound();
+    await tx.insert(chatReports).values({ threadId, messageSequence: message.sequence, reporterId: actor, reportedUserId: other,
+      reason: input.reason, evidenceText: message.text, messageCreatedAt: message.createdAt }).onConflictDoNothing();
+  });
+}

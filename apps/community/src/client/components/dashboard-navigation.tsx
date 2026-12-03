@@ -32,6 +32,7 @@ export function DashboardNavigation() {
       { href: "/dash/governance", label: m.governance_title() },
       { href: "/dash/appeals", label: m.governance_appeals_title() },
       { href: "/dash/reports", label: m.dash_reports() },
+      { href: "/dash/chat-reports", label: m.chat_admin_reports() },
       { href: "/dash/audit", label: m.governance_audit_title() },
     ] },
     { title: m.ui_dash_operations(), icon: Settings2Icon, items: [{ href: "/dash/status", label: m.dash_status() }] },

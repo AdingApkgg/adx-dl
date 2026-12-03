@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {downloadPlanInput,publicB2ZipUrl,type DownloadPlan} from "@/shared/downloads";
 import type { ChartAssetRepresentation } from "./assets";
 import { chartCasUrls, verifiedCasManifest } from "./cas-manifest";
@@ -22,7 +23,7 @@ import {
   user,
   userPublicIds,
 } from "../db/schema";
-import type { StorageContext } from "../storage/contracts";
+import type { ObjectRead, StorageContext } from "../storage/contracts";
 import { StorageError, StorageUnavailableError } from "../storage/errors";
 import { withStorageTransaction } from "../storage/transactions";
 import { lockUploadAccounting, storageTime } from "../storage/usage";
@@ -32,8 +33,53 @@ import { getChart, ownChart, publicationDto, verifyHistoricalSource } from "./se
 import { validateChartPreviewManifest, chartArtifactDataStart } from "./artifact";
 import { CHART_PREVIEW_MIME } from "./recipe";
 import { recordPermission, awaitChartJournal } from "./publication-journal";
+import { assertNoOfficialChartNotation } from "./official-chart-policy";
+import { selectLooseChartAssets } from "./package-validation";
 const missing = () => new StorageError(404, "NOT_FOUND");
 const invalid = () => new HTTPException(400, { message: "Invalid chart request" });
+const maxMaidataBytes = 1024 * 1024;
+
+async function readPublicationMaidata(
+  load: () => Promise<ObjectRead>,
+  asset: { size: number; sha256: string },
+  objectSha256: string,
+  signal: AbortSignal,
+) {
+  if (!Number.isSafeInteger(asset.size) || asset.size < 1 || asset.size > maxMaidataBytes)
+    throw new StorageUnavailableError();
+  try {
+    signal.throwIfAborted();
+    const object = await load();
+    const reader = object.body.getReader();
+    // Cancel a stalled stream on timeout even if its adapter has finished handling headers.
+    const cancel = () => { void reader.cancel().catch(() => {}); };
+    signal.addEventListener("abort", cancel, { once: true });
+    try {
+      if (object.size !== asset.size || object.sha256 !== objectSha256) throw new StorageUnavailableError();
+      const bytes = new Uint8Array(asset.size);
+      let offset = 0;
+      for (;;) {
+        signal.throwIfAborted();
+        const { value, done } = await reader.read();
+        signal.throwIfAborted();
+        if (done) break;
+        if (value.byteLength > bytes.length - offset) throw new StorageUnavailableError();
+        bytes.set(value, offset);
+        offset += value.byteLength;
+      }
+      if (offset !== asset.size || createHash("sha256").update(bytes).digest("hex") !== asset.sha256)
+        throw new StorageUnavailableError();
+      return bytes;
+    } finally {
+      signal.removeEventListener("abort", cancel);
+      cancel();
+      reader.releaseLock();
+    }
+  } catch {
+    throw new StorageUnavailableError();
+  }
+}
+
 export async function publishChart(
   ctx: StorageContext,
   userId: string,
@@ -76,21 +122,30 @@ export async function publishChart(
       )
       .for("update");
     if (!version) throw missing();
+    const signal = AbortSignal.timeout(10_000);
+    let maidata: Uint8Array;
     if (version.casManifest) {
-      if (!ctx.publicCas) throw new StorageUnavailableError();
+      const store = ctx.publicCas;
+      if (!store) throw new StorageUnavailableError();
       const manifest = verifiedCasManifest(version.casManifest);
       const entries = new Map([...manifest.files, ...manifest.preview].flatMap(entry => entry.key ? [[entry.key, entry] as const] : []));
-      const signal = AbortSignal.timeout(10_000);
       for (const [key, entry] of entries) {
-        const object = await ctx.publicCas.head({ key, signal });
+        const object = await store.head({ key, signal });
         if (object?.size !== entry.size || object.sha256 !== entry.sha256) throw new StorageUnavailableError();
+      }
+      try {
+        const { maidata: asset } = selectLooseChartAssets(manifest.files);
+        const key = asset.key;
+        if (!key) throw new StorageUnavailableError();
+        maidata = await readPublicationMaidata(() => store.get({ key, signal }), asset, asset.sha256, signal);
+      } catch {
+        throw new StorageUnavailableError();
       }
     } else {
       const source = await verifyHistoricalSource(tx, userId, version);
       if (source.file.size !== source.blob.size || source.blob.detectedMime !== "application/zip")
         throw new StorageError(409, "CHART_FILE_NOT_READY");
       try {
-        const signal = AbortSignal.timeout(10000);
         const [original, preview] = await Promise.all([
           ctx.driver.head({ bucket: "original", key: source.blob.key, signal }),
           ctx.driver.head({ bucket: "derived", key: source.output.key, signal }),
@@ -106,10 +161,18 @@ export async function publishChart(
           preview.mime !== source.output.mime
         )
           throw new StorageUnavailableError();
+        const manifest = validateChartPreviewManifest(source.output.properties.chartPreview, source.output.size);
+        const asset = manifest.assets.find(asset => asset.role === "maidata");
+        if (!asset) throw new StorageUnavailableError();
+        const start = chartArtifactDataStart(manifest) + asset.offset;
+        maidata = await readPublicationMaidata(() => ctx.driver.get({
+          bucket: "derived", key: source.output.key, range: { start, end: start + asset.size - 1 }, signal,
+        }), asset, source.output.outputSha256, signal);
       } catch {
         throw new StorageUnavailableError();
       }
     }
+    assertNoOfficialChartNotation(maidata);
     // The locked chart serializes its first publication; no private operation allocates a number.
     if (!(await tx.select().from(chartPublicIds).where(eq(chartPublicIds.chartId, id))).length)
       await tx.insert(chartPublicIds).values({ chartId: id });

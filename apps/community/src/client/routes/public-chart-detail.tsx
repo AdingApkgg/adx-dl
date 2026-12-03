@@ -6,6 +6,7 @@ import { DownloadImportGuideLink } from "../components/download-actions";
 import { ChartDownloadAction } from "../components/chart-download-action";
 import { FollowAuthor } from "../components/follow-author";
 import {ChartDiscussion} from "../components/chart-discussion";
+import { useDiscussionUser } from "../components/discussion-ui";
 import { ChevronRightIcon, PlayCircleIcon } from "@/client/components/ui/icons";
 import { ChartEngagement } from "../components/community-stats";
 import { ChartCommunityActions } from "../components/chart-community-actions";
@@ -59,6 +60,7 @@ export function meta({ loaderData: chart, matches, location }: Route.MetaArgs) {
 }
 export default function PublicChartDetail({ loaderData: chart }: Route.ComponentProps) {
   const location = useLocation();
+  const me = useDiscussionUser();
   const returnState = publicListReturnState(location.state);
   const returnHref = returnState?.publicListHref;
   const canPreview = chart.summary.difficulties.some(row => row.previewSupported);
@@ -122,6 +124,7 @@ export default function PublicChartDetail({ loaderData: chart }: Route.Component
           {canPreview ? <ToolbarButton as="a" href="#chart-preview" icon={<PlayCircleIcon aria-hidden="true" />}>{m.public_chart_preview_action()}</ToolbarButton> : null}
           <ShareChartButton key={chart.id} title={chart.title} publicId={chart.publicId} searchParams={sharedPreview} quiet />
           {chart.author?.publicId ? <FollowAuthor publicId={chart.author.publicId} quiet /> : null}
+          {chart.author?.publicId && chart.author.id !== me?.id ? <ToolbarButton as="a" href={`${localizeHref("/me/messages")}?${new URLSearchParams({ contact: chart.author.publicId, chart: chart.publicId })}`}>{m.chat_contact_publisher()}</ToolbarButton> : null}
         </Toolbar>
       </header>
 

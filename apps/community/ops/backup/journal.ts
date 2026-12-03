@@ -1,3 +1,4 @@
+import { privateChatFact, type PrivateChatFact } from "../../src/shared/private-chat-journal";
 import { privateLibraryFact, type PrivateLibraryFact } from "../../src/shared/private-library-journal";
 import { privateSocialFact, type PrivateSocialFact } from "../../src/shared/private-social-journal";
 import {preservePayloadShape,journalBatchPrefix} from "./journal-codec";
@@ -13,8 +14,8 @@ export type JournalConfig = { directory: string; keyFile: string; databaseUrl: s
 export type JournalHead = { sequence: number; hash: string; capturedAt: string };
 export type JournalRecord = {
   sequence: number;
-  kind: "user_deleted" | "file_deleted" | "hash_blocked" | "media_revoked" | "avatar_cas_revoked" | "chart_permission" | "user_public_id" | "community_content" | "private_social" | "private_library";
-  payload?: ChartJournalPayload | UserPublicIdFact | CommunityContentFact | PrivateSocialFact | PrivateLibraryFact;
+  kind: "user_deleted" | "file_deleted" | "hash_blocked" | "media_revoked" | "avatar_cas_revoked" | "chart_permission" | "user_public_id" | "community_content" | "private_social" | "private_library" | "private_chat_control";
+  payload?: ChartJournalPayload | UserPublicIdFact | CommunityContentFact | PrivateSocialFact | PrivateLibraryFact | PrivateChatFact;
   userId: string | null;
   fileId: string | null;
   sha256: string | null;
@@ -34,6 +35,8 @@ export function validJournalRecord(r: JournalRecord): boolean {
     typeof r.fileId === "string" &&
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(r.fileId);
   const hash = typeof r.sha256 === "string" && /^[a-f0-9]{64}$/.test(r.sha256);
+  if (r.kind === "private_chat_control")
+    return r.userId === null && r.fileId === null && r.sha256 === null && r.generation === null && privateChatFact.safeParse(r.payload).success;
   if (r.kind === "private_library")
     return r.userId === null && r.fileId === null && r.sha256 === null && r.generation === null && privateLibraryFact.safeParse(r.payload).success;
   if (r.kind === "private_social")
@@ -328,7 +331,9 @@ function record(r: Record<string, unknown>): JournalRecord {
   };
   // Never add payload:null to legacy records: their exact JSON bytes are already hash chained.
   if (r.payload != null) {
-    const parsed = result.kind === "chart_permission"
+    const parsed = result.kind === "private_chat_control"
+      ? privateChatFact.parse(r.payload)
+      : result.kind === "chart_permission"
       ? permissionFact.parse(r.payload) : result.kind === "private_library" ? privateLibraryFact.parse(r.payload) : result.kind === "private_social" ? privateSocialFact.parse(r.payload) : result.kind === "community_content" ? communityContentFact.parse(r.payload) : result.kind === "user_public_id" ? userPublicIdFact.parse(r.payload) : retentionFact.parse(r.payload);
     result.payload=preservePayloadShape(parsed,r.payload);
   }
