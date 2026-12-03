@@ -9,7 +9,8 @@ import {
   chartPublications, chartPublicIds, user, userPublicIds,
 } from "../db/schema";
 import { requireActiveSocialUser } from "../services/social-page";
-import type { DbTransaction, StorageContext } from "../storage/contracts";
+import type { DbTransaction } from "../storage/contracts";
+import type { JournalBarrierContext } from "../charts/publication-journal";
 import { withStorageTransaction } from "../storage/transactions";
 import { awaitChatPrivacy, recordChatPrivacy } from "./privacy-journal";
 import { chatChanged } from "./realtime";
@@ -172,7 +173,7 @@ export async function acceptChatRequest(db: Db, actor: string, threadId: string)
   chatChanged(actor, other);
 }
 
-export async function rejectChatRequest(ctx: StorageContext, actor: string, threadId: string) {
+export async function rejectChatRequest(ctx: JournalBarrierContext, actor: string, threadId: string) {
   const { result: sequence, other } = await withThreadWrite(ctx.db, actor, threadId, async (tx, thread, otherUserId) => {
     if (thread.requesterId === actor || thread.status === "accepted") throw notFound();
     if (thread.status === "rejected") return thread.privacySequence;
@@ -232,7 +233,7 @@ export async function markChatRead(db: Db, actor: string, threadId: string, sequ
   if (result) chatChanged(actor);
 }
 
-export async function blockChatPeer(ctx: StorageContext, actor: string, threadId: string) {
+export async function blockChatPeer(ctx: JournalBarrierContext, actor: string, threadId: string) {
   const { result: sequence, other } = await withThreadWrite(ctx.db, actor, threadId, async (tx, _thread, otherUserId) => {
     const key = and(eq(chatBlocks.blockerId, actor), eq(chatBlocks.blockedId, otherUserId));
     const [prior] = await tx.select().from(chatBlocks).where(key);

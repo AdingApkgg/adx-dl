@@ -30,8 +30,10 @@ export async function recordPermission(
     .returning({ sequence: storageTombstones.sequence });
   return r.sequence;
 }
+export type JournalBarrierContext = Pick<StorageContext, "db" | "boss" | "exportChartJournal">;
+
 /** Exact fact already committed; never run an exporter while holding the shared maintenance lock. */
-export async function awaitChartJournal(ctx: StorageContext, sequence: number) {
+export async function awaitChartJournal(ctx: JournalBarrierContext, sequence: number) {
   if (!sequence) return;
   try {
     const exported = async () => {

@@ -1,7 +1,6 @@
 import { beforeAll, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import { user, userPublicIds } from "../db/schema";
-import type { StorageContext } from "../storage/contracts";
 import { resetTestDatabase, testDbHandle } from "../testing/test-db";
 import { listChatReports, readChatReport, resolveChatReport } from "./reports";
 import {
@@ -54,7 +53,7 @@ test("direct messages need recipient opt-in and acceptance, and retries do not d
 test("a rejected request remains closed when journal confirmation is unavailable", async () => {
   const { db } = testDbHandle();
   const [author, recipient] = await Promise.all([account("Author"), account("Reader")]);
-  const ctx = { db, exportChartJournal: async () => { throw Error("test journal unavailable"); } } as StorageContext;
+  const ctx = { db, boss: async () => { throw Error("test journal unavailable"); } };
   try {
     await setChatPreference(db, author.id, true);
     await setChatPreference(db, recipient.id, true);
@@ -73,7 +72,7 @@ test("a rejected request remains closed when journal confirmation is unavailable
 test("either participant's block hides the thread from both accounts and denies message access", async () => {
   const { db } = testDbHandle();
   const [author, recipient] = await Promise.all([account("Author"), account("Reader")]);
-  const ctx = { db, exportChartJournal: async () => { throw Error("test journal unavailable"); } } as StorageContext;
+  const ctx = { db, boss: async () => { throw Error("test journal unavailable"); } };
   try {
     await setChatPreference(db, recipient.id, true);
     const thread = await createChatRequest(db, author.id, { recipientPublicId: recipient.publicId, text: "Chart request" });

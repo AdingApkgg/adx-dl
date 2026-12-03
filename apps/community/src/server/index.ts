@@ -40,6 +40,7 @@ import { connectRedis, getRedis, pingRedis } from "./redis/client";
 import { createLoginOptions } from "./services/login-options";
 import { DELETION_HANDLERS } from "./services/user-deletion";
 import { throttledErrorLog } from "./throttled-log";
+import { CHAT_HEARTBEAT_MS } from "@/shared/chat";
 import { chatLiveEvents } from "./chat/live";
 import { chatRealtime } from "./chat/realtime";
 import { currentAuth } from "./auth/mount";
@@ -188,7 +189,7 @@ const honoApp = await createHonoServer<AppEnv>({
   },
   onServe(server) {
     publicServer=server; observe(server);
-    chatHeartbeat = setInterval(() => { void chatRealtime.heartbeat(); }, 25_000);
+    chatHeartbeat = setInterval(() => { void chatRealtime.heartbeat(); }, CHAT_HEARTBEAT_MS);
     chatHeartbeat.unref();
     internalServer=serve({hostname:env.host,port:Number(process.env.STORAGE_INTERNAL_PORT ?? 3001),overrideGlobalObjects:false,fetch:request=>mediaDrain.handle(request)});
     observe(internalServer);

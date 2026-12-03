@@ -55,3 +55,35 @@ test("refreshes private chat over a page-scoped socket and catches up on reconne
   act(() => { vi.advanceTimersByTime(60_000); });
   expect(TestSocket.sockets).toHaveLength(3);
 });
+
+test("abandons a silent socket and reconnects immediately when the network returns", () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("WebSocket", TestSocket);
+  vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+  const refresh = vi.fn();
+  const { unmount } = renderHook(() => useChatLive("alice", refresh));
+  const [initial] = TestSocket.sockets;
+
+  act(() => {
+    initial.dispatchEvent(new Event("open"));
+    vi.advanceTimersByTime(25_000);
+    initial.dispatchEvent(new MessageEvent("message", { data: '{"type":"heartbeat"}' }));
+    vi.advanceTimersByTime(60_000);
+  });
+  expect(refresh).toHaveBeenCalledTimes(1);
+  expect(initial.close).not.toHaveBeenCalled();
+
+  act(() => { vi.advanceTimersByTime(9000); });
+  expect(initial.close).toHaveBeenCalledTimes(1);
+  expect(TestSocket.sockets).toHaveLength(2);
+
+  act(() => {
+    window.dispatchEvent(new Event("offline"));
+    vi.advanceTimersByTime(60_000);
+  });
+  expect(TestSocket.sockets).toHaveLength(2);
+  act(() => { window.dispatchEvent(new Event("online")); });
+  expect(TestSocket.sockets).toHaveLength(3);
+  unmount();
+  vi.restoreAllMocks();
+});
