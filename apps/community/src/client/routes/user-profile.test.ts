@@ -21,6 +21,7 @@ const ACTIVE = {
   image: null,
   bio: "写谱的\n也打歌",
   createdAt: "2026-09-29T08:00:00.000Z",
+  hasLiveProfile: false,
 };
 const VIEWER = { id: "xyz2345678", name: "路人", image: null, status: "active", createdAt: ACTIVE.createdAt, deletionPurgeAt: null };
 
@@ -95,12 +96,14 @@ describe("个人主页 loader", () => {
 });
 
 describe("个人主页渲染", () => {
-  test("来源地区跟随本次服务端响应，旧查询缓存不会把已隐藏的值重新带到页面上", async () => {
-    const previouslyPublished = { ...ACTIVE, countryRegion: "Côte d’Ivoire" };
-    const shown = render(await visit(previouslyPublished));
-    expect(shown).toContain(m.user_page_country_region({ region: previouslyPublished.countryRegion }));
+  test("公开实时信息用新 loader 的许可位，旧缓存和服务端首屏均不会渲染旧地区", async () => {
+    const previouslyPublished = { ...ACTIVE, hasLiveProfile: true, countryRegion: "Côte d’Ivoire" };
+    const shared = await visit({ ...ACTIVE, hasLiveProfile: true });
+    expect(shared.hasLiveProfile).toBe(true);
+    expect(render(shared)).not.toContain(m.user_page_live_location({ location: previouslyPublished.countryRegion }));
 
     const nowHidden = await visit(ACTIVE);
+    expect(nowHidden.hasLiveProfile).toBe(false);
     const browser = makeQueryClient();
     browser.setQueryData(["users", PUBLIC_ID], previouslyPublished);
     expect(JSON.stringify(nowHidden)).not.toContain(previouslyPublished.countryRegion);

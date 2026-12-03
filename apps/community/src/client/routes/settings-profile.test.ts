@@ -6,6 +6,7 @@ import { MemoryRouter, RouterContextProvider } from "react-router";
 
 import { m } from "@/paraglide/messages.js";
 import type { ApiClient } from "@/shared/api-client";
+import { DEFAULT_LIVE_PROFILE_SETTINGS } from "@/shared/live-profile";
 import { makeQueryClient } from "@/shared/query-client";
 import { apiContext, queryClientContext } from "@/shared/router-context";
 
@@ -22,7 +23,7 @@ const USER = {
 };
 const PROFILE = {
   image: null, avatarRevision: 0, name: "阿丁", bio: "写谱的", onboardedAt: "2026-09-29T00:00:00.000Z",
-  countryRegion: "日本", showCountryRegion: false,
+  liveProfile: DEFAULT_LIVE_PROFILE_SETTINGS,
 };
 
 type LoaderArgs = Parameters<typeof loader>[0];
@@ -91,9 +92,14 @@ describe("个人资料页", () => {
     expect(html).toContain(m.user_page_id({ id: USER.id }));
     expect(html).toContain('value="阿丁"');
     expect(html).toContain("写谱的</textarea>");
-    expect(html).toContain(m.profile_country_region());
-    expect(html).toContain('value="日本"');
-    expect(html).toMatch(/<input\b(?=[^>]*name="showCountryRegion")(?![^>]*checked)[^>]*>/);
+    expect(html).toContain(m.profile_live_heading());
+    expect(html).not.toContain('name="countryRegion"');
+    expect(html).toContain(m.profile_live_precision());
+    for (const name of ["country", "os", "browser"]) {
+      expect(html).toMatch(new RegExp('<input\\b(?=[^>]*name="' + name + '")(?![^>]*checked)[^>]*>'));
+    }
+    expect(html).toContain(m.profile_device_preview());
+    expect(html).not.toContain(m.profile_device_browser());
     expect(html).toContain(m.profile_save());
   });
 

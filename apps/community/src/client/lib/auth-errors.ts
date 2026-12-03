@@ -1,6 +1,5 @@
 import { m } from "@/paraglide/messages.js";
 import { ApiError } from "@/shared/api-client";
-import { COUNTRY_REGION_MAX } from "@/shared/country-region";
 
 // 接口和 Better Auth 都只返回错误码，前端翻译成当前语言（spec 第 11.1 节）。
 const MESSAGES: Record<string, () => string> = {
@@ -37,7 +36,6 @@ const MESSAGES: Record<string, () => string> = {
   account_already_linked_to_different_user: m.error_social_already_linked,
   NICKNAME_INVALID: m.error_nickname_invalid,
   BIO_TOO_LONG: m.error_bio_too_long,
-  COUNTRY_REGION_INVALID: () => m.error_profile_country_region_invalid({ max: COUNTRY_REGION_MAX }),
   ACCOUNT_PENDING_DELETION: m.error_account_pending_deletion,
   DELETION_CONFIRM_MISMATCH: m.error_deletion_confirm_mismatch,
   DELETION_NOT_CANCELLABLE: m.error_deletion_not_cancellable,

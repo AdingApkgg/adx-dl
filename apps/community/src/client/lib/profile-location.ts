@@ -1,7 +1,7 @@
-import { getLocale } from "@/paraglide/runtime.js";
 import { okJson } from "@/shared/api-client";
+import type { LiveLocation } from "@/shared/live-profile";
 import { getBrowserApi } from "./browser";
-import { lookupGpsRegion } from "./gps-region";
+import { lookupGpsRegionCode } from "./gps-region";
 
 export type ProfileLocationMethod = "gps" | "ip";
 
@@ -36,17 +36,15 @@ function readPosition(signal: AbortSignal): Promise<GeolocationPosition> {
   });
 }
 
-export async function suggestProfileLocation(method: ProfileLocationMethod, signal: AbortSignal): Promise<string | null> {
-  const locale = getLocale();
+export async function previewProfileLocation(method: ProfileLocationMethod, signal: AbortSignal): Promise<LiveLocation> {
   if (method === "ip") {
-    const result = await okJson(await getBrowserApi().api.v1.me.profile.location.ip.$post(
+    return okJson(await getBrowserApi().api.v1.me.profile.location.ip.$post(
       { json: {} }, { init: { signal, cache: "no-store", credentials: "same-origin" } },
     ));
-    if (!result.countryCode) return null;
-    return new Intl.DisplayNames(locale, { type: "region", fallback: "none" }).of(result.countryCode) ?? null;
   }
 
   const { coords } = await readPosition(signal);
   signal.throwIfAborted();
-  return lookupGpsRegion(coords.latitude, coords.longitude, locale, signal);
+  const countryCode = await lookupGpsRegionCode(coords.latitude, coords.longitude, signal);
+  return { countryCode, region: null, city: null };
 }

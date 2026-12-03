@@ -13,6 +13,7 @@ import Dash from "@/client/routes/dash";
 import DashLists from "@/client/routes/dash-lists";
 import { m } from "@/paraglide/messages.js";
 import { createApiClient } from "@/shared/api-client";
+import { DEFAULT_LIVE_PROFILE_SETTINGS, type LiveLocation } from "@/shared/live-profile";
 import { makeQueryClient } from "@/shared/query-client";
 import { apiContext, queryClientContext } from "@/shared/router-context";
 
@@ -20,39 +21,52 @@ const actions = vi.hoisted(() => ({ social: vi.fn(), passkey: vi.fn(), add: vi.f
 vi.mock("@/client/lib/auth-client", () => ({ authClient: { signIn: { social: actions.social, passkey: actions.passkey }, passkey: { addPasskey: actions.add, deletePasskey: actions.remove }, unlinkAccount: actions.unlink, signOut: actions.signOut } }));
 vi.mock("@/client/lib/turnstile", () => ({ useTurnstile: () => ({ ref: { current: null }, token: "fixture-token", failed: false, reset: actions.reset }) }));
 vi.mock("@/client/imports/provider", () => ({ clearDeviceImports: actions.clearImports }));
-const lookupGpsRegion = vi.hoisted(() => vi.fn());
-vi.mock("@/client/lib/gps-region", () => ({ lookupGpsRegion }));
+const { lookupGpsRegionCode, offerGpsCountry } = vi.hoisted(() => ({ lookupGpsRegionCode: vi.fn(), offerGpsCountry: vi.fn() }));
+vi.mock("@/client/lib/gps-region", () => ({ lookupGpsRegionCode }));
+vi.mock("@/client/lib/live-profile", () => ({ offerGpsCountry }));
 const api = createApiClient("https://community.test");
 vi.mock("@/client/lib/browser", async importOriginal => ({ ...await importOriginal<typeof import("@/client/lib/browser")>(), getRenderApi: () => api, getBrowserApi: () => api }));
 const USER = { id: "owner", publicId: "1", name: "Owner", image: null, status: "active", isAdmin: true, createdAt: "2026-10-24T00:00:00Z", deletionPurgeAt: null };
-const PROFILE = { name: "Owner", bio: "Private profile draft", image: null, avatarRevision: 0, onboardedAt: USER.createdAt, countryRegion: "Canada", showCountryRegion: false };
+const PROFILE = { name: "Owner", bio: "Private profile draft", image: null, avatarRevision: 0, onboardedAt: USER.createdAt, liveProfile: DEFAULT_LIVE_PROFILE_SETTINGS };
 const LOGINS = { accounts: [{ id: "google-owned", provider: "google", email: "owner@example.test", createdAt: USER.createdAt }], passkeys: [] };
 const SESSIONS = { sessions: [{ id: "current", browser: "Current browser", os: "Test OS", current: true, country: null, createdAt: USER.createdAt, lastActiveAt: USER.createdAt }, { id: "other-device", browser: "Other browser", os: "Remote OS", current: false, country: null, createdAt: USER.createdAt, lastActiveAt: USER.createdAt }] };
 const OPTIONS = { turnstileSiteKey: "fixture", qq: { available: false, botQq: null }, awmc: { available: true } };
 type HydratedPage = ComponentType<{ loaderData: { userId: string; dehydratedState: ReturnType<typeof dehydrate> } }>;
 const Account = SettingsAccount as unknown as HydratedPage, Profile = SettingsProfile as unknown as HydratedPage, LoginPage = Login as unknown as HydratedPage;
 let requests: { method: string; path: string; body: unknown }[];
-let ipCountryCode: string | null;
+let ipLocation: LiveLocation;
+let currentProfile: typeof PROFILE;
 beforeEach(() => {
-  vi.clearAllMocks(); requests = []; ipCountryCode = "JP";
+  vi.clearAllMocks();
+  requests = [];
+  ipLocation = { countryCode: "JP", region: "Tokyo", city: "Shinjuku" };
+  currentProfile = { ...PROFILE, liveProfile: { ...PROFILE.liveProfile } };
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = new URL(input instanceof Request ? input.url : String(input)).pathname;
     const method = init?.method ?? (input instanceof Request ? input.method : "GET");
     const body = init?.body ? String(init.body) : input instanceof Request ? await input.clone().text() : "";
-    requests.push({ path, method, body: body ? JSON.parse(body) : null });
-    if (method === "POST" && path === "/api/v1/me/profile/location/ip") return Response.json({ countryCode: ipCountryCode });
+    const payload = body ? JSON.parse(body) : null;
+    requests.push({ path, method, body: payload });
+    if (method === "POST" && path === "/api/v1/me/profile/location/ip") return Response.json(ipLocation);
+    if (method === "PATCH" && path === "/api/v1/me/profile") {
+      currentProfile = {
+        ...currentProfile, name: payload.name, bio: payload.bio,
+        liveProfile: { ...currentProfile.liveProfile, ...payload.liveProfile },
+      };
+      return Response.json(currentProfile);
+    }
     if (method !== "GET") return Response.json({ revoked: 1, ok: true });
     if (path === "/api/v1/me") return Response.json(USER);
     if (path === "/api/v1/me/logins") return Response.json(LOGINS);
     if (path === "/api/v1/me/sessions") return Response.json(SESSIONS);
-    if (path === "/api/v1/me/profile") return Response.json(PROFILE);
+    if (path === "/api/v1/me/profile") return Response.json(currentProfile);
     if (path === "/api/v1/login-options") return Response.json(OPTIONS);
     throw new Error(`Unexpected fixture read: ${path}`);
   }));
 });
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 function view(kind: "login" | "account" | "profile", url?: string, me: typeof USER | null = USER) {
-  const client = makeQueryClient(); client.setQueryData(["me"], me); client.setQueryData(["me", "profile", USER.id], PROFILE); client.setQueryData(["me", "logins", USER.id], LOGINS); client.setQueryData(["me", "sessions", USER.id], SESSIONS); client.setQueryData(["login-options"], OPTIONS);
+  const client = makeQueryClient(); client.setQueryData(["me"], me); client.setQueryData(["me", "profile", USER.id], currentProfile); client.setQueryData(["me", "logins", USER.id], LOGINS); client.setQueryData(["me", "sessions", USER.id], SESSIONS); client.setQueryData(["login-options"], OPTIONS);
   const Component = kind === "login" ? LoginPage : kind === "profile" ? Profile : Account;
   const router = createMemoryRouter([{ path: "*", element: <Component loaderData={{ userId: USER.id, dehydratedState: dehydrate(client) }} /> }], { initialEntries: [url ?? (kind === "login" ? "/login" : `/settings/${kind}`)] });
   render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>);
@@ -195,7 +209,7 @@ function mockCoordinates(getCurrentPosition: Geolocation["getCurrentPosition"]) 
   });
 }
 
-test("explicit IP lookup suggests a country without saving it or enabling public display", async () => {
+test("location previews follow the selected precision and do not save or enable public display", async () => {
   const getCurrentPosition = vi.fn();
   mockCoordinates(getCurrentPosition);
   view("profile");
@@ -203,61 +217,112 @@ test("explicit IP lookup suggests a country without saving it or enabling public
   expect(requests).toHaveLength(0);
 
   fireEvent.click(screen.getByRole("button", { name: m.profile_location_ip() }));
-  await screen.findByText(m.profile_location_filled());
-  const suggested = new Intl.DisplayNames("zh", { type: "region" }).of("JP");
-  expect((screen.getByRole("textbox", { name: m.profile_country_region() }) as HTMLInputElement).value).toBe(suggested);
-  expect((screen.getByRole("checkbox", { name: m.profile_show_country_region() }) as HTMLInputElement).checked).toBe(false);
+  await screen.findByText(m.profile_location_preview({ place: "日本" }));
+  expect(screen.queryByText(/Shinjuku/u)).toBeNull();
+  const precision = screen.getByRole("combobox", { name: m.profile_live_precision() });
+  fireEvent.change(precision, { target: { value: "city" } });
+  expect(screen.getByText(m.profile_location_preview({ place: "日本 · Tokyo · Shinjuku" }))).toBeTruthy();
+  expect((screen.getByRole("checkbox", { name: m.profile_live_show_location() }) as HTMLInputElement).checked).toBe(false);
   expect(requests).toEqual([{ path: "/api/v1/me/profile/location/ip", method: "POST", body: {} }]);
   expect(getCurrentPosition).not.toHaveBeenCalled();
 });
 
-test("explicit GPS lookup uses browser coordinates without sending a profile update", async () => {
-  lookupGpsRegion.mockResolvedValueOnce("日本");
-  const getCurrentPosition = vi.fn((success: PositionCallback) => success({
+function mockTokyoCoordinates() {
+  const handler = vi.fn((success: PositionCallback) => success({
     coords: { latitude: 35.68, longitude: 139.69 }, timestamp: 0,
   } as GeolocationPosition));
-  mockCoordinates(getCurrentPosition);
+  mockCoordinates(handler);
+  return handler;
+}
+
+test.each([false, true])("GPS remains local and offers only a country with previously saved consent (%s)", async shared => {
+  lookupGpsRegionCode.mockResolvedValueOnce("JP");
+  const getCurrentPosition = mockTokyoCoordinates();
+  currentProfile.liveProfile = { ...currentProfile.liveProfile, country: shared, precision: "city" };
   view("profile");
   fireEvent.click(screen.getByRole("button", { name: m.profile_location_gps() }));
-  await screen.findByText(m.profile_location_filled());
+  await screen.findByText(m.profile_location_preview({ place: "日本" }));
   expect(getCurrentPosition).toHaveBeenCalledTimes(1);
-  expect(lookupGpsRegion).toHaveBeenCalledWith(35.68, 139.69, "zh", expect.any(AbortSignal));
-  expect(screen.getByDisplayValue("日本")).toBeTruthy();
+  expect(lookupGpsRegionCode).toHaveBeenCalledWith(35.68, 139.69, expect.any(AbortSignal));
+  if (shared) expect(offerGpsCountry).toHaveBeenCalledExactlyOnceWith("JP", USER.id);
+  else expect(offerGpsCountry).not.toHaveBeenCalled();
   expect(requests).toHaveLength(0);
 });
 
-test("denied GPS and unknown IP leave the original country available to edit", async () => {
+test("denied GPS and unknown IP leave public visibility off", async () => {
   mockCoordinates((_success, fail) => fail?.({ code: 1 } as GeolocationPositionError));
-  ipCountryCode = null;
+  ipLocation = { countryCode: null, region: null, city: null };
   view("profile");
 
   fireEvent.click(screen.getByRole("button", { name: m.profile_location_gps() }));
   await screen.findByText(m.profile_location_denied());
-  expect(screen.getByDisplayValue("Canada")).toBeTruthy();
-  expect(lookupGpsRegion).not.toHaveBeenCalled();
+  expect(lookupGpsRegionCode).not.toHaveBeenCalled();
 
   fireEvent.click(screen.getByRole("button", { name: m.profile_location_ip() }));
   await screen.findByText(m.profile_location_no_match());
-  expect(screen.getByDisplayValue("Canada")).toBeTruthy();
+  expect((screen.getByRole("checkbox", { name: m.profile_live_show_location() }) as HTMLInputElement).checked).toBe(false);
+  expect(offerGpsCountry).not.toHaveBeenCalled();
 });
 
-test("typing a country cancels a pending GPS suggestion and preserves manual edits", async () => {
+test("turning visibility off discards a previous GPS request", async () => {
   const result = Promise.withResolvers<string>();
-  lookupGpsRegion.mockReturnValueOnce(result.promise);
-  mockCoordinates(success => success({
-    coords: { latitude: 35.68, longitude: 139.69 }, timestamp: 0,
-  } as GeolocationPosition));
+  lookupGpsRegionCode.mockReturnValueOnce(result.promise);
+  mockTokyoCoordinates();
+  currentProfile.liveProfile = { ...currentProfile.liveProfile, country: true };
   view("profile");
 
   fireEvent.click(screen.getByRole("button", { name: m.profile_location_gps() }));
-  await waitFor(() => expect(lookupGpsRegion).toHaveBeenCalled());
-  const [,,, signal] = lookupGpsRegion.mock.calls[0]! as [number, number, string, AbortSignal];
+  await waitFor(() => expect(lookupGpsRegionCode).toHaveBeenCalled());
+  const [,, signal] = lookupGpsRegionCode.mock.calls[0]! as [number, number, AbortSignal];
   expect(signal.aborted).toBe(false);
-  const input = screen.getByRole("textbox", { name: m.profile_country_region() }) as HTMLInputElement;
-  fireEvent.change(input, { target: { value: "Manually entered" } });
+  fireEvent.click(screen.getByRole("checkbox", { name: m.profile_live_show_location() }));
   expect(signal.aborted).toBe(true);
-  await act(async () => result.resolve("Old result"));
-  expect(input.value).toBe("Manually entered");
-  expect(screen.queryByText(m.profile_location_filled())).toBeNull();
+  await act(async () => result.resolve("JP"));
+  expect(screen.queryByText(m.profile_location_preview({ place: "日本" }))).toBeNull();
+  expect(offerGpsCountry).not.toHaveBeenCalled();
   expect(requests).toHaveLength(0);
+});
+
+test("saving publishes only independently changed controls and no looked-up values", async () => {
+  lookupGpsRegionCode.mockResolvedValueOnce("JP");
+  mockTokyoCoordinates();
+  view("profile");
+  fireEvent.click(screen.getByRole("checkbox", { name: m.profile_live_show_location() }));
+  fireEvent.click(screen.getByRole("checkbox", { name: m.profile_live_show_os() }));
+  fireEvent.change(screen.getByRole("combobox", { name: m.profile_live_precision() }), { target: { value: "region" } });
+  fireEvent.click(screen.getByRole("button", { name: m.profile_location_gps() }));
+  await screen.findByText(m.profile_location_preview({ place: "日本" }));
+  expect(offerGpsCountry).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: m.profile_save() }));
+  await waitFor(() => expect(requests.filter(request => request.method === "PATCH")).toEqual([{
+    path: "/api/v1/me/profile", method: "PATCH",
+    body: { name: PROFILE.name, bio: PROFILE.bio, liveProfile: { country: true, os: true, precision: "region" } },
+  }]));
+});
+
+test("profile displays only coarse names for the current device without an API request", async () => {
+  const userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.1.2 Safari/537.36";
+  vi.spyOn(navigator, "userAgent", "get").mockReturnValue(userAgent);
+  view("profile");
+  expect(screen.queryByLabelText(m.settings_device_current())).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: m.profile_device_preview() }));
+  const device = await screen.findByLabelText(m.settings_device_current());
+  expect(within(device).getByText(m.profile_device_os())).toBeTruthy();
+  expect(within(device).getByText(m.profile_device_browser())).toBeTruthy();
+  await within(device).findByText("Windows");
+  expect(within(device).getByText("Chrome")).toBeTruthy();
+  expect(device.textContent).not.toContain("143.0.1.2");
+  expect(device.textContent).not.toContain(userAgent);
+  expect(requests).toHaveLength(0);
+});
+
+test("an unrecognized browser stays unknown independently of the OS", async () => {
+  vi.spyOn(navigator, "userAgent", "get").mockReturnValue("DeviceSentinel/123 (Windows NT 10.0)");
+  view("profile");
+  expect(screen.queryByLabelText(m.settings_device_current())).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: m.profile_device_preview() }));
+  const device = await screen.findByLabelText(m.settings_device_current());
+  await within(device).findByText(m.profile_device_unknown());
+  expect(within(device).getByText("Windows")).toBeTruthy();
+  expect(device.textContent).not.toContain("DeviceSentinel");
 });

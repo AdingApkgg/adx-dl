@@ -1,5 +1,6 @@
-import Bowser from "bowser";
 import { and, asc, desc, eq, gt, ne, sql } from "drizzle-orm";
+
+import { parseDeviceNames } from "@/shared/device-names";
 
 import { maskQq } from "../auth/qq/sender";
 import type { Db } from "../db/client";
@@ -80,10 +81,6 @@ export function countryOf(value: string | null): string | null {
 // 超出的会话不会消失：仍然能被"退出其他设备"清掉。
 const SESSION_LIST_LIMIT = 50;
 
-// 只解析 User-Agent 的前这么多个字符：Bowser 的兜底正则对超长的串是平方级的。session.create.before 存之前
-// 已经按同样的上限截过（src/server/auth/auth.ts），这里防的是钩子上线之前就在库里的长行。
-const USER_AGENT_PARSE_LIMIT = 1024;
-
 /** 账号设置页的"登录设备"：本人还没过期的会话，最近活跃的在前，最多 50 个（当前会话一定在里面）。令牌不出服务端。 */
 export async function listSessions(db: Db, userId: string, currentSessionId: string): Promise<DeviceSession[]> {
   const rows = await db
@@ -102,12 +99,9 @@ export async function listSessions(db: Db, userId: string, currentSessionId: str
   // 入选之后，显示的顺序仍然是最近活跃的在前。
   rows.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
   return rows.map((row) => {
-    const parsed = row.userAgent ? Bowser.parse(row.userAgent.slice(0, USER_AGENT_PARSE_LIMIT)) : null;
     return {
       id: row.id,
-      // Bowser 认不出浏览器时给的是空串（curl、okhttp……），认不出系统时是 undefined：用 || 一起变成 null。
-      browser: parsed?.browser.name || null,
-      os: parsed?.os.name || null,
+      ...parseDeviceNames(row.userAgent),
       country: countryOf(row.country),
       createdAt: row.createdAt,
       lastActiveAt: row.updatedAt,

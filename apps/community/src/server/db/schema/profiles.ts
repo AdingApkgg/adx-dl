@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
-import { bigint, boolean, check, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { bigint, boolean, check, integer, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 
+import type { ProfileLocationPrecision } from "@/shared/live-profile";
 import { user } from "./auth";
 
 const tz = { withTimezone: true } as const;
@@ -16,6 +17,11 @@ export const profiles = pgTable("profiles", {
   bio: text().default("").notNull(),
   countryRegion: text().default("").notNull(),
   showCountryRegion: boolean().default(false).notNull(),
+  liveCountry: boolean().default(false).notNull(),
+  liveOs: boolean().default(false).notNull(),
+  liveBrowser: boolean().default(false).notNull(),
+  liveLocationPrecision: text().$type<ProfileLocationPrecision>().default("country").notNull(),
+  liveProfileRevision: integer().default(0).notNull(),
   // 首次登录引导页点过"完成"或"以后再说"的时间；之后再打开引导页直接跳走。
   onboardedAt: timestamp(tz),
   createdAt: timestamp(tz).defaultNow().notNull(),
@@ -23,7 +29,9 @@ export const profiles = pgTable("profiles", {
     .defaultNow()
     .$onUpdate(() => new Date())
     .notNull(),
-});
+}, t => [
+  check("profiles_live_location_precision_check", sql`${t.liveLocationPrecision} in ('country', 'region', 'city')`),
+]);
 
 // No FK: deleting an account must never make its public URL available to another user.
 // Migration 0013 installs the transactional registration trigger and durable journal outbox.

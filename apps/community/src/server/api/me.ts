@@ -1,6 +1,6 @@
 import { dashAccess } from "../services/dash";
 import { eq } from "drizzle-orm";
-import { storageJournalProgress, userPublicIds } from "../db/schema";
+import { profiles, storageJournalProgress, user as accounts, userPublicIds } from "../db/schema";
 import { awaitChartJournal as awaitIdentityJournal } from "../charts/publication-journal";
 import { notifyCurrentUserAvatar } from "../storage/deletion";
 import { Hono } from "hono";
@@ -8,7 +8,7 @@ import { validator } from "hono/validator";
 import { z } from "zod";
 
 import { parseBio } from "@/shared/bio";
-import { parseCountryRegion } from "@/shared/country-region";
+import { EMPTY_LIVE_LOCATION, hasVisibleLiveProfile, PROFILE_LOCATION_PRECISIONS } from "@/shared/live-profile";
 import { describeError } from "@/shared/describe-error";
 import { parseNickname } from "@/shared/nickname";
 
@@ -17,7 +17,10 @@ import { currentAuth } from "../auth/mount";
 import { isRecentLogin } from "../auth/recent-login";
 import { jsonError } from "../errors";
 import { listLogins, listSessions, revokeOtherSessions, revokeSession } from "../services/account";
-import { getMyProfile, type ProfileUpdate, updateMyProfile } from "../services/profile";
+import {
+  getLiveProfilePreferences, getMyProfile, liveProfileColumns, liveProfileSettings, type ProfileUpdate, updateMyProfile,
+} from "../services/profile";
+import { liveProfilePublishInput, makeLiveProfile } from "../location/live-profile";
 import { cancelDeletion, requestDeletion } from "../services/user-deletion";
 import { UUID_PATTERN } from "../uuid";
 
@@ -27,8 +30,12 @@ import { UUID_PATTERN } from "../uuid";
 const profilePatch = z.object({
   name: z.string().optional(),
   bio: z.string().optional(),
-  countryRegion: z.string().optional(),
-  showCountryRegion: z.boolean().optional(),
+  liveProfile: z.strictObject({
+    country: z.boolean().optional(),
+    os: z.boolean().optional(),
+    browser: z.boolean().optional(),
+    precision: z.enum(PROFILE_LOCATION_PRECISIONS).optional(),
+  }).optional(),
   onboarded: z.literal(true).optional(),
 });
 
@@ -54,19 +61,23 @@ export const meRoutes = new Hono<AppEnv>()
     const [identity] = await services.db.select({
       publicId: userPublicIds.publicId, journalSequence: userPublicIds.journalSequence,
       exportedSequence: storageJournalProgress.exportedSequence,
-    }).from(userPublicIds)
+      ...liveProfileColumns,
+    }).from(accounts)
+      .leftJoin(userPublicIds, eq(userPublicIds.userId, accounts.id))
+      .leftJoin(profiles, eq(profiles.userId, accounts.id))
       .leftJoin(storageJournalProgress, eq(storageJournalProgress.id, "global"))
-      .where(eq(userPublicIds.userId, user.id));
-    if (identity && identity.journalSequence > (identity.exportedSequence ?? 0) && services.storage)
-      await awaitIdentityJournal(services.storage, identity.journalSequence);
+      .where(eq(accounts.id, user.id));
+    if (identity && (identity.journalSequence ?? 0) > (identity.exportedSequence ?? 0) && services.storage)
+      await awaitIdentityJournal(services.storage, identity.journalSequence ?? 0);
     return c.json({
       isAdmin: Boolean(await dashAccess(services, user.id)),
       id: user.id,
-      publicId: identity?.publicId.toString() ?? null,
+      publicId: identity?.publicId?.toString() ?? null,
       name: user.name,
       image: user.image ?? null,
       status: user.status,
       createdAt: user.createdAt,
+      liveProfile: liveProfileSettings(identity),
       // 注销提示页用它算剩下几天、判断还能不能撤销；不在注销中时是 null。
       deletionPurgeAt: user.deletionPurgeAt ?? null,
     });
@@ -89,8 +100,39 @@ export const meRoutes = new Hono<AppEnv>()
     }),
     async (c) => {
       const ip = c.get("locationClientIp");
-      const countryCode = ip ? await c.get("services").ipCountryLookup?.(ip) ?? null : null;
-      return c.json({ countryCode }, 200, { "Cache-Control": "private, no-store" });
+      const location = ip ? await c.get("services").ipCountryLookup?.(ip) : null;
+      return c.json(location ?? EMPTY_LIVE_LOCATION, 200, { "Cache-Control": "private, no-store" });
+    }
+  )
+  .post(
+    "/profile/live",
+    validator("header", (headers, c) => {
+      const actor = currentAuth(c).user.id;
+      if (headers["x-astrodx-actor"] !== actor) {
+        return jsonError(c, 403, "FORBIDDEN", "Account changed");
+      }
+      return { "x-astrodx-actor": actor };
+    }),
+    validator("json", (value, c) => {
+      const parsed = liveProfilePublishInput.safeParse(value);
+      return parsed.success ? parsed.data : jsonError(c, 400, "BAD_REQUEST", "Invalid live profile update");
+    }),
+    async (c) => {
+      const id = c.req.valid("header")["x-astrodx-actor"];
+      const { db, liveProfile, ipCountryLookup } = c.get("services");
+      if (!liveProfile) return c.body(null, 204);
+      const prefs = await getLiveProfilePreferences(db, id);
+      if (!prefs || !hasVisibleLiveProfile(prefs.settings)) return c.body(null, 204);
+      const { gpsCountryCode } = c.req.valid("json");
+      const ip = c.get("locationClientIp");
+      let location = EMPTY_LIVE_LOCATION;
+      if (prefs.settings.country) {
+        if (gpsCountryCode) location = { ...EMPTY_LIVE_LOCATION, countryCode: gpsCountryCode };
+        else if (ip) location = await ipCountryLookup?.(ip) ?? EMPTY_LIVE_LOCATION;
+      }
+      const value = makeLiveProfile(location, c.req.header("user-agent"), prefs.settings);
+      await liveProfile.store(id, prefs.revision, value);
+      return c.body(null, 204);
     }
   )
   // 编辑个人资料或标记已看过引导页。没给的字段不动。
@@ -116,15 +158,8 @@ export const meRoutes = new Hono<AppEnv>()
         }
         update.bio = bio;
       }
-      if (parsed.data.countryRegion !== undefined) {
-        const countryRegion = parseCountryRegion(parsed.data.countryRegion);
-        if (countryRegion === null) {
-          return jsonError(c, 400, "COUNTRY_REGION_INVALID", "Country or region is too long");
-        }
-        update.countryRegion = countryRegion;
-      }
-      if (parsed.data.showCountryRegion !== undefined) {
-        update.showCountryRegion = parsed.data.showCountryRegion;
+      if (parsed.data.liveProfile && Object.keys(parsed.data.liveProfile).length > 0) {
+        update.liveProfile = parsed.data.liveProfile;
       }
       if (parsed.data.onboarded) {
         update.onboarded = true;

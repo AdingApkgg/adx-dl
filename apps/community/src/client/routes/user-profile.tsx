@@ -6,6 +6,7 @@ import { dehydrate, HydrationBoundary, useQuery } from "@tanstack/react-query";
 import { data, Link, redirect, useLocation } from "react-router";
 import { ApiError } from "@/shared/api-client";
 import type { PublicChartsPageDto } from "@/shared/charts";
+import { formatLiveLocation } from "@/shared/live-profile";
 import { publicChartFiltersFromParams, type PublicChartFilters } from "@/shared/public-chart-search";
 
 import { m } from "@/paraglide/messages.js";
@@ -19,6 +20,7 @@ import { publicChartsApi } from "../queries/public-charts";
 import { publicListBackState, publicListReturnState } from "../lib/public-chart-navigation";
 import { PageTitle } from "../components/page-title";
 import { getRenderApi } from "../lib/browser";
+import { useLiveProfileForeground, usePublicLiveProfile } from "../lib/live-profile";
 import { canonicalLink, localeAlternates, openGraph, originFrom } from "../lib/seo";
 import { followingApi } from "../queries/following";
 import { meQuery } from "../queries/me";
@@ -73,8 +75,8 @@ export async function loader({ context, params, request }: Route.LoaderArgs) {
       // Profile remains readable, but unavailable works must not look like an empty list.
     }
   }
-  const countryRegion = profile.status === "active" ? profile.countryRegion ?? null : null;
-  return data({ dehydratedState: dehydrate(queryClient), head, works, worksFilters, countryRegion }, { headers: profileHeaders });
+  const hasLiveProfile = profile.status === "active" && profile.hasLiveProfile === true;
+  return data({ dehydratedState: dehydrate(queryClient), head, works, worksFilters, hasLiveProfile }, { headers: profileHeaders });
 }
 
 export function meta({ loaderData, matches, location }: Route.MetaArgs) {
@@ -94,13 +96,13 @@ export function meta({ loaderData, matches, location }: Route.MetaArgs) {
 export default function UserProfile({ loaderData, params }: Route.ComponentProps) {
   return (
     <HydrationBoundary state={loaderData.dehydratedState}>
-      <UserContent id={params.id} works={loaderData.works} worksFilters={loaderData.worksFilters} countryRegion={loaderData.countryRegion} />
+      <UserContent id={params.id} works={loaderData.works} worksFilters={loaderData.worksFilters} hasLiveProfile={loaderData.hasLiveProfile} />
     </HydrationBoundary>
   );
 }
 
-function UserContent({ id, works, worksFilters, countryRegion }: {
-  id: string; works: PublicChartsPageDto | null; worksFilters: PublicChartFilters | null; countryRegion: string | null;
+function UserContent({ id, works, worksFilters, hasLiveProfile }: {
+  id: string; works: PublicChartsPageDto | null; worksFilters: PublicChartFilters | null; hasLiveProfile: boolean;
 }) {
   const location = useLocation();
   const returnState = publicListReturnState(location.state);
@@ -140,8 +142,8 @@ function UserContent({ id, works, worksFilters, countryRegion }: {
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
               <span>{m.user_page_id({ id: profile.publicId })}</span>
               <LocalTime value={profile.createdAt} dateOnly label={date => m.user_page_joined({ date })} />
-              {countryRegion ? <span className="min-w-0 break-words">{m.user_page_country_region({ region: countryRegion })}</span> : null}
             </div>
+            {hasLiveProfile ? <PublicLiveProfile publicId={profile.publicId} /> : null}
           </div>
         </div>
         <p className="community-profile-bio break-words text-sm leading-7" style={{ whiteSpace: "pre-line" }}>{profile.bio || m.user_page_no_bio()}</p>
@@ -172,4 +174,21 @@ function UserContent({ id, works, worksFilters, countryRegion }: {
       </section>
     </main>
   );
+}
+
+function PublicLiveProfile({ publicId }: { publicId: string }) {
+  const foreground = useLiveProfileForeground();
+  return foreground ? <VisibleLiveProfile key={publicId} publicId={publicId} /> : null;
+}
+
+function VisibleLiveProfile({ publicId }: { publicId: string }) {
+  const live = usePublicLiveProfile(publicId);
+  if (!live) return null;
+  const location = formatLiveLocation(live, getLocale());
+  if (!location && !live.os && !live.browser) return null;
+  return <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+    {location ? <span className="min-w-0 break-words">{m.user_page_live_location({ location })}</span> : null}
+    {live.os ? <span className="min-w-0 break-words">{m.user_page_live_os({ name: live.os })}</span> : null}
+    {live.browser ? <span className="min-w-0 break-words">{m.user_page_live_browser({ name: live.browser })}</span> : null}
+  </div>;
 }

@@ -40,6 +40,7 @@ describe("GET /api/v1/me", () => {
       status: "active",
       createdAt: expect.any(String),
       deletionPurgeAt: null,
+      liveProfile: { country: false, os: false, browser: false, precision: "country" },
     });
   });
 

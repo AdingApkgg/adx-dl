@@ -1,5 +1,5 @@
 import { expect, spyOn, test } from "bun:test";
-import { type CountryBoundaries, countryCodeAt, lookupGpsRegion } from "./gps-region";
+import { type CountryBoundaries, countryCodeAt, lookupGpsRegion, lookupGpsRegionCode } from "./gps-region";
 
 const asset = new URL("../../../public/geo/country-regions-ne-5.1.2.json", import.meta.url);
 const data = await Bun.file(asset).json() as CountryBoundaries;
@@ -52,6 +52,7 @@ test("the browser sends only a static same-origin lookup, then localizes results
     await expect(lookupGpsRegion(1.3521, 103.8198, "zh", signal)).rejects.toThrow("temporary connection failure");
     expect(await lookupGpsRegion(1.3521, 103.8198, "zh", signal)).toBe("新加坡");
     expect(await lookupGpsRegion(35.68, 139.76, "ja")).toBe("日本");
+    expect(await lookupGpsRegionCode(35.68, 139.76)).toBe("JP");
     expect(await lookupGpsRegion(0, -140, "en")).toBeNull();
     expect(fetchSpy.mock.calls).toEqual([
       ["/geo/country-regions-ne-5.1.2.json", { credentials: "omit", signal }],

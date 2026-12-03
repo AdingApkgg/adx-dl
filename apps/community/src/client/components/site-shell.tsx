@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useLocation } from "react-router";
 import { deLocalizeHref } from "@/paraglide/runtime.js";
 import { getRenderApi } from "../lib/browser";
+import { LiveProfilePublisher } from "../lib/live-profile";
 import { workspaceSection } from "../lib/site-navigation";
 import { meQuery } from "../queries/me";
 import { BackToTop } from "./back-to-top";
@@ -19,12 +20,14 @@ const wideSections = ["/charts", "/discover", "/search", "/authors", "/tags", "/
 
 export function SiteShell({ children }: { children: ReactNode }) {
   const path = deLocalizeHref(useLocation().pathname);
-  const { data: me } = useQuery(meQuery(getRenderApi()));
+  const { data: me, isError: accountUnavailable } = useQuery(meQuery(getRenderApi()));
+  const liveAccount = !accountUnavailable && me?.status === "active" ? me : null;
   const isDashboard = path === "/dash" || path.startsWith("/dash/");
   const workspace = Boolean(workspaceSection(path) && me?.status === "active");
   const wide = workspace || path === "/" || wideSections.some(root => path === root || path.startsWith(`${root}/`));
   return (
     <div className={isDashboard ? "community-shell is-dashboard" : "community-shell"}>
+      <LiveProfilePublisher actorId={liveAccount?.id ?? null} settings={liveAccount?.liveProfile} />
       <SiteHeader compactRail={isDashboard} />
       <div className="community-app-canvas">
         <LocaleSuggestion />

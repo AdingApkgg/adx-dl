@@ -1,6 +1,7 @@
-import { eq, or, sql } from "drizzle-orm";
+import { and, eq, or, sql } from "drizzle-orm";
 
 import type { ChatRequestPolicy } from "@/shared/chat";
+import { DEFAULT_LIVE_PROFILE_SETTINGS, hasVisibleLiveProfile, type LiveProfileSettings } from "@/shared/live-profile";
 import { effectiveRequestPolicy } from "../chat/request-policy";
 import { isPublicUserId } from "@/shared/user-public-id";
 import { isShortId } from "../auth/short-id";
@@ -12,15 +13,47 @@ import { chatPreferences, profiles, user, userAvatars, userPublicIds, storageJou
 /** 自己的资料：昵称在 user 表，简介和引导页状态在 profiles 表（没有这一行时按默认值）。 */
 export type MyProfile = {
   name: string; bio: string; onboardedAt: Date | null; image: string | null; avatarRevision: number;
-  countryRegion: string; showCountryRegion: boolean;
+  liveProfile: LiveProfileSettings;
 };
+
+type LiveProfileRow = {
+  liveCountry: boolean | null;
+  liveOs: boolean | null;
+  liveBrowser: boolean | null;
+  liveLocationPrecision: LiveProfileSettings["precision"] | null;
+  liveProfileRevision: number | null;
+};
+
+export const liveProfileColumns = {
+  liveCountry: profiles.liveCountry,
+  liveOs: profiles.liveOs,
+  liveBrowser: profiles.liveBrowser,
+  liveLocationPrecision: profiles.liveLocationPrecision,
+  liveProfileRevision: profiles.liveProfileRevision,
+};
+
+export function liveProfileSettings(row: LiveProfileRow | undefined): LiveProfileSettings {
+  return {
+    country: row?.liveCountry ?? DEFAULT_LIVE_PROFILE_SETTINGS.country,
+    os: row?.liveOs ?? DEFAULT_LIVE_PROFILE_SETTINGS.os,
+    browser: row?.liveBrowser ?? DEFAULT_LIVE_PROFILE_SETTINGS.browser,
+    precision: row?.liveLocationPrecision ?? DEFAULT_LIVE_PROFILE_SETTINGS.precision,
+  };
+}
+
+export async function getLiveProfilePreferences(db: Db, id: string) {
+  const [row] = await db.select(liveProfileColumns).from(user)
+    .leftJoin(profiles, eq(profiles.userId, user.id))
+    .where(and(eq(user.id, id), eq(user.status, "active")));
+  return row ? { settings: liveProfileSettings(row), revision: row.liveProfileRevision ?? 0 } : null;
+}
 
 export async function getMyProfile(db: Db, userId: string): Promise<MyProfile | null> {
   const [row] = await db
     .select({
       name: user.name, image: user.image, avatarRevision: userAvatars.revision,
       bio: profiles.bio, onboardedAt: profiles.onboardedAt,
-      countryRegion: profiles.countryRegion, showCountryRegion: profiles.showCountryRegion,
+      ...liveProfileColumns,
     })
     .from(user)
     .leftJoin(profiles, eq(profiles.userId, user.id))
@@ -29,12 +62,12 @@ export async function getMyProfile(db: Db, userId: string): Promise<MyProfile | 
   return row ? {
     name: row.name, image: row.image, avatarRevision: row.avatarRevision ?? 0,
     bio: row.bio ?? "", onboardedAt: row.onboardedAt ?? null,
-    countryRegion: row.countryRegion ?? "", showCountryRegion: row.showCountryRegion ?? false,
+    liveProfile: liveProfileSettings(row),
   } : null;
 }
 
 /** 已经规整、校验过的改动（见 api/me.ts）：没给的字段不动。 */
-export type ProfileUpdate = { name?: string; bio?: string; onboarded?: true; countryRegion?: string; showCountryRegion?: boolean };
+export type ProfileUpdate = { name?: string; bio?: string; onboarded?: true; liveProfile?: Partial<LiveProfileSettings> };
 
 export async function updateMyProfile(db: Db, userId: string, update: ProfileUpdate): Promise<void> {
   await db.transaction(async (tx) => {
@@ -43,7 +76,8 @@ export async function updateMyProfile(db: Db, userId: string, update: ProfileUpd
     if (update.name !== undefined) {
       await tx.update(user).set({ name: update.name }).where(eq(user.id, userId));
     }
-    if (update.bio === undefined && !update.onboarded && update.countryRegion === undefined && update.showCountryRegion === undefined) {
+    const live = update.liveProfile;
+    if (update.bio === undefined && !update.onboarded && !live) {
       return;
     }
     const now = new Date();
@@ -52,14 +86,18 @@ export async function updateMyProfile(db: Db, userId: string, update: ProfileUpd
       .insert(profiles)
       .values({
         userId, bio: update.bio ?? "", onboardedAt: update.onboarded ? now : null,
-        countryRegion: update.countryRegion, showCountryRegion: update.showCountryRegion,
+        liveCountry: live?.country, liveOs: live?.os, liveBrowser: live?.browser, liveLocationPrecision: live?.precision,
+        ...(live ? { liveProfileRevision: 1 } : {}),
       })
       .onConflictDoUpdate({
         target: profiles.userId,
         set: {
           ...(update.bio !== undefined ? { bio: update.bio } : {}),
-          ...(update.countryRegion !== undefined ? { countryRegion: update.countryRegion } : {}),
-          ...(update.showCountryRegion !== undefined ? { showCountryRegion: update.showCountryRegion } : {}),
+          ...(live ? {
+            liveCountry: live.country, liveOs: live.os, liveBrowser: live.browser, liveLocationPrecision: live.precision,
+            // A new version makes all previous Redis entries inaccessible even after re-enabling sharing.
+            liveProfileRevision: sql`${profiles.liveProfileRevision} + 1`,
+          } : {}),
           ...(update.onboarded ? { onboardedAt: sql`coalesce(${profiles.onboardedAt}, ${now})` } : {}),
           updatedAt: now,
         },
@@ -72,10 +110,10 @@ export async function updateMyProfile(db: Db, userId: string, update: ProfileUpd
  * 昵称、简介在冷静期里就不再公开。
  */
 export type PublicProfile =
-  | { id: string; publicId: string; status: "active"; name: string; image: string | null; bio: string; createdAt: Date; chatRequestPolicy: ChatRequestPolicy; countryRegion?: string }
+  | { id: string; publicId: string; status: "active"; name: string; image: string | null; bio: string; createdAt: Date; chatRequestPolicy: ChatRequestPolicy; hasLiveProfile: boolean }
   | { id: string; publicId: string; status: "pending_deletion" };
 
-export async function getPublicProfile(db: Db, id: string): Promise<PublicProfile | null> {
+async function getPublicProfileRow(db: Db, id: string) {
   const identity = or(
     isShortId(id) ? eq(user.id, id) : undefined,
     isPublicUserId(id) ? eq(userPublicIds.publicId, BigInt(id)) : undefined,
@@ -92,8 +130,7 @@ export async function getPublicProfile(db: Db, id: string): Promise<PublicProfil
       image: user.image,
       createdAt: user.createdAt,
       bio: profiles.bio,
-      countryRegion: sql<string | null>`case when ${user.status} = 'active' and ${profiles.showCountryRegion}
-        then nullif(${profiles.countryRegion}, '') end`,
+      ...liveProfileColumns,
       chatRequestPolicy: effectiveRequestPolicy,
     })
     .from(user)
@@ -104,15 +141,27 @@ export async function getPublicProfile(db: Db, id: string): Promise<PublicProfil
     .where(identity);
   // No numeric URL is served before its reservation is durable outside the database.
   if (row && row.journalSequence > (row.exportedSequence ?? 0)) throw new StorageUnavailableError();
-  if (!row) {
-    return null;
-  }
+  return row ?? null;
+}
+
+export async function getPublicLiveProfileTarget(db: Db, id: string) {
+  const row = await getPublicProfileRow(db, id);
+  if (!row) return null;
+  return {
+    id: row.id,
+    prefs: row.status === "active" ? { settings: liveProfileSettings(row), revision: row.liveProfileRevision ?? 0 } : null,
+  };
+}
+
+export async function getPublicProfile(db: Db, id: string): Promise<PublicProfile | null> {
+  const row = await getPublicProfileRow(db, id);
+  if (!row) return null;
   if (row.status === "pending_deletion") {
     return { id: row.id, publicId: row.publicId.toString(), status: "pending_deletion" };
   }
   return {
     id: row.id, publicId: row.publicId.toString(), status: "active", name: row.name, image: row.image,
     bio: row.bio ?? "", createdAt: row.createdAt, chatRequestPolicy: row.chatRequestPolicy,
-    ...(row.countryRegion ? { countryRegion: row.countryRegion } : {}),
+    hasLiveProfile: hasVisibleLiveProfile(liveProfileSettings(row)),
   };
 }

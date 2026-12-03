@@ -1,4 +1,6 @@
 import { isIP } from "node:net";
+import { parseCountryRegion } from "@/shared/country-region";
+import type { LiveLocation } from "@/shared/live-profile";
 import { join } from "node:path";
 import {
   IPv4,
@@ -12,12 +14,19 @@ import {
   versionFromHeader,
 } from "ip2region.js";
 
-export type IpCountryLookup = (ip: string) => Promise<string | null>;
+export type IpCountryLookup = (ip: string) => Promise<LiveLocation | null>;
 const RETRY_INTERVAL_MS = 60_000;
 
-export function countryFromXdbRegion(region: string): string | null {
-  const code = region.split("|")[4]?.trim().toUpperCase();
-  return code && /^[A-Z]{2}$/u.test(code) && code !== "ZZ" && code !== "XX" ? code : null;
+function regionPart(value: string | undefined): string | null {
+  if (!value || /^(?:0|reserved|unknown|n\/a)$/iu.test(value.trim())) return null;
+  return parseCountryRegion(value) || null;
+}
+
+export function locationFromXdbRegion(result: string): LiveLocation | null {
+  const [, region, city, , code] = result.split("|");
+  const countryCode = code?.trim().toUpperCase();
+  if (!countryCode || !/^[A-Z]{2}$/u.test(countryCode) || countryCode === "ZZ" || countryCode === "XX") return null;
+  return { countryCode, region: regionPart(region), city: regionPart(city) };
 }
 
 function parseAddress(value: string) {
@@ -62,7 +71,7 @@ export function createIpCountryLookup(directory = join(process.cwd(), "ip-locati
         database.searcher = newWithVectorIndex(database.version, database.file, loadVectorIndexFromFile(database.file));
       }
       // The published binding types say string, but its implementation returns a Promise.
-      return countryFromXdbRegion(await database.searcher.search(address));
+      return locationFromXdbRegion(await database.searcher.search(address));
     } catch {
       const searcher = database.searcher;
       database.searcher = undefined;

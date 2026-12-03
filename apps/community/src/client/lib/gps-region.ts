@@ -72,17 +72,25 @@ async function loadCountryBoundaries(signal?: AbortSignal): Promise<CountryBound
   return result;
 }
 
-export async function lookupGpsRegion(
+export async function lookupGpsRegionCode(
   latitude: number,
   longitude: number,
-  locale: string,
   signal?: AbortSignal,
 ): Promise<string | null> {
   if (!validCoordinates(latitude, longitude)) return null;
   if (signal?.aborted) throw signal.reason;
   const data = await loadCountryBoundaries(signal);
   if (signal?.aborted) throw signal.reason;
-  const code = countryCodeAt(data, latitude, longitude);
+  return countryCodeAt(data, latitude, longitude);
+}
+
+export async function lookupGpsRegion(
+  latitude: number,
+  longitude: number,
+  locale: string,
+  signal?: AbortSignal,
+): Promise<string | null> {
+  const code = await lookupGpsRegionCode(latitude, longitude, signal);
   if (code === null) return null;
   try {
     return new Intl.DisplayNames(locale, { type: "region", fallback: "none" }).of(code) ?? code;
