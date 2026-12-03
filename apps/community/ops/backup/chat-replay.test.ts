@@ -98,3 +98,26 @@ test("account deletion replay removes restored private messages and report evide
     await client.end();
   }
 });
+
+test("restore keeps a newer unblock and reinstates the latest private request policy", async () => {
+  const client = await connect();
+  try {
+    const actor = await newUser(client), other = await newUser(client);
+    const records = [
+      record(300000001, { version: 1, action: "block", actorId: actor, otherUserId: other }),
+      record(300000002, { version: 1, action: "request_policy", actorId: actor, policy: "all" }),
+      record(300000003, { version: 1, action: "unblock", actorId: actor, otherUserId: other }),
+      record(300000004, { version: 1, action: "request_policy", actorId: actor, policy: "off" }),
+    ];
+    const head = { sequence: 300000004, hash: "c".repeat(64), capturedAt: at };
+    await replayJournal(client, records, head);
+    await replayJournal(client, records.slice(0, 2), head);
+    expect((await client.query("select blocked from chat_blocks where blocker_id=$1 and blocked_id=$2", [actor, other])).rows)
+      .toEqual([{ blocked: false }]);
+    expect((await client.query("select request_policy from chat_preferences where user_id=$1", [actor])).rows)
+      .toEqual([{ request_policy: "off" }]);
+    await client.query('delete from "user" where id = any($1::text[])', [[actor, other]]);
+  } finally {
+    await client.end();
+  }
+});

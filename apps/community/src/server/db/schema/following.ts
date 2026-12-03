@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { bigint, boolean, check, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import type { PrivateSocialFact } from "@/shared/private-social-journal";
+import { user } from "./auth";
 const tz = { withTimezone: true } as const;
 // Private rows use active-account joins and bounded orphan cleanup, never unbounded FK fan-out.
 export const communityFollows = pgTable("community_follows", {
@@ -32,3 +33,12 @@ export const communityPrivateStates = pgTable("community_private_states", {
 export const communityFollowingStatus = pgTable("community_following_status", {
  id:text().primaryKey().default("global"),ready:boolean().notNull().default(true),failures:integer().notNull().default(0),lastSuccessAt:timestamp(tz),lastFailureAt:timestamp(tz),
 },t=>[check("community_following_status_valid",sql`${t.id}='global' and ${t.failures}>=0`)]);
+
+export const socialNotificationPreferences = pgTable("social_notification_preferences", {
+ userId: text().primaryKey().references(() => user.id, { onDelete: "cascade" }),
+ newFollower: boolean().notNull().default(true),
+ reply: boolean().notNull().default(true),
+ authorUpdate: boolean().notNull().default(true),
+ revision: integer().notNull(),
+ journalSequence: bigint({ mode: "number" }).notNull(),
+}, t => [check("social_notification_preferences_state", sql`${t.revision} > 0 and ${t.journalSequence} > 0`)]);

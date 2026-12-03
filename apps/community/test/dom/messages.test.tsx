@@ -106,6 +106,31 @@ test("an incoming request must be accepted before sending a reply and can be rep
   await waitFor(() => expect(calls.mock.calls.some(([input]) => new URL(String(input)).pathname.endsWith("/read"))).toBe(true));
 });
 
+test("switching to mutual-only requests keeps the account bound and updates the inbox", async () => {
+  let requestPolicy: "all" | "mutual" = "all";
+  const request = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = new URL(String(input)).pathname.replace(/\/$/, "");
+    if (path === "/api/v1/me/chat") return Response.json({ enabled: true, requestPolicy, threads: [thread] });
+    if (path === "/api/v1/me/chat/preferences") {
+      expect(new Headers(init?.headers).get("X-AstroDX-Actor")).toBe("viewer");
+      expect(JSON.parse(String(init?.body))).toEqual({ requestPolicy: "mutual" });
+      requestPolicy = "mutual";
+      return new Response(null, { status: 204 });
+    }
+    throw new Error(`Unexpected path ${path}`);
+  });
+  vi.stubGlobal("fetch", request);
+  show({ enabled: true, requestPolicy, threads: [thread] });
+
+  const control = screen.getByRole("combobox", { name: m.chat_receive_requests() }) as HTMLSelectElement;
+  fireEvent.change(control, { target: { value: "mutual" } });
+  await waitFor(() => {
+    expect(control.value).toBe("mutual");
+    expect(request.mock.calls.filter(([input]) => new URL(String(input)).pathname.endsWith("/preferences"))).toHaveLength(1);
+  });
+  expect(screen.getByRole("button", { name: /Publisher/ })).toBeTruthy();
+});
+
 test("the SSR inbox API preserves the forwarded login when binding the expected actor", async () => {
   const fetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
     const headers = new Headers(init?.headers);

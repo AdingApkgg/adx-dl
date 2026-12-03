@@ -15,6 +15,12 @@ export type FollowerItem = {
   relationship: FollowState;
 };
 export type FollowersPage = FollowingPage<FollowerItem> & { totals: { followers: number; mutual: number } };
+export type BlockedAccountItem = {
+  id: string;
+  account: Pick<FollowAuthorDto, "publicId" | "name" | "image">;
+  blockedAt: string | null;
+};
+export type NotificationPreferences = { newFollower: boolean; reply: boolean; authorUpdate: boolean };
 export type FollowInput = { expectedRevision: number; following: boolean; notify: boolean };
 export type FollowingUpdate = { id: string; occurredAt: string; chart: PublicChartDto };
 export type AuthorUpdateNotice = { author: FollowAuthorDto | null; chart: PublicChartDto | null; state: "current" | "updated" | "unavailable"; occurredAt: string };

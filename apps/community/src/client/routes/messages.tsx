@@ -1,4 +1,4 @@
-import { Switch } from "@fluentui/react-components";
+import { Select } from "@/client/components/ui/form-controls";
 import { useQuery, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { data, Link, redirect, useSearchParams } from "react-router";
@@ -12,7 +12,7 @@ import { localizeHref } from "@/paraglide/runtime.js";
 import { ApiError } from "@/shared/api-client";
 import { isPublicChartId } from "@/shared/chart-public-id";
 import { isPublicUserId } from "@/shared/user-public-id";
-import { CHAT_MESSAGE_MAX, CHAT_RECIPIENT_QUERY_MAX, CHAT_REPORT_REASON_MAX, CHAT_REQUEST_MAX, isChatRecipientQuery, type ChatThread } from "@/shared/chat";
+import { CHAT_MESSAGE_MAX, CHAT_RECIPIENT_QUERY_MAX, CHAT_REPORT_REASON_MAX, CHAT_REQUEST_MAX, isChatRecipientQuery, type ChatRequestPolicy, type ChatThread } from "@/shared/chat";
 import { apiContext } from "@/shared/router-context";
 import { PrivateDiscussionGuard, useDiscussionTask } from "../components/discussion-ui";
 import { ErrorCard } from "../components/error-card";
@@ -125,8 +125,8 @@ function Inbox({ accountId, publicId, inbox }: Route.ComponentProps["loaderData"
     setSearching(false);
     setSearch({ contact: publicId }, { replace: true });
   };
-  const changePreferences = async (enabled: boolean) => {
-    if (await task.run(() => chatApi(api, accountId).preferences(enabled))) refresh();
+  const changePreferences = async (policy: ChatRequestPolicy) => {
+    if (await task.run(() => chatApi(api, accountId).preferences(policy))) refresh();
   };
 
   return <main className="space-y-5">
@@ -137,8 +137,19 @@ function Inbox({ accountId, publicId, inbox }: Route.ComponentProps["loaderData"
     </Alert> : <div className="grid items-start gap-4 md:grid-cols-[minmax(12rem,1fr)_minmax(0,2fr)]">
       <section aria-label={m.chat_conversations()} className={hasDetail ? "hidden min-w-0 md:block" : "min-w-0"}>
         <div className="community-panel space-y-3">
-          <Switch label={m.chat_receive_requests()} checked={query.data.enabled} disabled={task.pending}
-            onChange={(_, value) => { void changePreferences(value.checked); }} />
+          <label className="grid gap-1 text-sm font-medium">{m.chat_receive_requests()}
+            <Select className="min-h-11 rounded border bg-background px-2" disabled={task.pending}
+              value={query.data.requestPolicy ?? (query.data.enabled ? "all" : "off")}
+              onChange={event => {
+                const policy = event.target.value;
+                if (policy === "all" || policy === "mutual" || policy === "off") void changePreferences(policy);
+              }}>
+              <option value="all">{m.chat_policy_all()}</option>
+              <option value="mutual">{m.chat_policy_mutual()}</option>
+              <option value="off">{m.chat_policy_off()}</option>
+            </Select>
+          </label>
+          <p className="text-xs text-muted-foreground">{m.chat_policy_hint()}</p>
           {task.feedback}
           <h2 className="community-section-title">{m.chat_conversations()}</h2>
           <Button type="button" variant="outline" className="min-h-11 w-full" onClick={startSearch}>
@@ -235,12 +246,22 @@ function RequestComposer({ recipientId, chartId, accountId, onBack, onSent }: {
   const textId = useId();
   const api = getRenderApi();
   const { data: profile } = useQuery(userQuery(api, recipientId));
+  const policy = profile?.status === "active" ? profile.chatRequestPolicy : undefined;
+  const eligibility = useQuery({
+    queryKey: ["me", "chat-recipient-eligibility", accountId, recipientId, policy],
+    queryFn: ({ signal }) => chatApi(api, accountId).recipients(recipientId, signal),
+    enabled: policy === "all" || policy === "mutual",
+    retry: false,
+    gcTime: 0,
+  });
+  const checking = (policy === "all" || policy === "mutual") && eligibility.isPending;
+  const unavailable = policy === "off" || profile?.status === "pending_deletion" || !!eligibility.data && !eligibility.data.recipients.length;
   const task = useDiscussionTask(chatError);
   const client = useQueryClient();
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!usable(text, CHAT_REQUEST_MAX)) return;
+    if (checking || unavailable || eligibility.isError || !usable(text, CHAT_REQUEST_MAX)) return;
     let created: ChatThread | undefined;
     const sent = await task.run(async () => {
       created = (await chatApi(api, accountId).request(recipientId, chartId, text.trim())).thread;
@@ -256,17 +277,22 @@ function RequestComposer({ recipientId, chartId, accountId, onBack, onSent }: {
   return <>
     <h2 className="community-section-title break-words">{profile?.status === "active"
       ? m.chat_request_to({ name: profile.name }) : chartId ? m.chat_contact_publisher() : m.chat_new_message()}</h2>
-    <p className="text-sm text-muted-foreground">{m.chat_request_hint()}</p>
     {chartId ? <Link className="community-inline-action" to={localizeHref(`/charts/${chartId}`)}>{m.chat_view_chart()}</Link> : null}
+    {checking ? <p role="status" className="text-sm text-muted-foreground">{m.chat_loading()}</p> : null}
+    {unavailable ? <p role="status" className="text-sm text-muted-foreground">{m.chat_recipient_unavailable()}</p> : null}
+    {eligibility.isError ? <Alert variant="destructive">{chatError(eligibility.error)}<Button type="button" variant="link" onClick={() => void eligibility.refetch()}>{m.chat_reload()}</Button></Alert> : null}
+    {unavailable ? <Button type="button" variant="outline" onClick={onBack}>{m.dash_cancel()}</Button> : <>
+    <p className="text-sm text-muted-foreground">{m.chat_request_hint()}</p>
     <form className="space-y-3" onSubmit={event => { void submit(event); }}>
       <label className="block text-sm font-semibold" htmlFor={textId}>{m.chat_request_label()}</label>
       <Textarea id={textId} className="w-full" value={text} disabled={task.pending} onChange={event => setText(event.target.value)} />
       {task.feedback}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={task.pending || !usable(text, CHAT_REQUEST_MAX)}>{m.chat_send_request()}</Button>
+        <Button type="submit" disabled={task.pending || checking || eligibility.isError || !usable(text, CHAT_REQUEST_MAX)}>{m.chat_send_request()}</Button>
         <Button type="button" variant="outline" disabled={task.pending} onClick={onBack}>{m.dash_cancel()}</Button>
       </div>
     </form>
+    </>}
   </>;
 }
 

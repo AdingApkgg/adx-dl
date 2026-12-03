@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { WebSocket } from "ws";
 
 import { shortId } from "../../src/server/auth/short-id";
-import { session, user, userPublicIds } from "../../src/server/db/schema";
+import { chatPreferences, session, user, userPublicIds } from "../../src/server/db/schema";
 import { testDbHandle } from "../../src/server/testing/test-db";
 import { exportTestUserIds } from "../../src/server/testing/user-public-ids";
 import { CHAT_LIVE_PATH } from "../../src/shared/chat";
@@ -92,7 +92,18 @@ test("构建产物只接受同源已登录的 WS，并在双向收发和断线�
 
   await expect(connect()).rejects.toThrow("Unexpected server response: 401");
   await expect(connect(sender.cookie, "https://other.example.test")).rejects.toThrow("Unexpected server response: 403");
-  expect((await chatRequest(recipient, "/preferences", "PUT", { enabled: true })).status).toBe(204);
+  const enabling = chatRequest(recipient, "/preferences", "PUT", { enabled: true });
+  // The built-server fixture has no journal worker. Confirm the committed opt-in using the real exporter.
+  const { db } = testDbHandle();
+  let recorded = false;
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const [preference] = await db.select().from(chatPreferences).where(eq(chatPreferences.userId, recipient.id));
+    if (preference?.requestPolicy === "all") { recorded = true; break; }
+    await Bun.sleep(25);
+  }
+  expect(recorded).toBe(true);
+  await exportTestUserIds();
+  expect((await enabling).status).toBe(204);
   const a = await connect(sender.cookie);
   const b = await connect(recipient.cookie);
 

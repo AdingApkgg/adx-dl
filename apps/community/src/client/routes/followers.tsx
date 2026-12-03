@@ -1,6 +1,8 @@
+import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Form, Link, useRevalidator, useSearchParams } from "react-router";
 
+import { ConfirmationDialog } from "@/client/components/ui/confirmation-dialog";
 import { Button } from "@/client/components/ui/button";
 import { Select } from "@/client/components/ui/form-controls";
 import { Input } from "@/client/components/ui/input";
@@ -78,6 +80,7 @@ export default function Followers({ loaderData }: Route.ComponentProps) {
 function FollowerCard({ item, userId }: { item: FollowerItem; userId: string }) {
   const { follower, followedAt, relationship } = item;
   const task = useDiscussionTask();
+  const [confirmRemove, setConfirmRemove] = useState(false);
   const queryClient = useQueryClient();
   const revalidator = useRevalidator();
 
@@ -98,6 +101,16 @@ function FollowerCard({ item, userId }: { item: FollowerItem; userId: string }) 
     });
   }
 
+  async function removeFollower() {
+    if (!await task.run(() => followingApi(getBrowserApi()).removeFollower(follower.publicId, userId))) return;
+    setConfirmRemove(false);
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["following"] }),
+      queryClient.invalidateQueries({ queryKey: ["me", "notifications", "count"] }),
+      revalidator.revalidate(),
+    ]);
+  }
+
   return <MotionSurface as="article" className="community-follow-card community-panel">
     <Link to={localizeHref(`/u/${follower.publicId}`)} className="flex min-h-11 min-w-0 items-center gap-3">
       <Avatar id={follower.publicId} name={follower.name} image={follower.image} size={48} />
@@ -107,10 +120,16 @@ function FollowerCard({ item, userId }: { item: FollowerItem; userId: string }) 
       </div>
     </Link>
     <p className="text-xs text-muted-foreground"><time dateTime={followedAt}>{m.ui_social_followed_since({ date: followedAt.slice(0, 10) })} UTC</time></p>
-    {relationship.following
+    <div className="flex flex-wrap items-center gap-2">
+      {relationship.following
       ? <span className="w-fit rounded bg-muted px-2 py-1 text-sm">{m.followers_mutual()}</span>
       : <Button type="button" size="sm" className="w-fit" disabled={task.pending} onClick={() => { void followBack(); }}>{m.followers_follow_back()}</Button>}
-    {task.feedback}
+      <Button type="button" size="sm" variant="ghost" disabled={task.pending} onClick={() => setConfirmRemove(true)}>{m.followers_remove()}</Button>
+    </div>
+    <ConfirmationDialog open={confirmRemove} onOpenChange={setConfirmRemove} title={m.followers_remove()}
+      description={m.followers_remove_hint({ name: follower.name })} confirmLabel={m.followers_remove()} cancelLabel={m.dash_cancel()}
+      pending={task.pending} onConfirm={() => void removeFollower()}>{task.feedback}</ConfirmationDialog>
+    {!confirmRemove ? task.feedback : null}
   </MotionSurface>;
 }
 

@@ -9,11 +9,18 @@ import { awaitCommunityJournal, communityHash, readCommunityFact, recordCommunit
 import { getPublicChart } from "../charts/publication";
 import type { StorageErrorCode } from "@/shared/storage";
 import type { CommunityContentFact } from "@/shared/community-content-journal";
-import type { DiscussionAuthor, DiscussionMessage, ForumTopic } from "@/shared/discussions";
+import type { ChartFeedbackKind, ChartFeedbackState, ChartFeedbackStatus, DiscussionAuthor, DiscussionMessage, ForumTopic } from "@/shared/discussions";
 import type { PublicChartDto } from "@/shared/charts";
 export type Handle = Db | DbTransaction;
 export type TopicRow = { id:string; author_id:string|null; public_id:string; board_id:string; title:string|null; body:string|null; content_hash:string; revision:number; control_revision:number; state:string; locked:boolean; pin:number|null; linked_chart_ids:string[]; created_at:Date; edited_at:Date|null; reply_count?:number; activity_at?:Date };
 export type MessageRow = { id:string; author_id:string|null; topic_id:string|null; chart_id:string|null; version_id:string|null; root_id:string|null; reply_to_id:string|null; body:string|null; content_hash:string; revision:number; state:string; difficulty:number|null; timestamp_ms:number|null; created_at:Date; edited_at:Date|null };
+export type FeedbackStateRow = {
+ feedback_kind: ChartFeedbackKind; feedback_status: ChartFeedbackStatus; feedback_revision: number;
+ fix_version_id: string | null; fix_version_number: number | null;
+};
+export function feedbackState(row: FeedbackStateRow): ChartFeedbackState {
+ return { kind: row.feedback_kind, status: row.feedback_status, revision: row.feedback_revision, fixVersionId: row.fix_version_id, fixVersionNumber: row.fix_version_number };
+}
 export async function rows<T>(db:Handle, query:SQL):Promise<T[]> { return (await db.execute(query)).rows as T[]; }
 export async function pruneDiscussionNotifications(tx: DbTransaction, userId: string) {
  await tx.execute(sql`delete from discussion_notifications where user_id=${userId} and id in (
@@ -102,10 +109,14 @@ export function timing(chart:PublicChartDto,difficulty:number|null,timestampMs:n
 }
 export async function messageDto(ctx:StorageContext,r:MessageRow,chart?:PublicChartDto):Promise<DiscussionMessage> {
  const a=await author(ctx.db,r.author_id); const ok=!!a&&await factMatches(ctx.db,"message",r);
+ const [feedback] = ok && r.chart_id && !r.root_id ? await rows<FeedbackStateRow>(ctx.db, sql`
+  select f.kind feedback_kind,f.status feedback_status,f.revision feedback_revision,f.fix_version_id,v.ordinal fix_version_number
+  from chart_feedback f left join chart_versions v on v.id=f.fix_version_id and v.chart_id=${r.chart_id}::uuid
+  where f.message_id=${r.id}::uuid`) : [];
  let quote:DiscussionMessage["quote"]=null;
  if(ok&&r.reply_to_id) { const [q]=await rows<MessageRow>(ctx.db,sql`select * from discussion_messages where id=${r.reply_to_id}::uuid and topic_id is not distinct from ${r.topic_id}::uuid and chart_id is not distinct from ${r.chart_id}::uuid and version_id is not distinct from ${r.version_id}::uuid`); if(q&&await factMatches(ctx.db,"message",q)) {const qa=await author(ctx.db,q.author_id); if(qa) quote={author:qa,text:[...(q.body??"")].slice(0,80).join("")};} }
  let effectiveDifficulty=r.difficulty;if(r.root_id){const [root]=await rows<{difficulty:number|null}>(ctx.db,sql`select difficulty from discussion_messages where id=${r.root_id}::uuid and chart_id=${r.chart_id}::uuid and version_id=${r.version_id}::uuid`);effectiveDifficulty=root?.difficulty??r.difficulty;}const d=chart?.summary.difficulties.find(d=>d.difficulty===effectiveDifficulty);
- return {id:r.id,rootId:r.root_id,replyToId:r.reply_to_id,body:ok?r.body:null,format:"plain",author:ok?a:null,createdAt:stamp(r.created_at),editedAt:ok&&r.edited_at?stamp(r.edited_at):null,revision:r.revision,state:ok?"visible":"unavailable",difficulty:effectiveDifficulty,timestampMs:ok?r.timestamp_ms:null,locatable:ok&&r.timestamp_ms!==null&&!!d?.previewSupported&&d.durationMs!==null&&r.timestamp_ms<=d.durationMs,publisher:ok&&!!chart&&chart.author?.id===a?.id,quote};
+ return {id:r.id,rootId:r.root_id,replyToId:r.reply_to_id,body:ok?r.body:null,format:"plain",author:ok?a:null,createdAt:stamp(r.created_at),editedAt:ok&&r.edited_at?stamp(r.edited_at):null,revision:r.revision,state:ok?"visible":"unavailable",difficulty:effectiveDifficulty,timestampMs:ok?r.timestamp_ms:null,locatable:ok&&r.timestamp_ms!==null&&!!d?.previewSupported&&d.durationMs!==null&&r.timestamp_ms<=d.durationMs,publisher:ok&&!!chart&&chart.author?.id===a?.id,quote,...(feedback ? { feedback: feedbackState(feedback) } : {})};
 }
 export async function topicDto(ctx:StorageContext,t:TopicRow,viewer?:string):Promise<ForumTopic> {
  const resolved=await permittedTopic(ctx,t.public_id,viewer); t=resolved.t;

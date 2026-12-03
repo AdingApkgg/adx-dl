@@ -10,6 +10,9 @@ export function isChatRecipientQuery(value: string): boolean {
   return length > 0 && length <= CHAT_RECIPIENT_QUERY_MAX && !/\p{Cc}|\p{Cs}/u.test(value);
 }
 
+export const CHAT_REQUEST_POLICIES = ["all", "mutual", "off"] as const;
+export type ChatRequestPolicy = (typeof CHAT_REQUEST_POLICIES)[number];
+
 export type ChatThread = {
   id: string;
   status: "pending" | "accepted" | "closed";

@@ -11,6 +11,7 @@ import { getPublicChartsByIds } from "../charts/publication";
 import { runStorageWork } from "../storage/runtime";
 import { storageTime } from "../storage/usage";
 import { assertFollowingReady, effectiveFollow, exported, rows, stamp, withFollowingPair, type EventRow, type UpdateRow } from "./core";
+import { allowsSocialNotification } from "./preferences";
 import { awaitPrivateJournal, recordPrivateFact } from "./journal";
 export const FOLLOWING_DISPATCH_QUEUE="following.dispatch";
 function notificationFact(row:UpdateRow):PrivateNotificationFact {
@@ -40,7 +41,7 @@ export async function dispatchFollowingUpdates(ctx:StorageContext) {
      const sequence=await withFollowingPair(ctx,recipient.id,event.author_id,true,async tx=>{
       const [follow]=await rows(tx,sql`select 1 from community_follows f where f.user_id=${recipient.id} and f.author_id=${event.author_id}
        and ${effectiveFollow()} and f.notify_since<=${event.occurred_at} and f.followed_at<=${event.occurred_at} and f.journal_sequence<=${exported} and f.journal_sequence<${event.journal_sequence}`);
-      if(!follow)return 0;
+      if(!follow||!await allowsSocialNotification(tx,recipient.id,"authorUpdate"))return 0;
       await tx.execute(sql`select id from charts where id=${event.chart_id}::uuid for share`);
       if(!await currentEvent({...ctx,db:tx as unknown as Db},event))return 0;
       const [delivered]=await rows<{journal_sequence:number}>(tx,sql`select journal_sequence from community_update_deliveries where event_id=${event.id}::uuid and user_id=${recipient.id}`);

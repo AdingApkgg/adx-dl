@@ -11,8 +11,11 @@ const publication = z.object({ version: z.literal(1), revision: z.literal(1), en
   permissionSequence: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER), notify: z.boolean() }).strict();
 const notification = z.object({ ...base, entity: z.literal("notification"), id: uuid, userId, authorId: userId.nullable(),
   eventId: uuid, eventAt: at, createdAt: at, readAt: at.nullable() }).strict();
+const preferences = z.object({ ...base, entity: z.literal("preferences"), id: userId, userId,
+  newFollower: z.boolean(), reply: z.boolean(), authorUpdate: z.boolean() }).strict()
+  .refine(f => f.id === f.userId);
 /** Only the encrypted operator journal may export these facts; never public community_content. */
-export const privateSocialFact = z.union([follow, account, publication, notification]);
+export const privateSocialFact = z.union([follow, account, publication, notification, preferences]);
 export type PrivateSocialFact = z.infer<typeof privateSocialFact>;
 export type PrivateFollowFact = z.infer<typeof follow>;
 export type PrivateNotificationFact = z.infer<typeof notification>;

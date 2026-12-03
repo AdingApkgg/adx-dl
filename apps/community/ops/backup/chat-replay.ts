@@ -4,14 +4,25 @@ import type { JournalRecord } from "./journal";
 
 export async function replayChatFact(c: Pick<Client, "query">, record: JournalRecord) {
   const fact = privateChatFact.parse(record.payload);
-  if (fact.action === "block") {
+  if (fact.action === "request_policy") {
+    await c.query(`
+      insert into chat_preferences (user_id, enabled, request_policy, request_journal_sequence)
+      select $1, $2 = 'all', $2, $3 where exists (select 1 from "user" where id=$1)
+      on conflict (user_id) do update set enabled=excluded.enabled, request_policy=excluded.request_policy,
+        request_journal_sequence=excluded.request_journal_sequence
+      where chat_preferences.request_journal_sequence <= excluded.request_journal_sequence
+    `, [fact.actorId, fact.policy, record.sequence]);
+    return;
+  }
+  if (fact.action === "block" || fact.action === "unblock") {
     await c.query(`
       insert into chat_blocks (blocker_id, blocked_id, blocked, journal_sequence, created_at)
-      select $1, $2, true, $3, $4
+      select $1, $2, $3, $4, $5
       where (select count(*) from "user" where id in ($1, $2)) = 2
-      on conflict (blocker_id, blocked_id) do update set blocked=true, journal_sequence=excluded.journal_sequence
+      on conflict (blocker_id, blocked_id) do update set blocked=excluded.blocked, journal_sequence=excluded.journal_sequence,
+        created_at=case when excluded.blocked then excluded.created_at else chat_blocks.created_at end
       where chat_blocks.journal_sequence <= excluded.journal_sequence
-    `, [fact.actorId, fact.otherUserId, record.sequence, record.createdAt]);
+    `, [fact.actorId, fact.otherUserId, fact.action === "block", record.sequence, record.createdAt]);
     return;
   }
 
@@ -39,6 +50,7 @@ export async function verifyChatReplay(c: Pick<Client, "query">, durableSequence
     select 1 from storage_tombstones where kind='private_chat_control' and sequence>$1
     union all select 1 from chat_threads where privacy_sequence>$1
     union all select 1 from chat_blocks where journal_sequence>$1
+    union all select 1 from chat_preferences where request_journal_sequence>$1
     union all select 1 from chat_request_cutoffs where journal_sequence>$1
     limit 1
   `, [durableSequence]);

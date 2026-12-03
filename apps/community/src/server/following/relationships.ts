@@ -5,12 +5,14 @@ import { isPublicChartId } from "@/shared/chart-public-id";
 import { communityFollows, discussionNotifications } from "../db/schema";
 import type { StorageContext } from "../storage/contracts";
 import { pruneDiscussionNotifications } from "../discussions/core";
+import { allowsSocialNotification } from "./preferences";
+import { notBlockedBetween } from "../services/social-privacy";
 import { requireActiveSocialUser } from "../services/social-page";
 import { storageTime } from "../storage/usage";
 import { recordPrivateFact, awaitPrivateJournal } from "./journal";
 import { assertFollowingReady, changed, effectiveFollow, exported, followingScope, followingPage, missing, rows, stamp, withFollowingPair, type FollowRow, type Handle } from "./core";
 import { StorageError } from "../storage/errors";
-async function authorIdentity(db:Handle,publicId:string) {
+export async function authorIdentity(db:Handle,publicId:string) {
  if(!isPublicChartId(publicId))throw missing();
  const [target]=await rows<{id:string;status:string}>(db,sql`select u.id,u.status from user_public_ids p join "user" u on u.id=p.user_id where p.public_id=${publicId}::bigint and p.journal_sequence<=${exported}`);
  if(!target)throw missing();return target;
@@ -30,6 +32,8 @@ export async function setFollow(ctx:StorageContext,userId:string,publicId:string
  const target=await authorIdentity(ctx.db,publicId);
  if(!input.following&&input.notify)throw changed();
  const sequence=await withFollowingPair(ctx,userId,target.id,input.following,async tx=>{
+  const [allowed]=await rows<{allowed:boolean}>(tx,sql`select ${notBlockedBetween(userId,target.id)} as allowed`);
+  if(input.following&&!allowed.allowed)throw missing();
   const [prior]=await rows<FollowRow&{effective:boolean}>(tx,sql`select f.*,(${effectiveFollow()}) effective from community_follows f where f.user_id=${userId} and f.author_id=${target.id} for update`);
   const active=!!prior?.effective,notify=!!(active&&prior.notify_since);
   // A lost success response can retry its intended final state without toggling it.
@@ -43,7 +47,7 @@ export async function setFollow(ctx:StorageContext,userId:string,publicId:string
   await tx.insert(communityFollows).values({id,userId,authorId:target.id,revision,followedAt,notifySince,updatedAt:now,journalSequence:sequence})
    .onConflictDoUpdate({target:[communityFollows.userId,communityFollows.authorId],set:{revision,followedAt,notifySince,updatedAt:now,journalSequence:sequence}});
   // Each pair gets one alert. Keep the relationship tombstone as the deduplication record.
-  if (!prior && followedAt) {
+  if (!prior && followedAt && await allowsSocialNotification(tx, target.id, "newFollower")) {
    await tx.insert(discussionNotifications).values({ id, userId: target.id, kind: "new_follower", eventId: id, eventAt: followedAt, createdAt: now });
    await pruneDiscussionNotifications(tx, target.id);
   } else if (!active && followedAt) {
@@ -54,6 +58,26 @@ export async function setFollow(ctx:StorageContext,userId:string,publicId:string
  await awaitPrivateJournal(ctx,sequence);
  return getFollow(ctx,userId,publicId);
 }
+export async function removeFollower(ctx: StorageContext, actor: string, publicId: string) {
+ const follower = await authorIdentity(ctx.db, publicId);
+ const sequence = await withFollowingPair(ctx, actor, follower.id, false, async tx => {
+  const [prior] = await rows<FollowRow>(tx, sql`select * from community_follows
+   where user_id=${follower.id} and author_id=${actor} for update`);
+  if (!prior?.followed_at) return Number(prior?.journal_sequence ?? 0);
+  const now = await storageTime(tx), revision = prior.revision + 1;
+  if (revision > 2147483647) throw changed();
+  const journalSequence = await recordPrivateFact(tx, {
+   version: 1, entity: "follow", id: prior.id, userId: follower.id, authorId: actor,
+   revision, followedAt: null, notifySince: null, updatedAt: stamp(now),
+  });
+  await tx.update(communityFollows).set({ revision, followedAt: null, notifySince: null, updatedAt: now, journalSequence })
+   .where(eq(communityFollows.id, prior.id));
+  await tx.delete(discussionNotifications).where(and(eq(discussionNotifications.id, prior.id), eq(discussionNotifications.kind, "new_follower")));
+  return journalSequence;
+ });
+ await awaitPrivateJournal(ctx, sequence);
+}
+
 export async function listFollowing(ctx:StorageContext,userId:string,cursor?:string) {
  await requireActiveSocialUser(ctx.db,userId);await assertFollowingReady(ctx.db,userId);
  const p=followingPage(cursor,`following:${userId}:${await followingScope(ctx.db,userId)}`);

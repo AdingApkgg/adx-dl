@@ -1,11 +1,13 @@
 import { eq, or, sql } from "drizzle-orm";
 
+import type { ChatRequestPolicy } from "@/shared/chat";
+import { effectiveRequestPolicy } from "../chat/request-policy";
 import { isPublicUserId } from "@/shared/user-public-id";
 import { isShortId } from "../auth/short-id";
 import { StorageUnavailableError } from "../storage/errors";
 
 import type { Db } from "../db/client";
-import { profiles, user, userAvatars, userPublicIds, storageJournalProgress } from "../db/schema";
+import { chatPreferences, profiles, user, userAvatars, userPublicIds, storageJournalProgress } from "../db/schema";
 
 /** 自己的资料：昵称在 user 表，简介和引导页状态在 profiles 表（没有这一行时按默认值）。 */
 export type MyProfile = {
@@ -62,7 +64,7 @@ export async function updateMyProfile(db: Db, userId: string, update: ProfileUpd
  * 昵称、简介在冷静期里就不再公开。
  */
 export type PublicProfile =
-  | { id: string; publicId: string; status: "active"; name: string; image: string | null; bio: string; createdAt: Date }
+  | { id: string; publicId: string; status: "active"; name: string; image: string | null; bio: string; createdAt: Date; chatRequestPolicy: ChatRequestPolicy }
   | { id: string; publicId: string; status: "pending_deletion" };
 
 export async function getPublicProfile(db: Db, id: string): Promise<PublicProfile | null> {
@@ -82,9 +84,11 @@ export async function getPublicProfile(db: Db, id: string): Promise<PublicProfil
       image: user.image,
       createdAt: user.createdAt,
       bio: profiles.bio,
+      chatRequestPolicy: effectiveRequestPolicy,
     })
     .from(user)
     .leftJoin(profiles, eq(profiles.userId, user.id))
+    .leftJoin(chatPreferences, eq(chatPreferences.userId, user.id))
     .innerJoin(userPublicIds, eq(userPublicIds.userId, user.id))
     .leftJoin(storageJournalProgress, eq(storageJournalProgress.id, "global"))
     .where(identity);
@@ -96,5 +100,5 @@ export async function getPublicProfile(db: Db, id: string): Promise<PublicProfil
   if (row.status === "pending_deletion") {
     return { id: row.id, publicId: row.publicId.toString(), status: "pending_deletion" };
   }
-  return { id: row.id, publicId: row.publicId.toString(), status: "active", name: row.name, image: row.image, bio: row.bio ?? "", createdAt: row.createdAt };
+  return { id: row.id, publicId: row.publicId.toString(), status: "active", name: row.name, image: row.image, bio: row.bio ?? "", createdAt: row.createdAt, chatRequestPolicy: row.chatRequestPolicy };
 }

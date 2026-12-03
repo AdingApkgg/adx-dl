@@ -171,7 +171,7 @@ export default function PublicChartDetail({ loaderData: chart }: Route.Component
         <ChartEngagement key={chart.publicId} publicId={chart.publicId} />
         <ChartCommunityActions chart={chart} />
       </div>
-      <ChartDiscussion chartId={chart.publicId} versionId={chart.versionId} summary={chart.summary} />
+      <ChartDiscussion authorId={chart.author?.id} chartId={chart.publicId} versionId={chart.versionId} summary={chart.summary} />
 
       {showRelated ? (
         <section id="chart-recommendations" className="community-catalog-section" aria-label={m.chart_metadata_related()}>

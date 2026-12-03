@@ -41,5 +41,6 @@ test("workbench uses server quota and reservation and keeps attention filters sc
  expect(Number(meter.getAttribute("value"))).toBe(10*1048576);expect(Number(meter.getAttribute("max"))).toBe(64*1048576);
  const attention=screen.getByRole("region",{name:m.ui_workbench_attention()}),link=within(attention).getByRole("link",{name:new RegExp(m.author_warnings())}),at=new URL(link.getAttribute("href")!,"https://community.test");expect(at.searchParams.get("q")).toBe("星");expect(at.searchParams.get("warnings")).toBe("1");expect(at.searchParams.has("cursor")).toBe(false);
  const changed=new URL(screen.getByRole("link",{name:m.author_changed()}).getAttribute("href")!,"https://community.test");expect(changed.searchParams.get("q")).toBe("星");expect(changed.searchParams.get("changed")).toBe("1");expect(changed.searchParams.has("status")).toBe(false);expect(changed.searchParams.has("cursor")).toBe(false);
- expect(screen.getByText(m.ui_workbench_publish_hint())).toBeTruthy();expect(document.querySelector("#publication")).toBeNull();
+ expect(screen.getByText(m.ui_workbench_publish_hint())).toBeTruthy();
+ expect(screen.getByRole("link",{name:m.chart_feedback_title()}).getAttribute("href")).toBe("/me/workbench/feedback");expect(document.querySelector("#publication")).toBeNull();
 });

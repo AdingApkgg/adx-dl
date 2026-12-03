@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { bigint, boolean, check, foreignKey, index, integer, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { CHAT_REQUEST_POLICIES } from "@/shared/chat";
 import { user } from "./auth";
 
 const tz = { withTimezone: true } as const;
@@ -7,7 +8,9 @@ const tz = { withTimezone: true } as const;
 export const chatPreferences = pgTable("chat_preferences", {
   userId: text().primaryKey().references(() => user.id, { onDelete: "cascade" }),
   enabled: boolean().notNull().default(false),
-});
+  requestPolicy: text({ enum: CHAT_REQUEST_POLICIES }).notNull().default("off"),
+  requestJournalSequence: bigint({ mode: "number" }).notNull().default(0),
+}, t => [check("chat_preferences_policy_check", sql`${t.requestPolicy} in ('all', 'mutual', 'off') and ${t.requestJournalSequence} >= 0`)]);
 
 export const chatThreads = pgTable("chat_threads", {
   id: uuid().primaryKey().default(sql`uuidv7()`),
@@ -45,6 +48,7 @@ export const chatMessages = pgTable("chat_messages", {
 ]);
 
 export const chatBlocks = pgTable("chat_blocks", {
+  id: uuid().notNull().default(sql`uuidv7()`),
   blockerId: text().notNull().references(() => user.id, { onDelete: "cascade" }),
   blockedId: text().notNull().references(() => user.id, { onDelete: "cascade" }),
   blocked: boolean().notNull().default(true),
@@ -53,6 +57,7 @@ export const chatBlocks = pgTable("chat_blocks", {
 }, t => [
   primaryKey({ columns: [t.blockerId, t.blockedId] }),
   index("chat_blocks_blocked_idx").on(t.blockedId),
+  uniqueIndex("chat_blocks_id_uidx").on(t.id),
   check("chat_blocks_participants_check", sql`${t.blockerId} <> ${t.blockedId} and ${t.journalSequence} > 0`),
 ]);
 

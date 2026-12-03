@@ -6,9 +6,9 @@ import { m } from "@/paraglide/messages.js";
 import { localizeHref } from "@/paraglide/runtime.js";
 import { notificationFilterKinds, type NotificationFilterKind } from "@/shared/discussions";
 
-export function SocialNavigation({ view }: { view: "feed" | "following" | "followers" | "notifications" }) {
+export function SocialNavigation({ view }: { view: "feed" | "following" | "followers" | "notifications" | "settings" }) {
   return <nav className="community-content-nav" aria-label={m.ui_social_navigation()}>
-    {([["feed", "/me/feed", m.following_feed_title()], ["following", "/me/following", m.following_manage()], ["followers", "/me/followers", m.followers_title()], ["notifications", "/me/notifications", m.site_notifications()]] as const).map(([key, href, label]) => <Link key={key} to={localizeHref(href)} aria-current={view === key ? "page" : undefined}>{label}</Link>)}
+    {([["feed", "/me/feed", m.following_feed_title()], ["following", "/me/following", m.following_manage()], ["followers", "/me/followers", m.followers_title()], ["notifications", "/me/notifications", m.site_notifications()], ["settings", "/me/following/settings", m.social_settings()]] as const).map(([key, href, label]) => <Link key={key} to={localizeHref(href)} aria-current={view === key ? "page" : undefined}>{label}</Link>)}
   </nav>;
 }
 

@@ -1,11 +1,12 @@
 import { beforeAll, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
-import { chatBlocks, chatRequestCutoffs, user, userPublicIds } from "../db/schema";
+import type { Db } from "../db/client";
+import { chatBlocks, chatPreferences, chatRequestCutoffs, user, userPublicIds } from "../db/schema";
 import { resetTestDatabase, testDbHandle } from "../testing/test-db";
 import { listChatReports, readChatReport, resolveChatReport } from "./reports";
 import {
   acceptChatRequest, blockChatPeer, createChatRequest, getChatOverview, listChatMessages, markChatRead,
-  rejectChatRequest, reportChatMessage, searchChatRecipients, sendChatMessage, setChatPreference,
+  rejectChatRequest, reportChatMessage, searchChatRecipients, sendChatMessage,
 } from "./service";
 
 beforeAll(resetTestDatabase);
@@ -16,6 +17,10 @@ async function account(name: string) {
   await db.insert(user).values({ id, name, email: `${id}@placeholder.invalid` });
   const [identity] = await db.update(userPublicIds).set({ journalSequence: 0 }).where(eq(userPublicIds.userId, id)).returning();
   return { id, publicId: identity.publicId.toString() };
+}
+
+async function seedChatOptIn(db: Db, actor: string) {
+  await db.insert(chatPreferences).values({ userId: actor, enabled: true, requestPolicy: "all" });
 }
 
 test("recipient search matches literal display names and exact public IDs only when eligible", async () => {
@@ -29,7 +34,7 @@ test("recipient search matches literal display names and exact public IDs only w
   ]);
   const [actor, exact, start, part, wildcard, disabled, pending, blocker, blocked, cutoff, unexported, single] = people;
   try {
-    await Promise.all(people.filter(person => person !== disabled).map(person => setChatPreference(db, person.id, true)));
+    await Promise.all(people.filter(person => person !== disabled).map(person => seedChatOptIn(db, person.id)));
     const requestedAt = new Date();
     await db.update(user).set({ status: "pending_deletion", deletionRequestedAt: requestedAt,
       deletionPurgeAt: new Date(requestedAt.getTime() + 60_000), deletionDeleteContent: true }).where(eq(user.id, pending.id));
@@ -63,9 +68,9 @@ test("direct messages need recipient opt-in and acceptance, and retries do not d
   const [author, recipient, outsider] = await Promise.all([account("Author"), account("Reader"), account("Other")]);
   try {
     const request = { recipientPublicId: recipient.publicId, text: "Could you review this chart?" };
-    await setChatPreference(db, author.id, true);
+    await seedChatOptIn(db, author.id);
     await expect(createChatRequest(db, author.id, request)).rejects.toMatchObject({ status: 404 });
-    await setChatPreference(db, recipient.id, true);
+    await seedChatOptIn(db, recipient.id);
 
     const thread = await createChatRequest(db, author.id, request);
     expect(thread).toMatchObject({ status: "pending", initiatedByMe: true, requestText: request.text });
@@ -95,8 +100,8 @@ test("a rejected request remains closed when journal confirmation is unavailable
   const [author, recipient] = await Promise.all([account("Author"), account("Reader")]);
   const ctx = { db, boss: async () => { throw Error("test journal unavailable"); } };
   try {
-    await setChatPreference(db, author.id, true);
-    await setChatPreference(db, recipient.id, true);
+    await seedChatOptIn(db, author.id);
+    await seedChatOptIn(db, recipient.id);
     const request = { recipientPublicId: recipient.publicId, text: "May I send this chart?" };
     const thread = await createChatRequest(db, author.id, request);
     await expect(rejectChatRequest(ctx, recipient.id, thread.id)).rejects.toMatchObject({ status: 503 });
@@ -114,7 +119,7 @@ test("either participant's block hides the thread from both accounts and denies 
   const [author, recipient] = await Promise.all([account("Author"), account("Reader")]);
   const ctx = { db, boss: async () => { throw Error("test journal unavailable"); } };
   try {
-    await setChatPreference(db, recipient.id, true);
+    await seedChatOptIn(db, recipient.id);
     const thread = await createChatRequest(db, author.id, { recipientPublicId: recipient.publicId, text: "Chart request" });
     await acceptChatRequest(db, recipient.id, thread.id);
     await expect(blockChatPeer(ctx, recipient.id, thread.id)).rejects.toMatchObject({ status: 503 });
@@ -132,7 +137,7 @@ test("a report exposes only selected incoming evidence and is removed with the t
   const { db } = testDbHandle();
   const [author, recipient, admin] = await Promise.all([account("Author"), account("Reader"), account("Moderator")]);
   try {
-    await setChatPreference(db, recipient.id, true);
+    await seedChatOptIn(db, recipient.id);
     const text = "Selected report fixture";
     const thread = await createChatRequest(db, author.id, { recipientPublicId: recipient.publicId, text });
     const reportInput = { messageSequence: 1, reason: "Spam" };

@@ -10,16 +10,22 @@ import { cleanupStorageFixture } from "../../../test/storage/fixture";
 import { resetTestDatabase } from "../testing/test-db";
 import { prepareTestQueues } from "../testing/test-boss";
 import { testDatabaseUrl } from "../testing/services";
-import { storageJournalProgress,userPublicIds,user,communityFollowingStatus,charts,chartVersions,chartPublications } from "../db/schema";
+import { storageJournalProgress,userPublicIds,user,communityFollowingStatus,charts,chartVersions,chartPublications,discussionNotifications } from "../db/schema";
 import { createChart,appendChartVersion,updateChart } from "../charts/service";
 import { publishChart,withdrawChart } from "../charts/publication";
 import { withStorageTransaction } from "../storage/transactions";
-import { getFollow,setFollow,listFollowing } from "./relationships";
+import { getFollow,setFollow,listFollowing,removeFollower } from "./relationships";
 import { listFeed,publicationEventId } from "./events";
 import { dispatchFollowingUpdates,followingStatus } from "./notifications";
 import { countNotifications,listNotifications,readNotifications } from "../discussions/notifications";
 import { recordPrivateFact } from "./journal";
 import { requestDeletion,cancelDeletion } from "../services/user-deletion";
+import { listFollowers } from "./followers";
+import { getAccountBlock, listBlockedAccounts, setAccountBlock } from "./blocks";
+import { getNotificationPreferences, setNotificationPreferences } from "./preferences";
+import { setChatPreference } from "../chat/request-policy";
+import { acceptChatRequest, createChatRequest, getChatOverview, searchChatRecipients, sendChatMessage } from "../chat/service";
+import { getPublicProfile } from "../services/profile";
 import { followingDeletionHandler } from "./deletion";
 let f:Awaited<ReturnType<typeof readyContext>>,file:ReturnType<typeof followingChartFiles>,journal:JournalConfig,directory:string;
 const owners:string[]=[];
@@ -240,4 +246,92 @@ test("deletion cannot report success before its account cutoff is exported",asyn
  try{await expect(requestDeletion(deps,a.id,{deleteContent:false})).rejects.toMatchObject({status:503});expect((await f.ctx.db.select().from(user).where(eq(user.id,a.id)))[0]?.status).toBe("pending_deletion");}
  finally{f.ctx.exportChartJournal=exporter;await exporter!();}
  await cancelDeletion(deps,a.id);expect((await getFollow(f.ctx,b.id,a.number)).following).toBe(false);
+});
+
+test("an owner removes an incoming follow without notifying either account; they may re-follow", async () => {
+  const recipient = await owner(), follower = await owner(), outsider = await owner();
+  const input = { expectedRevision: 0, following: true, notify: true };
+  await setFollow(f.ctx, follower.id, recipient.number, input);
+  await removeFollower(f.ctx, outsider.id, follower.number);
+  expect((await listFollowers(f.ctx.db, recipient.id, {})).totals.followers).toBe(1);
+  await removeFollower(f.ctx, recipient.id, follower.number);
+  await removeFollower(f.ctx, recipient.id, follower.number);
+  expect((await listFollowers(f.ctx.db, recipient.id, {})).totals.followers).toBe(0);
+  expect(await getFollow(f.ctx, follower.id, recipient.number)).toMatchObject({ following: false, revision: 2 });
+  expect((await listNotifications(f.ctx, follower.id, {})).items).toEqual([]);
+  expect((await listNotifications(f.ctx, recipient.id, {})).items).toEqual([]);
+  await setFollow(f.ctx, follower.id, recipient.number, { ...input, expectedRevision: 2 });
+  expect((await listFollowers(f.ctx.db, recipient.id, {})).totals.followers).toBe(1);
+});
+
+test("profile blocks need no thread and hide bilateral follows and new requests until durable unblock", async () => {
+  const a = await owner(), b = await owner(), outsider = await owner();
+  const input = { expectedRevision: 0, following: true, notify: true };
+  await setFollow(f.ctx, a.id, b.number, input);
+  await setFollow(f.ctx, b.id, a.number, input);
+  await setChatPreference(f.ctx, a.id, "all");
+  await setAccountBlock(f.ctx, a.id, b.number, true);
+  expect(await getAccountBlock(f.ctx.db, a.id, b.number)).toEqual({ blocked: true });
+  expect(await getAccountBlock(f.ctx.db, b.id, a.number)).toEqual({ blocked: false });
+  expect((await listBlockedAccounts(f.ctx.db, a.id)).items).toMatchObject([{ account: { publicId: b.number } }]);
+  expect((await listBlockedAccounts(f.ctx.db, outsider.id)).items).toEqual([]);
+  expect(await getPublicProfile(f.ctx.db, a.number)).toMatchObject({ status: "active", chatRequestPolicy: "all" });
+  for (const [first, second] of [[a, b], [b, a]]) {
+    expect((await listFollowing(f.ctx, first.id)).items).toEqual([]);
+    expect((await listFollowers(f.ctx.db, first.id, {})).items).toEqual([]);
+    await expect(setFollow(f.ctx, first.id, second.number, input)).rejects.toMatchObject({ status: 404 });
+  }
+  await expect(createChatRequest(f.ctx.db, b.id, { recipientPublicId: a.number, text: "Hello" })).rejects.toMatchObject({ status: 404 });
+
+  const exporter = f.ctx.exportChartJournal;
+  f.ctx.exportChartJournal = async () => {};
+  try {
+    await expect(setAccountBlock(f.ctx, a.id, b.number, false)).rejects.toMatchObject({ status: 503 });
+    expect(await getAccountBlock(f.ctx.db, a.id, b.number)).toEqual({ blocked: true });
+  } finally {
+    f.ctx.exportChartJournal = exporter;
+  }
+  await setAccountBlock(f.ctx, a.id, b.number, false);
+  expect(await getAccountBlock(f.ctx.db, a.id, b.number)).toEqual({ blocked: false });
+  expect((await listFollowing(f.ctx, a.id)).items).toHaveLength(1);
+});
+
+test("mutual-only chat uses durably exported reciprocal follows and still requires acceptance", async () => {
+  const recipient = await owner(), sender = await owner();
+  await setChatPreference(f.ctx, recipient.id, "mutual");
+  expect(await getPublicProfile(f.ctx.db, recipient.number)).toMatchObject({ chatRequestPolicy: "mutual" });
+  expect(await getChatOverview(f.ctx.db, recipient.id)).toMatchObject({ enabled: true, requestPolicy: "mutual" });
+  const request = { recipientPublicId: recipient.number, text: "Hi" };
+  await setFollow(f.ctx, sender.id, recipient.number, { expectedRevision: 0, following: true, notify: false });
+  await expect(createChatRequest(f.ctx.db, sender.id, request)).rejects.toMatchObject({ status: 404 });
+  expect(await searchChatRecipients(f.ctx.db, sender.id, recipient.number)).toEqual([]);
+  await setFollow(f.ctx, recipient.id, sender.number, { expectedRevision: 0, following: true, notify: false });
+  expect(await searchChatRecipients(f.ctx.db, sender.id, recipient.number)).toHaveLength(1);
+  const thread = await createChatRequest(f.ctx.db, sender.id, request);
+  const message = { clientId: crypto.randomUUID(), text: "Thanks" };
+  await expect(sendChatMessage(f.ctx.db, sender.id, thread.id, message)).rejects.toMatchObject({ status: 409 });
+  await acceptChatRequest(f.ctx.db, recipient.id, thread.id);
+  await setChatPreference(f.ctx, recipient.id, "off");
+  expect(await searchChatRecipients(f.ctx.db, sender.id, recipient.number)).toEqual([]);
+  expect((await sendChatMessage(f.ctx.db, sender.id, thread.id, message)).message.text).toBe("Thanks");
+});
+
+test("muting applies to social notices and leaves moderation visible", async () => {
+  const recipient = await owner(), follower = await owner();
+  const active = { newFollower: true, reply: true, authorUpdate: true };
+  expect(await getNotificationPreferences(f.ctx.db, recipient.id)).toEqual(active);
+  const muted = { newFollower: false, reply: false, authorUpdate: false };
+  expect(await setNotificationPreferences(f.ctx, recipient.id, muted)).toEqual(muted);
+
+  await setFollow(f.ctx, follower.id, recipient.number, { expectedRevision: 0, following: true, notify: true });
+  await setFollow(f.ctx, recipient.id, follower.number, { expectedRevision: 0, following: true, notify: true });
+  await release(follower.id);
+  await dispatch();
+  await f.ctx.db.insert(discussionNotifications).values([
+    { userId: recipient.id, kind: "direct_reply", eventId: crypto.randomUUID(), eventAt: new Date() },
+    { userId: recipient.id, kind: "moderation", eventId: crypto.randomUUID(), eventAt: new Date() },
+  ]);
+  expect((await listNotifications(f.ctx, recipient.id, {})).items.map(notice => notice.kind)).toEqual(["moderation"]);
+  await setNotificationPreferences(f.ctx, recipient.id, active);
+  expect((await listNotifications(f.ctx, recipient.id, {})).items.map(notice => notice.kind).sort()).toEqual(["direct_reply", "moderation"]);
 });

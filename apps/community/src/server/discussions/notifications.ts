@@ -1,5 +1,7 @@
 import {sweepLibraryOrphans} from "../library/deletion";
 import { assertFollowingReady, effectiveFollow } from "../following/core";
+import { allowsSocialNotification, socialNotificationAllowed } from "../following/preferences";
+import { notBlockedBetween } from "../services/social-privacy";
 import { authorUpdateDto, readUpdateNotifications } from "../following/notifications";
 import { sql, type SQL } from "drizzle-orm";
 import type { PgBoss } from "pg-boss";
@@ -7,19 +9,37 @@ import type { StorageContext } from "../storage/contracts";
 import type { DiscussionNotification, MyDiscussion, NotificationFilterKind } from "@/shared/discussions";
 import { rows, page, exported, withSocialUser, topicDto, messageDto, stamp, factMatches, author, unavailableTopic, pruneDiscussionNotifications, type MessageRow, type TopicRow } from "./core";
 import { messageContext } from "./messages";
+import { chartFeedbackNotice, feedbackNoticeVisible } from "./feedback";
 import { withStorageTransaction } from "../storage/transactions";
 import { StorageError } from "../storage/errors";
 export const DISCUSSION_DISPATCH_QUEUE="discussion.dispatch";
-type EventRow={id:string;actor_id:string|null;kind:"message"|"moderation"|"report_resolution"|"chart_report_resolution";topic_id:string|null;message_id:string|null;recipient_id:string|null;decision_id:string|null;report_id:string|null;sequence:number;cursor:string|null;completed:boolean;created_at:Date};
-type NotificationRow={id:string;user_id:string;kind:DiscussionNotification["kind"]|"chart_report_resolution";event_id:string;topic_id:string|null;message_id:string|null;decision_id:string|null;report_id:string|null;event_at:Date;read_at:Date|null;created_at:Date};
+type EventRow={id:string;actor_id:string|null;kind:"message"|"moderation"|"report_resolution"|"chart_report_resolution"|"chart_feedback";topic_id:string|null;message_id:string|null;recipient_id:string|null;decision_id:string|null;report_id:string|null;feedback_version_id:string|null;sequence:number;cursor:string|null;completed:boolean;created_at:Date};
+type NotificationRow={id:string;user_id:string;kind:DiscussionNotification["kind"]|"chart_report_resolution";event_id:string;topic_id:string|null;message_id:string|null;decision_id:string|null;report_id:string|null;feedback_version_id:string|null;event_at:Date;read_at:Date|null;created_at:Date};
 type ListedNotificationRow = NotificationRow & { follower_public_id: string | null; follower_name: string | null };
 function unavailable(error:unknown) {if(error instanceof StorageError&&[404,409].includes(error.status))return true;return false;}
 async function eventMessage(ctx:StorageContext,e:EventRow) {if(!e.message_id)return null;const [m]=await rows<MessageRow>(ctx.db,sql`select * from discussion_messages where id=${e.message_id}::uuid`);if(!m||!await factMatches(ctx.db,"message",m)||!await author(ctx.db,m.author_id))return null;try{const c=await messageContext(ctx,m);if(c.topic){const dto=await topicDto(ctx,c.topic.t);if(dto.state!=="visible")return null;}return {m,c};}catch(error){if(unavailable(error))return null;throw error;}}
+async function deliverChartFeedback(ctx: StorageContext, event: EventRow) {
+ const userId = event.recipient_id;
+ if (userId) await withSocialUser(ctx.db, userId, async tx => {
+  if (!await chartFeedbackNotice(tx, userId, event.message_id, event.feedback_version_id)) return;
+  const [delivery] = await rows(tx, sql`insert into discussion_deliveries(event_id,user_id) values(${event.id}::uuid,${userId})
+   on conflict(event_id,user_id) do nothing returning id`);
+  if (!delivery) return;
+  await tx.execute(sql`insert into discussion_notifications(user_id,kind,event_id,message_id,feedback_version_id,event_at)
+   values(${userId},'chart_feedback',${event.id}::uuid,${event.message_id}::uuid,${event.feedback_version_id}::uuid,${event.created_at})`);
+  await pruneDiscussionNotifications(tx, userId);
+ }).catch(error => {
+  if (!(error instanceof Error && "status" in error && error.status === 403)) throw error;
+ });
+ await withStorageTransaction(ctx.db, tx => tx.execute(sql`update discussion_outbox set completed=true where id=${event.id}::uuid`));
+}
 /** Scheduled bounded outbox delivery. At most 20 events x 100 recipients each invocation. */
 export async function dispatchDiscussionOutbox(ctx:StorageContext) {
  await sweepLibraryOrphans(ctx);
  const events=await rows<EventRow>(ctx.db,sql`select * from discussion_outbox where not completed and sequence<=${exported} order by created_at,id limit 20`);
- for(const e of events){let message:Awaited<ReturnType<typeof eventMessage>>=null;if(e.kind==="message"){message=await eventMessage(ctx,e);if(!message){await withStorageTransaction(ctx.db,tx=>tx.execute(sql`update discussion_outbox set completed=true where id=${e.id}::uuid`));continue;}}
+ for(const e of events){
+ if (e.kind === "chart_feedback") { await deliverChartFeedback(ctx, e); continue; }
+ let message:Awaited<ReturnType<typeof eventMessage>>=null;if(e.kind==="message"){message=await eventMessage(ctx,e);if(!message){await withStorageTransaction(ctx.db,tx=>tx.execute(sql`update discussion_outbox set completed=true where id=${e.id}::uuid`));continue;}}
  let direct:string|null=e.recipient_id;
  if(message?.m.reply_to_id){const [target]=await rows<MessageRow>(ctx.db,sql`select * from discussion_messages where id=${message.m.reply_to_id}::uuid`);if(target&&await factMatches(ctx.db,"message",target))direct=target.author_id;}
  const recipients=await rows<{id:string;direct:boolean}>(ctx.db,sql`select u.id,(u.id=${direct}) direct from "user" u where u.status='active' and (u.id is distinct from ${e.actor_id} or (${e.kind}='moderation' and exists(select 1 from discussion_decisions where id=${e.decision_id}::uuid and entity='appeal'))) and (${e.cursor}::text is null or u.id>${e.cursor}) and (u.id=${direct} or (${e.kind}='message' and ${e.topic_id}::uuid is not null and exists(select 1 from discussion_subscriptions s where s.topic_id=${e.topic_id}::uuid and s.user_id=u.id))) order by u.id limit 101`);
@@ -27,6 +47,11 @@ export async function dispatchDiscussionOutbox(ctx:StorageContext) {
  for(const r of batch){await withSocialUser(ctx.db,r.id,async tx=>{
  // Recheck cancellation, publication, and account visibility immediately before delivery.
  const activeMessage=e.kind==="message"?await eventMessage(ctx,e):null;if(e.kind==="message"&&!activeMessage)return;
+ if (e.kind === "message" && !await allowsSocialNotification(tx, r.id, "reply")) return;
+ if (e.kind === "message" && e.actor_id) {
+  const [pair] = await rows<{ allowed: boolean }>(tx, sql`select ${notBlockedBetween(r.id, e.actor_id)} as allowed`);
+  if (!pair.allowed) return;
+ }
  if(!r.direct){const [sub]=await rows(tx,sql`select 1 from discussion_subscriptions where user_id=${r.id} and topic_id=${e.topic_id}::uuid`);if(!sub)return;}
  const [inserted]=await rows(tx,sql`insert into discussion_deliveries(event_id,user_id) values(${e.id}::uuid,${r.id}) on conflict(event_id,user_id) do nothing returning id`);if(!inserted)return;
  const kind:NotificationRow["kind"]=e.kind==="moderation"?"moderation":e.kind==="report_resolution"?"report_resolution":e.kind==="chart_report_resolution"?"chart_report_resolution":r.direct?(activeMessage?.m.root_id||activeMessage?.m.topic_id?"direct_reply":"chart_comment"):"subscription";
@@ -46,6 +71,11 @@ export async function dispatchDiscussionOutbox(ctx:StorageContext) {
 }
 export async function registerDiscussionWorker(ctx:StorageContext,boss:PgBoss) {await boss.work(DISCUSSION_DISPATCH_QUEUE,async()=>{await dispatchDiscussionOutbox(ctx);});await boss.schedule(DISCUSSION_DISPATCH_QUEUE,"* * * * *",{});}
 export async function notificationDto(ctx:StorageContext,n:ListedNotificationRow):Promise<DiscussionNotification> {
+ if (n.kind === "chart_feedback") {
+  const notice = await chartFeedbackNotice(ctx.db, n.user_id, n.message_id, n.feedback_version_id);
+  return { id: n.id, kind: n.kind, createdAt: stamp(n.created_at), eventAt: stamp(n.event_at), read: !!n.read_at,
+   available: !!notice, href: notice?.href ?? null, feedback: notice?.feedback, topic: null, message: null, publicReason: null };
+ }
  if (n.kind === "new_follower") {
   return { id: n.id, kind: n.kind, createdAt: stamp(n.created_at), eventAt: stamp(n.event_at), read: !!n.read_at,
    available: !!n.follower_public_id, href: n.follower_public_id ? `/u/${n.follower_public_id}` : null,
@@ -64,7 +94,7 @@ export async function notificationDto(ctx:StorageContext,n:ListedNotificationRow
 }
 async function notificationSource(ctx: StorageContext, userId: string) {
  const followingAvailable = await assertFollowingReady(ctx.db, userId).then(() => true, () => false);
- const union=sql`(select d.id,d.user_id,d.kind,d.event_id,d.topic_id,d.message_id,d.decision_id,d.report_id,d.event_at,d.read_at,d.created_at,
+ const union=sql`(select d.id,d.user_id,d.kind,d.event_id,d.topic_id,d.message_id,d.decision_id,d.report_id,d.feedback_version_id,d.event_at,d.read_at,d.created_at,
   follower.public_id as follower_public_id,follower.name as follower_name from discussion_notifications d
   left join lateral (
    select p.public_id::text as public_id,u.name from community_follows f
@@ -74,9 +104,17 @@ async function notificationSource(ctx: StorageContext, userId: string) {
    where d.kind='new_follower' and ${followingAvailable} and f.id=d.event_id and f.author_id=d.user_id
     and f.followed_at=d.event_at and ${effectiveFollow()} and f.journal_sequence<=${exported}
   ) follower on true
-  where d.user_id=${userId} and (d.kind<>'new_follower' or follower.public_id is not null)
-  union all select id,user_id,'author_update'::text,event_id,null::uuid,null::uuid,null::uuid,null::uuid,event_at,read_at,created_at,null::text,null::text from community_update_notifications
-  where user_id=${userId} and ${followingAvailable} and journal_sequence<=${exported})`;
+  where d.user_id=${userId}
+   and (d.kind<>'new_follower' or (follower.public_id is not null and ${socialNotificationAllowed(userId, "newFollower")}))
+   and (d.kind not in ('direct_reply','chart_comment','subscription') or (
+    ${socialNotificationAllowed(userId, "reply")} and not exists (
+     select 1 from discussion_outbox e where e.id=d.event_id and not ${notBlockedBetween(userId, sql`e.actor_id`)}
+    )
+   ))
+   and (d.kind<>'chart_feedback' or ${feedbackNoticeVisible(ctx.db, sql`d.message_id`, sql`d.user_id`, sql`d.feedback_version_id`)})
+  union all select id,user_id,'author_update'::text,event_id,null::uuid,null::uuid,null::uuid,null::uuid,null::uuid,event_at,read_at,created_at,null::text,null::text from community_update_notifications
+  where user_id=${userId} and ${followingAvailable} and journal_sequence<=${exported}
+   and ${socialNotificationAllowed(userId, "authorUpdate")} and ${notBlockedBetween(userId, sql`community_update_notifications.author_id`)})`;
  return { union, followingAvailable };
 }
 async function unreadNotificationCount(ctx: StorageContext, union: SQL) {

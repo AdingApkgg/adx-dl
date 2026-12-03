@@ -1,6 +1,6 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { expectOk, okJson, type ApiClient } from "@/shared/api-client";
-import type { ChatMessage, ChatThread } from "@/shared/chat";
+import type { ChatMessage, ChatRequestPolicy, ChatThread } from "@/shared/chat";
 
 type Rpc = (args: { param?: { id: string }; query?: Record<string, string>; json?: object }, options: { headers: Record<string, string>; init: RequestInit }) => Promise<Response>;
 type ChatNode = {
@@ -18,7 +18,7 @@ type ChatNode = {
   } };
 };
 
-export type ChatInbox = { enabled: boolean; threads: ChatThread[] };
+export type ChatInbox = { enabled: boolean; requestPolicy?: ChatRequestPolicy; threads: ChatThread[] };
 type MessagePage = { messages: ChatMessage[]; hasMore: boolean };
 
 function request(accountId: string, signal?: AbortSignal) {
@@ -37,7 +37,7 @@ export function chatApi(api: ApiClient, accountId: string) {
     inbox: async (signal?: AbortSignal): Promise<ChatInbox> => okJson(await chat.$get({}, request(accountId, signal))),
     recipients: async (q: string, signal: AbortSignal): Promise<{ recipients: ChatThread["peer"][] }> =>
       okJson(await chat.recipients.$get({ query: { q } }, request(accountId, signal))),
-    preferences: async (enabled: boolean) => expectOk(await chat.preferences.$put({ json: { enabled } }, request(accountId))),
+    preferences: async (requestPolicy: ChatRequestPolicy) => expectOk(await chat.preferences.$put({ json: { requestPolicy } }, request(accountId))),
     request: async (recipientPublicId: string, chartPublicId: string | null, text: string): Promise<{ thread: ChatThread }> =>
       okJson(await chat.requests.$post({ json: { recipientPublicId, ...(chartPublicId ? { chartPublicId } : {}), text } }, request(accountId))),
     accept: async (id: string) => expectOk(await thread.accept.$post({ param: param(id), json: {} }, request(accountId))),

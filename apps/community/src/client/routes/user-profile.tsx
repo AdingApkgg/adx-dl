@@ -1,4 +1,5 @@
 import {ShareChartButton} from "../components/share-chart-button";
+import { AccountBlockButton } from "../components/account-block-button";
 import { FollowAuthor } from "../components/follow-author";
 import { Button } from "@/client/components/ui/button";
 import { dehydrate, HydrationBoundary, useQuery } from "@tanstack/react-query";
@@ -18,6 +19,7 @@ import { publicListBackState, publicListReturnState } from "../lib/public-chart-
 import { PageTitle } from "../components/page-title";
 import { getRenderApi } from "../lib/browser";
 import { canonicalLink, localeAlternates, openGraph, originFrom } from "../lib/seo";
+import { followingApi } from "../queries/following";
 import { meQuery } from "../queries/me";
 import { userQuery } from "../queries/user";
 import type { Route } from "./+types/user-profile";
@@ -102,6 +104,14 @@ function UserContent({ id, works, worksFilters }: { id: string; works: PublicCha
   const api = getRenderApi();
   const { data: profile } = useQuery(userQuery(api, id));
   const { data: me } = useQuery(meQuery(api));
+  const otherAccount = Boolean(profile?.status === "active" && me?.status === "active" && me.id !== profile.id);
+  const { data: block } = useQuery({
+    queryKey: ["following", "block", me?.id, profile?.publicId],
+    queryFn: () => followingApi(api).blockState(profile!.publicId, me!.id),
+    enabled: otherAccount,
+    gcTime: 0,
+    retry: false,
+  });
   if (!profile) {
     return null;
   }
@@ -128,15 +138,16 @@ function UserContent({ id, works, worksFilters }: { id: string; works: PublicCha
         </div>
         <p className="community-profile-bio break-words text-sm leading-7" style={{ whiteSpace: "pre-line" }}>{profile.bio || m.user_page_no_bio()}</p>
         <div className="community-profile-actions">
-          <FollowAuthor publicId={profile.publicId} />
+          {block?.blocked ? null : <FollowAuthor publicId={profile.publicId} />}
           {me?.status === "active" && me.id === profile.id ? <Button asChild variant="outline" className="min-h-11"><Link to={localizeHref("/me/followers")}>{m.followers_title()}</Link></Button> : null}
-          {me?.status === "active" && me.id !== profile.id ? (
+          {otherAccount && !block?.blocked ? (
             <Button asChild variant="outline" className="min-h-11">
               <Link to={`${localizeHref("/me/messages")}?${new URLSearchParams({ contact: profile.publicId })}`}>
                 {m.chat_send_private_message()}
               </Link>
             </Button>
           ) : null}
+          {otherAccount && me && block ? <AccountBlockButton key={`${me.id}/${profile.publicId}`} account={profile} userId={me.id} blocked={block.blocked} /> : null}
           {me?.id === profile.id ? <Button asChild variant="outline" className="min-h-11"><Link to={localizeHref("/settings/profile")}>{m.user_page_edit()}</Link></Button> : null}
           {me?.id === profile.id ? <Button asChild variant="outline" className="min-h-11"><Link to={localizeHref("/me/workbench")}>{m.ui_social_workbench()}</Link></Button> : null}
           <Button asChild variant="outline" className="min-h-11"><Link to={localizeHref(`/lists?author=${profile.publicId}`)}>{m.ui_social_author_lists()}</Link></Button>

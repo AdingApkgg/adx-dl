@@ -2,7 +2,7 @@ import { Hono, type Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { validator } from "hono/validator";
 import { z } from "zod";
-import { CHAT_MESSAGE_MAX, CHAT_RECIPIENT_QUERY_MAX, CHAT_REPORT_REASON_MAX, CHAT_REQUEST_MAX, isChatRecipientQuery } from "@/shared/chat";
+import { CHAT_MESSAGE_MAX, CHAT_RECIPIENT_QUERY_MAX, CHAT_REQUEST_POLICIES, CHAT_REPORT_REASON_MAX, CHAT_REQUEST_MAX, isChatRecipientQuery } from "@/shared/chat";
 import { isPublicChartId } from "@/shared/chart-public-id";
 import { isPublicUserId } from "@/shared/user-public-id";
 import type { AppEnv } from "../app-env";
@@ -11,8 +11,10 @@ import { isRecentLogin } from "../auth/recent-login";
 import { listChatReports, readChatReport, resolveChatReport } from "../chat/reports";
 import {
   acceptChatRequest, blockChatPeer, createChatRequest, getChatOverview, listChatMessages, markChatRead,
-  rejectChatRequest, reportChatMessage, searchChatRecipients, sendChatMessage, setChatPreference,
+  rejectChatRequest, reportChatMessage, searchChatRecipients, sendChatMessage,
 } from "../chat/service";
+import { setChatPreference } from "../chat/request-policy";
+import { chatChanged } from "../chat/realtime";
 import { dashAccess } from "../services/dash";
 import { StorageError, StorageUnavailableError } from "../storage/errors";
 import { UUID_PATTERN } from "../uuid";
@@ -69,8 +71,13 @@ export const chatRoutes = new Hono<AppEnv>()
   .get("/recipients", validator("query", value => parse(recipientQuery, value)), async c => c.json({
     recipients: await searchChatRecipients(c.get("services").db, actor(c), c.req.valid("query").q),
   }))
-  .put("/preferences", validator("json", value => parse(z.object({ enabled: z.boolean() }).strict(), value)), async c => {
-    await setChatPreference(c.get("services").db, actor(c), c.req.valid("json").enabled);
+  .put("/preferences", validator("json", value => parse(z.union([
+    z.strictObject({ requestPolicy: z.enum(CHAT_REQUEST_POLICIES) }),
+    z.strictObject({ enabled: z.boolean() }),
+  ]), value)), async c => {
+    const input = c.req.valid("json"), id = actor(c);
+    await setChatPreference(storage(c), id, "requestPolicy" in input ? input.requestPolicy : input.enabled);
+    chatChanged(id);
     return c.body(null, 204);
   })
   .post("/requests", validator("json", value => parse(z.object({

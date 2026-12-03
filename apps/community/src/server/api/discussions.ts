@@ -1,6 +1,6 @@
 import { Hono, type Context } from "hono";
 import { isPublicChartId } from "@/shared/chart-public-id";
-import { notificationFilterKinds } from "@/shared/discussions";
+import { chartFeedbackKinds, chartFeedbackStatuses, notificationFilterKinds } from "@/shared/discussions";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import type { AppEnv } from "../app-env";
@@ -14,6 +14,7 @@ import { listBoards, listTopics, getTopic, createTopic, editTopic, removeTopic, 
 import { listChartDiscussion, chartReplies, createChartMessage, editMessage, removeMessage, focusMessage } from "../discussions/messages";
 import { createReport, listReports, resolveReport, moderate, updateBoard, listModeration } from "../discussions/moderation";
 import { countNotifications, listNotifications, readNotifications, myDiscussions } from "../discussions/notifications";
+import { listChartFeedback, updateChartFeedback } from "../discussions/feedback";
 const uuid=z.string().uuid().transform(v=>v.toLowerCase()),publicId=z.string().refine(isPublicChartId),expected=z.number().int().min(1).max(2147483646);
 const text=(max:number)=>z.string().max(max*2).refine(v=>[...v.trim()].length>=1&&[...v.trim()].length<=max);
 const key=z.string().min(8).max(128).regex(/^[\w-]+$/);
@@ -22,7 +23,11 @@ const charts=z.array(publicId).max(3).refine(v=>new Set(v).size===v.length);
 const topicCreate=z.object({idempotencyKey:key,boardId:z.string().min(1).max(50),title:text(100),body:text(10000),chartIds:charts}).strict();
 const topicEdit=topicCreate.omit({idempotencyKey:true,boardId:true}).extend({expectedRevision:expected}).strict();
 const messageCreate=z.object({idempotencyKey:key,body:text(2000),replyToId:uuid.optional(),difficulty:difficulty.optional(),timestampMs:timestamp.optional(),subscribe:z.boolean().optional()}).strict();
-const chartCreate=messageCreate.omit({subscribe:true}).extend({versionId:uuid,rootId:uuid.optional()}).strict();
+const chartCreate=messageCreate.omit({subscribe:true}).extend({versionId:uuid,rootId:uuid.optional(),feedbackKind:z.enum(chartFeedbackKinds).optional()}).strict();
+const feedbackUpdate=z.discriminatedUnion("status", [
+ z.object({status:z.literal("acknowledged"),expectedRevision:expected}).strict(),
+ z.object({status:z.literal("fixed"),expectedRevision:expected,fixVersionId:uuid}).strict(),
+]);
 const messageEdit=z.object({expectedRevision:expected,body:text(2000),difficulty:difficulty.nullable().optional(),timestampMs:timestamp.nullable().optional()}).strict();
 const remove=z.object({expectedRevision:expected}).strict();
 const cursor=z.string().max(600).optional();
@@ -35,6 +40,10 @@ function storage(c:Context<AppEnv>){const s=c.get("services").storage;if(!s)thro
 function parse<T>(schema:z.ZodType<T>,value:unknown):T{const r=schema.safeParse(value);if(!r.success)throw new HTTPException(400,{message:"Invalid discussion request"});return r.data;}
 async function body<T>(c:Context<AppEnv>,schema:z.ZodType<T>){let value:unknown;try{value=await c.req.json();}catch{throw new HTTPException(400);}return parse(schema,value);}
 async function me(c:Context<AppEnv>){const a=currentAuth(c);await requireActiveSocialUser(c.get("services").db,a.user.id);return a.user.id;}
+function verifyExpectedActor(c: Context<AppEnv>, userId: string) {
+ const actor = c.req.header("x-astrodx-actor");
+ if (actor !== undefined && actor !== userId) throw new HTTPException(403);
+}
 async function admin(c:Context<AppEnv>,write=false){const a=currentAuth(c);if(!await dashAccess(c.get("services"),a.user.id))throw new HTTPException(403);if(write&&!isRecentLogin(a.session.createdAt))throw new HTTPException(403,{res:jsonError(c,403,"REAUTH_REQUIRED","Sign in again to continue")});return me(c);}
 const viewer=(c:Context<AppEnv>)=>c.get("auth")?.user.id;
 const id=(v:string)=>parse(uuid,v),numberId=(v:string)=>parse(publicId,v);
@@ -56,11 +65,16 @@ export const discussionRoutes=new Hono<AppEnv>()
 .patch("/messages/:id",async c=>c.json(await editMessage(storage(c),await me(c),id(c.req.param("id")),await body(c,messageEdit))))
 .delete("/messages/:id",async c=>c.json(await removeMessage(storage(c),await me(c),id(c.req.param("id")),(await body(c,remove)).expectedRevision)))
 .get("/me",async c=>c.json(await myDiscussions(storage(c),await me(c),parse(z.object({kind:z.enum(["topics","replies","subscriptions"]).optional(),cursor}).strict(),c.req.query()))))
+.get("/feedback",async c=>c.json(await listChartFeedback(storage(c),await me(c),parse(z.object({chart:publicId.optional(),status:z.enum(chartFeedbackStatuses).optional(),cursor}).strict(),c.req.query()))))
+.patch("/feedback/:id", async c => {
+ const userId = await me(c);
+ verifyExpectedActor(c, userId);
+ return c.json(await updateChartFeedback(storage(c), userId, id(c.req.param("id")), await body(c, feedbackUpdate)));
+})
 .get("/notifications",async c=>c.json(await listNotifications(storage(c),await me(c),parse(z.object({unread:bool,cursor,kind:z.enum(notificationFilterKinds).optional()}).strict(),c.req.query()))))
 .get("/notifications/count", async c => {
  const userId = await me(c);
- const actor = c.req.header("x-astrodx-actor");
- if (actor !== undefined && actor !== userId) throw new HTTPException(403);
+ verifyExpectedActor(c, userId);
  return c.json(await countNotifications(storage(c), userId));
 })
 .post("/notifications/read",async c=>c.json(await readNotifications(storage(c),await me(c),(await body(c,z.object({ids:z.array(uuid).min(1).max(20)}).strict())).ids)))

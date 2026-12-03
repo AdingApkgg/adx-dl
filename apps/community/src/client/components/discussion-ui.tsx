@@ -11,7 +11,7 @@ import { localizeHref } from "@/paraglide/runtime.js";
 import { ApiError } from "@/shared/api-client";
 import { apiContext, queryClientContext } from "@/shared/router-context";
 import type { ChartDifficulty } from "@/shared/charts";
-import type { DiscussionAuthor, DiscussionMessage, DiscussionReport, ForumTopic } from "@/shared/discussions";
+import type { ChartFeedbackKind, DiscussionAuthor, DiscussionMessage, DiscussionReport, ForumTopic } from "@/shared/discussions";
 import { accountErrorRedirect } from "../lib/account-errors";
 import { getBrowserApi, getRenderApi } from "../lib/browser";
 import { dashDate } from "../lib/dash";
@@ -19,6 +19,7 @@ import { loginHref, requireUser } from "../lib/require-user";
 import { discussionApi } from "../queries/discussions";
 import { meQuery } from "../queries/me";
 import { Avatar } from "./avatar";
+import { ChartFeedbackBadge } from "./chart-feedback";
 import { ErrorCard } from "./error-card";
 import { publicDifficultyName } from "./public-chart-card";
 import { textLinkClass } from "./page-title";
@@ -54,7 +55,7 @@ export function useDiscussionTask(errorMessage?: (error:unknown)=>string) {
 }
 const DraftContext = createContext<((token: object, dirty: boolean) => void) | null>(null);
 const DraftMemoryContext = createContext<Map<string, unknown> | null>(null);
-type ComposerDraft = { body: string; difficulty: string; time: string; subscribed: boolean; key: string | null };
+type ComposerDraft = { body: string; difficulty: string; time: string; subscribed: boolean; feedbackKind: ChartFeedbackKind | ""; key: string | null };
 type MessageEditDraft = { revision: number; body: string; difficulty: number | null; timestampMs: number | null };
 export function DiscussionDraftBoundary({ children }: { children: ReactNode }) {
   const [, renderDrafts] = useState(0);
@@ -92,12 +93,13 @@ export function DiscussionIdentity({ author, publisher = false }: { author: Disc
 export function DiscussionTopicRow({ topic, boardName }: { topic: ForumTopic; boardName?: string }) {
   return <MotionSurface as="article" hover className="community-topic-row"><div className="min-w-0 space-y-3"><div className="flex flex-wrap gap-2 text-xs text-muted-foreground">{boardName ? <span>{boardName}</span> : null}<span>#{topic.publicId}</span>{topic.pin !== null ? <span className="community-status is-accent">{m.discussion_pinned()}</span> : null}{topic.locked ? <span className="community-status">{m.discussion_locked()}</span> : null}</div><h2 className="break-words font-semibold"><Link className="community-topic-title" to={localizeHref(`/forum/${topic.publicId}`)}>{topic.state === "visible" ? topic.title : m.discussion_removed()}</Link></h2><div className="flex flex-wrap items-center gap-x-4 gap-y-2">{topic.state === "visible" ? <DiscussionIdentity author={topic.author}/> : null}<time className="text-xs text-muted-foreground" dateTime={topic.activityAt}>{dashDate(topic.activityAt)}</time></div></div><p className="community-reply-count">{m.discussion_reply_count({count:String(topic.replyCount)})}</p></MotionSurface>;
 }
-function discussionDifficultyName(value: number) { return Number.isInteger(value) && value >= 1 && value <= 7 ? publicDifficultyName(value as ChartDifficulty) : m.chart_unsupported(); }
+export function discussionDifficultyName(value: number) { return Number.isInteger(value) && value >= 1 && value <= 7 ? publicDifficultyName(value as ChartDifficulty) : m.chart_unsupported(); }
 export type Anchor = { difficulty?: number; timestampMs?: number };
 export type AnchorRow = { difficulty: number; durationMs: number | null; previewSupported: boolean };
-export function DiscussionComposer({ label = m.discussion_reply(), onSubmit, initial = "", initialAnchor = {}, anchors, fixedDifficulty, subscribe = false, onCancel, chartScope, requestScope, draftKey }: { label?: string; onSubmit: (body: string, key: string, anchor: Anchor, subscribe: boolean) => Promise<boolean>; initial?: string; initialAnchor?: Anchor; anchors?: AnchorRow[]; fixedDifficulty?: number | null; subscribe?: boolean; onCancel?: () => void; chartScope?: { id: string; versionId: string }; requestScope?: string; draftKey?: string }) {
+export function DiscussionComposer({ label = m.discussion_reply(), onSubmit, initial = "", initialAnchor = {}, anchors, fixedDifficulty, subscribe = false, onCancel, chartScope, requestScope, draftKey, allowChartFeedback = false }: { label?: string; onSubmit: (body: string, key: string, anchor: Anchor, subscribe: boolean, feedbackKind?: ChartFeedbackKind) => Promise<boolean>; initial?: string; initialAnchor?: Anchor; anchors?: AnchorRow[]; fixedDifficulty?: number | null; subscribe?: boolean; onCancel?: () => void; chartScope?: { id: string; versionId: string }; requestScope?: string; draftKey?: string; allowChartFeedback?: boolean }) {
   const memory = useContext(DraftMemoryContext), memoryKey = draftKey ? `composer:${draftKey}` : null, retained = memoryKey ? memory?.get(memoryKey) as ComposerDraft | undefined : undefined;
   const [body, setBody] = useState(retained?.body ?? initial), [difficulty, setDifficulty] = useState(retained?.difficulty ?? (initialAnchor.difficulty === undefined ? "" : String(initialAnchor.difficulty))), [time, setTime] = useState(retained?.time ?? (initialAnchor.timestampMs === undefined ? "" : String(initialAnchor.timestampMs))), [subscribed, setSubscribed] = useState(retained?.subscribed ?? false), [pending, setPending] = useState(false);
+  const [feedbackKind, setFeedbackKind] = useState<ChartFeedbackKind | "">(retained?.feedbackKind ?? "");
   const requestId = useId(), previousScope = useRef(requestScope), key = useRef<string | null>(retained?.key ?? null), submitted = useRef(false); const selected = fixedDifficulty !== undefined ? fixedDifficulty : difficulty === "" ? null : Number(difficulty);
   useEffect(() => { if (previousScope.current !== requestScope) { previousScope.current = requestScope; key.current = null; setTime(""); } }, [requestScope]);
   const row = anchors?.find(row => row.difficulty === selected), timeAllowed = !!row?.previewSupported && row.durationMs !== null, count = codepoints(body);
@@ -107,16 +109,30 @@ export function DiscussionComposer({ label = m.discussion_reply(), onSubmit, ini
     window.addEventListener("community-preview-position", received); return () => window.removeEventListener("community-preview-position", received);
   }, [chartScope, selected, timeAllowed, row, requestId]);
   const validTime = time === "" || timeAllowed && /^\d+$/.test(time) && Number.isSafeInteger(Number(time)) && Number(time) <= row!.durationMs!;
-  const dirtyInput = !submitted.current && (body !== initial || time !== (initialAnchor.timestampMs === undefined ? "" : String(initialAnchor.timestampMs)) || fixedDifficulty === undefined && difficulty !== (initialAnchor.difficulty === undefined ? "" : String(initialAnchor.difficulty)) || subscribed);
+  const dirtyInput = !submitted.current && (body !== initial || time !== (initialAnchor.timestampMs === undefined ? "" : String(initialAnchor.timestampMs)) || fixedDifficulty === undefined && difficulty !== (initialAnchor.difficulty === undefined ? "" : String(initialAnchor.difficulty)) || subscribed || Boolean(allowChartFeedback && feedbackKind));
   useUnsavedDiscussion(dirtyInput);
-  useEffect(() => { if (!memoryKey || !memory) return; if (dirtyInput) memory.set(memoryKey, { body, difficulty, time, subscribed, key: key.current } satisfies ComposerDraft); else memory.delete(memoryKey); }, [memory, memoryKey, dirtyInput, body, difficulty, time, subscribed, pending]);
+  useEffect(() => { if (!memoryKey || !memory) return; if (dirtyInput) memory.set(memoryKey, { body, difficulty, time, subscribed, feedbackKind, key: key.current } satisfies ComposerDraft); else memory.delete(memoryKey); }, [memory, memoryKey, dirtyInput, body, difficulty, time, subscribed, feedbackKind, pending]);
   async function submit(event: FormEvent) { event.preventDefault(); if (pending || count < 1 || count > 2000 || !validTime) return; setPending(true); key.current ??= crypto.randomUUID();
-    try { if (await onSubmit(body.trim(), key.current, { ...(selected !== null ? { difficulty: selected } : {}), ...(time !== "" ? { timestampMs: Number(time) } : {}) }, subscribed)) { submitted.current = true; if (memoryKey) memory?.delete(memoryKey); setBody(""); setTime(""); key.current = null; } } finally { setPending(false); } }
+    try { if (await onSubmit(body.trim(), key.current, { ...(selected !== null ? { difficulty: selected } : {}), ...(time !== "" ? { timestampMs: Number(time) } : {}) }, subscribed, allowChartFeedback && feedbackKind ? feedbackKind : undefined)) { submitted.current = true; if (memoryKey) memory?.delete(memoryKey); setBody(""); setTime(""); setFeedbackKind(""); key.current = null; } } finally { setPending(false); } }
   function changed() { key.current = null; submitted.current = false; }
   return <form onSubmit={submit} className="space-y-3 rounded-xl border p-4"><label className="grid gap-2 text-sm">{label}<Textarea value={body} onChange={event => { setBody(event.target.value); changed(); }} disabled={pending} required maxLength={4000} rows={4} /></label><p className="text-xs text-muted-foreground">{count}/2000 · {m.discussion_plain()}</p><p className="text-xs text-muted-foreground">{m.discussion_post_limits()}</p>
+    {allowChartFeedback ? <div className="space-y-2">
+      <label className="grid w-fit gap-1 text-sm">{m.chart_feedback_type()}
+        <Select value={feedbackKind} disabled={pending} className="min-h-11 rounded border bg-background px-2" onChange={event => {
+          const value = event.target.value;
+          setFeedbackKind(value === "suggestion" || value === "issue" ? value : "");
+          changed();
+        }}>
+          <option value="">{m.chart_feedback_comment()}</option>
+          <option value="suggestion">{m.chart_feedback_suggestion()}</option>
+          <option value="issue">{m.chart_feedback_issue()}</option>
+        </Select>
+      </label>
+      {feedbackKind ? <p className="text-xs text-muted-foreground">{m.chart_feedback_public_hint()}</p> : null}
+    </div> : null}
     {anchors ? <div className="flex flex-wrap items-end gap-3"><label className="grid gap-1 text-sm">{m.chart_difficulties()}<Select className="min-h-11 rounded border bg-background px-2" disabled={pending || fixedDifficulty !== undefined} value={selected ?? ""} onChange={event => { setDifficulty(event.target.value); setTime(""); changed(); }}><option value="">{m.discussion_no_difficulty()}</option>{anchors.map(row => <option value={row.difficulty} key={row.difficulty}>{discussionDifficultyName(row.difficulty)}</option>)}</Select></label><label className="grid gap-1 text-sm">{m.discussion_timestamp()}<input className="min-h-11 w-40 rounded border bg-background px-2" type="number" min={0} max={row?.durationMs ?? 0} step={1} value={time} disabled={pending || !timeAllowed} onChange={event => { setTime(event.target.value); changed(); }} /></label><Button type="button" variant="outline" disabled={pending || !timeAllowed || !chartScope} onClick={() => window.dispatchEvent(new CustomEvent("community-preview-position-request", { detail: { ...chartScope, difficulty: selected, requestId } }))}>{m.discussion_current_time()}</Button>{!timeAllowed ? <p className="text-xs text-muted-foreground">{m.discussion_timestamp_disabled()}</p> : null}</div> : null}
     {subscribe ? <label className="flex items-center gap-2 text-sm"><Checkbox checked={subscribed} disabled={pending} onChange={event => { setSubscribed(event.target.checked); changed(); }} />{m.discussion_subscribe_reply()}</label> : null}
-    <div className="flex flex-wrap gap-2"><Button disabled={pending || count < 1 || count > 2000 || !validTime}>{pending ? m.dash_submitting() : m.discussion_submit()}</Button>{onCancel ? <Button type="button" variant="outline" disabled={pending} onClick={onCancel}>{m.dash_cancel()}</Button> : null}</div></form>;
+    <div className="flex flex-wrap gap-2"><Button type="submit" disabled={pending || count < 1 || count > 2000 || !validTime}>{pending ? m.dash_submitting() : m.discussion_submit()}</Button>{onCancel ? <Button type="button" variant="outline" disabled={pending} onClick={onCancel}>{m.dash_cancel()}</Button> : null}</div></form>;
 }
 export function DiscussionReportForm({ targetType, targetId }: { targetType: DiscussionReport["targetType"]; targetId: string }) {
   const [open, setOpen] = useState(false), [done, setDone] = useState(false), [category, setCategory] = useState<DiscussionReport["category"]>("other"), [details, setDetails] = useState(""); const task = useDiscussionTask(), count = codepoints(details);
@@ -129,7 +145,7 @@ export function DiscussionMessageCard({ message, targetType, onChanged, onReply,
   function closeEdit() { memory?.delete(editKey); memory?.delete(`composer:${composerKey}`); setEditing(false); setComparison(false); }
   function openEdit() { const value = { revision: message.revision, body: message.body ?? "", difficulty: message.difficulty, timestampMs: message.timestampMs }; memory?.set(editKey, value); setSnapshot(value); setEditing(true); setComparison(false); }
   return <MotionSurface as="article" id={`message-${message.id}`} tabIndex={-1} className="community-message scroll-mt-24 space-y-3 rounded-xl border bg-card p-4 target:ring-2 target:ring-primary">
-    {message.state === "visible" ? <><DiscussionIdentity author={message.author} publisher={message.publisher} /><p className="text-xs text-muted-foreground"><time dateTime={message.createdAt}>{dashDate(message.createdAt)}</time>{message.editedAt ? ` · ${m.discussion_edited()}` : ""}</p>{message.quote ? <blockquote className="break-words border-l-2 pl-3 text-xs text-muted-foreground">{message.quote.author.name}: {message.quote.text}</blockquote> : message.replyToId ? <p className="text-xs text-muted-foreground">{m.discussion_reply_unavailable()}</p> : null}
+    {message.state === "visible" ? <><DiscussionIdentity author={message.author} publisher={message.publisher} />{message.feedback ? <ChartFeedbackBadge feedback={message.feedback} /> : null}<p className="text-xs text-muted-foreground"><time dateTime={message.createdAt}>{dashDate(message.createdAt)}</time>{message.editedAt ? ` · ${m.discussion_edited()}` : ""}</p>{message.quote ? <blockquote className="break-words border-l-2 pl-3 text-xs text-muted-foreground">{message.quote.author.name}: {message.quote.text}</blockquote> : message.replyToId ? <p className="text-xs text-muted-foreground">{m.discussion_reply_unavailable()}</p> : null}
     {message.difficulty !== null ? <p className="text-sm">{discussionDifficultyName(message.difficulty)}{message.timestampMs !== null ? <> · {message.locatable && anchor ? <Button variant="link" onClick={() => anchor(message)}>{formatTimestamp(message.timestampMs)}</Button> : <span>{formatTimestamp(message.timestampMs)} · {m.discussion_unlocatable()}</span>}</> : null}</p> : null}
     {editing && snapshot ? <div className="space-y-3"><DiscussionComposer draftKey={composerKey} initial={snapshot.body} initialAnchor={{ ...(snapshot.difficulty !== null ? { difficulty: snapshot.difficulty } : {}), ...(snapshot.timestampMs !== null ? { timestampMs: snapshot.timestampMs } : {}) }} anchors={anchors} fixedDifficulty={fixedDifficulty} chartScope={chartScope} label={m.discussion_edit()} onCancel={closeEdit} onSubmit={async (body, _key, anchor) => { const ok = await task.run(() => discussionApi(getBrowserApi()).editMessage(message.id, { expectedRevision: snapshot.revision, body, ...(anchors ? { difficulty: anchor.difficulty ?? null, timestampMs: anchor.timestampMs ?? null } : {}) })); if (ok) { closeEdit(); onChanged(); } else setComparison(true); return ok; }} />
       <Button type="button" variant="outline" disabled={task.pending} onClick={() => { setComparison(true); onChanged(); }}>{m.discussion_compare_latest()}</Button>

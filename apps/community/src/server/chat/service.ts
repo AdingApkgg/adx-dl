@@ -1,4 +1,4 @@
-import { and, count, desc, eq, getTableColumns, gt, inArray, lt, ne, or, sql, type SQLWrapper } from "drizzle-orm";
+import { and, count, desc, eq, getTableColumns, gt, inArray, lt, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { HTTPException } from "hono/http-exception";
 import type { ChatMessage, ChatThread } from "@/shared/chat";
@@ -6,7 +6,7 @@ import { isPublicUserId } from "@/shared/user-public-id";
 import { publicChartAllowed, publicChartVisibilityQuery } from "../charts/publication";
 import type { Db } from "../db/client";
 import {
-  chatBlocks, chatMessages, chatPreferences, chatReports, chatRequestCutoffs, chatThreads,
+  chatMessages, chatPreferences, chatReports, chatRequestCutoffs, chatThreads,
   chartPublications, chartPublicIds, user, userPublicIds,
 } from "../db/schema";
 import { requireActiveSocialUser } from "../services/social-page";
@@ -15,6 +15,10 @@ import type { JournalBarrierContext } from "../charts/publication-journal";
 import { withStorageTransaction } from "../storage/transactions";
 import { awaitChatPrivacy, recordChatPrivacy } from "./privacy-journal";
 import { chatChanged } from "./realtime";
+import { notBlockedBetween } from "../services/social-privacy";
+import { writeAccountBlock } from "../following/blocks";
+import { rows } from "../following/core";
+import { chatRequestAllowed, effectiveRequestPolicy, getChatRequestPolicy, mutualFollowers } from "./request-policy";
 
 const messagePageSize = 50;
 const recipientResultLimit = 12;
@@ -37,10 +41,6 @@ const peerId = (actor: string) => sql<string>`case when ${chatThreads.userLowId}
 const readSequence = (actor: string) => sql<number>`case when ${chatThreads.userLowId} = ${actor} then ${chatThreads.lowReadSequence} else ${chatThreads.highReadSequence} end`;
 const journalExported = sql`(select exported_sequence from storage_journal_progress where id = 'global')`;
 const bothActive = sql`2 = (select count(*) from ${user} where ${user.status} = 'active' and ${user.id} in (${chatThreads.userLowId}, ${chatThreads.userHighId}))`;
-const notBlockedBetween = (first: SQLWrapper | string, second: SQLWrapper | string) => sql`not exists (
-  select 1 from ${chatBlocks} where ${chatBlocks.blocked} and (
-    (${chatBlocks.blockerId} = ${first} and ${chatBlocks.blockedId} = ${second}) or
-    (${chatBlocks.blockerId} = ${second} and ${chatBlocks.blockedId} = ${first})))`;
 const neitherBlocked = notBlockedBetween(chatThreads.userLowId, chatThreads.userHighId);
 
 function threadRows(db: ChatDb, actor: string) {
@@ -70,19 +70,14 @@ function messageDto(row: typeof chatMessages.$inferSelect, actor: string): ChatM
   return { sequence: row.sequence, text: row.text, authoredByMe, createdAt: row.createdAt.toISOString(), clientId: authoredByMe ? row.clientId : null };
 }
 
-async function preference(db: ChatDb, actor: string) {
-  const [row] = await db.select({ enabled: chatPreferences.enabled }).from(chatPreferences).where(eq(chatPreferences.userId, actor));
-  return row?.enabled ?? false;
-}
-
 export async function getChatOverview(db: Db, actor: string) {
   await requireActiveSocialUser(db, actor);
-  const [enabled, rows] = await Promise.all([
-    preference(db, actor),
+  const [requestPolicy, threads] = await Promise.all([
+    getChatRequestPolicy(db, actor),
     threadRows(db, actor).where(and(participates(actor), bothActive, neitherBlocked))
       .orderBy(sql`(${chatThreads.status} = 'pending') desc`, desc(chatThreads.updatedAt), desc(chatThreads.id)).limit(100),
   ]);
-  return { enabled, threads: rows.map(row => threadDto(row, actor)) };
+  return { enabled: requestPolicy !== "off", requestPolicy, threads: threads.map(row => threadDto(row, actor)) };
 }
 
 export async function searchChatRecipients(db: Db, actor: string, query: string) {
@@ -100,7 +95,8 @@ export async function searchChatRecipients(db: Db, actor: string, query: string)
     .innerJoin(user, eq(user.id, chatPreferences.userId))
     .innerJoin(userPublicIds, eq(userPublicIds.userId, user.id))
     .where(and(
-      match, ne(user.id, actor), eq(user.status, "active"), eq(chatPreferences.enabled, true),
+      match, ne(user.id, actor), eq(user.status, "active"),
+      sql`(${effectiveRequestPolicy} = 'all' or (${effectiveRequestPolicy} = 'mutual' and ${mutualFollowers(actor, user.id)}))`,
       sql`${userPublicIds.journalSequence} <= ${journalExported}`,
       notBlockedBetween(actor, user.id),
       sql`not exists (select 1 from ${chatRequestCutoffs} where
@@ -112,14 +108,6 @@ export async function searchChatRecipients(db: Db, actor: string, query: string)
   return rows.map(row => ({ publicId: row.publicId.toString(), name: row.name }));
 }
 
-export async function setChatPreference(db: Db, actor: string, enabled: boolean) {
-  await withStorageTransaction(db, async tx => {
-    await lockActivePair(tx, [actor]);
-    await tx.insert(chatPreferences).values({ userId: actor, enabled }).onConflictDoUpdate({ target: chatPreferences.userId, set: { enabled } });
-  });
-  chatChanged(actor);
-}
-
 async function lockActivePair(tx: DbTransaction, ids: string[]) {
   const rows = await tx.select({ status: user.status }).from(user).where(inArray(user.id, ids))
     .orderBy(sql`${user.id} collate "C"`).for("update");
@@ -127,11 +115,8 @@ async function lockActivePair(tx: DbTransaction, ids: string[]) {
 }
 
 async function assertNotBlocked(db: ChatDb, first: string, second: string) {
-  const [row] = await db.select({ blocked: chatBlocks.blocked }).from(chatBlocks).where(and(eq(chatBlocks.blocked, true), or(
-    and(eq(chatBlocks.blockerId, first), eq(chatBlocks.blockedId, second)),
-    and(eq(chatBlocks.blockerId, second), eq(chatBlocks.blockedId, first)),
-  ))).limit(1);
-  if (row) throw notFound();
+  const [row] = await rows<{ allowed: boolean }>(db, sql`select ${notBlockedBetween(first, second)} as allowed`);
+  if (!row.allowed) throw notFound();
 }
 
 async function withThreadWrite<T>(db: Db, actor: string, threadId: string,
@@ -158,7 +143,7 @@ export async function createChatRequest(db: Db, actor: string, input: { recipien
     const [low, high] = [actor, other].sort();
     await lockActivePair(tx, [low, high]);
     await assertNotBlocked(tx, actor, other);
-    if (!await preference(tx, other)) throw notFound();
+    if (!await chatRequestAllowed(tx, actor, other)) throw notFound();
     const [cutoff] = await tx.select({ sequence: chatRequestCutoffs.journalSequence }).from(chatRequestCutoffs).where(and(
       eq(chatRequestCutoffs.userLowId, low), eq(chatRequestCutoffs.userHighId, high),
     ));
@@ -265,15 +250,8 @@ export async function markChatRead(db: Db, actor: string, threadId: string, sequ
 }
 
 export async function blockChatPeer(ctx: JournalBarrierContext, actor: string, threadId: string) {
-  const { result: sequence, other } = await withThreadWrite(ctx.db, actor, threadId, async (tx, _thread, otherUserId) => {
-    const key = and(eq(chatBlocks.blockerId, actor), eq(chatBlocks.blockedId, otherUserId));
-    const [prior] = await tx.select().from(chatBlocks).where(key);
-    if (prior?.blocked) return prior.journalSequence;
-    const sequence = await recordChatPrivacy(tx, { version: 1, action: "block", actorId: actor, otherUserId });
-    await tx.insert(chatBlocks).values({ blockerId: actor, blockedId: otherUserId, journalSequence: sequence })
-      .onConflictDoUpdate({ target: [chatBlocks.blockerId, chatBlocks.blockedId], set: { blocked: true, journalSequence: sequence } });
-    return sequence;
-  }, true);
+  const { result: sequence, other } = await withThreadWrite(ctx.db, actor, threadId,
+    (tx, _thread, otherUserId) => writeAccountBlock(tx, actor, otherUserId, true), true);
   chatChanged(actor, other);
   await awaitChatPrivacy(ctx, sequence);
 }

@@ -17,9 +17,17 @@ export async function replayFollowingFact(c:Pick<Client,"query">,record:JournalR
    select $1,$2,$3,$4,$5,$6,$7,$8 where exists(select 1 from "user" where id=$2) and exists(select 1 from "user" where id=$3)
    on conflict(user_id,author_id) do update set revision=excluded.revision,followed_at=excluded.followed_at,notify_since=excluded.notify_since,updated_at=excluded.updated_at,journal_sequence=excluded.journal_sequence where community_follows.revision<=excluded.revision`,
    [fact.id,fact.userId,fact.authorId,fact.revision,fact.followedAt,fact.notifySince,fact.updatedAt,record.sequence]);
+  if (!fact.followedAt) await c.query("delete from discussion_notifications where id=$1 and kind='new_follower'", [fact.id]);
  } else if(fact.entity==="account") {
   await c.query(`insert into community_following_accounts(user_id,revision,cutoff_at,journal_sequence) values($1,$2,$3,$4)
    on conflict(user_id) do update set revision=excluded.revision,cutoff_at=excluded.cutoff_at,journal_sequence=excluded.journal_sequence where community_following_accounts.revision<=excluded.revision`,[fact.id,fact.revision,fact.cutoffAt,record.sequence]);
+ } else if(fact.entity==="preferences") {
+  const result=await c.query(`insert into social_notification_preferences(user_id,new_follower,reply,author_update,revision,journal_sequence)
+   select $1,$2,$3,$4,$5,$6 where exists(select 1 from "user" where id=$1)
+   on conflict(user_id) do update set new_follower=excluded.new_follower,reply=excluded.reply,
+    author_update=excluded.author_update,revision=excluded.revision,journal_sequence=excluded.journal_sequence
+    where social_notification_preferences.revision<=excluded.revision`,[fact.userId,fact.newFollower,fact.reply,fact.authorUpdate,fact.revision,record.sequence]);
+  if(!result.rowCount)return;
  } else if(fact.entity==="publication") {
   const prior=await c.query("select id from community_publication_events where chart_id=$1 and version_id=$2",[fact.chartId,fact.versionId]);
   if(prior.rowCount&&prior.rows[0].id!==fact.id)throw new Error("PUBLICATION_EVENT_ID_CONFLICT");
@@ -47,6 +55,7 @@ export async function finishFollowingReplay(c:Pick<Client,"query">,durable:numbe
  // An old dump may include an unacknowledged control ahead of the durable witness.
  // Disable only this private subsystem; public browsing must not guess its state.
  await c.query(`update community_following_status set ready=not exists(select 1 from community_private_states where journal_sequence>$1)
+  and not exists(select 1 from social_notification_preferences where journal_sequence>$1)
   and not exists(select 1 from community_follows where journal_sequence>$1)
   and not exists(select 1 from community_following_accounts where journal_sequence>$1)
   and not exists(select 1 from community_update_notifications where journal_sequence>$1)
