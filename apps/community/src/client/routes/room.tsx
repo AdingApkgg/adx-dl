@@ -16,6 +16,7 @@ import { Avatar } from "../components/avatar";
 import { PrivateDiscussionGuard, useDiscussionTask, useDiscussionUser } from "../components/discussion-ui";
 import { ErrorCard } from "../components/error-card";
 import { PageTitle } from "../components/page-title";
+import { ProfileObservationDetails } from "../components/profile-observation-details";
 import { accountErrorRedirect } from "../lib/account-errors";
 import { getRenderApi } from "../lib/browser";
 import { useRoomLive } from "../lib/chat-live";
@@ -199,6 +200,7 @@ function RoomMessageRow({ message, onDelete }: { message: RoomMessage; onDelete?
         <Link className="break-words text-sm font-semibold underline-offset-2 hover:underline" to={localizeHref(`/u/${sender.publicId}`)}>{sender.name}</Link>
         <LocalTime className="text-xs text-muted-foreground" value={message.createdAt} />
       </div>
+      <ProfileObservationDetails observation={message.profileObservation} />
       <p className="whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{message.text}</p>
     </div>
     {onDelete ? <Button type="button" variant="ghost" size="sm" className="min-h-11 shrink-0" onClick={onDelete}>{m.room_delete()}</Button> : null}

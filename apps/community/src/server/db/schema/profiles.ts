@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, boolean, check, integer, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { bigint, boolean, check, index, integer, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 
 import type { ProfileLocationPrecision } from "@/shared/live-profile";
 import { user } from "./auth";
@@ -15,6 +15,7 @@ export const profiles = pgTable("profiles", {
     .references(() => user.id, { onDelete: "cascade" }),
   // 纯文本，最多 300 个字符，可以有换行（规则在 src/shared/bio.ts）。
   bio: text().default("").notNull(),
+  // Legacy static profile settings remain readable by older releases.
   countryRegion: text().default("").notNull(),
   showCountryRegion: boolean().default(false).notNull(),
   liveCountry: boolean().default(false).notNull(),
@@ -31,6 +32,25 @@ export const profiles = pgTable("profiles", {
     .notNull(),
 }, t => [
   check("profiles_live_location_precision_check", sql`${t.liveLocationPrecision} in ('country', 'region', 'city')`),
+]);
+
+export type ContentObservationKind = "topic" | "message" | "room" | "chat";
+
+export const profileObservations = pgTable("profile_observations", {
+  kind: text().$type<"profile" | ContentObservationKind>().notNull(),
+  subjectId: text().notNull(),
+  userId: text().notNull().references(() => profiles.userId, { onDelete: "cascade" }),
+  countryCode: text(),
+  region: text(),
+  city: text(),
+  os: text(),
+  browser: text(),
+  observedAt: timestamp(tz).notNull(),
+}, t => [
+  primaryKey({ columns: [t.kind, t.subjectId] }),
+  index("profile_observations_user_idx").on(t.userId),
+  check("profile_observations_kind_check", sql`${t.kind} in ('profile', 'topic', 'message', 'room', 'chat')`),
+  check("profile_observations_profile_owner_check", sql`${t.kind} <> 'profile' or ${t.subjectId} = ${t.userId}`),
 ]);
 
 // No FK: deleting an account must never make its public URL available to another user.

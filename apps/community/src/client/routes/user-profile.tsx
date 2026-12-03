@@ -20,7 +20,7 @@ import { publicChartsApi } from "../queries/public-charts";
 import { publicListBackState, publicListReturnState } from "../lib/public-chart-navigation";
 import { PageTitle } from "../components/page-title";
 import { getRenderApi } from "../lib/browser";
-import { useLiveProfileForeground, usePublicLiveProfile } from "../lib/live-profile";
+import { useProfileObservation } from "../lib/live-profile";
 import { canonicalLink, localeAlternates, openGraph, originFrom } from "../lib/seo";
 import { followingApi } from "../queries/following";
 import { meQuery } from "../queries/me";
@@ -143,7 +143,8 @@ function UserContent({ id, works, worksFilters, hasLiveProfile }: {
               <span>{m.user_page_id({ id: profile.publicId })}</span>
               <LocalTime value={profile.createdAt} dateOnly label={date => m.user_page_joined({ date })} />
             </div>
-            {hasLiveProfile ? <PublicLiveProfile publicId={profile.publicId} /> : null}
+            {hasLiveProfile ? <PublicProfileObservation key={profile.publicId} publicId={profile.publicId}
+              ownerActorId={me?.status === "active" && me.id === profile.id ? me.id : null} /> : null}
           </div>
         </div>
         <p className="community-profile-bio break-words text-sm leading-7" style={{ whiteSpace: "pre-line" }}>{profile.bio || m.user_page_no_bio()}</p>
@@ -176,19 +177,15 @@ function UserContent({ id, works, worksFilters, hasLiveProfile }: {
   );
 }
 
-function PublicLiveProfile({ publicId }: { publicId: string }) {
-  const foreground = useLiveProfileForeground();
-  return foreground ? <VisibleLiveProfile key={publicId} publicId={publicId} /> : null;
-}
-
-function VisibleLiveProfile({ publicId }: { publicId: string }) {
-  const live = usePublicLiveProfile(publicId);
-  if (!live) return null;
-  const location = formatLiveLocation(live, getLocale());
-  if (!location && !live.os && !live.browser) return null;
+function PublicProfileObservation({ publicId, ownerActorId }: { publicId: string; ownerActorId: string | null }) {
+  const observation = useProfileObservation(publicId, ownerActorId);
+  if (!observation) return null;
+  const location = formatLiveLocation(observation, getLocale());
+  if (!location && !observation.os && !observation.browser) return null;
   return <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
     {location ? <span className="min-w-0 break-words">{m.user_page_live_location({ location })}</span> : null}
-    {live.os ? <span className="min-w-0 break-words">{m.user_page_live_os({ name: live.os })}</span> : null}
-    {live.browser ? <span className="min-w-0 break-words">{m.user_page_live_browser({ name: live.browser })}</span> : null}
+    {observation.os ? <span className="min-w-0 break-words">{m.user_page_live_os({ name: observation.os })}</span> : null}
+    {observation.browser ? <span className="min-w-0 break-words">{m.user_page_live_browser({ name: observation.browser })}</span> : null}
+    <LocalTime value={observation.observedAt} label={date => m.user_page_observed_at({ date })} />
   </div>;
 }

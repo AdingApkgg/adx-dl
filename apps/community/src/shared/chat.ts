@@ -1,3 +1,4 @@
+import type { ProfileObservation } from "./live-profile";
 export const CHAT_REQUEST_MAX = 300;
 export const CHAT_RECIPIENT_QUERY_MAX = 80;
 export const CHAT_MESSAGE_MAX = 2000;
@@ -22,10 +23,12 @@ export type ChatThread = {
   updatedAt: string;
   unread: boolean;
   requestText: string | null;
+  requestObservation?: ProfileObservation;
   lastSequence: number;
 };
 
 export type ChatMessage = {
+  profileObservation?: ProfileObservation;
   sequence: number;
   authoredByMe: boolean;
   text: string;

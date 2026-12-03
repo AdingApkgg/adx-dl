@@ -96,7 +96,7 @@ describe("个人主页 loader", () => {
 });
 
 describe("个人主页渲染", () => {
-  test("公开实时信息用新 loader 的许可位，旧缓存和服务端首屏均不会渲染旧地区", async () => {
+  test("公开观测采用本次 loader 的许可位，旧缓存和服务端首屏均不会渲染旧地区", async () => {
     const previouslyPublished = { ...ACTIVE, hasLiveProfile: true, countryRegion: "Côte d’Ivoire" };
     const shared = await visit({ ...ACTIVE, hasLiveProfile: true });
     expect(shared.hasLiveProfile).toBe(true);

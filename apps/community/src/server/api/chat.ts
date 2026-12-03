@@ -15,6 +15,7 @@ import {
 } from "../chat/service";
 import { setChatPreference } from "../chat/request-policy";
 import { chatChanged } from "../chat/realtime";
+import { prepareContentObservation } from "../location/content-profile";
 import { dashAccess } from "../services/dash";
 import { StorageError, StorageUnavailableError } from "../storage/errors";
 import { UUID_PATTERN } from "../uuid";
@@ -82,7 +83,11 @@ export const chatRoutes = new Hono<AppEnv>()
   })
   .post("/requests", validator("json", value => parse(z.object({
     recipientPublicId: userId, chartPublicId: chartId.optional(), text: plainText(CHAT_REQUEST_MAX),
-  }).strict(), value)), async c => c.json({ thread: await createChatRequest(c.get("services").db, actor(c), c.req.valid("json")) }, 201))
+  }).strict(), value)), async c => {
+    const id = actor(c);
+    const thread = await createChatRequest(c.get("services").db, id, c.req.valid("json"), await prepareContentObservation(c, id));
+    return c.json({ thread }, 201);
+  })
   .post("/threads/:id/accept", async c => {
     await acceptChatRequest(c.get("services").db, actor(c), parse(uuid, c.req.param("id")));
     return c.body(null, 204);
@@ -95,7 +100,9 @@ export const chatRoutes = new Hono<AppEnv>()
     await listChatMessages(c.get("services").db, actor(c), parse(uuid, c.req.param("id")), c.req.valid("query")),
   ))
   .post("/threads/:id/messages", validator("json", value => parse(z.object({ clientId: z.uuid(), text: plainText(CHAT_MESSAGE_MAX) }).strict(), value)), async c => {
-    const result = await sendChatMessage(c.get("services").db, actor(c), parse(uuid, c.req.param("id")), c.req.valid("json"));
+    const id = actor(c);
+    const threadId = parse(uuid, c.req.param("id"));
+    const result = await sendChatMessage(c.get("services").db, id, threadId, c.req.valid("json"), await prepareContentObservation(c, id));
     return c.json({ message: result.message }, result.created ? 201 : 200);
   })
   .put("/threads/:id/read", validator("json", value => parse(z.object({ sequence }).strict(), value)), async c => {

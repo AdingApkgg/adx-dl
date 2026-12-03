@@ -11,7 +11,7 @@ const ALLOWED_WHILE_PENDING: readonly (readonly [method: string, path: RegExp])[
   ["DELETE", /^\/api\/v1\/me\/deletion$/],
   ["GET", /^\/api\/v1\/meta$/],
   ["GET", /^\/api\/v1\/login-options$/],
-  ["GET", /^\/api\/v1\/users\/[^/]+(?:\/live)?$/],
+  ["GET", /^\/api\/v1\/users\/[^/]+(?:\/observation)?$/],
 ];
 
 export function isAllowedWhilePending(method: string, path: string): boolean {

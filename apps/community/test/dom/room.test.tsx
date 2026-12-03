@@ -129,3 +129,14 @@ test("a forbidden refresh hides the old messages and composer", async () => {
   expect(screen.queryByText(initial[0].text)).toBeNull();
   expect(screen.queryByRole("textbox", { name: m.room_message_label() })).toBeNull();
 });
+
+test("room history displays the selected information attached to the individual send", () => {
+  const metadata = { countryCode: "JP", region: null, city: null, browser: "Firefox", os: null, observedAt: "2026-12-04T10:59:00.000Z" };
+  show({ page: { messages: [{ ...initial[0], profileObservation: metadata }], nextBefore: null } });
+  const article = screen.getByText(initial[0].text).closest("article")!;
+  const observation = within(article).getByLabelText(m.profile_observation_at_post());
+  expect(within(observation).getByText(m.user_page_live_location({ location: "日本" }))).toBeTruthy();
+  expect(within(observation).getByText(m.user_page_live_browser({ name: "Firefox" }))).toBeTruthy();
+  expect(observation.children).toHaveLength(2);
+  expect(article.querySelector("time")?.getAttribute("datetime")).toBe(posted);
+});

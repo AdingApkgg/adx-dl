@@ -1,6 +1,7 @@
 import { Hono, type Context } from "hono";
 import { isPublicChartId } from "@/shared/chart-public-id";
-import { chartFeedbackKinds, chartFeedbackStatuses, notificationFilterKinds } from "@/shared/discussions";
+import { chartFeedbackKinds, chartFeedbackStatuses, notificationFilterKinds, type DiscussionFocus,
+ type DiscussionMessage, type DiscussionPage, type ForumTopic } from "@/shared/discussions";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import type { AppEnv } from "../app-env";
@@ -15,6 +16,7 @@ import { listChartDiscussion, chartReplies, createChartMessage, editMessage, rem
 import { createReport, listReports, resolveReport, moderate, updateBoard, listModeration } from "../discussions/moderation";
 import { countNotifications, listNotifications, readNotifications, myDiscussions } from "../discussions/notifications";
 import { listChartFeedback, updateChartFeedback } from "../discussions/feedback";
+import { attachContentObservations, prepareContentObservation } from "../location/content-profile";
 const uuid=z.string().uuid().transform(v=>v.toLowerCase()),publicId=z.string().refine(isPublicChartId),expected=z.number().int().min(1).max(2147483646);
 const text=(max:number)=>z.string().max(max*2).refine(v=>[...v.trim()].length>=1&&[...v.trim()].length<=max);
 const key=z.string().min(8).max(128).regex(/^[\w-]+$/);
@@ -47,26 +49,88 @@ function verifyExpectedActor(c: Context<AppEnv>, userId: string) {
 async function admin(c:Context<AppEnv>,write=false){const a=currentAuth(c);if(!await dashAccess(c.get("services"),a.user.id))throw new HTTPException(403);if(write&&!isRecentLogin(a.session.createdAt))throw new HTTPException(403,{res:jsonError(c,403,"REAUTH_REQUIRED","Sign in again to continue")});return me(c);}
 const viewer=(c:Context<AppEnv>)=>c.get("auth")?.user.id;
 const id=(v:string)=>parse(uuid,v),numberId=(v:string)=>parse(publicId,v);
+const visibleSubject = (item: ForumTopic | DiscussionMessage) => item.state === "visible" && item.author ? item.id : null;
+
+function observedTopics(c: Context<AppEnv>, topics: ForumTopic[]) {
+ return attachContentObservations(c.get("services").db, "topic", topics, visibleSubject);
+}
+
+function observedMessages(c: Context<AppEnv>, messages: DiscussionMessage[]) {
+ return attachContentObservations(c.get("services").db, "message", messages, visibleSubject);
+}
+
+async function observedMessagePage<T extends DiscussionPage<DiscussionMessage>>(c: Context<AppEnv>, page: T): Promise<T> {
+ const all = await observedMessages(c, page.items.flatMap(message => [message, ...(message.replies ?? [])]));
+ const byId = new Map(all.map(message => [message.id, message]));
+ return { ...page, items: page.items.map(message => {
+  const item = byId.get(message.id) ?? message;
+  return item.replies ? { ...item, replies: item.replies.map(reply => byId.get(reply.id) ?? reply) } : item;
+ }) };
+}
+
+async function observedFocus(c: Context<AppEnv>, focus: DiscussionFocus): Promise<DiscussionFocus> {
+ const [topics, messages] = await Promise.all([
+  observedTopics(c, focus.topic ? [focus.topic] : []),
+  observedMessages(c, focus.root ? [...focus.messages, focus.root] : focus.messages),
+ ]);
+ return { ...focus, messages: messages.slice(0, focus.messages.length),
+  ...(focus.topic ? { topic: topics[0] } : {}), ...(focus.root ? { root: messages.at(-1) } : {}) };
+}
+
 export const discussionRoutes=new Hono<AppEnv>()
 .use(async(c,next)=>{c.header("cache-control","private, no-store");c.header("x-robots-tag","noindex, nofollow");c.header("x-content-type-options","nosniff");await next();})
 .get("/boards",async c=>c.json(await listBoards(storage(c))))
-.get("/topics",async c=>c.json(await listTopics(storage(c),parse(listQuery,c.req.query()),viewer(c))))
-.post("/topics",async c=>c.json(await createTopic(storage(c),await me(c),await body(c,topicCreate)),201))
-.get("/topics/:publicId",async c=>{const q=parse(z.object({cursor}).strict(),c.req.query());return c.json(await getTopic(storage(c),numberId(c.req.param("publicId")),q.cursor,viewer(c)));})
-.patch("/topics/:publicId",async c=>c.json(await editTopic(storage(c),await me(c),numberId(c.req.param("publicId")),await body(c,topicEdit))))
+.get("/topics", async c => {
+ const page = await listTopics(storage(c), parse(listQuery,c.req.query()), viewer(c));
+ const all = await observedTopics(c, [...page.items, ...page.pinned]);
+ return c.json({ ...page, items: all.slice(0,page.items.length), pinned: all.slice(page.items.length) });
+})
+.post("/topics", async c => {
+ const userId = await me(c);
+ const input = await body(c, topicCreate);
+ const topic = await createTopic(storage(c), userId, input, await prepareContentObservation(c, userId));
+ return c.json((await observedTopics(c, [topic]))[0]!, 201);
+})
+.get("/topics/:publicId", async c => {
+ const q = parse(z.object({cursor}).strict(),c.req.query());
+ const result = await getTopic(storage(c),numberId(c.req.param("publicId")),q.cursor,viewer(c));
+ const [topics, replies] = await Promise.all([observedTopics(c,[result.topic]), observedMessagePage(c,result.replies)]);
+ return c.json({ topic: topics[0]!, replies });
+})
+.patch("/topics/:publicId", async c => {
+ const topic = await editTopic(storage(c), await me(c), numberId(c.req.param("publicId")), await body(c, topicEdit));
+ return c.json((await observedTopics(c, [topic]))[0]!);
+})
 .delete("/topics/:publicId",async c=>c.json(await removeTopic(storage(c),await me(c),numberId(c.req.param("publicId")),(await body(c,remove)).expectedRevision)))
-.post("/topics/:publicId/replies",async c=>c.json(await createForumReply(storage(c),await me(c),numberId(c.req.param("publicId")),await body(c,messageCreate.omit({difficulty:true,timestampMs:true}).strict())),201))
-.get("/topics/:publicId/focus/:messageId",async c=>c.json(await focusMessage(storage(c),{topic:numberId(c.req.param("publicId"))},id(c.req.param("messageId")),viewer(c))))
+.post("/topics/:publicId/replies", async c => {
+ const userId = await me(c);
+ const publicId = numberId(c.req.param("publicId"));
+ const input = await body(c, messageCreate.omit({difficulty:true,timestampMs:true}).strict());
+ const message = await createForumReply(storage(c), userId, publicId, input, await prepareContentObservation(c, userId));
+ return c.json((await observedMessages(c, [message]))[0]!, 201);
+})
+.get("/topics/:publicId/focus/:messageId",async c=>c.json(await observedFocus(c,
+ await focusMessage(storage(c),{topic:numberId(c.req.param("publicId"))},id(c.req.param("messageId")),viewer(c)))))
 .put("/topics/:publicId/subscription",async c=>c.json(await setSubscription(storage(c),await me(c),numberId(c.req.param("publicId")),(await body(c,z.object({subscribed:z.boolean()}).strict())).subscribed)))
-.get("/charts/:publicId",async c=>c.json(await listChartDiscussion(storage(c),numberId(c.req.param("publicId")),parse(chartQuery,c.req.query()))))
+.get("/charts/:publicId", async c => {
+ const page = await listChartDiscussion(storage(c),numberId(c.req.param("publicId")),parse(chartQuery,c.req.query()));
+ const [observed, relatedTopics] = await Promise.all([observedMessagePage(c,page), observedTopics(c,page.relatedTopics)]);
+ return c.json({ ...observed, relatedTopics });
+})
 .post("/charts/:publicId/messages", async c => {
  const userId = await me(c);
  verifyExpectedActor(c, userId);
- return c.json(await createChartMessage(storage(c), userId, numberId(c.req.param("publicId")), await body(c, chartCreate)), 201);
+ const publicId = numberId(c.req.param("publicId"));
+ const input = await body(c, chartCreate);
+ const message = await createChartMessage(storage(c), userId, publicId, input, await prepareContentObservation(c, userId));
+ return c.json((await observedMessages(c, [message]))[0]!, 201);
 })
-.get("/charts/:publicId/roots/:rootId/replies",async c=>{const q=parse(chartQuery.omit({difficulty:true}).strict(),c.req.query());return c.json(await chartReplies(storage(c),numberId(c.req.param("publicId")),id(c.req.param("rootId")),q.versionId,q.cursor));})
-.get("/charts/:publicId/focus/:messageId",async c=>{const q=parse(z.object({versionId:uuid.optional()}).strict(),c.req.query());return c.json(await focusMessage(storage(c),{chart:numberId(c.req.param("publicId")),version:q.versionId},id(c.req.param("messageId")),viewer(c)));})
-.patch("/messages/:id",async c=>c.json(await editMessage(storage(c),await me(c),id(c.req.param("id")),await body(c,messageEdit))))
+.get("/charts/:publicId/roots/:rootId/replies",async c=>{const q=parse(chartQuery.omit({difficulty:true}).strict(),c.req.query());return c.json(await observedMessagePage(c, await chartReplies(storage(c),numberId(c.req.param("publicId")),id(c.req.param("rootId")),q.versionId,q.cursor)));})
+.get("/charts/:publicId/focus/:messageId",async c=>{const q=parse(z.object({versionId:uuid.optional()}).strict(),c.req.query());return c.json(await observedFocus(c, await focusMessage(storage(c),{chart:numberId(c.req.param("publicId")),version:q.versionId},id(c.req.param("messageId")),viewer(c))));})
+.patch("/messages/:id", async c => {
+ const message = await editMessage(storage(c), await me(c), id(c.req.param("id")), await body(c,messageEdit));
+ return c.json((await observedMessages(c,[message]))[0]!);
+})
 .delete("/messages/:id",async c=>c.json(await removeMessage(storage(c),await me(c),id(c.req.param("id")),(await body(c,remove)).expectedRevision)))
 .get("/me",async c=>c.json(await myDiscussions(storage(c),await me(c),parse(z.object({kind:z.enum(["topics","replies","subscriptions"]).optional(),cursor}).strict(),c.req.query()))))
 .get("/feedback",async c=>c.json(await listChartFeedback(storage(c),await me(c),parse(z.object({chart:publicId.optional(),status:z.enum(chartFeedbackStatuses).optional(),cursor}).strict(),c.req.query()))))

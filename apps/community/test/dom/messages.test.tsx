@@ -41,10 +41,25 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const requestObservation = {
+  countryCode: "JP", region: null, city: null, os: null, browser: "Firefox", observedAt: thread.updatedAt,
+};
+
 test("the message page does not render another account's inbox", () => {
-  show({ enabled: true, threads: [thread] }, { me: "other" });
+  show({ enabled: true, threads: [{ ...thread, requestObservation }] }, { me: "other" });
   expect(screen.queryByText("Publisher")).toBeNull();
   expect(screen.queryByText(m.chat_title())).toBeNull();
+  expect(screen.queryByLabelText(m.profile_observation_at_post())).toBeNull();
+});
+
+test("pending request details show only information attached when the introduction was sent", () => {
+  show({ enabled: true, threads: [{ ...thread, unread: false, requestObservation }] });
+  expect(screen.queryByLabelText(m.profile_observation_at_post())).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /Publisher/ }));
+  const observation = screen.getByLabelText(m.profile_observation_at_post());
+  expect(within(observation).getByText(m.user_page_live_location({ location: "日本" }))).toBeTruthy();
+  expect(within(observation).getByText(m.user_page_live_browser({ name: "Firefox" }))).toBeTruthy();
+  expect(observation.children).toHaveLength(2);
 });
 
 test("opening a conversation announces pending history and replaces its placeholder with messages", async () => {
@@ -61,10 +76,13 @@ test("opening a conversation announces pending history and replaces its placehol
   expect(history.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(3);
   await waitFor(() => expect(release).toBeTypeOf("function"));
   release(Response.json({
-    messages: [{ sequence: 1, authoredByMe: false, text: "Hello", createdAt: accepted.updatedAt, clientId: null }],
+    messages: [{ sequence: 1, authoredByMe: false, text: "Hello", createdAt: accepted.updatedAt, clientId: null, profileObservation: requestObservation }],
     hasMore: false,
   }));
-  expect(await within(history).findByText("Hello")).toBeTruthy();
+  const message = await within(history).findByText("Hello");
+  const article = message.closest("article")!;
+  expect(within(article).getByText(m.user_page_live_browser({ name: "Firefox" }))).toBeTruthy();
+  expect(article.querySelector("time")?.getAttribute("datetime")).toBe(accepted.updatedAt);
   expect(within(history).queryByRole("status")).toBeNull();
 });
 

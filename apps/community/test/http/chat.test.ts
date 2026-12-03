@@ -1,17 +1,21 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { makeSignature } from "better-auth/crypto";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { WebSocket } from "ws";
 
 import { shortId } from "../../src/server/auth/short-id";
-import { chatPreferences, session, user, userPublicIds } from "../../src/server/db/schema";
+import { chatPreferences, discussionRequests, session, user, userPublicIds } from "../../src/server/db/schema";
 import { testDbHandle } from "../../src/server/testing/test-db";
 import { exportTestUserIds } from "../../src/server/testing/user-public-ids";
-import { CHAT_LIVE_PATH } from "../../src/shared/chat";
-import { ROOM_LIVE_PATH } from "../../src/shared/room";
+import { CHAT_LIVE_PATH, type ChatThread } from "../../src/shared/chat";
+import type { DiscussionMessage, ForumTopic, ForumTopicsPage } from "../../src/shared/discussions";
+import { ROOM_LIVE_PATH, type RoomMessage } from "../../src/shared/room";
 import { HTTP_TEST_AUTH_SECRET, type RunningServer, startBuiltServer } from "./server";
 
 const chatPath = "/api/v1/me/chat";
+const profilePath = "/api/v1/me/profile";
+const chromeOnWindows = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36";
+const firefoxOnLinux = "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0";
 let server: RunningServer;
 const sockets = new Set<WebSocket>();
 
@@ -36,10 +40,50 @@ async function seedAccount(name: string) {
   return { id, publicId: publicId.value.toString(), cookie: `adxc.session_token=${encodeURIComponent(`${token}.${signed}`)}` };
 }
 
-function chatRequest(account: Awaited<ReturnType<typeof seedAccount>>, path: string, method = "GET", body?: unknown) {
-  const headers = new Headers({ cookie: account.cookie, "x-astrodx-actor": account.id, origin: server.origin });
+type Account = Awaited<ReturnType<typeof seedAccount>>;
+
+function accountRequest(account: Account, path: string, method = "GET", body?: unknown, options: Record<string, string> = {}) {
+  const headers = new Headers({ cookie: account.cookie, "x-astrodx-actor": account.id, origin: server.origin, ...options });
   if (method !== "GET") headers.set("content-type", "application/json");
-  return fetch(server.url(`${chatPath}${path}`), { headers, method, body: body === undefined ? undefined : JSON.stringify(body) });
+  return fetch(server.url(path), { headers, method, body: body === undefined ? undefined : JSON.stringify(body) });
+}
+
+function chatRequest(account: Account, path: string, method = "GET", body?: unknown, options?: Record<string, string>) {
+  return accountRequest(account, `${chatPath}${path}`, method, body, options);
+}
+
+async function enableChatRequests(account: Account) {
+  // The built-server fixture has no journal worker. Confirm the committed opt-in using the real exporter.
+  const enabling = chatRequest(account, "/preferences", "PUT", { enabled: true });
+  const { db } = testDbHandle();
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const [preference] = await db.select().from(chatPreferences).where(eq(chatPreferences.userId, account.id));
+    if (preference?.requestPolicy === "all") {
+      await exportTestUserIds();
+      expect((await enabling).status).toBe(204);
+      return;
+    }
+    await Bun.sleep(25);
+  }
+  throw new Error("Chat preference was not committed");
+}
+
+async function publishDiscussion<T>(account: Account, path: string, input: { idempotencyKey: string }, userAgent: string): Promise<T> {
+  const pending = accountRequest(account, path, "POST", input, { "user-agent": userAgent });
+  const { db } = testDbHandle();
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const [saved] = await db.select({ id: discussionRequests.id }).from(discussionRequests).where(and(
+      eq(discussionRequests.userId, account.id), eq(discussionRequests.key, input.idempotencyKey),
+    ));
+    if (saved) {
+      await exportTestUserIds();
+      break;
+    }
+    await Bun.sleep(25);
+  }
+  const response = await pending;
+  expect(response.status).toBe(201);
+  return response.json();
 }
 
 function connect(cookie?: string, origin = server.origin, path: string = CHAT_LIVE_PATH): Promise<WebSocket> {
@@ -93,18 +137,7 @@ test("构建产物只接受同源已登录的 WS，并在双向收发和断线�
 
   await expect(connect()).rejects.toThrow("Unexpected server response: 401");
   await expect(connect(sender.cookie, "https://other.example.test")).rejects.toThrow("Unexpected server response: 403");
-  const enabling = chatRequest(recipient, "/preferences", "PUT", { enabled: true });
-  // The built-server fixture has no journal worker. Confirm the committed opt-in using the real exporter.
-  const { db } = testDbHandle();
-  let recorded = false;
-  for (let attempt = 0; attempt < 100; attempt++) {
-    const [preference] = await db.select().from(chatPreferences).where(eq(chatPreferences.userId, recipient.id));
-    if (preference?.requestPolicy === "all") { recorded = true; break; }
-    await Bun.sleep(25);
-  }
-  expect(recorded).toBe(true);
-  await exportTestUserIds();
-  expect((await enabling).status).toBe(204);
+  await enableChatRequests(recipient);
   const a = await connect(sender.cookie);
   const b = await connect(recipient.cookie);
 
@@ -150,6 +183,68 @@ test("构建产物只接受同源已登录的 WS，并在双向收发和断线�
   }), 201);
 });
 
+test("private chat captures each send once and filters the observation for authorized viewers", async () => {
+  const sender = await seedAccount("Private observer");
+  const recipient = await seedAccount("Private recipient");
+  const outsider = await seedAccount("Unrelated account");
+  await exportTestUserIds();
+  await enableChatRequests(recipient);
+
+  const enable = await accountRequest(sender, profilePath, "PATCH", { liveProfile: { os: true, browser: true } });
+  expect(enable.status).toBe(200);
+
+  const initial = { recipientPublicId: recipient.publicId, text: "A private reason to start this conversation" };
+  const response = await chatRequest(sender, "/requests", "POST", initial, { "user-agent": chromeOnWindows });
+  expect(response.status).toBe(201);
+  const { thread } = await response.json();
+  const initialObservation = {
+    countryCode: null, region: null, city: null, os: "Windows", browser: "Chrome", observedAt: expect.any(String),
+  };
+  expect(thread).toMatchObject({ status: "pending", requestObservation: initialObservation });
+  const threadsPath = `/threads/${thread.id}`;
+  const messagesPath = `${threadsPath}/messages`;
+  const pendingRetry = await chatRequest(sender, "/requests", "POST", initial, { "user-agent": firefoxOnLinux });
+  expect(pendingRetry.status).toBe(201);
+  expect((await pendingRetry.json()).thread.requestObservation).toEqual(thread.requestObservation);
+
+  const inbox = await chatRequest(recipient, "");
+  expect(inbox.headers.get("cache-control")).toBe("private, no-store");
+  const { threads } = await inbox.json() as { threads: ChatThread[] };
+  expect(threads.find(item => item.id === thread.id)?.requestObservation).toEqual(thread.requestObservation);
+  const unrelated = await chatRequest(outsider, "");
+  expect(unrelated.status).toBe(200);
+  const outsiderInbox = await unrelated.text();
+  expect(outsiderInbox).not.toContain(thread.id);
+  expect(outsiderInbox).not.toContain("requestObservation");
+  expect((await chatRequest(recipient, messagesPath)).status).toBe(404);
+  expect((await chatRequest(outsider, messagesPath)).status).toBe(404);
+  expect((await fetch(server.url(`${chatPath}${messagesPath}`))).status).toBe(401);
+  expect(await (await fetch(server.url(`/api/v1/users/${sender.publicId}/observation`))).json()).toEqual({ observation: null });
+
+  expect((await chatRequest(recipient, `${threadsPath}/accept`, "POST")).status).toBe(204);
+  const accepted = await (await chatRequest(recipient, messagesPath)).json();
+  expect(accepted.messages).toMatchObject([{ sequence: 1, profileObservation: thread.requestObservation }]);
+  expect((await chatRequest(outsider, messagesPath)).status).toBe(404);
+
+  const payload = { clientId: crypto.randomUUID(), text: "Message with a send-time observation" };
+  const sent = await chatRequest(sender, messagesPath, "POST", payload, { "user-agent": chromeOnWindows });
+  expect(sent.status).toBe(201);
+  const { message } = await sent.json();
+  expect(message.profileObservation).toEqual(initialObservation);
+  const duplicate = await chatRequest(sender, messagesPath, "POST", payload, { "user-agent": firefoxOnLinux });
+  expect(duplicate.status).toBe(200);
+  expect((await duplicate.json()).message).toEqual(message);
+
+  const revoke = await accountRequest(sender, profilePath, "PATCH", { liveProfile: { browser: false } });
+  expect(revoke.status).toBe(200);
+  const remaining = { ...initialObservation, browser: null };
+  expect((await (await chatRequest(recipient, messagesPath)).json()).messages).toMatchObject([
+    { sequence: 1, profileObservation: { ...remaining, observedAt: thread.requestObservation.observedAt } },
+    { sequence: 2, profileObservation: { ...remaining, observedAt: message.profileObservation.observedAt } },
+  ]);
+  expect((await chatRequest(outsider, messagesPath)).status).toBe(404);
+});
+
 test("聊天室通过独立的同源 WebSocket 通知在线成员，只有发送者和管理员能移除", async () => {
   const sender = await seedAccount("Room sender"), viewer = await seedAccount("Room viewer");
   await exportTestUserIds();
@@ -188,4 +283,75 @@ test("聊天室通过独立的同源 WebSocket 通知在线成员，只有发送
   expect(await removed).toEqual({ type: "room.changed" });
   expect(await (await request(viewer)).json()).toEqual({ messages: [], nextBefore: null });
   expect(privateFrames).toEqual([]);
+});
+
+
+test("room metadata stays on the original send and honors later revocation", async () => {
+  const sender = await seedAccount("Room observer");
+  const reader = await seedAccount("Room observer reader");
+  await exportTestUserIds();
+  expect((await accountRequest(sender, profilePath, "PATCH", { liveProfile: { os: true, browser: true } })).status).toBe(200);
+  const path = "/api/v1/room/messages";
+  const payload = { clientId: crypto.randomUUID(), text: "A room observation" };
+  const sent = await accountRequest(sender, path, "POST", payload, { "user-agent": chromeOnWindows });
+  expect(sent.status).toBe(201);
+  const { message } = await sent.json();
+  const observation = { countryCode: null, region: null, city: null, os: "Windows", browser: "Chrome", observedAt: expect.any(String) };
+  try {
+    expect(message.profileObservation).toEqual(observation);
+    const duplicate = await accountRequest(sender, path, "POST", payload, { "user-agent": firefoxOnLinux });
+    expect(duplicate.status).toBe(200);
+    expect((await duplicate.json()).message.profileObservation).toEqual(message.profileObservation);
+
+    expect((await accountRequest(sender, profilePath, "PATCH", { liveProfile: { os: false } })).status).toBe(200);
+    const history = await accountRequest(reader, path);
+    expect(history.headers.get("cache-control")).toBe("private, no-store");
+    const { messages } = await history.json() as { messages: RoomMessage[] };
+    expect(messages.find(item => item.sequence === message.sequence)?.profileObservation).toEqual({ ...message.profileObservation, os: null });
+  } finally {
+    expect((await accountRequest(sender, `${path}/${message.sequence}`, "DELETE")).status).toBe(204);
+  }
+});
+
+test("forum topics and replies display their own public send-time metadata", async () => {
+  const owner = await seedAccount("Forum topic observer");
+  const replier = await seedAccount("Forum reply observer");
+  const optedOut = await seedAccount("Forum reply without observation");
+  await exportTestUserIds();
+  for (const member of [owner, replier]) {
+    expect((await accountRequest(member, profilePath, "PATCH", { liveProfile: { os: true, browser: true } })).status).toBe(200);
+  }
+
+  const topics = "/api/v1/discussions/topics";
+  const draft = { idempotencyKey: crypto.randomUUID(), boardId: "general", title: `Forum observation ${crypto.randomUUID()}`, body: "Original topic", chartIds: [] };
+  const topic = await publishDiscussion<ForumTopic>(owner, topics, draft, chromeOnWindows);
+  expect(topic.profileObservation).toMatchObject({ os: "Windows", browser: "Chrome", observedAt: expect.any(String) });
+
+  const replies = `${topics}/${topic.publicId}/replies`;
+  const replyDraft = { idempotencyKey: crypto.randomUUID(), body: "Original reply" };
+  const reply = await publishDiscussion<DiscussionMessage>(replier, replies, replyDraft, firefoxOnLinux);
+  expect(reply.profileObservation).toMatchObject({ os: "Linux", browser: "Firefox", observedAt: expect.any(String) });
+  const privateReply = await publishDiscussion<DiscussionMessage>(optedOut, replies, {
+    idempotencyKey: crypto.randomUUID(), body: "Reply with device sharing off",
+  }, chromeOnWindows);
+  expect(privateReply).not.toHaveProperty("profileObservation");
+
+  const duplicate = await accountRequest(replier, replies, "POST", replyDraft, { "user-agent": chromeOnWindows });
+  expect(duplicate.status).toBe(201);
+  expect(await duplicate.json()).toMatchObject({ id: reply.id, profileObservation: reply.profileObservation });
+
+  const listed = await fetch(server.url(`${topics}?q=${encodeURIComponent(draft.title)}`));
+  expect(listed.status).toBe(200);
+  expect(listed.headers.get("cache-control")).toBe("private, no-store");
+  const list = await listed.json() as ForumTopicsPage;
+  expect(list.items.find(item => item.id === topic.id)?.profileObservation).toEqual(topic.profileObservation);
+
+  const opened = await fetch(server.url(`${topics}/${topic.publicId}`));
+  expect(opened.status).toBe(200);
+  const detail = await opened.json() as { topic: ForumTopic; replies: { items: DiscussionMessage[] } };
+  expect(detail.topic.profileObservation).toEqual(topic.profileObservation);
+  expect(detail.replies.items).toMatchObject([
+    { id: reply.id, profileObservation: reply.profileObservation }, { id: privateReply.id },
+  ]);
+  expect(detail.replies.items[1]).not.toHaveProperty("profileObservation");
 });

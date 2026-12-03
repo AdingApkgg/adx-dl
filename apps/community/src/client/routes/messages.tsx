@@ -18,6 +18,7 @@ import { apiContext } from "@/shared/router-context";
 import { PrivateDiscussionGuard, useDiscussionTask } from "../components/discussion-ui";
 import { ErrorCard } from "../components/error-card";
 import { PageTitle } from "../components/page-title";
+import { ProfileObservationDetails } from "../components/profile-observation-details";
 import { accountErrorRedirect } from "../lib/account-errors";
 import { getRenderApi } from "../lib/browser";
 import { useChatLive } from "../lib/chat-live";
@@ -383,7 +384,10 @@ function Thread({ thread, accountId, onBack, onChange }: {
     {thread.chartPublicId ? <Link className="community-inline-action" to={localizeHref(`/charts/${thread.chartPublicId}`)}>{m.chat_view_chart()}</Link> : null}
     {thread.status === "pending" ? <div className="space-y-3">
       <p className="text-sm font-semibold">{threadStatus(thread)}</p>
-      {thread.requestText ? <p className="whitespace-pre-wrap break-words text-sm">{thread.requestText}</p> : null}
+      {thread.requestText ? <>
+        <p className="whitespace-pre-wrap break-words text-sm">{thread.requestText}</p>
+        <ProfileObservationDetails observation={thread.requestObservation} />
+      </> : null}
       {!thread.initiatedByMe ? <div className="flex flex-wrap gap-2">
         <Button type="button" disabled={task.pending} onClick={() => void mutate(() => chatApi(api, accountId).accept(thread.id))}>{m.chat_accept()}</Button>
         <Button type="button" variant="outline" disabled={task.pending} onClick={() => void mutate(() => chatApi(api, accountId).reject(thread.id))}>{m.chat_reject()}</Button>
@@ -420,6 +424,7 @@ function Thread({ thread, accountId, onBack, onChange }: {
                 <LocalTime className="text-xs text-muted-foreground" value={message.createdAt} />
                 {!message.authoredByMe ? <Button type="button" variant="link" size="sm" onClick={() => startReport(message.sequence, message.text)}>{m.chat_report()}</Button> : null}
               </div>
+              <ProfileObservationDetails observation={message.profileObservation} />
             </article>
           </li>)}
         </ol>

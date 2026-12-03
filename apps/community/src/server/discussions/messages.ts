@@ -1,3 +1,4 @@
+import type { CaptureContentObservation } from "../location/content-profile";
 import { sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { StorageError } from "../storage/errors";
@@ -22,7 +23,7 @@ export async function listChartDiscussion(ctx:StorageContext,id:string,input:{ve
  const [n]=await rows<{n:number}>(ctx.db,sql`select count(*)::int n from discussion_messages m where m.chart_id=${chart.id}::uuid and m.version_id=${chart.versionId}::uuid and ${visible("message","m")} and (${input.difficulty??null}::int is null or coalesce((select r.difficulty from discussion_messages r where r.id=m.root_id),m.difficulty)=${input.difficulty??null})`);
  return {items,nextCursor:rr.length>20&&last?p.encode(last.created_at,last.id):null,chartId:chart.id,versionId:chart.versionId,difficulties:chart.summary.difficulties.map(d=>({difficulty:d.difficulty,durationMs:d.durationMs,previewSupported:d.previewSupported})),relatedTopics:await (async()=>{const related=await listTopics(ctx,{chart:chart.publicId});return [...related.pinned,...related.items].sort((a,b)=>b.activityAt.localeCompare(a.activityAt)||b.id.localeCompare(a.id)).slice(0,5);})(),count:n.n};
 }
-export async function createChartMessage(ctx:StorageContext,userId:string,id:string,input:ChartMessageInput) {
+export async function createChartMessage(ctx:StorageContext,userId:string,id:string,input:ChartMessageInput, capture?: CaptureContentObservation) {
  if (input.feedbackKind && (input.rootId || input.replyToId)) throw new HTTPException(400);
  const body=plain(input.body,2000);
  const result=await withSocialUser(ctx.db,userId,async tx=>{const i=await idempotent(tx,userId,input.idempotencyKey,{kind:"chart_message",chart:id,...input,body});if(i.previous){const [r]=await rows<MessageRow>(tx,sql`select * from discussion_messages where id=${i.previous.entity_id}::uuid`);if(!r)throw missing();return {r,sequence:(await readCommunityFact(tx,"message",r.id))?.sequence??0};}
@@ -35,6 +36,7 @@ export async function createChartMessage(ctx:StorageContext,userId:string,id:str
  if(input.replyToId){const [target]=await rows<MessageRow>(tx,sql`select m.* from discussion_messages m where m.id=${input.replyToId}::uuid and m.chart_id=${chart.id}::uuid and m.version_id=${chart.versionId}::uuid and coalesce(m.root_id,m.id)=${input.rootId??null}::uuid and ${visible("message","m")}`);if(!target)throw missing();}
  timing(chart,difficulty,timestampMs);const value={body,difficulty,timestamp_ms:timestampMs,root_id:input.rootId??null,reply_to_id:input.replyToId??input.rootId??null,topic_id:null,chart_id:chart.id,version_id:chart.versionId};
  const [r]=await rows<MessageRow>(tx,sql`insert into discussion_messages(author_id,chart_id,version_id,root_id,reply_to_id,body,content_hash,difficulty,timestamp_ms) values(${userId},${chart.id}::uuid,${chart.versionId}::uuid,${value.root_id}::uuid,${value.reply_to_id}::uuid,${body},${messageHash(value)},${difficulty},${timestampMs}) returning *`);
+ await capture?.(tx,"message",r.id);
  if (input.feedbackKind) await tx.insert(chartFeedback).values({ messageId: r.id, kind: input.feedbackKind });
  const sequence=await contentFact(tx,"message",r);await tx.execute(sql`insert into discussion_requests(user_id,key,hash,entity,entity_id) values(${userId},${input.idempotencyKey},${i.hash},'message',${r.id}::uuid)`);await tx.execute(sql`insert into discussion_outbox(actor_id,kind,message_id,recipient_id,sequence) values(${userId},'message',${r.id}::uuid,${!r.root_id?chart.author?.id??null:null},${sequence})`);return {r,sequence};});
  await finish(ctx,result.sequence);

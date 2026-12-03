@@ -15,8 +15,6 @@ export const DEFAULT_LIVE_PROFILE_SETTINGS: LiveProfileSettings = {
   precision: "country",
 };
 
-export const LIVE_PROFILE_TTL_SECONDS = 60;
-
 export type LiveLocation = {
   countryCode: string | null;
   region: string | null;
@@ -29,6 +27,8 @@ export type LiveProfileInfo = LiveLocation & {
   os: string | null;
   browser: string | null;
 };
+
+export type ProfileObservation = LiveProfileInfo & { observedAt: string };
 
 export function hasVisibleLiveProfile(settings: LiveProfileSettings): boolean {
   return settings.country || settings.os || settings.browser;

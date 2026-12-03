@@ -1,157 +1,151 @@
 import { act, render, screen } from "@testing-library/react";
+import { StrictMode } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { LiveProfilePublisher, offerGpsCountry, useLiveProfileForeground, usePublicLiveProfile } from "@/client/lib/live-profile";
+import { ProfileObservationCapture, refreshProfileObservation, useProfileObservation } from "@/client/lib/live-profile";
 import { DEFAULT_LIVE_PROFILE_SETTINGS } from "@/shared/live-profile";
 
 const locationOn = { ...DEFAULT_LIVE_PROFILE_SETTINGS, country: true };
 const browserOn = { ...DEFAULT_LIVE_PROFILE_SETTINGS, browser: true };
 const sender = "abc2345678";
 const alternate = "xyz2345678";
+const publishPath = "/api/v1/me/profile/observation";
+const readPath = "/api/v1/users/1/observation";
 
 afterEach(() => {
   vi.useRealTimers();
-  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
-function visibility(initial: boolean) {
-  let foreground = initial;
-  vi.spyOn(document, "visibilityState", "get").mockImplementation(() => foreground ? "visible" : "hidden");
-  return async (next: boolean) => {
-    await act(async () => {
-      foreground = next;
-      document.dispatchEvent(new Event("visibilitychange"));
-    });
-  };
-}
-
+const flush = () => act(async () => {});
 const time = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+const noContent = () => new Response(null, { status: 204 });
+const profileRecord = (browser: string) => Response.json({ observation: {
+  countryCode: null, region: null, city: null, os: null, browser, observedAt: "2026-12-03T00:00:00.000Z",
+} });
 
-test("only an opted-in foreground account sends a bound, same-origin heartbeat", async () => {
-  vi.useFakeTimers();
-  const show = visibility(false);
-  const fetcher = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response(null, { status: 204 }));
+test("a StrictMode trial mount or an abandoned navigation does not issue a capture", async () => {
+  const fetcher = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => noContent());
   vi.stubGlobal("fetch", fetcher);
-  const view = render(<LiveProfilePublisher actorId={sender} settings={DEFAULT_LIVE_PROFILE_SETTINGS} />);
-  await show(true);
-  await time(20_000);
+  const mount = () => render(
+    <StrictMode><ProfileObservationCapture actorId={alternate} settings={locationOn} /></StrictMode>,
+  );
+  const abandoned = mount();
+  abandoned.unmount();
+  await flush();
   expect(fetcher).not.toHaveBeenCalled();
-
-  await show(false);
-  view.rerender(<LiveProfilePublisher actorId={sender} settings={browserOn} />);
-  await time(20_000);
-  expect(fetcher).not.toHaveBeenCalled();
-
-  await show(true);
+  const visible = mount();
+  await flush();
   expect(fetcher).toHaveBeenCalledTimes(1);
-  expect(fetcher.mock.calls[0]).toMatchObject(["/api/v1/me/profile/live", {
+  visible.unmount();
+  const remounted = mount();
+  await flush();
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  remounted.unmount();
+});
+
+test("only authenticated entry captures, and settings changes do not rewrite that visit", async () => {
+  vi.useFakeTimers();
+  const fetcher = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => noContent());
+  vi.stubGlobal("fetch", fetcher);
+  const capture = (actorId: string | null | undefined, settings = browserOn) => (
+    <StrictMode><ProfileObservationCapture actorId={actorId} settings={settings} /></StrictMode>
+  );
+  const view = render(capture(undefined));
+  await flush();
+  expect(fetcher).not.toHaveBeenCalled();
+
+  view.rerender(capture(sender, DEFAULT_LIVE_PROFILE_SETTINGS));
+  await flush();
+  expect(fetcher).not.toHaveBeenCalled();
+
+  view.rerender(capture(sender));
+  await flush();
+  expect(fetcher).not.toHaveBeenCalled();
+
+  view.rerender(capture(sender, { ...browserOn }));
+  await time(120_000);
+  expect(fetcher).not.toHaveBeenCalled();
+
+  view.rerender(capture(sender, locationOn));
+  await flush();
+  expect(fetcher).not.toHaveBeenCalled();
+  view.rerender(capture(sender, { ...locationOn, precision: "city" }));
+  await flush();
+  expect(fetcher).not.toHaveBeenCalled();
+  view.rerender(capture(sender, { ...DEFAULT_LIVE_PROFILE_SETTINGS, precision: "city" }));
+  await flush();
+  expect(fetcher).not.toHaveBeenCalled();
+
+  view.rerender(capture(null));
+  await flush();
+  view.rerender(capture(sender, locationOn));
+  await flush();
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  expect(fetcher.mock.calls[0]).toMatchObject([publishPath, {
     method: "POST", cache: "no-store", credentials: "same-origin",
     headers: { "Content-Type": "application/json", "X-AstroDX-Actor": sender },
     body: "{}",
   }]);
-  await time(20_000);
-  expect(fetcher).toHaveBeenCalledTimes(2);
-  await show(false);
-  await time(40_000);
-  expect(fetcher).toHaveBeenCalledTimes(2);
+  view.rerender(capture(sender, { ...locationOn, precision: "city" }));
+  await flush();
+  expect(fetcher).toHaveBeenCalledTimes(1);
   view.unmount();
+  expect(fetcher.mock.calls.at(-1)?.[1]?.signal?.aborted).toBe(true);
 });
 
-test("explicit GPS country is temporary and never reused by another or a re-signed-in account", async () => {
-  vi.useFakeTimers();
-  visibility(true);
-  const fetcher = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response(null, { status: 204 }));
-  vi.stubGlobal("fetch", fetcher);
-  const view = render(<LiveProfilePublisher actorId={sender} settings={locationOn} />);
-  const latest = () => fetcher.mock.calls.at(-1)?.[1];
-  await act(async () => {});
-  expect(latest()?.body).toBe("{}");
-
-  await act(async () => { offerGpsCountry("JP", sender); });
-  expect(latest()?.body).toBe('{"gpsCountryCode":"JP"}');
-  await time(60_001);
-  expect(latest()?.body).toBe("{}");
-
-  await act(async () => { offerGpsCountry("CA", sender); });
-  expect(latest()?.body).toBe('{"gpsCountryCode":"CA"}');
-  await act(async () => { view.rerender(<LiveProfilePublisher actorId={alternate} settings={locationOn} />); });
-  expect(latest()?.body).toBe("{}");
-  expect(latest()?.headers).toMatchObject({ "X-AstroDX-Actor": alternate });
-  const requests = fetcher.mock.calls.length;
-  await act(async () => { offerGpsCountry("AU", sender); });
-  expect(fetcher).toHaveBeenCalledTimes(requests);
-
-  await act(async () => { view.rerender(<LiveProfilePublisher actorId={sender} settings={locationOn} />); });
-  expect(latest()?.body).toBe("{}");
-  expect(latest()?.headers).toMatchObject({ "X-AstroDX-Actor": sender });
-  view.unmount();
-});
-
-function Snapshot() {
-  const profile = usePublicLiveProfile("1");
-  return profile ? <span>{profile.browser}</span> : null;
+function ProfileView({ owner = null }: { owner?: string | null }) {
+  const observation = useProfileObservation("1", owner);
+  return observation ? <span>{observation.browser}</span> : null;
 }
 
-function SnapshotPage() {
-  return useLiveProfileForeground() ? <Snapshot /> : null;
-}
-
-test("public reads poll in the foreground and drop old snapshots on error, empty reads and backgrounding", async () => {
+test("a visitor reads an uncached observation once and sees the latest permission state on the next view", async () => {
   vi.useFakeTimers();
-  const show = visibility(true);
-  const response = (browser: string) => Response.json({ freshForMs: 60_000, live: {
-    countryCode: null, region: null, city: null, os: null, browser,
-  } });
-  const fetcher = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => response("Chromium"));
+  const fetcher = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => profileRecord("Chromium"));
   vi.stubGlobal("fetch", fetcher);
-  const view = render(<SnapshotPage />);
-  await act(async () => {});
+  const show = () => render(<StrictMode><ProfileView /></StrictMode>);
+  const view = show();
+  await flush();
   expect(screen.getByText("Chromium")).toBeTruthy();
-  expect(fetcher.mock.calls[0]).toMatchObject(["/api/v1/users/1/live", {
-    cache: "no-store", credentials: "same-origin",
-  }]);
-
-  fetcher.mockResolvedValueOnce(new Response(null, { status: 503 }));
-  await time(10_000);
-  expect(screen.queryByText("Chromium")).toBeNull();
-  await time(10_000);
-  expect(screen.getByText("Chromium")).toBeTruthy();
-  fetcher.mockResolvedValueOnce(Response.json({ live: null, freshForMs: 0 }));
-  await time(10_000);
-  expect(screen.queryByText("Chromium")).toBeNull();
-  await time(10_000);
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  expect(fetcher.mock.calls[0]).toMatchObject([readPath, { cache: "no-store", credentials: "same-origin" }]);
+  await time(120_000);
+  expect(fetcher).toHaveBeenCalledTimes(1);
   expect(screen.getByText("Chromium")).toBeTruthy();
 
-  await show(false);
-  expect(screen.queryByText("Chromium")).toBeNull();
-  const requests = fetcher.mock.calls.length;
-  await time(20_000);
-  expect(fetcher).toHaveBeenCalledTimes(requests);
-  fetcher.mockImplementationOnce(() => new Promise(() => {}));
-  await show(true);
-  expect(screen.queryByText("Chromium")).toBeNull();
-  expect(fetcher).toHaveBeenCalledTimes(requests + 1);
   view.unmount();
+  fetcher.mockResolvedValueOnce(Response.json({ observation: null }));
+  const nextView = show();
+  await flush();
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  expect(screen.queryByText("Chromium")).toBeNull();
+  nextView.unmount();
 });
 
-test("a live snapshot expires between polls without extending the server TTL by request latency", async () => {
-  vi.useFakeTimers();
-  visibility(true);
-  const fetcher = vi.fn(async () => {
-    await new Promise(resolve => setTimeout(resolve, 1000));
-    return Response.json({ freshForMs: 6000, live: {
-      countryCode: null, region: null, city: null, os: null, browser: "Chromium",
-    } });
+test("an explicit actor-bound GPS capture rereads only the corresponding open owner panel", async () => {
+  let browser = "Chromium";
+  const fetcher = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
+    return String(input) === publishPath ? noContent() : profileRecord(browser);
   });
   vi.stubGlobal("fetch", fetcher);
-  const view = render(<SnapshotPage />);
-  await time(1000);
+  const view = render(<ProfileView owner={sender} />);
+  await flush();
   expect(screen.getByText("Chromium")).toBeTruthy();
-  await time(4999);
-  expect(screen.getByText("Chromium")).toBeTruthy();
-  await time(1);
-  expect(screen.queryByText("Chromium")).toBeNull();
-  expect(fetcher).toHaveBeenCalledTimes(1);
+
+  await act(async () => { await refreshProfileObservation(alternate, "JP"); });
+  expect(fetcher.mock.calls.filter(([path]) => path === readPath)).toHaveLength(1);
+
+  browser = "Edge";
+  await act(async () => { await refreshProfileObservation(sender, "JP"); });
+  expect(screen.getByText("Edge")).toBeTruthy();
+  expect(fetcher.mock.calls.at(-2)).toMatchObject([publishPath, {
+    headers: { "Content-Type": "application/json", "X-AstroDX-Actor": sender },
+    body: '{"gpsCountryCode":"JP"}',
+  }]);
+  expect(fetcher.mock.calls.filter(([path]) => path === readPath)).toHaveLength(2);
+  const stopped = new AbortController();
+  stopped.abort();
+  await act(async () => { await refreshProfileObservation(sender, "JP", stopped.signal); });
+  expect(fetcher.mock.calls.filter(([path]) => path === publishPath)).toHaveLength(2);
   view.unmount();
 });

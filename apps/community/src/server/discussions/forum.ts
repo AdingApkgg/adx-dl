@@ -1,3 +1,4 @@
+import type { CaptureContentObservation } from "../location/content-profile";
 import { sql } from "drizzle-orm";
 import { StorageError } from "../storage/errors";
 import type { StorageContext } from "../storage/contracts";
@@ -24,13 +25,14 @@ export async function listTopics(ctx:StorageContext,input:TopicFilters={},viewer
  return {items:await Promise.all(list.map(t=>topicDto(ctx,t,viewer))),pinned:await Promise.all(pinRows.map(t=>topicDto(ctx,t,viewer))),nextCursor:rr.length>20&&last?p.encode(last.activity_at??last.created_at,last.id):null};
 }
 async function links(ctx:StorageContext,ids:string[]) {return Promise.all(ids.map(id=>getPublicChart(ctx,id)));}
-export async function createTopic(ctx:StorageContext,userId:string,input:CreateTopicInput) {
+export async function createTopic(ctx:StorageContext,userId:string,input:CreateTopicInput, capture?: CaptureContentObservation) {
  const title=plain(input.title,100),body=plain(input.body,10000);
  const result=await withSocialUser(ctx.db,userId,async tx=>{
  const i=await idempotent(tx,userId,input.idempotencyKey,{kind:"topic",...input,title,body});
  if(i.previous) {const [old]=await rows<{public_id:string;sequence:number}>(tx,sql`select p.public_id::text,s.journal_sequence sequence from forum_public_ids p join community_content_states s on s.key='topic:'||p.topic_id::text where p.topic_id=${i.previous.entity_id}::uuid`);if(!old)throw missing();return {publicId:old.public_id,sequence:old.sequence};}
  const charts=await links(ctx,input.chartIds);await createBudget(tx,userId,"topic");await boardWritable(tx,input.boardId);for(const c of charts)await chartInTx(tx,c);
  const [r]=await rows<TopicRow>(tx,sql`insert into discussion_topics(author_id,board_id,title,body,content_hash,linked_chart_ids) values(${userId},${input.boardId},${title},${body},${topicHash({title,body,linked_chart_ids:charts.map(c=>c.publicId)})},${JSON.stringify(charts.map(c=>c.publicId))}::jsonb) returning *`);
+ await capture?.(tx,"topic",r.id);
  const allocated=await allocateForumId(tx,r.id,userId);await contentFact(tx,"topic",r);const sequence=await controlFact(tx,r);
  await tx.execute(sql`insert into discussion_requests(user_id,key,hash,entity,entity_id) values(${userId},${input.idempotencyKey},${i.hash},'topic',${r.id}::uuid)`);
  await subscription(tx,userId,r.id,true);return {publicId:allocated.publicId,sequence:Math.max(sequence,allocated.sequence)};
@@ -65,11 +67,12 @@ export async function topicReplies(ctx:StorageContext,publicId:string,cursor?:st
  const rr=await rows<MessageRow>(ctx.db,sql`select m.* from discussion_messages m where m.topic_id=${t.id}::uuid and ${visible("message","m")} and ${p.condition(sql`m.created_at`,sql`m.id`)} order by m.created_at,m.id limit 21`);const list=rr.slice(0,20),last=list.at(-1);return {items:await Promise.all(list.map(r=>messageDto(ctx,r))),nextCursor:rr.length>20&&last?p.encode(last.created_at,last.id):null};
 }
 export async function getTopic(ctx:StorageContext,publicId:string,cursor?:string,viewer?:string) {const {t}=await permittedTopic(ctx,publicId,viewer);return {topic:await topicDto(ctx,t,viewer),replies:await topicReplies(ctx,publicId,cursor,viewer)};}
-export async function createForumReply(ctx:StorageContext,userId:string,publicId:string,input:CreateMessageInput) {
+export async function createForumReply(ctx:StorageContext,userId:string,publicId:string,input:CreateMessageInput, capture?: CaptureContentObservation) {
  const body=plain(input.body,2000);
  const result=await withSocialUser(ctx.db,userId,async tx=>{const i=await idempotent(tx,userId,input.idempotencyKey,{kind:"forum_reply",publicId,...input,body});if(i.previous){const [m]=await rows<MessageRow>(tx,sql`select * from discussion_messages where id=${i.previous.entity_id}::uuid`);if(!m)throw missing();const {readCommunityFact}=await import("../community/content-journal");return {r:m,sequence:(await readCommunityFact(tx,"message",m.id))?.sequence??0};}
  const {t,available}=await permittedTopic(ctx,publicId,userId,true,tx);if(!available)throw conflict("DISCUSSION_ROOT_UNAVAILABLE");await createBudget(tx,userId,"message");const [n]=await rows<{n:number}>(tx,sql`select count(*)::int n from discussion_messages where topic_id=${t.id}::uuid`);if(n.n>=1000)throw limited();
  if(input.replyToId){const [target]=await rows(tx,sql`select m.id from discussion_messages m where m.id=${input.replyToId}::uuid and m.topic_id=${t.id}::uuid and ${visible("message","m")}`);if(!target)throw missing();}
  const value={body,difficulty:null,timestamp_ms:null,root_id:null,reply_to_id:input.replyToId??null,topic_id:t.id,chart_id:null,version_id:null};const [r]=await rows<MessageRow>(tx,sql`insert into discussion_messages(author_id,topic_id,reply_to_id,body,content_hash) values(${userId},${t.id}::uuid,${input.replyToId??null}::uuid,${body},${messageHash(value)}) returning *`);
+ await capture?.(tx,"message",r.id);
  const sequence=await contentFact(tx,"message",r);await tx.execute(sql`insert into discussion_requests(user_id,key,hash,entity,entity_id) values(${userId},${input.idempotencyKey},${i.hash},'message',${r.id}::uuid)`);if(input.subscribe)await subscription(tx,userId,t.id,true);await tx.execute(sql`insert into discussion_outbox(actor_id,kind,topic_id,message_id,sequence) values(${userId},'message',${t.id}::uuid,${r.id}::uuid,${sequence})`);return {r,sequence};});await finish(ctx,result.sequence);try{await permittedTopic(ctx,publicId,userId);return messageDto(ctx,result.r);}catch(error){if(error instanceof Error&&"status" in error&&(error as {status:number}).status===404)return unavailableMessage(result.r);throw error;}
 }

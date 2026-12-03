@@ -8,7 +8,7 @@ import { validator } from "hono/validator";
 import { z } from "zod";
 
 import { parseBio } from "@/shared/bio";
-import { EMPTY_LIVE_LOCATION, hasVisibleLiveProfile, PROFILE_LOCATION_PRECISIONS } from "@/shared/live-profile";
+import { EMPTY_LIVE_LOCATION, PROFILE_LOCATION_PRECISIONS } from "@/shared/live-profile";
 import { describeError } from "@/shared/describe-error";
 import { parseNickname } from "@/shared/nickname";
 
@@ -18,9 +18,9 @@ import { isRecentLogin } from "../auth/recent-login";
 import { jsonError } from "../errors";
 import { listLogins, listSessions, revokeOtherSessions, revokeSession } from "../services/account";
 import {
-  getLiveProfilePreferences, getMyProfile, liveProfileColumns, liveProfileSettings, type ProfileUpdate, updateMyProfile,
+  getMyProfile, liveProfileColumns, liveProfileSettings, prepareProfileObservation, type ProfileUpdate, saveProfileObservation, updateMyProfile,
 } from "../services/profile";
-import { liveProfilePublishInput, makeLiveProfile } from "../location/live-profile";
+import { profileObservationInput } from "../location/live-profile";
 import { cancelDeletion, requestDeletion } from "../services/user-deletion";
 import { UUID_PATTERN } from "../uuid";
 
@@ -105,7 +105,7 @@ export const meRoutes = new Hono<AppEnv>()
     }
   )
   .post(
-    "/profile/live",
+    "/profile/observation",
     validator("header", (headers, c) => {
       const actor = currentAuth(c).user.id;
       if (headers["x-astrodx-actor"] !== actor) {
@@ -114,24 +114,18 @@ export const meRoutes = new Hono<AppEnv>()
       return { "x-astrodx-actor": actor };
     }),
     validator("json", (value, c) => {
-      const parsed = liveProfilePublishInput.safeParse(value);
-      return parsed.success ? parsed.data : jsonError(c, 400, "BAD_REQUEST", "Invalid live profile update");
+      const parsed = profileObservationInput.safeParse(value);
+      return parsed.success ? parsed.data : jsonError(c, 400, "BAD_REQUEST", "Invalid profile observation");
     }),
     async (c) => {
       const id = c.req.valid("header")["x-astrodx-actor"];
-      const { db, liveProfile, ipCountryLookup } = c.get("services");
-      if (!liveProfile) return c.body(null, 204);
-      const prefs = await getLiveProfilePreferences(db, id);
-      if (!prefs || !hasVisibleLiveProfile(prefs.settings)) return c.body(null, 204);
-      const { gpsCountryCode } = c.req.valid("json");
-      const ip = c.get("locationClientIp");
-      let location = EMPTY_LIVE_LOCATION;
-      if (prefs.settings.country) {
-        if (gpsCountryCode) location = { ...EMPTY_LIVE_LOCATION, countryCode: gpsCountryCode };
-        else if (ip) location = await ipCountryLookup?.(ip) ?? EMPTY_LIVE_LOCATION;
-      }
-      const value = makeLiveProfile(location, c.req.header("user-agent"), prefs.settings);
-      await liveProfile.store(id, prefs.revision, value);
+      const services = c.get("services");
+      const pending = await prepareProfileObservation(services, id, {
+        ip: c.get("locationClientIp"),
+        userAgent: c.req.header("user-agent"),
+        gpsCountryCode: c.req.valid("json").gpsCountryCode,
+      });
+      await saveProfileObservation(services.db, id, pending);
       return c.body(null, 204);
     }
   )

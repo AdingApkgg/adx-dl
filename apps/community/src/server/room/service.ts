@@ -3,6 +3,7 @@ import { HTTPException } from "hono/http-exception";
 import { ROOM_MESSAGE_MAX, ROOM_PAGE_SIZE, type RoomMessage, type RoomMessagesPage } from "@/shared/room";
 import type { Db } from "../db/client";
 import { roomMessages, storageJournalProgress, user, userPublicIds } from "../db/schema";
+import { attachContentObservations, type CaptureContentObservation } from "../location/content-profile";
 import { requireActiveSocialUser, withSocialUser } from "../services/social-page";
 import type { DbTransaction } from "../storage/contracts";
 import { StorageUnavailableError } from "../storage/errors";
@@ -45,10 +46,10 @@ export async function listRoomMessages(db: Db, userId: string, before?: number):
       before === undefined ? undefined : lt(roomMessages.sequence, before)))
     .orderBy(desc(roomMessages.sequence)).limit(ROOM_PAGE_SIZE + 1);
   const messages = rows.slice(0, ROOM_PAGE_SIZE).reverse().map(row => dto({ ...row, text: row.text! }, row, userId));
-  return { messages, nextBefore: rows.length > ROOM_PAGE_SIZE ? messages[0]!.sequence : null };
+  return { messages: await attachContentObservations(db, "room", messages, row => String(row.sequence)), nextBefore: rows.length > ROOM_PAGE_SIZE ? messages[0]!.sequence : null };
 }
 
-export async function sendRoomMessage(db: Db, userId: string, input: { clientId: string; text: string }) {
+export async function sendRoomMessage(db: Db, userId: string, input: { clientId: string; text: string }, capture?: CaptureContentObservation) {
   const text = roomText(input.text);
   return withSocialUser(db, userId, async tx => {
     const sender = await senderIdentity(tx, userId);
@@ -57,13 +58,16 @@ export async function sendRoomMessage(db: Db, userId: string, input: { clientId:
     // Removed messages keep only their retry keys, so a stale request cannot restore the body.
     if (previous) {
       if (previous.text !== text) throw new HTTPException(409, { message: "Room message no longer matches this request" });
-      return { message: dto({ ...previous, text }, sender, userId), created: false };
+      const [message] = await attachContentObservations(tx, "room", [dto({ ...previous, text }, sender, userId)], row => String(row.sequence));
+      return { message: message!, created: false };
     }
     const [recent] = await tx.select({ count: sql<number>`count(*)::int` }).from(roomMessages)
       .where(and(eq(roomMessages.senderId, userId), sql`${roomMessages.createdAt} > clock_timestamp() - interval '1 minute'`));
     if (recent.count >= SEND_LIMIT) throw new HTTPException(429, { message: "Room message limit reached" });
     const [message] = await tx.insert(roomMessages).values({ senderId: userId, clientId: input.clientId, text }).returning();
-    return { message: dto({ ...message, text }, sender, userId), created: true };
+    await capture?.(tx, "room", String(message.sequence));
+    const [result] = await attachContentObservations(tx, "room", [dto({ ...message, text }, sender, userId)], row => String(row.sequence));
+    return { message: result!, created: true };
   });
 }
 

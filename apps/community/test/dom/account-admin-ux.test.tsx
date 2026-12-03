@@ -21,9 +21,9 @@ const actions = vi.hoisted(() => ({ social: vi.fn(), passkey: vi.fn(), add: vi.f
 vi.mock("@/client/lib/auth-client", () => ({ authClient: { signIn: { social: actions.social, passkey: actions.passkey }, passkey: { addPasskey: actions.add, deletePasskey: actions.remove }, unlinkAccount: actions.unlink, signOut: actions.signOut } }));
 vi.mock("@/client/lib/turnstile", () => ({ useTurnstile: () => ({ ref: { current: null }, token: "fixture-token", failed: false, reset: actions.reset }) }));
 vi.mock("@/client/imports/provider", () => ({ clearDeviceImports: actions.clearImports }));
-const { lookupGpsRegionCode, offerGpsCountry } = vi.hoisted(() => ({ lookupGpsRegionCode: vi.fn(), offerGpsCountry: vi.fn() }));
+const { lookupGpsRegionCode, refreshProfileObservation } = vi.hoisted(() => ({ lookupGpsRegionCode: vi.fn(), refreshProfileObservation: vi.fn() }));
 vi.mock("@/client/lib/gps-region", () => ({ lookupGpsRegionCode }));
-vi.mock("@/client/lib/live-profile", () => ({ offerGpsCountry }));
+vi.mock("@/client/lib/live-profile", () => ({ refreshProfileObservation }));
 const api = createApiClient("https://community.test");
 vi.mock("@/client/lib/browser", async importOriginal => ({ ...await importOriginal<typeof import("@/client/lib/browser")>(), getRenderApi: () => api, getBrowserApi: () => api }));
 const USER = { id: "owner", publicId: "1", name: "Owner", image: null, status: "active", isAdmin: true, createdAt: "2026-10-24T00:00:00Z", deletionPurgeAt: null };
@@ -244,9 +244,19 @@ test.each([false, true])("GPS remains local and offers only a country with previ
   await screen.findByText(m.profile_location_preview({ place: "日本" }));
   expect(getCurrentPosition).toHaveBeenCalledTimes(1);
   expect(lookupGpsRegionCode).toHaveBeenCalledWith(35.68, 139.69, expect.any(AbortSignal));
-  if (shared) expect(offerGpsCountry).toHaveBeenCalledExactlyOnceWith("JP", USER.id);
-  else expect(offerGpsCountry).not.toHaveBeenCalled();
+  if (shared) expect(refreshProfileObservation).toHaveBeenCalledExactlyOnceWith(USER.id, "JP", expect.any(AbortSignal));
+  else expect(refreshProfileObservation).not.toHaveBeenCalled();
   expect(requests).toHaveLength(0);
+});
+
+test("an explicitly refreshed IP preview uses only existing saved location permission", async () => {
+  currentProfile.liveProfile = { ...currentProfile.liveProfile, country: true, precision: "region" };
+  view("profile");
+
+  fireEvent.click(screen.getByRole("button", { name: m.profile_location_ip() }));
+  await screen.findByText(m.profile_location_preview({ place: "日本 · Tokyo" }));
+  expect(refreshProfileObservation).toHaveBeenCalledExactlyOnceWith(USER.id, undefined, expect.any(AbortSignal));
+  expect(requests).toEqual([{ path: "/api/v1/me/profile/location/ip", method: "POST", body: {} }]);
 });
 
 test("denied GPS and unknown IP leave public visibility off", async () => {
@@ -261,7 +271,7 @@ test("denied GPS and unknown IP leave public visibility off", async () => {
   fireEvent.click(screen.getByRole("button", { name: m.profile_location_ip() }));
   await screen.findByText(m.profile_location_no_match());
   expect((screen.getByRole("checkbox", { name: m.profile_live_show_location() }) as HTMLInputElement).checked).toBe(false);
-  expect(offerGpsCountry).not.toHaveBeenCalled();
+  expect(refreshProfileObservation).not.toHaveBeenCalled();
 });
 
 test("turning visibility off discards a previous GPS request", async () => {
@@ -279,7 +289,7 @@ test("turning visibility off discards a previous GPS request", async () => {
   expect(signal.aborted).toBe(true);
   await act(async () => result.resolve("JP"));
   expect(screen.queryByText(m.profile_location_preview({ place: "日本" }))).toBeNull();
-  expect(offerGpsCountry).not.toHaveBeenCalled();
+  expect(refreshProfileObservation).not.toHaveBeenCalled();
   expect(requests).toHaveLength(0);
 });
 
@@ -292,7 +302,7 @@ test("saving publishes only independently changed controls and no looked-up valu
   fireEvent.change(screen.getByRole("combobox", { name: m.profile_live_precision() }), { target: { value: "region" } });
   fireEvent.click(screen.getByRole("button", { name: m.profile_location_gps() }));
   await screen.findByText(m.profile_location_preview({ place: "日本" }));
-  expect(offerGpsCountry).not.toHaveBeenCalled();
+  expect(refreshProfileObservation).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: m.profile_save() }));
   await waitFor(() => expect(requests.filter(request => request.method === "PATCH")).toEqual([{
     path: "/api/v1/me/profile", method: "PATCH",

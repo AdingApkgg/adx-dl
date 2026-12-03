@@ -14,7 +14,6 @@ export type ApiServices = {
   storage?: import("../storage/contracts").StorageContext;
   db: Db;
   ipCountryLookup?: import("../location/ip-country").IpCountryLookup;
-  liveProfile?: import("../location/live-profile").LiveProfileService;
   presence?: import("../presence/service").PresenceService;
   adminPublicIds?: readonly string[];
   roomChanged?: () => void;

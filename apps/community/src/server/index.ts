@@ -31,7 +31,6 @@ import { getDb, pingDb } from "./db/client";
 import { parseEnv } from "./env";
 import { createInProcessApi } from "./in-process-api";
 import { createIpCountryLookup } from "./location/ip-country";
-import { createRedisLiveProfile } from "./location/live-profile";
 import { assertQueueExists, getSender, stopSender } from "./jobs/boss";
 import { USER_PURGE_QUEUE, MEDIA_PURGE_QUEUE } from "./jobs/queues";
 import { createRedisRateLimitStore } from "./middleware/rate-limit";
@@ -173,7 +172,6 @@ const app = createApp({
     roomChanged: roomBus.changed,
     publicB2VerifiedArchives: env.publicB2VerifiedArchives,
     ipCountryLookup: createIpCountryLookup(),
-    liveProfile: createRedisLiveProfile({ redis, secret: env.betterAuthSecret }),
     presence: createRedisPresence({ redis, origin: env.publicOrigin, secret: env.betterAuthSecret }),
     publicCas,
     storage,

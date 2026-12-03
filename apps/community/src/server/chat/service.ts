@@ -9,6 +9,7 @@ import {
   chatMessages, chatPreferences, chatReports, chatRequestCutoffs, chatThreads,
   chartPublications, chartPublicIds, user, userPublicIds,
 } from "../db/schema";
+import { attachContentObservations, type CaptureContentObservation } from "../location/content-profile";
 import { requireActiveSocialUser } from "../services/social-page";
 import type { DbTransaction } from "../storage/contracts";
 import type { JournalBarrierContext } from "../charts/publication-journal";
@@ -70,6 +71,15 @@ function messageDto(row: typeof chatMessages.$inferSelect, actor: string): ChatM
   return { sequence: row.sequence, text: row.text, authoredByMe, createdAt: row.createdAt.toISOString(), clientId: authoredByMe ? row.clientId : null };
 }
 
+const chatObservationId = (threadId: string, sequence: number) => `${threadId}:${sequence}`;
+
+async function includeRequestObservations(db: ChatDb, threads: ChatThread[]): Promise<ChatThread[]> {
+  const items = await attachContentObservations(db, "chat", threads, thread =>
+    thread.requestText === null ? null : chatObservationId(thread.id, 1));
+  return items.map(({ profileObservation, ...thread }) =>
+    profileObservation ? { ...thread, requestObservation: profileObservation } : thread);
+}
+
 export async function getChatOverview(db: Db, actor: string) {
   await requireActiveSocialUser(db, actor);
   const [requestPolicy, threads] = await Promise.all([
@@ -77,7 +87,7 @@ export async function getChatOverview(db: Db, actor: string) {
     threadRows(db, actor).where(and(participates(actor), bothActive, neitherBlocked))
       .orderBy(sql`(${chatThreads.status} = 'pending') desc`, desc(chatThreads.updatedAt), desc(chatThreads.id)).limit(100),
   ]);
-  return { enabled: requestPolicy !== "off", requestPolicy, threads: threads.map(row => threadDto(row, actor)) };
+  return { enabled: requestPolicy !== "off", requestPolicy, threads: await includeRequestObservations(db, threads.map(row => threadDto(row, actor))) };
 }
 
 export async function searchChatRecipients(db: Db, actor: string, query: string) {
@@ -133,7 +143,7 @@ async function withThreadWrite<T>(db: Db, actor: string, threadId: string,
   });
 }
 
-export async function createChatRequest(db: Db, actor: string, input: { recipientPublicId: string; chartPublicId?: string; text: string }) {
+export async function createChatRequest(db: Db, actor: string, input: { recipientPublicId: string; chartPublicId?: string; text: string }, capture?: CaptureContentObservation) {
   const { result, other } = await withStorageTransaction(db, async tx => {
     const [target] = await tx.select({ id: userPublicIds.userId }).from(userPublicIds).where(and(
       eq(userPublicIds.publicId, BigInt(input.recipientPublicId)), sql`${userPublicIds.journalSequence} <= ${journalExported}`,
@@ -152,8 +162,10 @@ export async function createChatRequest(db: Db, actor: string, input: { recipien
     const chartPublicId = input.chartPublicId ? BigInt(input.chartPublicId) : null;
     const [prior] = await threadRows(tx, actor).where(pairFilter(low, high));
     if (prior) {
-      if (prior.status === "pending" && prior.requesterId === actor && prior.requestText === input.text && prior.chartPublicId === chartPublicId)
-        return { result: threadDto(prior, actor), other };
+      if (prior.status === "pending" && prior.requesterId === actor && prior.requestText === input.text && prior.chartPublicId === chartPublicId) {
+        const [result] = await includeRequestObservations(tx, [threadDto(prior, actor)]);
+        return { result: result!, other };
+      }
       throw conflict();
     }
 
@@ -173,8 +185,10 @@ export async function createChatRequest(db: Db, actor: string, input: { recipien
     const [thread] = await tx.insert(chatThreads).values({ userLowId: low, userHighId: high, requesterId: actor,
       chartPublicId, lowReadSequence: low === actor ? 1 : 0, highReadSequence: high === actor ? 1 : 0 }).returning();
     await tx.insert(chatMessages).values({ threadId: thread.id, sequence: 1, senderId: actor, text: input.text });
+    await capture?.(tx, "chat", chatObservationId(thread.id, 1));
     const [row] = await threadRows(tx, actor).where(eq(chatThreads.id, thread.id));
-    return { result: threadDto(row, actor), other };
+    const [result] = await includeRequestObservations(tx, [threadDto(row, actor)]);
+    return { result: result!, other };
   });
   chatChanged(actor, other);
   return result;
@@ -212,25 +226,29 @@ export async function listChatMessages(db: Db, actor: string, threadId: string, 
       page.after === undefined ? undefined : gt(chatMessages.sequence, page.after),
       page.before === undefined ? undefined : lt(chatMessages.sequence, page.before)))
       .orderBy(ascending ? chatMessages.sequence : desc(chatMessages.sequence)).limit(messagePageSize + 1);
-    const messages = rows.slice(0, messagePageSize).map(row => messageDto(row, actor));
+    const messages = await attachContentObservations(tx, "chat", rows.slice(0, messagePageSize).map(row => messageDto(row, actor)),
+      row => chatObservationId(threadId, row.sequence));
     return { messages: ascending ? messages : messages.reverse(), hasMore: rows.length > messagePageSize };
   }, { isolationLevel: "repeatable read", accessMode: "read only" });
 }
 
-export async function sendChatMessage(db: Db, actor: string, threadId: string, input: { clientId: string; text: string }) {
+export async function sendChatMessage(db: Db, actor: string, threadId: string, input: { clientId: string; text: string }, capture?: CaptureContentObservation) {
   const { result, other } = await withThreadWrite(db, actor, threadId, async (tx, thread) => {
     if (thread.status !== "accepted") throw conflict();
     const [prior] = await tx.select().from(chatMessages).where(and(eq(chatMessages.threadId, threadId),
       eq(chatMessages.senderId, actor), eq(chatMessages.clientId, input.clientId)));
     if (prior) {
       if (prior.text !== input.text) throw conflict();
-      return { message: messageDto(prior, actor), created: false };
+      const [message] = await attachContentObservations(tx, "chat", [messageDto(prior, actor)], row => chatObservationId(threadId, row.sequence));
+      return { message: message!, created: false };
     }
     if (thread.lastSequence >= maxSequence) throw conflict();
     const sequence = thread.lastSequence + 1;
     const [row] = await tx.insert(chatMessages).values({ threadId, sequence, senderId: actor, ...input }).returning();
     await tx.update(chatThreads).set({ lastSequence: sequence, updatedAt: row.createdAt }).where(eq(chatThreads.id, threadId));
-    return { message: messageDto(row, actor), created: true };
+    await capture?.(tx, "chat", chatObservationId(threadId, sequence));
+    const [message] = await attachContentObservations(tx, "chat", [messageDto(row, actor)], row => chatObservationId(threadId, row.sequence));
+    return { message: message!, created: true };
   });
   if (result.created) chatChanged(actor, other);
   return result;

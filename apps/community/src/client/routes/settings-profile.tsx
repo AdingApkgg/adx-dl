@@ -33,7 +33,7 @@ import { ProfileFields } from "../components/profile-fields";
 import { accountErrorRedirect } from "../lib/account-errors";
 import { errorMessage } from "../lib/auth-errors";
 import { getBrowserApi, getRenderApi } from "../lib/browser";
-import { offerGpsCountry } from "../lib/live-profile";
+import { refreshProfileObservation } from "../lib/live-profile";
 import { LocationPermissionDenied, type ProfileLocationMethod, previewProfileLocation } from "../lib/profile-location";
 import { requireUser } from "../lib/require-user";
 import { meQuery } from "../queries/me";
@@ -158,9 +158,11 @@ function ProfileForm({ userId, initialName, initialBio, initialLiveProfile }: {
         setLocationStatus(m.profile_location_no_match());
         return;
       }
-      if (method === "gps" && liveProfile.country && savedLiveProfile.country) offerGpsCountry(preview.countryCode, userId);
       setLocationPreview(preview);
       setLocationStatus(null);
+      if (liveProfile.country && savedLiveProfile.country) {
+        await refreshProfileObservation(userId, method === "gps" ? preview.countryCode : undefined, request.signal);
+      }
     } catch (failure) {
       if (request.signal.aborted) return;
       setLocationStatus(failure instanceof LocationPermissionDenied

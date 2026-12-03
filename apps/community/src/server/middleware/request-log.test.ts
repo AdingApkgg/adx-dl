@@ -35,3 +35,18 @@ describe("requestLog", () => {
     expect(lines[0]).not.toContain("super-secret");
   });
 });
+
+test("profile location capture requests omit the raw address from application access logs", async () => {
+  const lines: string[] = [];
+  const app = new Hono<AppEnv>()
+    .use("*", requestId())
+    .use("*", clientIp())
+    .use("*", requestLog(createLogger(line => lines.push(line))))
+    .post("/api/v1/me/profile/observation", c => c.body(null, 204))
+    .post("/api/v1/me/profile/location/ip", c => c.body(null, 204));
+  for (const path of ["/api/v1/me/profile/observation", "/api/v1/me/profile/location/ip"]) {
+    await app.request(path, { method: "POST", headers: { "cf-connecting-ip": "203.0.113.7" } });
+  }
+  expect(lines).toHaveLength(2);
+  for (const line of lines) expect(JSON.parse(line)).not.toHaveProperty("ip");
+});
