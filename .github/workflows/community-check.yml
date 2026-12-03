@@ -151,6 +151,14 @@ jobs:
           bun test --timeout 30000 src/server/api/me-profile.test.ts
           bun test --timeout 30000 ops/backup/following-replay.test.ts
 
+      - name: Profile location and browser permission headers
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        working-directory: apps/community
+        run: |
+          data_dir="$RUNNER_TEMP/adxc-ip-location"
+          bun ops/geolocation/fetch-ip2region.ts "$data_dir"
+          IP_LOCATION_TEST_DATA_DIR="$data_dir" bun test src/server/location/ip-country.test.ts src/server/middleware/client-ip.test.ts src/server/middleware/security-headers.test.ts
+
       - name: Official chart index and central parser
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: |

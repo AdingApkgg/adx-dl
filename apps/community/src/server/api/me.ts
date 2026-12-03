@@ -32,6 +32,8 @@ const profilePatch = z.object({
   onboarded: z.literal(true).optional(),
 });
 
+const ipLocationRequest = z.strictObject({});
+
 const deletionRequest = z.object({
   /** 同时删除自己发布的内容；不勾时内容匿名保留（spec 第 10.6 节）。 */
   deleteContent: z.boolean(),
@@ -77,6 +79,20 @@ export const meRoutes = new Hono<AppEnv>()
     }
     return c.json({ ...profile, ...(c.get("services").storage?.publicCas ? { compactAvatar: true } : {}) });
   })
+  .post(
+    "/profile/location/ip",
+    validator("json", (value, c) => {
+      if (!ipLocationRequest.safeParse(value).success || new URL(c.req.url).search !== "") {
+        return jsonError(c, 400, "BAD_REQUEST", "IP location does not accept request parameters");
+      }
+      return {};
+    }),
+    async (c) => {
+      const ip = c.get("locationClientIp");
+      const countryCode = ip ? await c.get("services").ipCountryLookup?.(ip) ?? null : null;
+      return c.json({ countryCode }, 200, { "Cache-Control": "private, no-store" });
+    }
+  )
   // 编辑个人资料或标记已看过引导页。没给的字段不动。
   .patch(
     "/profile",

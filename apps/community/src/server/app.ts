@@ -95,7 +95,7 @@ export function createApp(deps: AppDeps) {
   const onRateLimitStoreError = throttledErrorLog(deps.log, "rate_limit_store_error");
 
   app.use("*", requestId());
-  app.use("*", clientIp());
+  app.use("*", clientIp({ trustTunnelForLocation: deps.isProduction }));
   app.use("*", requestLog(deps.log));
   // Cover dashboard documents, single-fetch data and API denials before auth can redirect or reject.
   app.use("*", async (c, next) => {

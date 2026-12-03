@@ -6,6 +6,8 @@ import type { ApiServices } from "./services/api-services";
 export type AppEnv = {
   Variables: {
     clientIp: string;
+    /** Peer-derived IP for optional profile location; proxy headers require the trusted ingress. */
+    locationClientIp: string | null;
     /** 当前用户和会话，未登录是 null。只在 /api/v1/* 上由 sessionContext 设置。 */
     auth: AuthSession | null;
     /** /api/v1 的依赖；只在 /api/v1/* 上设置。 */

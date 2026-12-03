@@ -7,7 +7,7 @@ import { Input } from "@/client/components/ui/input";
 import { Label } from "@/client/components/ui/label";
 import { toast } from "@/client/components/ui/sonner";
 import { dehydrate, HydrationBoundary, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 
 import { m } from "@/paraglide/messages.js";
@@ -26,6 +26,7 @@ import { ProfileFields } from "../components/profile-fields";
 import { accountErrorRedirect } from "../lib/account-errors";
 import { errorMessage } from "../lib/auth-errors";
 import { getBrowserApi, getRenderApi } from "../lib/browser";
+import { LocationPermissionDenied, type ProfileLocationMethod, suggestProfileLocation } from "../lib/profile-location";
 import { requireUser } from "../lib/require-user";
 import { meQuery } from "../queries/me";
 import { profileQuery } from "../queries/profile";
@@ -85,9 +86,50 @@ function ProfileForm({ initialName, initialBio, initialRegion }: { initialName: 
   const regionHint = useId();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [locating, setLocating] = useState<ProfileLocationMethod | null>(null);
+  const [locationStatus, setLocationStatus] = useState<string | null>(null);
+  const locationRequest = useRef<AbortController | null>(null);
+
+  useEffect(() => () => locationRequest.current?.abort(), []);
+
+  function cancelLocation() {
+    locationRequest.current?.abort();
+    locationRequest.current = null;
+    setLocating(null);
+    setLocationStatus(null);
+  }
+
+  async function locate(method: ProfileLocationMethod) {
+    locationRequest.current?.abort();
+    const request = new AbortController();
+    locationRequest.current = request;
+    setLocating(method);
+    setLocationStatus(m.profile_location_pending());
+    try {
+      const countryRegion = await suggestProfileLocation(method, request.signal);
+      if (request.signal.aborted) return;
+      if (!countryRegion) {
+        setLocationStatus(m.profile_location_no_match());
+        return;
+      }
+      setRegion(current => ({ ...current, countryRegion }));
+      setLocationStatus(m.profile_location_filled());
+    } catch (failure) {
+      if (request.signal.aborted) return;
+      setLocationStatus(failure instanceof LocationPermissionDenied
+        ? m.profile_location_denied()
+        : m.profile_location_unavailable());
+    } finally {
+      if (locationRequest.current === request && !request.signal.aborted) {
+        locationRequest.current = null;
+        setLocating(null);
+      }
+    }
+  }
 
   async function save(event: FormEvent) {
     event.preventDefault();
+    cancelLocation();
     // 和服务端同一套规则，先在这里挡一次，不用等请求回来。
     const nickname = parseNickname(name);
     if (nickname === null) {
@@ -145,11 +187,27 @@ function ProfileForm({ initialName, initialBio, initialRegion }: { initialName: 
           <ProfileFields name={name} bio={bio} onNameChange={setName} onBioChange={setBio} />
           <div className="space-y-2">
             <Label htmlFor={regionInput}>{m.profile_country_region()}</Label>
-            <Input id={regionInput} name="countryRegion" value={region.countryRegion} autoComplete="off" aria-describedby={regionHint}
-              onChange={({ target: { value } }) => setRegion(current => ({ ...current, countryRegion: value }))} />
+            <Input id={regionInput} name="countryRegion" value={region.countryRegion} autoComplete="off"
+              aria-describedby={regionHint} disabled={pending}
+              onChange={({ target: { value } }) => {
+                cancelLocation();
+                setRegion(current => ({ ...current, countryRegion: value }));
+              }} />
             <p id={regionHint} className="text-xs text-muted-foreground">{m.profile_country_region_hint()}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" className="min-h-11"
+                aria-busy={locating === "gps"} disabled={pending || locating === "gps"} onClick={() => void locate("gps")}>
+                {m.profile_location_gps()}
+              </Button>
+              <Button type="button" variant="outline" className="min-h-11"
+                aria-busy={locating === "ip"} disabled={pending || locating === "ip"} onClick={() => void locate("ip")}>
+                {m.profile_location_ip()}
+              </Button>
+            </div>
+            <p className="text-xs text-muted-foreground">{m.profile_location_hint()}</p>
+            <p role="status" aria-atomic="true" className="text-sm text-muted-foreground">{locationStatus}</p>
             <label className="flex min-h-11 items-center gap-2 text-sm">
-              <Checkbox name="showCountryRegion" checked={region.showCountryRegion}
+              <Checkbox name="showCountryRegion" checked={region.showCountryRegion} disabled={pending}
                 onChange={({ currentTarget: { checked } }) => setRegion(current => ({ ...current, showCountryRegion: checked }))} />
               <span>{m.profile_show_country_region()}</span>
             </label>

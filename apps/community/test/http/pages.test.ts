@@ -227,14 +227,34 @@ describe("页面", () => {
     expect(res.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
   });
 
-  test("Permissions-Policy 没有禁用通行密钥", async () => {
+  test("首页文档允许站内导航后请求定位，并保留通行密钥", async () => {
     const policy = (await fetch(server.url("/"))).headers.get("permissions-policy") ?? "";
     expect(policy).toContain("camera=()");
+    expect(policy).toContain("geolocation=(self)");
     expect(policy).not.toContain("publickey-credentials");
   });
 });
 
 describe("接口和健康检查", () => {
+  test("定位国家和地区的静态数据由同一站点提供", async () => {
+    const asset = await fetch(server.url("/geo/country-regions-ne-5.1.2.json"));
+    expect(asset.status).toBe(200);
+    expect(asset.headers.get("content-type")).toContain("application/json");
+    const json = await asset.json();
+    expect(json).toMatchObject({ format: 1, scale: 10_000, polygons: expect.any(Array) });
+    expect(json.polygons.length).toBeGreaterThan(1_000);
+  });
+
+  test("IP 地区建议需要同源的登录请求", async () => {
+    const response = await fetch(server.url("/api/v1/me/profile/location/ip"), {
+      method: "POST",
+      headers: { origin: server.origin, "content-type": "application/json" },
+      body: "{}",
+    });
+    expect(response.status).toBe(401);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+  });
+
   test("GET /api/v1/meta", async () => {
     const res = await fetch(server.url("/api/v1/meta"));
     expect(res.status).toBe(200);

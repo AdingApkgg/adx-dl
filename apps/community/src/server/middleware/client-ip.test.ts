@@ -44,3 +44,32 @@ describe("rateLimitKeyForIp", () => {
     }
   });
 });
+
+describe("IP used for location", () => {
+  function locationProbe(production: boolean) {
+    return new Hono<AppEnv>()
+      .use("*", clientIp({ trustTunnelForLocation: production }))
+      .get("/", c => c.json({ ip: c.get("locationClientIp") }));
+  }
+
+  const headers = { "cf-connecting-ip": "2001:4860:4860::8888", "cf-ipcountry": "JP", "x-forwarded-for": "8.8.8.8" };
+  const from = (remoteAddress: string) => ({ incoming: { socket: { remoteAddress } } });
+
+  test("accepts the existing tunnel header only with a private peer in production", async () => {
+    const app = locationProbe(true);
+    expect(await (await app.request("/", { headers }, from("::ffff:172.19.0.1"))).json())
+      .toEqual({ ip: "2001:4860:4860::8888" });
+    expect(await (await app.request("/", { headers }, from("8.8.8.8"))).json()).toEqual({ ip: "8.8.8.8" });
+    expect(await (await app.request("/", { headers })).json()).toEqual({ ip: null });
+    expect(await (await locationProbe(false).request("/", { headers }, from("127.0.0.1"))).json())
+      .toEqual({ ip: "127.0.0.1" });
+  });
+
+  test("ignores corporate and application location headers and malformed proxy input", async () => {
+    const app = locationProbe(true);
+    const response = await app.request("/", {
+      headers: { ...headers, "cf-connecting-ip": "8.8.8.8,1.1.1.1" },
+    }, from("::1"));
+    expect(await response.json()).toEqual({ ip: "::1" });
+  });
+});

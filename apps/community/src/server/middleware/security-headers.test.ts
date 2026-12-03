@@ -45,10 +45,11 @@ describe("securityHeaders", () => {
     expect(res.headers.get("content-security-policy-report-only")).toContain("'nonce-");
   });
 
-  test("Permissions-Policy 关掉用不到的能力，但不碰通行密钥", async () => {
+  test("定位仅允许同源，摄像头和麦克风保持关闭，通行密钥可用", async () => {
     const policy = (await probe(true).request("/")).headers.get("permissions-policy") ?? "";
     expect(policy).toContain("camera=()");
-    expect(policy).toContain("geolocation=()");
+    expect(policy).toContain("microphone=()");
+    expect(policy).toContain("geolocation=(self)");
     expect(policy).not.toContain("publickey-credentials");
   });
 

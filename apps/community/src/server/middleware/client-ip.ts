@@ -1,13 +1,30 @@
+import { BlockList, isIP } from "node:net";
 import type { Context, MiddlewareHandler } from "hono";
 import { getConnInfo } from "hono/bun";
 
 import type { AppEnv } from "../app-env";
 
-// 生产环境只有 cloudflared 能连进来（端口只绑本机），所以 CF-Connecting-IP 可信。
-export function clientIp(): MiddlewareHandler<AppEnv> {
+const tunnelPeers = new BlockList();
+for (const [address, prefix] of [["127.0.0.0", 8], ["10.0.0.0", 8], ["172.16.0.0", 12], ["192.168.0.0", 16]] as const) {
+  tunnelPeers.addSubnet(address, prefix);
+}
+tunnelPeers.addAddress("::1", "ipv6");
+tunnelPeers.addSubnet("fc00::", 7, "ipv6");
+
+// Compose exposes the production port to the host's cloudflared only. A private ingress peer is
+// also required for the location lookup; direct public sockets and local dev ignore proxy headers.
+export function clientIp({ trustTunnelForLocation = false } = {}): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     const forwarded = c.req.header("cf-connecting-ip")?.trim();
-    c.set("clientIp", forwarded || socketAddress(c) || "unknown");
+    const bunPeer = socketAddress(c);
+    c.set("clientIp", forwarded || bunPeer || "unknown");
+
+    const incoming = (c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined)?.incoming;
+    const peer = incoming?.socket?.remoteAddress ?? bunPeer;
+    const family = peer ? isIP(peer) : 0;
+    const trustedPeer = trustTunnelForLocation && peer && family !== 0
+      && tunnelPeers.check(peer, family === 6 ? "ipv6" : "ipv4");
+    c.set("locationClientIp", trustedPeer && forwarded && isIP(forwarded) ? forwarded : peer ?? null);
     await next();
   };
 }

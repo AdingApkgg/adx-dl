@@ -3,3 +3,6 @@
 .deploy-revision.*
 
 .storage-dev/
+
+# Server-only offline data downloaded from a pinned upstream revision.
+/ip-location-data/

@@ -13,6 +13,7 @@ export type ApiServices = {
   /** Task11 supplies validated role runtime; ordinary pages need no storage config. */
   storage?: import("../storage/contracts").StorageContext;
   db: Db;
+  ipCountryLookup?: import("../location/ip-country").IpCountryLookup;
   presence?: import("../presence/service").PresenceService;
   adminPublicIds?: readonly string[];
   roomChanged?: () => void;

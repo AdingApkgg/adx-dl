@@ -20,23 +20,27 @@ const actions = vi.hoisted(() => ({ social: vi.fn(), passkey: vi.fn(), add: vi.f
 vi.mock("@/client/lib/auth-client", () => ({ authClient: { signIn: { social: actions.social, passkey: actions.passkey }, passkey: { addPasskey: actions.add, deletePasskey: actions.remove }, unlinkAccount: actions.unlink, signOut: actions.signOut } }));
 vi.mock("@/client/lib/turnstile", () => ({ useTurnstile: () => ({ ref: { current: null }, token: "fixture-token", failed: false, reset: actions.reset }) }));
 vi.mock("@/client/imports/provider", () => ({ clearDeviceImports: actions.clearImports }));
+const lookupGpsRegion = vi.hoisted(() => vi.fn());
+vi.mock("@/client/lib/gps-region", () => ({ lookupGpsRegion }));
 const api = createApiClient("https://community.test");
 vi.mock("@/client/lib/browser", async importOriginal => ({ ...await importOriginal<typeof import("@/client/lib/browser")>(), getRenderApi: () => api, getBrowserApi: () => api }));
 const USER = { id: "owner", publicId: "1", name: "Owner", image: null, status: "active", isAdmin: true, createdAt: "2026-10-24T00:00:00Z", deletionPurgeAt: null };
-const PROFILE = { name: "Owner", bio: "Private profile draft", image: null, avatarRevision: 0, onboardedAt: USER.createdAt };
+const PROFILE = { name: "Owner", bio: "Private profile draft", image: null, avatarRevision: 0, onboardedAt: USER.createdAt, countryRegion: "Canada", showCountryRegion: false };
 const LOGINS = { accounts: [{ id: "google-owned", provider: "google", email: "owner@example.test", createdAt: USER.createdAt }], passkeys: [] };
 const SESSIONS = { sessions: [{ id: "current", browser: "Current browser", os: "Test OS", current: true, country: null, createdAt: USER.createdAt, lastActiveAt: USER.createdAt }, { id: "other-device", browser: "Other browser", os: "Remote OS", current: false, country: null, createdAt: USER.createdAt, lastActiveAt: USER.createdAt }] };
 const OPTIONS = { turnstileSiteKey: "fixture", qq: { available: false, botQq: null }, awmc: { available: true } };
 type HydratedPage = ComponentType<{ loaderData: { userId: string; dehydratedState: ReturnType<typeof dehydrate> } }>;
 const Account = SettingsAccount as unknown as HydratedPage, Profile = SettingsProfile as unknown as HydratedPage, LoginPage = Login as unknown as HydratedPage;
 let requests: { method: string; path: string; body: unknown }[];
+let ipCountryCode: string | null;
 beforeEach(() => {
-  vi.clearAllMocks(); requests = [];
+  vi.clearAllMocks(); requests = []; ipCountryCode = "JP";
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = new URL(input instanceof Request ? input.url : String(input)).pathname;
     const method = init?.method ?? (input instanceof Request ? input.method : "GET");
     const body = init?.body ? String(init.body) : input instanceof Request ? await input.clone().text() : "";
     requests.push({ path, method, body: body ? JSON.parse(body) : null });
+    if (method === "POST" && path === "/api/v1/me/profile/location/ip") return Response.json({ countryCode: ipCountryCode });
     if (method !== "GET") return Response.json({ revoked: 1, ok: true });
     if (path === "/api/v1/me") return Response.json(USER);
     if (path === "/api/v1/me/logins") return Response.json(LOGINS);
@@ -46,7 +50,7 @@ beforeEach(() => {
     throw new Error(`Unexpected fixture read: ${path}`);
   }));
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 function view(kind: "login" | "account" | "profile", url?: string, me: typeof USER | null = USER) {
   const client = makeQueryClient(); client.setQueryData(["me"], me); client.setQueryData(["me", "profile", USER.id], PROFILE); client.setQueryData(["me", "logins", USER.id], LOGINS); client.setQueryData(["me", "sessions", USER.id], SESSIONS); client.setQueryData(["login-options"], OPTIONS);
   const Component = kind === "login" ? LoginPage : kind === "profile" ? Profile : Account;
@@ -183,4 +187,77 @@ test("admin list search reflects the URL, preserves ticket context and leaves pa
   const form = screen.getByRole("search", { name: m.library_find() }); expect((within(form).getByRole("searchbox") as HTMLInputElement).value).toBe("needle"); expect(form.querySelector('[name="cursor"]')).toBeNull();
   for (const [name, value] of [["status", "all"], ["publicId", "7"], ["ticket", "focused"]]) expect(form.querySelector(`[name="${name}"]`)?.getAttribute("value")).toBe(value);
   const next = new URL(screen.getByRole("link", { name: m.library_more() }).getAttribute("href")!, "https://community.test"); expect(next.searchParams.get("q")).toBe("needle"); expect(next.searchParams.get("ticket")).toBe("focused"); expect(next.searchParams.get("cursor")).toBe("next");
+});
+
+function mockCoordinates(getCurrentPosition: Geolocation["getCurrentPosition"]) {
+  vi.spyOn(navigator, "geolocation", "get").mockReturnValue({
+    getCurrentPosition, clearWatch: vi.fn(), watchPosition: vi.fn(),
+  });
+}
+
+test("explicit IP lookup suggests a country without saving it or enabling public display", async () => {
+  const getCurrentPosition = vi.fn();
+  mockCoordinates(getCurrentPosition);
+  view("profile");
+  expect(getCurrentPosition).not.toHaveBeenCalled();
+  expect(requests).toHaveLength(0);
+
+  fireEvent.click(screen.getByRole("button", { name: m.profile_location_ip() }));
+  await screen.findByText(m.profile_location_filled());
+  const suggested = new Intl.DisplayNames("zh", { type: "region" }).of("JP");
+  expect((screen.getByRole("textbox", { name: m.profile_country_region() }) as HTMLInputElement).value).toBe(suggested);
+  expect((screen.getByRole("checkbox", { name: m.profile_show_country_region() }) as HTMLInputElement).checked).toBe(false);
+  expect(requests).toEqual([{ path: "/api/v1/me/profile/location/ip", method: "POST", body: {} }]);
+  expect(getCurrentPosition).not.toHaveBeenCalled();
+});
+
+test("explicit GPS lookup uses browser coordinates without sending a profile update", async () => {
+  lookupGpsRegion.mockResolvedValueOnce("日本");
+  const getCurrentPosition = vi.fn((success: PositionCallback) => success({
+    coords: { latitude: 35.68, longitude: 139.69 }, timestamp: 0,
+  } as GeolocationPosition));
+  mockCoordinates(getCurrentPosition);
+  view("profile");
+  fireEvent.click(screen.getByRole("button", { name: m.profile_location_gps() }));
+  await screen.findByText(m.profile_location_filled());
+  expect(getCurrentPosition).toHaveBeenCalledTimes(1);
+  expect(lookupGpsRegion).toHaveBeenCalledWith(35.68, 139.69, "zh", expect.any(AbortSignal));
+  expect(screen.getByDisplayValue("日本")).toBeTruthy();
+  expect(requests).toHaveLength(0);
+});
+
+test("denied GPS and unknown IP leave the original country available to edit", async () => {
+  mockCoordinates((_success, fail) => fail?.({ code: 1 } as GeolocationPositionError));
+  ipCountryCode = null;
+  view("profile");
+
+  fireEvent.click(screen.getByRole("button", { name: m.profile_location_gps() }));
+  await screen.findByText(m.profile_location_denied());
+  expect(screen.getByDisplayValue("Canada")).toBeTruthy();
+  expect(lookupGpsRegion).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole("button", { name: m.profile_location_ip() }));
+  await screen.findByText(m.profile_location_no_match());
+  expect(screen.getByDisplayValue("Canada")).toBeTruthy();
+});
+
+test("typing a country cancels a pending GPS suggestion and preserves manual edits", async () => {
+  const result = Promise.withResolvers<string>();
+  lookupGpsRegion.mockReturnValueOnce(result.promise);
+  mockCoordinates(success => success({
+    coords: { latitude: 35.68, longitude: 139.69 }, timestamp: 0,
+  } as GeolocationPosition));
+  view("profile");
+
+  fireEvent.click(screen.getByRole("button", { name: m.profile_location_gps() }));
+  await waitFor(() => expect(lookupGpsRegion).toHaveBeenCalled());
+  const [,,, signal] = lookupGpsRegion.mock.calls[0]! as [number, number, string, AbortSignal];
+  expect(signal.aborted).toBe(false);
+  const input = screen.getByRole("textbox", { name: m.profile_country_region() }) as HTMLInputElement;
+  fireEvent.change(input, { target: { value: "Manually entered" } });
+  expect(signal.aborted).toBe(true);
+  await act(async () => result.resolve("Old result"));
+  expect(input.value).toBe("Manually entered");
+  expect(screen.queryByText(m.profile_location_filled())).toBeNull();
+  expect(requests).toHaveLength(0);
 });

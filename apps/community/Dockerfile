@@ -15,6 +15,9 @@ COPY patches/ patches/
 RUN --mount=type=cache,id=community-bun-packages,target=/var/cache/bun-packages,sharing=locked \
     BUN_CONFIG_HTTP_IDLE_TIMEOUT=20 bun install --frozen-lockfile --network-concurrency 8 --cache-dir /var/cache/bun-packages --filter community
 # 只按白名单复制源码，不整目录复制，避免把 .env 带进镜像层。
+# The checksum-pinned offline IP data cache is independent of application source changes.
+COPY apps/community/ops/geolocation/fetch-ip2region.ts ./fetch-ip2region.ts
+RUN bun ./fetch-ip2region.ts ./ip-location-data
 COPY apps/community/tsconfig.json apps/community/react-router.config.ts apps/community/vite.config.ts apps/community/
 COPY apps/community/project.inlang/settings.json apps/community/project.inlang/
 COPY apps/community/messages apps/community/messages
@@ -49,6 +52,8 @@ COPY patches/ patches/
 RUN --mount=type=cache,id=community-bun-packages,target=/var/cache/bun-packages,sharing=locked \
     BUN_CONFIG_HTTP_IDLE_TIMEOUT=20 bun install --frozen-lockfile --network-concurrency 8 --cache-dir /var/cache/bun-packages --production --filter community
 COPY --from=builder /repo/apps/community/build apps/community/build
+COPY --from=builder /repo/ip-location-data apps/community/ip-location-data
+COPY apps/community/ops/geolocation/ip2region-LICENSE.txt apps/community/ip-location-data/LICENSE.txt
 # worker 和迁移直接用 Bun 跑 TypeScript 源码：需要 src（SQL 迁移文件在里面）和
 # tsconfig（@/ 路径别名）。src 从构建阶段复制，因为编译好的文案 src/paraglide/
 # 只在那里有（它不入库）。

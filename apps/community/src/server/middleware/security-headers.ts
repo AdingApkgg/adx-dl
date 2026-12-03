@@ -48,7 +48,8 @@ export function securityHeaders({ isProduction, chartUploadOrigin, chatOrigin }:
     permissionsPolicy: {
       camera: false,
       microphone: false,
-      geolocation: false,
+      // React Router 切页沿用当前 Document 的策略。站内导航进入个人设置也要能请求定位。
+      geolocation: ["self"],
       payment: false,
       usb: false,
       bluetooth: false,

@@ -169,3 +169,33 @@ describe("请求体上限", () => {
     expect(await profileRow(userId)).toEqual([]);
   });
 });
+
+describe("POST /api/v1/me/profile/location/ip", () => {
+  test("requires own session and same-origin input, returns a suggestion without changing the profile", async () => {
+    const { deps } = testAppDeps({ auth: createTestAuth().auth });
+    const lookedUp: string[] = [];
+    deps.services.ipCountryLookup = async ip => { lookedUp.push(ip); return "US"; };
+    const app = createApp(deps);
+    const browser = new Browser({
+      request: input => app.request(input, undefined, { incoming: { socket: { remoteAddress: "127.0.0.1" } } }),
+    }, { ip: "8.8.8.8", country: "JP" });
+    const path = "/api/v1/me/profile/location/ip";
+
+    expect((await browser.request("POST", path, { body: {} })).status).toBe(401);
+    await signInWithGoogle(browser, googleProfile());
+    const userId = await currentUserId(browser);
+    expect(await profileRow(userId)).toEqual([]);
+
+    expect((await browser.request("POST", path, { body: {}, origin: "https://another.example" })).status).toBe(403);
+    expect((await browser.request("POST", path, { body: { ip: "1.1.1.1" } })).status).toBe(400);
+    expect((await browser.request("POST", `${path}?ip=1.1.1.1`, { body: {} })).status).toBe(400);
+    expect(lookedUp).toEqual([]);
+
+    const result = await browser.request("POST", path, { body: {} });
+    expect(result.status).toBe(200);
+    expect(result.json).toEqual({ countryCode: "US" });
+    expect(result.headers.get("cache-control")).toBe("private, no-store");
+    expect(lookedUp).toEqual(["8.8.8.8"]);
+    expect(await profileRow(userId)).toEqual([]);
+  });
+});

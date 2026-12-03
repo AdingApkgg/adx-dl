@@ -30,6 +30,7 @@ import { createTurnstileVerifier } from "./auth/turnstile";
 import { getDb, pingDb } from "./db/client";
 import { parseEnv } from "./env";
 import { createInProcessApi } from "./in-process-api";
+import { createIpCountryLookup } from "./location/ip-country";
 import { assertQueueExists, getSender, stopSender } from "./jobs/boss";
 import { USER_PURGE_QUEUE, MEDIA_PURGE_QUEUE } from "./jobs/queues";
 import { createRedisRateLimitStore } from "./middleware/rate-limit";
@@ -170,6 +171,7 @@ const app = createApp({
     adminPublicIds: env.adminPublicIds,
     roomChanged: roomBus.changed,
     publicB2VerifiedArchives: env.publicB2VerifiedArchives,
+    ipCountryLookup: createIpCountryLookup(),
     presence: createRedisPresence({ redis, origin: env.publicOrigin, secret: env.betterAuthSecret }),
     publicCas,
     storage,
