@@ -50,7 +50,7 @@ async function read(url: URL, destination: Target, signal: AbortSignal) {
   // Only anonymous catalogue projections reach this cache. No session, profile observation,
   // discussion content, chart authorization, or per-viewer state is read here.
   const api = createApiClient(url.origin, {
-    fetch: (input, init) => fetch(input, { ...init, credentials: "omit", cache: "no-store", redirect: "error" }),
+    fetch: (input: RequestInfo | URL, init?: RequestInit) => fetch(input, { ...init, credentials: "omit", cache: "no-store", redirect: "error" }),
   });
   if (destination.kind === "boards") return (await discussionApi(api).boards(signal)).items;
   if (destination.kind === "catalog") return readPublicCatalog(api, url, signal);

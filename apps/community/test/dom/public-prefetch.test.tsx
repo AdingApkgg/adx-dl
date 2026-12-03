@@ -104,14 +104,15 @@ test("preloads forum boards but starts a fresh viewer and topics read only on cl
   expect(calls.map(call => call.url.pathname)).toEqual(["/api/v1/discussions/boards", "/api/v1/me", "/api/v1/discussions/topics"]);
 });
 
+function PrefetchLinks() {
+  usePublicNavigationPrefetch();
+  return <><a href="/charts?tag=focus">Catalog</a><button type="button">Other</button></>;
+}
+
 test("link intent is delayed and is cancelled when focus leaves before the dwell", async () => {
   vi.useFakeTimers();
   const calls = fetchFixture();
-  function Links() {
-    usePublicNavigationPrefetch();
-    return <><a href="/charts?tag=focus">Catalog</a><button type="button">Other</button></>;
-  }
-  const view = render(<Links />);
+  const view = render(<PrefetchLinks />);
   const link = screen.getByRole("link");
   fireEvent.focusIn(link);
   fireEvent.focusOut(link, { relatedTarget: screen.getByRole("button") });
