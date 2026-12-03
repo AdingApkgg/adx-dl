@@ -93,8 +93,8 @@ test("private followers list returns only the session owner's durable followers 
     if (!page.nextCursor) throw Error("Expected a second followers page");
     const cursor = encodeURIComponent(page.nextCursor);
     const next: FollowersPage = await (await request(`?cursor=${cursor}`)).json();
-    const tied = [mutual, ...regulars].map(id => relationIds.get(id)).sort().reverse();
-    const ordered = [relationIds.get(literalDecoy), ...tied];
+    const tied = [mutual, ...regulars].map(id => relationIds.get(id)!).sort().reverse();
+    const ordered = [relationIds.get(literalDecoy)!, ...tied];
     expect([...page.items, ...next.items].map(item => item.id)).toEqual(ordered);
     expect(next.nextCursor).toBeNull();
     for (const query of ["&filter=mutual", "&q=regular"]) expect((await request(`?cursor=${cursor}${query}`)).status).toBe(409);

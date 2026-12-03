@@ -3,19 +3,19 @@ import type { FollowerFilter, FollowersPage } from "@/shared/following";
 import { isPublicUserId } from "@/shared/user-public-id";
 import type { Db } from "../db/client";
 import { requireActiveSocialUser } from "../services/social-page";
-import { assertFollowingReady, effectiveFollow, exported, followingPage, rows, stamp } from "./core";
+import { assertFollowingReady, effectiveFollow, exported, followingPage, rows } from "./core";
 
 type FollowerQuery = { cursor?: string; q?: string; filter?: FollowerFilter };
 type FollowerRow = {
   id: string;
-  followed_at: Date;
+  followed_at: string;
   public_id: string;
   name: string;
   image: string | null;
   reciprocal_revision: number;
   reciprocal_following: boolean;
-  reciprocal_followed_at: Date | null;
-  reciprocal_notify_since: Date | null;
+  reciprocal_followed_at: string | null;
+  reciprocal_notify_since: string | null;
 };
 type Totals = { followers: number; mutual: number };
 
@@ -68,15 +68,15 @@ export async function listFollowers(db: Db, userId: string, input: FollowerQuery
     items: visible.slice(0, page.limit).map(row => ({
       id: row.id,
       follower: { publicId: row.public_id, name: row.name, image: row.image },
-      followedAt: stamp(row.followed_at),
+      followedAt: new Date(row.followed_at).toISOString(),
       relationship: {
         revision: row.reciprocal_revision,
         following: row.reciprocal_following,
         notify: row.reciprocal_following && Boolean(row.reciprocal_notify_since),
-        followedAt: row.reciprocal_following && row.reciprocal_followed_at ? stamp(row.reciprocal_followed_at) : null,
+        followedAt: row.reciprocal_following && row.reciprocal_followed_at ? new Date(row.reciprocal_followed_at).toISOString() : null,
       },
     })),
-    nextCursor: visible.length > page.limit && last ? page.encode(last.followed_at, last.id) : null,
+    nextCursor: visible.length > page.limit && last ? page.encode(new Date(last.followed_at), last.id) : null,
     totals: { followers: result[0]?.followers ?? 0, mutual: result[0]?.mutual ?? 0 },
   };
 }

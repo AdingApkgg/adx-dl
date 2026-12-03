@@ -16,12 +16,17 @@ const follower = { id: "edge", follower: { publicId: "7", name: "Sana", image: n
 const page: FollowersPage = { items: [follower], nextCursor: "next", totals: { followers: 12, mutual: 4 } };
 type LoaderData = { page: FollowersPage; userId: string };
 
+function FollowerRoute() {
+  return <Followers loaderData={useLoaderData() as LoaderData} params={{}} matches={[] as never} />;
+}
+
+function HydrateFallback() { return null; }
+
 function view(load: () => FollowersPage, initialEntry = "/me/followers") {
   const client = makeQueryClient();
   client.setQueryData(["me"], { id: "viewer", publicId: "1", status: "active" });
-  function Route() { return <Followers loaderData={useLoaderData() as LoaderData} params={{}} matches={[] as never} />; }
   const router = createMemoryRouter([{
-    path: "/me/followers", Component: Route, HydrateFallback: () => null,
+    path: "/me/followers", Component: FollowerRoute, HydrateFallback,
     loader: (): LoaderData => ({ userId: "viewer", page: load() }),
   }], { initialEntries: [initialEntry] });
   render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>);
