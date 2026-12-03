@@ -2,6 +2,11 @@ name: Temporary community overseas acceptance
 
 on:
   workflow_dispatch:
+    inputs:
+      operation:
+        type: choice
+        options: [bundle, probe]
+        default: bundle
 
 permissions:
   contents: read
@@ -11,7 +16,39 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  bundle:
+    if: inputs.operation == 'bundle'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          ref: 511f26ff7997db294e981bfc38e33332a718a355
+      - name: Build the release image and export a staging-only bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          candidate=511f26ff7997db294e981bfc38e33332a718a355
+          test "$(git rev-parse HEAD)" = "$candidate"
+          image=adxc-isolated-preview:511f26ff
+          docker build --build-arg BUILDKIT_INLINE_CACHE=0 --label "org.opencontainers.image.revision=$candidate" -f apps/community/Dockerfile -t "$image" .
+          docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image" | grep -Fx "$candidate"
+          docker save "$image" | gzip -1 > "$RUNNER_TEMP/adxc-preview-image.tar.gz"
+          (
+            cd "$RUNNER_TEMP"
+            sha256sum adxc-preview-image.tar.gz > adxc-preview-image.sha256
+          )
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: adxc-preview-linux-511f26ff
+          path: |
+            ${{ runner.temp }}/adxc-preview-image.tar.gz
+            ${{ runner.temp }}/adxc-preview-image.sha256
+          retention-days: 1
+          compression-level: 0
   external-acceptance:
+    if: inputs.operation == 'probe'
     runs-on: ubuntu-26.04
     timeout-minutes: 8
     steps:
