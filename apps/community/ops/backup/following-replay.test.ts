@@ -25,3 +25,32 @@ test("an unexported private projection closes only following after recovery",asy
  expect((await db.select().from(communityFollowingStatus))[0]?.ready).toBe(false);
  await db.execute(sql`delete from community_following_accounts where user_id=${id}`);await db.update(communityFollowingStatus).set({ready:true});
 });
+
+test("social replay keeps a removed follower and muted preferences from resurfacing", async () => {
+ const {db}=testDbHandle(),recipient=crypto.randomUUID(),follower=crypto.randomUUID(),followId=crypto.randomUUID();
+ const c=new Client({connectionString:testDatabaseUrl()});
+ await c.connect();
+ try {
+  await db.insert(user).values([recipient,follower].map(id=>({id,name:"Replay social",email:`${id}@placeholder.invalid`})));
+  const follow={version:1,entity:"follow",id:followId,userId:follower,authorId:recipient,revision:1,followedAt:at(10),notifySince:null,updatedAt:at(10)} as const;
+  const base={kind:"private_social",userId:null,fileId:null,sha256:null,generation:null} as const;
+  const older={...base,sequence:100,createdAt:at(10),payload:follow};
+  await replayFollowingFact(c,older);
+  await c.query("insert into discussion_notifications(id,user_id,kind,event_id,event_at) values($1,$2,'new_follower',$1,$3)",[followId,recipient,at(10)]);
+  await replayFollowingFact(c,{...base,sequence:101,createdAt:at(11),payload:{...follow,revision:2,followedAt:null,updatedAt:at(11)}});
+  await replayFollowingFact(c,older);
+  const preferences={version:1,entity:"preferences",id:recipient,userId:recipient,revision:1,newFollower:true,reply:true,authorUpdate:true} as const;
+  await replayFollowingFact(c,{...base,sequence:102,createdAt:at(12),payload:preferences});
+  await replayFollowingFact(c,{...base,sequence:103,createdAt:at(13),payload:{...preferences,revision:2,newFollower:false,reply:false,authorUpdate:false}});
+  await replayFollowingFact(c,{...base,sequence:102,createdAt:at(12),payload:preferences});
+  expect((await c.query("select followed_at,revision from community_follows where id=$1",[followId])).rows).toEqual([{followed_at:null,revision:2}]);
+  expect((await c.query("select 1 from discussion_notifications where id=$1",[followId])).rowCount).toBe(0);
+  expect((await c.query("select new_follower,reply,author_update from social_notification_preferences where user_id=$1",[recipient])).rows)
+   .toEqual([{new_follower:false,reply:false,author_update:false}]);
+ } finally {
+  await c.query("delete from community_follows where id=$1",[followId]);
+  await c.query("delete from community_private_states where key in ($1,$2)",[`follow:${followId}`,`preferences:${recipient}`]);
+  await c.query('delete from "user" where id=any($1::text[])',[[recipient,follower]]);
+  await c.end();
+ }
+});

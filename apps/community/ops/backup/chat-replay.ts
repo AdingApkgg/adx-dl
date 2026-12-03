@@ -7,7 +7,7 @@ export async function replayChatFact(c: Pick<Client, "query">, record: JournalRe
   if (fact.action === "request_policy") {
     await c.query(`
       insert into chat_preferences (user_id, enabled, request_policy, request_journal_sequence)
-      select $1, $2 = 'all', $2, $3 where exists (select 1 from "user" where id=$1)
+      select $1, $2::text = 'all', $2::text, $3 where exists (select 1 from "user" where id=$1)
       on conflict (user_id) do update set enabled=excluded.enabled, request_policy=excluded.request_policy,
         request_journal_sequence=excluded.request_journal_sequence
       where chat_preferences.request_journal_sequence <= excluded.request_journal_sequence

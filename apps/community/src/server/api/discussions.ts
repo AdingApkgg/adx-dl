@@ -59,7 +59,11 @@ export const discussionRoutes=new Hono<AppEnv>()
 .get("/topics/:publicId/focus/:messageId",async c=>c.json(await focusMessage(storage(c),{topic:numberId(c.req.param("publicId"))},id(c.req.param("messageId")),viewer(c))))
 .put("/topics/:publicId/subscription",async c=>c.json(await setSubscription(storage(c),await me(c),numberId(c.req.param("publicId")),(await body(c,z.object({subscribed:z.boolean()}).strict())).subscribed)))
 .get("/charts/:publicId",async c=>c.json(await listChartDiscussion(storage(c),numberId(c.req.param("publicId")),parse(chartQuery,c.req.query()))))
-.post("/charts/:publicId/messages",async c=>c.json(await createChartMessage(storage(c),await me(c),numberId(c.req.param("publicId")),await body(c,chartCreate)),201))
+.post("/charts/:publicId/messages", async c => {
+ const userId = await me(c);
+ verifyExpectedActor(c, userId);
+ return c.json(await createChartMessage(storage(c), userId, numberId(c.req.param("publicId")), await body(c, chartCreate)), 201);
+})
 .get("/charts/:publicId/roots/:rootId/replies",async c=>{const q=parse(chartQuery.omit({difficulty:true}).strict(),c.req.query());return c.json(await chartReplies(storage(c),numberId(c.req.param("publicId")),id(c.req.param("rootId")),q.versionId,q.cursor));})
 .get("/charts/:publicId/focus/:messageId",async c=>{const q=parse(z.object({versionId:uuid.optional()}).strict(),c.req.query());return c.json(await focusMessage(storage(c),{chart:numberId(c.req.param("publicId")),version:q.versionId},id(c.req.param("messageId")),viewer(c)));})
 .patch("/messages/:id",async c=>c.json(await editMessage(storage(c),await me(c),id(c.req.param("id")),await body(c,messageEdit))))

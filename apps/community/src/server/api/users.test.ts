@@ -38,6 +38,7 @@ describe("GET /api/v1/users/:id", () => {
       image: null,
       bio: "写谱的\n也打歌",
       createdAt: expect.any(String),
+      chatRequestPolicy: "off",
     });
   });
 

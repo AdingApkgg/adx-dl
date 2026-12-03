@@ -108,7 +108,7 @@ async function notificationSource(ctx: StorageContext, userId: string) {
    and (d.kind<>'new_follower' or (follower.public_id is not null and ${socialNotificationAllowed(userId, "newFollower")}))
    and (d.kind not in ('direct_reply','chart_comment','subscription') or (
     ${socialNotificationAllowed(userId, "reply")} and not exists (
-     select 1 from discussion_outbox e where e.id=d.event_id and not ${notBlockedBetween(userId, sql`e.actor_id`)}
+     select 1 from discussion_outbox e where e.id=d.event_id and not (${notBlockedBetween(userId, sql`e.actor_id`)})
     )
    ))
    and (d.kind<>'chart_feedback' or ${feedbackNoticeVisible(ctx.db, sql`d.message_id`, sql`d.user_id`, sql`d.feedback_version_id`)})

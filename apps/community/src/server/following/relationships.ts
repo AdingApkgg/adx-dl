@@ -10,7 +10,7 @@ import { notBlockedBetween } from "../services/social-privacy";
 import { requireActiveSocialUser } from "../services/social-page";
 import { storageTime } from "../storage/usage";
 import { recordPrivateFact, awaitPrivateJournal } from "./journal";
-import { assertFollowingReady, changed, effectiveFollow, exported, followingScope, followingPage, missing, rows, stamp, withFollowingPair, type FollowRow, type Handle } from "./core";
+import { activeFollow, assertFollowingReady, changed, effectiveFollow, exported, followingScope, followingPage, missing, rows, stamp, withFollowingPair, type FollowRow, type Handle } from "./core";
 import { StorageError } from "../storage/errors";
 export async function authorIdentity(db:Handle,publicId:string) {
  if(!isPublicChartId(publicId))throw missing();
@@ -34,12 +34,12 @@ export async function setFollow(ctx:StorageContext,userId:string,publicId:string
  const sequence=await withFollowingPair(ctx,userId,target.id,input.following,async tx=>{
   const [allowed]=await rows<{allowed:boolean}>(tx,sql`select ${notBlockedBetween(userId,target.id)} as allowed`);
   if(input.following&&!allowed.allowed)throw missing();
-  const [prior]=await rows<FollowRow&{effective:boolean}>(tx,sql`select f.*,(${effectiveFollow()}) effective from community_follows f where f.user_id=${userId} and f.author_id=${target.id} for update`);
+  const [prior]=await rows<FollowRow&{effective:boolean}>(tx,sql`select f.*,(${activeFollow()}) effective from community_follows f where f.user_id=${userId} and f.author_id=${target.id} for update`);
   const active=!!prior?.effective,notify=!!(active&&prior.notify_since);
   // A lost success response can retry its intended final state without toggling it.
   if(active===input.following&&notify===input.notify)return Number(prior?.journal_sequence??0);
   if((prior?.revision??0)!==input.expectedRevision||(prior?.revision??0)>=2147483646)throw changed();
-  if(input.following&&!active){const [count]=await rows<{n:number}>(tx,sql`select count(*)::int n from community_follows f join "user" a on a.id=f.author_id and a.status='active' where f.user_id=${userId} and ${effectiveFollow()}`);if(count.n>=FOLLOWING_LIMIT)throw new StorageError(429,"FOLLOWING_LIMIT","FOLLOWING_LIMIT",60);}
+  if(input.following&&!active){const [count]=await rows<{n:number}>(tx,sql`select count(*)::int n from community_follows f join "user" a on a.id=f.author_id and a.status='active' where f.user_id=${userId} and ${activeFollow()}`);if(count.n>=FOLLOWING_LIMIT)throw new StorageError(429,"FOLLOWING_LIMIT","FOLLOWING_LIMIT",60);}
   const now=await storageTime(tx),followedAt=input.following?(active?new Date(prior!.followed_at!):now):null;
   const notifySince=input.following&&input.notify?(active&&prior?.notify_since?new Date(prior.notify_since):now):null;
   const id=prior?.id??crypto.randomUUID(),revision=(prior?.revision??0)+1;

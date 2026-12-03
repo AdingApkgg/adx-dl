@@ -27,7 +27,7 @@ export function discussionApi(api: ApiClient) {
     topicFocus: (id: string, message: string) => call<D.DiscussionFocus>("get", `topics/${segment(id)}/focus/${segment(message)}`),
     subscribe: (id: string, subscribed: boolean) => call<{ subscribed: boolean }>("put", `topics/${segment(id)}/subscription`, { subscribed }),
     chart: (id: string, versionId: string, difficulty?: string, cursor?: string) => call<D.ChartDiscussion>("get", `charts/${segment(id)}`, undefined, { versionId, difficulty, cursor }),
-    chartReply: (id: string, input: D.ChartMessageInput) => call<D.DiscussionMessage>("post", `charts/${segment(id)}/messages`, input),
+    chartReply: (id: string, input: D.ChartMessageInput, actorId?: string) => call<D.DiscussionMessage>("post", `charts/${segment(id)}/messages`, input, undefined, actorId),
     chartReplies: (id: string, versionId: string, root: string, cursor: string) => call<D.DiscussionPage<D.DiscussionMessage>>("get", `charts/${segment(id)}/roots/${segment(root)}/replies`, undefined, { versionId, cursor }),
     chartFocus: (id: string, versionId: string, message: string) => call<D.DiscussionFocus>("get", `charts/${segment(id)}/focus/${segment(message)}`, undefined, { versionId }),
     editMessage: (id: string, input: D.EditMessageInput) => call<D.DiscussionMessage>("patch", `messages/${segment(id)}`, input),

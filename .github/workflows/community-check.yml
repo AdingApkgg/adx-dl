@@ -140,6 +140,7 @@ jobs:
         working-directory: apps/community
         run: |
           bun test --timeout 30000 src/server/discussions/feedback.test.ts
+          bun test --timeout 30000 src/server/api/users.test.ts
           bun test --timeout 30000 ops/backup/following-replay.test.ts
 
       - name: Official chart index and central parser

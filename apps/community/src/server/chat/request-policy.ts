@@ -8,8 +8,10 @@ import { socialJournalExported } from "../services/social-privacy";
 import { awaitChatPrivacy, recordChatPrivacy } from "./privacy-journal";
 
 /** Do not advertise or allow a pending change until the external journal confirms it. */
-export const effectiveRequestPolicy = sql<ChatRequestPolicy>`case when
-  ${chatPreferences.requestJournalSequence} <= ${socialJournalExported}
+export const effectiveRequestPolicy = sql<ChatRequestPolicy>`case
+  when coalesce(${chatPreferences.requestJournalSequence}, 0) = 0
+  then case when ${chatPreferences.enabled} then 'all' else 'off' end
+  when ${chatPreferences.requestJournalSequence} <= ${socialJournalExported}
   then ${chatPreferences.requestPolicy} else 'off' end`;
 
 export function mutualFollowers(first: string, second: SQLWrapper | string) {
@@ -40,7 +42,9 @@ export async function setChatPreference(ctx: JournalBarrierContext, actor: strin
   await requireActiveSocialUser(ctx.db, actor);
   const sequence = await withSocialUser(ctx.db, actor, async tx => {
     const [prior] = await tx.select().from(chatPreferences).where(eq(chatPreferences.userId, actor));
-    if ((prior?.requestPolicy ?? "off") === requestPolicy) return prior?.requestJournalSequence ?? 0;
+    // An old web instance can still toggle the legacy field while the migration is deployed.
+    const currentPolicy = prior?.requestJournalSequence ? prior.requestPolicy : prior?.enabled ? "all" : "off";
+    if (currentPolicy === requestPolicy) return prior?.requestJournalSequence ?? 0;
     const requestJournalSequence = await recordChatPrivacy(tx, { version: 1, action: "request_policy", actorId: actor, policy: requestPolicy });
     const values = { enabled: requestPolicy === "all", requestPolicy, requestJournalSequence };
     await tx.insert(chatPreferences).values({ userId: actor, ...values })

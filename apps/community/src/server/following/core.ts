@@ -15,11 +15,14 @@ export type UpdateRow={id:string;user_id:string;author_id:string|null;event_id:s
 export const missing=()=>new StorageError(404,"NOT_FOUND");
 export const changed=()=>new StorageError(409,"FOLLOWING_CHANGED");
 /** Both account cutoffs invalidate old relationships, even after deletion is cancelled. */
-export function effectiveFollow(alias="f") {
+export function activeFollow(alias="f") {
  const a=sql.raw(alias);
  return sql`${a}.followed_at is not null and ${a}.journal_sequence>coalesce((select journal_sequence from community_following_accounts where user_id=${a}.user_id),0)
- and ${a}.journal_sequence>coalesce((select journal_sequence from community_following_accounts where user_id=${a}.author_id),0)
- and ${notBlockedBetween(sql`${a}.user_id`, sql`${a}.author_id`)}`;
+ and ${a}.journal_sequence>coalesce((select journal_sequence from community_following_accounts where user_id=${a}.author_id),0)`;
+}
+export function effectiveFollow(alias="f") {
+ const a=sql.raw(alias);
+ return sql`${activeFollow(alias)} and ${notBlockedBetween(sql`${a}.user_id`, sql`${a}.author_id`)}`;
 }
 export async function assertFollowingReady(db:Handle,userId?:string) {
  const [status]=await rows<{ready:boolean}>(db,sql`select ready from community_following_status where id='global'`);

@@ -10,7 +10,7 @@ import { cleanupStorageFixture } from "../../../test/storage/fixture";
 import { resetTestDatabase } from "../testing/test-db";
 import { prepareTestQueues } from "../testing/test-boss";
 import { testDatabaseUrl } from "../testing/services";
-import { storageJournalProgress,userPublicIds,user,communityFollowingStatus,charts,chartVersions,chartPublications,discussionNotifications } from "../db/schema";
+import { storageJournalProgress,userPublicIds,user,communityFollowingStatus,charts,chartVersions,chartPublications,discussionNotifications,chatPreferences } from "../db/schema";
 import { createChart,appendChartVersion,updateChart } from "../charts/service";
 import { publishChart,withdrawChart } from "../charts/publication";
 import { withStorageTransaction } from "../storage/transactions";
@@ -174,6 +174,10 @@ test("500-follow cap, reciprocal idempotency and account-bound stale cursors",as
  await expect(setFollow(f.ctx,a.id,b.number,{expectedRevision:0,following:true,notify:false})).rejects.toMatchObject({status:429});
  const page=await listFollowing(f.ctx,a.id);expect(page.items).toHaveLength(20);expect(page.nextCursor).toBeTruthy();
  await expect(listFollowing(f.ctx,b.id,page.nextCursor!)).rejects.toMatchObject({status:409});
+ const blockedAuthor=page.items[0]!.author.publicId;
+ await setAccountBlock(f.ctx,a.id,blockedAuthor,true);
+ await expect(setFollow(f.ctx,a.id,b.number,{expectedRevision:0,following:true,notify:false})).rejects.toMatchObject({status:429});
+ await setAccountBlock(f.ctx,a.id,blockedAuthor,false);
  await setFollow(f.ctx,a.id,page.items[0]!.author.publicId,{expectedRevision:1,following:false,notify:false});
  await expect(listFollowing(f.ctx,a.id,page.nextCursor!)).rejects.toMatchObject({status:409});
 },30000);
@@ -282,6 +286,7 @@ test("profile blocks need no thread and hide bilateral follows and new requests 
     await expect(setFollow(f.ctx, first.id, second.number, input)).rejects.toMatchObject({ status: 404 });
   }
   await expect(createChatRequest(f.ctx.db, b.id, { recipientPublicId: a.number, text: "Hello" })).rejects.toMatchObject({ status: 404 });
+  await setFollow(f.ctx, b.id, a.number, { expectedRevision: 1, following: false, notify: false });
 
   const exporter = f.ctx.exportChartJournal;
   f.ctx.exportChartJournal = async () => {};
@@ -294,6 +299,7 @@ test("profile blocks need no thread and hide bilateral follows and new requests 
   await setAccountBlock(f.ctx, a.id, b.number, false);
   expect(await getAccountBlock(f.ctx.db, a.id, b.number)).toEqual({ blocked: false });
   expect((await listFollowing(f.ctx, a.id)).items).toHaveLength(1);
+  expect((await listFollowing(f.ctx, b.id)).items).toEqual([]);
 });
 
 test("mutual-only chat uses durably exported reciprocal follows and still requires acceptance", async () => {
@@ -334,4 +340,25 @@ test("muting applies to social notices and leaves moderation visible", async () 
   expect((await listNotifications(f.ctx, recipient.id, {})).items.map(notice => notice.kind)).toEqual(["moderation"]);
   await setNotificationPreferences(f.ctx, recipient.id, active);
   expect((await listNotifications(f.ctx, recipient.id, {})).items.map(notice => notice.kind).sort()).toEqual(["direct_reply", "moderation"]);
+});
+
+test("chat cutover honors the latest legacy toggle until the first journaled policy", async () => {
+  const optedIn = await owner(), optedOut = await owner();
+  await f.ctx.db.insert(chatPreferences).values([
+    { userId: optedIn.id, enabled: true, requestPolicy: "off" },
+    { userId: optedOut.id, enabled: false, requestPolicy: "all" },
+  ]);
+  expect(await getPublicProfile(f.ctx.db, optedIn.number)).toMatchObject({ chatRequestPolicy: "all" });
+  expect(await getPublicProfile(f.ctx.db, optedOut.number)).toMatchObject({ chatRequestPolicy: "off" });
+  await setChatPreference(f.ctx, optedIn.id, true);
+  const [unchanged] = await f.ctx.db.select().from(chatPreferences).where(eq(chatPreferences.userId, optedIn.id));
+  expect(unchanged.requestJournalSequence).toBe(0);
+  await setChatPreference(f.ctx, optedIn.id, "off");
+  await setChatPreference(f.ctx, optedOut.id, "all");
+  expect(await getPublicProfile(f.ctx.db, optedIn.number)).toMatchObject({ chatRequestPolicy: "off" });
+  expect(await getPublicProfile(f.ctx.db, optedOut.number)).toMatchObject({ chatRequestPolicy: "all" });
+  for (const account of [optedIn, optedOut]) {
+    const [changed] = await f.ctx.db.select().from(chatPreferences).where(eq(chatPreferences.userId, account.id));
+    expect(changed.requestJournalSequence).toBeGreaterThan(0);
+  }
 });
