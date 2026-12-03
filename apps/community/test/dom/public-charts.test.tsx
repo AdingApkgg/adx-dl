@@ -2,7 +2,7 @@ import { reasonLabel } from "@/client/components/discovery-search";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { makeQueryClient } from "@/shared/query-client";
 import { m } from "@/paraglide/messages.js";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import {isValidElement,useState,type ComponentType,type ReactNode} from "react";
 import {createMemoryRouter,createRoutesFromElements,RouterProvider,Routes,type MemoryRouterProps,RouterContextProvider,useLocation} from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
@@ -55,8 +55,13 @@ test("catalog opens with cards and search fields while filter counts are still l
   expect(screen.getByRole("link", { name: /Published title/ })).toBeTruthy();
   const search = within(screen.getByRole("search")).getByRole("searchbox");
   fireEvent.change(search, { target: { value: "Keep this text" } });
-  facets.resolve(Response.json({ tags: [{ key: "late", label: "New hint", count: 2 }], levels: [], designers: [] }));
-  expect(await screen.findByRole("button", { name: /New hint/ })).toBeTruthy();
+  const hints = { tags: [{ key: "late", label: "New hint", count: 2 }], levels: [], designers: [] };
+  await act(async () => {
+    facets.resolve(Response.json(hints));
+    expect(await result.data.facets).toEqual(hints);
+  });
+  const hint = screen.getByText(/New hint/);
+  expect(hint.closest("button")).toBeTruthy();
   expect(within(screen.getByRole("search")).getByRole("searchbox")).toBe(search);
   expect((search as HTMLInputElement).value).toBe("Keep this text");
 });

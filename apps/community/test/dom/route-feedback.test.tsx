@@ -55,6 +55,21 @@ test("a fast loader does not flash progress or announce a loading message", asyn
   expect(screen.getByRole("status").textContent).toBe("");
   expect(screen.queryByRole("progressbar")).toBeNull();
 });
+test("a clicked destination is marked immediately and measured when its content commits", async () => {
+  const { resolve } = fixture();
+  performance.clearMeasures("community.navigation");
+  const link = screen.getByRole("link", { name: "Next" });
+  fireEvent.click(link);
+  expect(link.getAttribute("data-route-pending")).toBe("true");
+  expect(performance.getEntriesByName("community.navigation")).toHaveLength(0);
+
+  await act(async () => { resolve(null); });
+  await screen.findByRole("heading", { name: "Next page" });
+  const [entry] = performance.getEntriesByName("community.navigation") as PerformanceMeasure[];
+  expect(entry).toMatchObject({ entryType: "measure", detail: { trigger: "link", route: expect.any(String) } });
+  expect(entry.duration).toBeGreaterThanOrEqual(0);
+  performance.clearMeasures("community.navigation");
+});
 test("reduced motion keeps the Fluent progress bar indeterminate without animating its indicator", async () => {
   document.documentElement.dataset.motion = "off";
   const animate = vi.spyOn(Element.prototype, "animate");
