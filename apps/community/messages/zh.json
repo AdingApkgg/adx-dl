@@ -1645,5 +1645,18 @@
   "chat_policy_mutual": "仅互关",
   "chat_policy_off": "关闭",
   "chat_policy_hint": "私信申请仍需你同意，已有会话可以继续。",
-  "chat_recipient_unavailable": "当前无法向这个账号发起新的私信申请。"
+  "chat_recipient_unavailable": "当前无法向这个账号发起新的私信申请。",
+  "presence_online": "{count} 人在线",
+  "room_title": "社区大厅",
+  "room_hint": "和在线的社区成员聊聊。",
+  "room_live": "实时更新中",
+  "room_reconnecting": "正在重新连接…",
+  "room_messages": "大厅消息",
+  "room_empty": "暂时还没有消息。",
+  "room_load_older": "查看更早消息",
+  "room_message_label": "发送到大厅",
+  "room_send": "发送",
+  "room_delete": "删除消息",
+  "room_delete_confirm": "确定删除这条消息？",
+  "room_sign_in": "登录后即可查看大厅并参与聊天。"
 }

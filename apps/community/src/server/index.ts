@@ -36,13 +36,17 @@ import { createRedisRateLimitStore } from "./middleware/rate-limit";
 import { createOneBotClient } from "./napcat/client";
 import { createNapcatSender } from "./napcat/sender";
 import { readNapcatObservation } from "./napcat/health";
+import { createRedisPresence } from "./presence/service";
 import { connectRedis, getRedis, pingRedis } from "./redis/client";
 import { createLoginOptions } from "./services/login-options";
 import { DELETION_HANDLERS } from "./services/user-deletion";
 import { throttledErrorLog } from "./throttled-log";
 import { CHAT_HEARTBEAT_MS } from "@/shared/chat";
+import { ROOM_HEARTBEAT_MS } from "@/shared/room";
 import { chatLiveEvents } from "./chat/live";
 import { chatRealtime } from "./chat/realtime";
+import { createRoomBus } from "./room/bus";
+import { createRoomLive } from "./room/live";
 import { currentAuth } from "./auth/mount";
 
 await assertNormalStorageStartup();
@@ -54,6 +58,9 @@ const { db, pool } = getDb(env.databaseUrl, {
 const redis = getRedis(env.redisUrl);
 await connectRedis(redis, log);
 const rateLimitStore = createRedisRateLimitStore(redis);
+const roomLive = createRoomLive(db);
+const roomBus = createRoomBus({ url: env.redisUrl, publisher: redis, origin: env.publicOrigin, changed: roomLive.changed,
+  onError: throttledErrorLog(log, "room_pubsub_error") });
 
 // pg-boss 的发送端：用到时才启动，失败不缓存。这里先启动一次，只为让配置问题（比如迁移还没跑）尽早出现在日志里。
 const getBoss = () => getSender(env.databaseUrl, (error) => log.error("pgboss_error", describeError(error)));
@@ -107,6 +114,8 @@ let publicServer: ServerType | undefined;
 let internalServer: ServerType | undefined;
 let chatHeartbeat: ReturnType<typeof setInterval> | undefined;
 let chatUpgrade: MiddlewareHandler<AppEnv>;
+let roomHeartbeat: ReturnType<typeof setInterval> | undefined;
+let roomUpgrade: MiddlewareHandler<AppEnv>;
 const sockets = new Set<Socket>();
 const observe = (server: ServerType) => {
  server.on("connection",socket=>{sockets.add(socket);socket.once("close",()=>sockets.delete(socket));});
@@ -117,7 +126,11 @@ function shutdown(): Promise<void> {
  stopping = (async () => {
  tracker.pause();controller.abort();mediaDrain.shutdown();
  if (chatHeartbeat) clearInterval(chatHeartbeat);
- if (chatRealtime.stop()) await Bun.sleep(150);
+ if (roomHeartbeat) clearInterval(roomHeartbeat);
+ roomBus.stop();
+ const closedChatSockets = chatRealtime.stop();
+ const closedRoomSockets = roomLive.stop();
+ if (closedChatSockets || closedRoomSockets) await Bun.sleep(150);
  const closed=[publicServer,internalServer].map(server=>server ? new Promise<void>(resolve=>server.close(()=>resolve())) : Promise.resolve());
  for(const socket of sockets)socket.destroy();
  await Promise.all(closed);
@@ -132,6 +145,7 @@ superviseStorageRole(role.failure, shutdown, 35000);
 const app = createApp({
   mediaDrain,
   chatUpgrade: (c, next) => chatUpgrade(c, next),
+  roomUpgrade: (c, next) => roomUpgrade(c, next),
   log,
   isProduction: env.nodeEnv === "production",
   publicOrigin: env.publicOrigin,
@@ -154,7 +168,9 @@ const app = createApp({
   auth,
   services: {
     adminPublicIds: env.adminPublicIds,
+    roomChanged: roomBus.changed,
     publicB2VerifiedArchives: env.publicB2VerifiedArchives,
+    presence: createRedisPresence({ redis, origin: env.publicOrigin, secret: env.betterAuthSecret }),
     publicCas,
     storage,
     db,
@@ -186,11 +202,14 @@ const honoApp = await createHonoServer<AppEnv>({
     wss.options.maxPayload = 1024;
     wss.options.perMessageDeflate = false;
     chatUpgrade = upgradeWebSocket(c => chatLiveEvents(currentAuth(c as Context<AppEnv>), db));
+    roomUpgrade = upgradeWebSocket(c => roomLive.events(currentAuth(c as Context<AppEnv>)));
   },
   onServe(server) {
     publicServer=server; observe(server);
     chatHeartbeat = setInterval(() => { void chatRealtime.heartbeat(); }, CHAT_HEARTBEAT_MS);
     chatHeartbeat.unref();
+    roomHeartbeat = setInterval(roomLive.heartbeat, ROOM_HEARTBEAT_MS);
+    roomHeartbeat.unref();
     internalServer=serve({hostname:env.host,port:Number(process.env.STORAGE_INTERNAL_PORT ?? 3001),overrideGlobalObjects:false,fetch:request=>mediaDrain.handle(request)});
     observe(internalServer);
   },

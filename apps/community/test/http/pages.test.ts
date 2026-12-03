@@ -1,6 +1,7 @@
 import { themeBootScript } from "@astrodx/ui/theme";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
+import { PRESENCE_HEARTBEAT_PATH } from "../../src/shared/presence";
 import { type RunningServer, startBuiltServer } from "./server";
 
 let server: RunningServer;
@@ -46,6 +47,33 @@ describe("页面", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe("private, no-store");
     expect(await res.text()).toContain('<html lang="zh-CN"');
+  });
+
+  test("首页无需访客在线 Cookie，多次有效心跳则共用一个在线身份", async () => {
+    const page = await fetch(server.url("/"));
+    expect(page.status).toBe(200);
+    await page.text();
+    expect(page.headers.getSetCookie().some(value => value.startsWith("adxc.presence="))).toBe(false);
+
+    const heartbeat = (origin: string, cookie?: string) => {
+      const headers = new Headers({ origin, "content-type": "application/json" });
+      if (cookie) headers.set("cookie", cookie);
+      return fetch(server.url(PRESENCE_HEARTBEAT_PATH), { headers, method: "POST", body: "{}" });
+    };
+    const denied = await heartbeat("https://cross-site.example.test");
+    expect(denied.status).toBe(403);
+    expect(denied.headers.getSetCookie()).toEqual([]);
+    const first = await heartbeat(server.origin);
+    expect(first.status).toBe(200);
+    expect(first.headers.get("cache-control")).toBe("private, no-store");
+    expect(await first.json()).toEqual({ online: 1 });
+    const setCookie = first.headers.getSetCookie().find(value => value.startsWith("adxc.presence="));
+    expect(setCookie).toContain("HttpOnly");
+    const cookie = setCookie?.split(";", 1)[0];
+    if (!cookie) throw Error("Expected presence cookie");
+    const next = await heartbeat(server.origin, cookie);
+    expect(await next.json()).toEqual({ online: 1 });
+    expect(next.headers.getSetCookie()).toEqual([]);
   });
 
   // 网站 ID 要等 Umami 后台建好网站才有。没设的时候页面里没有统计脚本，/_s/* 是 404，站点照常运行。

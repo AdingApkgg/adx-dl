@@ -1,4 +1,4 @@
-type PrimarySection = "discover" | "charts" | "lists" | "forum";
+type PrimarySection = "discover" | "charts" | "lists" | "forum" | "room";
 type WorkspaceSection = "library" | "create" | "community" | "account";
 function within(path:string,root:string){return path===root||path.startsWith(`${root}/`);}
 export function primarySection(path:string):PrimarySection|null {
@@ -7,6 +7,7 @@ export function primarySection(path:string):PrimarySection|null {
  if(["/charts","/search","/authors","/tags"].some(root=>within(path,root)))return "charts";
  if(within(path,"/lists"))return "lists";
  if(within(path,"/forum"))return "forum";
+ if(path==="/room")return "room";
  return null;
 }
 export function workspaceSection(path:string):WorkspaceSection|null {

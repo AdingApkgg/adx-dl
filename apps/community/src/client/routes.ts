@@ -9,6 +9,7 @@ export default [
     route("forum", "routes/forum.tsx"),
     route("forum/new", "routes/forum-new.tsx"),
     route("forum/:id", "routes/forum-topic.tsx"),
+    route("room", "routes/room.tsx"),
     route("stats", "routes/community-stats.tsx"),
     route("leaderboard", "routes/leaderboard.tsx"),
     route("feedback", "routes/feedback.tsx"),

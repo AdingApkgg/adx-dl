@@ -8,6 +8,7 @@ describe("site navigation context",()=>{
   expect(primarySection("/discover/")).toBe("discover");
   expect(primarySection("/lists/1")).toBe("lists");
   expect(primarySection("/forum/1")).toBe("forum");
+  expect(primarySection("/room/")).toBe("room");
  });
  test("private editor routes do not become public chart navigation",()=>{
   expect(primarySection("/me/charts/new")).toBeNull();
@@ -20,6 +21,7 @@ describe("site navigation context",()=>{
  });
  test("segment boundaries do not match unrelated public pages or admin",()=>{
   expect(primarySection("/charts-extra")).toBeNull();
+  expect(primarySection("/roommate")).toBeNull();
   expect(workspaceSection("/dash/users")).toBeNull();
   expect(workspaceSection("/u/1")).toBeNull();
  });

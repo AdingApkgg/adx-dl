@@ -239,6 +239,13 @@
       "when": 1796205610001,
       "tag": "0033_social_management",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796205610002,
+      "tag": "0034_community_room",
+      "breakpoints": true
     }
   ]
 }

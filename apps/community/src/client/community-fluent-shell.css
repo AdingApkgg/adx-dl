@@ -56,6 +56,32 @@ html.dark body.community-fluent {
   padding: 0;
 }
 
+.community-online-indicator {
+  display: inline-flex;
+  min-block-size: 2.75rem;
+  min-inline-size: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+  border-radius: .6rem;
+  padding-inline: .4rem;
+  color: var(--muted-foreground);
+  font-size: .75rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.community-online-indicator:hover { background: var(--muted); color: var(--foreground); }
+.community-online-indicator:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.community-online-dot { block-size: .45rem; inline-size: .45rem; border-radius: 50%; background: var(--colorPaletteGreenForeground1, #12803c); }
+.community-online-compact { display: none; }
+
+@media (max-width: 35rem) {
+  .community-online-indicator { min-inline-size: 2.25rem; max-inline-size: 3.5rem; gap: .2rem; padding-inline: .2rem; }
+  .community-online-label { display: none; }
+  .community-online-compact { display: inline; overflow: hidden; text-overflow: ellipsis; }
+}
+
 .community-fluent .community-header-actions :is(.fui-Button, .community-navigation-upload) {
   min-block-size: 2.75rem;
 }

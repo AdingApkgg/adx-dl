@@ -72,6 +72,7 @@ describe("页头的服务端渲染", () => {
       expect(links(html), path).toContainEqual({ href: home, text: m.site_name({}, { locale }) });
       expect(links(html), path).toContainEqual({ href: `${home === "/" ? "" : home.replace(/\/$/, "")}/charts`, text: m.ui_nav_charts({}, { locale }) });
       expect(links(html), path).toContainEqual({ href: `${home === "/" ? "" : home.replace(/\/$/, "")}/lists`, text: m.ui_nav_lists({}, { locale }) });
+      expect(links(html), path).toContainEqual({ href: `${home === "/" ? "" : home.replace(/\/$/, "")}/room`, text: m.room_title({}, { locale }) });
       expect(html,path).toContain(`aria-label="${m.ui_more({}, {locale})}"`);
       expect(links(html),path).toContainEqual({href:home,text:m.ui_nav_discover({}, {locale})});
       const language = m[`language_${locale}`]();

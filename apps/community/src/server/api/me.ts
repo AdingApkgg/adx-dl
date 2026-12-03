@@ -147,6 +147,7 @@ export const meRoutes = new Hono<AppEnv>()
       if (result.status === "conflict") {
         return jsonError(c, 409, "DELETION_CONFLICT", "A deletion is already being processed");
       }
+      services.roomChanged?.();
       // 会话已经在事务里删掉了；事务提交之后再让 Better Auth 发出清掉会话 Cookie 的 Set-Cookie（它不要求
       // 会话还在）。这一步出错不改变结果：注销已经生效，会话行也已经删光，照常返回 200，错误记进日志。
       // 只是响应里没有清除头，浏览器会留着一个不对应任何会话的 Cookie（这次请求恰好要续期的话，是
@@ -173,6 +174,7 @@ export const meRoutes = new Hono<AppEnv>()
     if (result === "not_cancellable") {
       return jsonError(c, 409, "DELETION_NOT_CANCELLABLE", "This deletion can no longer be cancelled");
     }
+    if (result === "cancelled") services.roomChanged?.();
     if (services.storage) await notifyCurrentUserAvatar(services.storage, user.id);
     return c.json({ status: "active" as const });
   })

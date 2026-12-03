@@ -8,6 +8,7 @@ import { chatPreferences, session, user, userPublicIds } from "../../src/server/
 import { testDbHandle } from "../../src/server/testing/test-db";
 import { exportTestUserIds } from "../../src/server/testing/user-public-ids";
 import { CHAT_LIVE_PATH } from "../../src/shared/chat";
+import { ROOM_LIVE_PATH } from "../../src/shared/room";
 import { HTTP_TEST_AUTH_SECRET, type RunningServer, startBuiltServer } from "./server";
 
 const chatPath = "/api/v1/me/chat";
@@ -41,8 +42,8 @@ function chatRequest(account: Awaited<ReturnType<typeof seedAccount>>, path: str
   return fetch(server.url(`${chatPath}${path}`), { headers, method, body: body === undefined ? undefined : JSON.stringify(body) });
 }
 
-function connect(cookie?: string, origin = server.origin): Promise<WebSocket> {
-  const socket = new WebSocket(server.url(CHAT_LIVE_PATH).replace(/^http:/, "ws:"), {
+function connect(cookie?: string, origin = server.origin, path: string = CHAT_LIVE_PATH): Promise<WebSocket> {
+  const socket = new WebSocket(server.url(path).replace(/^http:/, "ws:"), {
     origin,
     headers: cookie ? { cookie } : undefined,
     handshakeTimeout: 5000,
@@ -63,7 +64,7 @@ function nextChange(socket: WebSocket): Promise<unknown> {
     }, 5000);
     function onMessage(data: Buffer) {
       const frame = JSON.parse(data.toString());
-      if (frame.type === "heartbeat") return;
+      if (frame.type === "heartbeat" || frame.type === "room.heartbeat") return;
       clearTimeout(timer);
       socket.off("message", onMessage);
       resolve(frame);
@@ -147,4 +148,44 @@ test("构建产物只接受同源已登录的 WS，并在双向收发和断线�
   await expectChange([a, reconnected], () => chatRequest(sender, messagesPath, "POST", {
     clientId: crypto.randomUUID(), text: "重连后的消息",
   }), 201);
+});
+
+test("聊天室通过独立的同源 WebSocket 通知在线成员，只有发送者和管理员能移除", async () => {
+  const sender = await seedAccount("Room sender"), viewer = await seedAccount("Room viewer");
+  await exportTestUserIds();
+  const roomPath = "/api/v1/room/messages";
+  const request = (account: typeof sender, method = "GET", suffix = "", payload?: unknown, actor = account.id) => fetch(server.url(roomPath + suffix), {
+    method,
+    headers: { cookie: account.cookie, origin: server.origin, "x-astrodx-actor": actor, ...(method !== "GET" ? { "content-type": "application/json" } : {}) },
+    body: payload ? JSON.stringify(payload) : undefined,
+  });
+  expect((await fetch(server.url(roomPath))).status).toBe(401);
+  expect((await request(viewer, "GET", "", undefined, sender.id)).status).toBe(403);
+  await expect(connect(undefined, server.origin, ROOM_LIVE_PATH)).rejects.toThrow("Unexpected server response: 401");
+  await expect(connect(sender.cookie, "https://other.example.test", ROOM_LIVE_PATH)).rejects.toThrow("Unexpected server response: 403");
+
+  const room = await connect(viewer.cookie, server.origin, ROOM_LIVE_PATH);
+  const privateChat = await connect(viewer.cookie);
+  const privateFrames: unknown[] = [];
+  privateChat.on("message", data => {
+    const frame = JSON.parse(String(data));
+    if (frame.type !== "heartbeat") privateFrames.push(frame);
+  });
+  const first = nextChange(room);
+  const sent = await request(sender, "POST", "", { clientId: crypto.randomUUID(), text: "Room-only notification" });
+  expect(sent.status).toBe(201);
+  const { message } = await sent.json();
+  expect(await first).toEqual({ type: "room.changed" });
+  const history = await request(viewer);
+  expect(history.headers.get("cache-control")).toBe("private, no-store");
+  expect(await history.json()).toMatchObject({ messages: [expect.objectContaining({
+    sequence: message.sequence, sender: { publicId: sender.publicId, name: "Room sender", image: null }, authoredByMe: false, text: "Room-only notification",
+  })] });
+
+  expect((await request(viewer, "DELETE", `/${message.sequence}`)).status).toBe(404);
+  const removed = nextChange(room);
+  expect((await request(sender, "DELETE", `/${message.sequence}`)).status).toBe(204);
+  expect(await removed).toEqual({ type: "room.changed" });
+  expect(await (await request(viewer)).json()).toEqual({ messages: [], nextBefore: null });
+  expect(privateFrames).toEqual([]);
 });

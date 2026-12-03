@@ -128,6 +128,13 @@ jobs:
           bun test --timeout 30000 src/server/storage/deletion.test.ts
           bun test --timeout 30000 ops/backup/chat-replay.test.ts
 
+      - name: Online presence and community chat
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        working-directory: apps/community
+        run: |
+          bun test --timeout 30000 src/server/presence
+          bun test --timeout 30000 src/server/room
+
       - name: Followers and follow notifications
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         working-directory: apps/community

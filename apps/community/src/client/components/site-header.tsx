@@ -1,6 +1,6 @@
 import { BrandMark } from "@astrodx/ui/components/brand-mark";
 import { Button as FluentButton, Link as FluentLink, Nav, Toolbar, ToolbarDivider } from "@fluentui/react-components";
-import { CompassIcon, DownloadIcon, FileMusicIcon, HeartHandshakeIcon, LibraryIcon, MegaphoneIcon, MenuIcon, MessageSquareIcon, SearchIcon, UploadIcon, ArrowUpRightIcon } from "@/client/components/ui/icons";
+import { CompassIcon, DownloadIcon, FileMusicIcon, HeartHandshakeIcon, LibraryIcon, MegaphoneIcon, MenuIcon, MessageSquareIcon, UsersIcon, SearchIcon, UploadIcon, ArrowUpRightIcon } from "@/client/components/ui/icons";
 import { type MouseEvent, useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router";
@@ -16,6 +16,7 @@ import { meQuery } from "../queries/me";
 import { AccountMenu } from "./account-menu";
 import { LanguageMenu, LanguageOptions } from "./language-menu";
 import { SettingsSheet } from "./settings-sheet";
+import { OnlineIndicator } from "./online-indicator";
 import { NotificationIndicator } from "./notification-indicator";
 import { SecondaryNavigation } from "./secondary-navigation";
 import { SiteNoticeBadge } from "./site-notice-status";
@@ -27,6 +28,7 @@ function primaryItems() {
     { key: "charts", href: "/charts", label: m.ui_nav_charts(), icon: FileMusicIcon },
     { key: "lists", href: "/lists", label: m.ui_nav_lists(), icon: LibraryIcon },
     { key: "forum", href: "/forum", label: m.site_forum(), icon: MessageSquareIcon },
+    { key: "room", href: "/room", label: m.room_title(), icon: UsersIcon },
   ] as const;
 }
 
@@ -106,6 +108,7 @@ export function SiteHeader({ compactRail = false }: { compactRail?: boolean }) {
         <span><span className="community-brand-name">INOTE</span><span className="community-brand-subtitle">{m.ui_brand_subtitle()}</span></span>
       </NavigationLink>
       <Toolbar className="community-header-actions" aria-label={m.site_name()} size="small">
+        <OnlineIndicator accountId={workspace ? me.id : undefined} />
         {workspace ? <Button asChild size="sm" className="community-navigation-upload community-desktop-action"><Link to={localizeHref("/me/charts/new")}><UploadIcon aria-hidden="true" />{m.chart_new()}</Link></Button> : null}
         <Button asChild variant="ghost" size="icon" className="community-donation"><a href={mainSiteHref("/donate", locale)} aria-label={m.ui_support_site()} title={m.ui_support_site()}><HeartHandshakeIcon aria-hidden="true" /></a></Button>
         <Button asChild variant="ghost" size="icon" className="community-mobile-action"><Link to={localizeHref("/search?focus=search")} onClick={focusCurrentSearch} aria-label={m.discovery_search_label()} title={m.discovery_search_label()}><SearchIcon aria-hidden="true" /></Link></Button>

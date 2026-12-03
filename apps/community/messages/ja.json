@@ -1645,5 +1645,18 @@
   "chat_policy_mutual": "相互フォローのみ",
   "chat_policy_off": "受け取らない",
   "chat_policy_hint": "リクエストには引き続き承認が必要です。既存の会話は続けられます。",
-  "chat_recipient_unavailable": "現在このアカウントに新しいメッセージリクエストを送れません。"
+  "chat_recipient_unavailable": "現在このアカウントに新しいメッセージリクエストを送れません。",
+  "presence_online": "{count}人オンライン",
+  "room_title": "コミュニティチャット",
+  "room_hint": "オンラインのコミュニティメンバーと話しましょう。",
+  "room_live": "ライブ更新中",
+  "room_reconnecting": "再接続中…",
+  "room_messages": "コミュニティのメッセージ",
+  "room_empty": "まだメッセージがありません。",
+  "room_load_older": "過去のメッセージを表示",
+  "room_message_label": "コミュニティに送るメッセージ",
+  "room_send": "送信",
+  "room_delete": "メッセージを削除",
+  "room_delete_confirm": "このメッセージを削除しますか？",
+  "room_sign_in": "チャットの閲覧と参加にはログインが必要です。"
 }

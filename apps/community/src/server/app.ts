@@ -7,6 +7,8 @@ import { requestId } from "hono/request-id";
 
 import { describeError } from "@/shared/describe-error";
 import { CHAT_LIVE_PATH } from "@/shared/chat";
+import { ROOM_LIVE_PATH } from "@/shared/room";
+import { PRESENCE_HEARTBEAT_PATH } from "@/shared/presence";
 import type { Logger } from "@/shared/log";
 
 import { createMediaDrain, type MediaDrain } from "./storage/drain";
@@ -15,6 +17,7 @@ import { mediaDenial } from "./storage/files";
 import { isUploadPartRequest } from "./storage/parts";
 import { StorageError } from "./storage/errors";
 import { apiRoutes } from "./api/v1";
+import { roomActor } from "./api/room";
 import type { AppEnv } from "./app-env";
 import type { Auth } from "./auth/auth";
 import { mountAuth, sessionContext } from "./auth/mount";
@@ -29,10 +32,12 @@ import { requestLog, requestLogPath } from "./middleware/request-log";
 import { securityHeaders } from "./middleware/security-headers";
 import { umamiProxy } from "./middleware/umami";
 import type { ApiServices } from "./services/api-services";
+import { requireActiveSocialUser } from "./services/social-page";
 import { throttledErrorLog } from "./throttled-log";
 import { withTimeout } from "./with-timeout";
 
 const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+const isPresenceHeartbeat = (method: string, path: string) => method === "POST" && path === PRESENCE_HEARTBEAT_PATH;
 
 // spec 第 11.5 节。不收录的页面靠各自的 noindex，不在这里挡：挡了，爬虫就看不到 noindex，照样可能按外链收录地址。
 // sitemap 等子项目 3、4 有了内容再加。
@@ -60,6 +65,7 @@ export type AppDeps = {
   /** Task11 also mounts this same instance on the internal-only listener. */
   mediaDrain?: MediaDrain;
   chatUpgrade?: MiddlewareHandler<AppEnv>;
+  roomUpgrade?: MiddlewareHandler<AppEnv>;
 };
 
 // 中间件顺序是 spec 第 8.1 节定的，改动前先对照 spec。
@@ -96,7 +102,9 @@ export function createApp(deps: AppDeps) {
     const privateDash = /^\/(?:(?:zh|en|ja)\/)?dash(?:\/|\.data$|$)/.test(c.req.path)
       || /^\/api\/v1\/dash(?:\/|$)/.test(c.req.path)
       || /^\/(?:(?:zh|en|ja)\/)?me\/(?:favorites|reports|workbench|imports|charts|messages|followers|following)(?:\/|\.data$|$)/.test(c.req.path)
-      || /^\/api\/v1\/me\/(?:favorites|reports|workbench|imports|charts|chat|following)(?:\/|$)/.test(c.req.path);
+      || /^\/api\/v1\/me\/(?:favorites|reports|workbench|imports|charts|chat|following)(?:\/|$)/.test(c.req.path)
+      || /^\/(?:(?:zh|en|ja)\/)?room(?:\/|\.data$|$)/.test(c.req.path)
+      || /^\/api\/v1\/room(?:\/|$)/.test(c.req.path);
     await next();
     if (privateDash) {
       c.res.headers.set("Cache-Control", "private, no-store");
@@ -137,7 +145,7 @@ export function createApp(deps: AppDeps) {
   app.use("*", securityHeaders({
     isProduction: deps.isProduction,
     chartUploadOrigin: (deps.services.publicCas ?? deps.services.storage?.publicCas)?.direct?.origin,
-    chatOrigin: deps.chatUpgrade ? deps.publicOrigin : undefined,
+    chatOrigin: deps.chatUpgrade || deps.roomUpgrade ? deps.publicOrigin : undefined,
   }));
 
   // 服务端渲染时 loader 经进程内 API 调 /api/v1（in-process-api.ts）。会话满一天时续期发生在那次进程内
@@ -222,7 +230,8 @@ export function createApp(deps: AppDeps) {
       name: "api-ip",
       limit: 300,
       windowSec: 60,
-      key: (c) => (isInProcessRequest(c) ? null : rateLimitKeyForIp(c.get("clientIp"))),
+      key: (c) => isInProcessRequest(c) || isPresenceHeartbeat(c.req.method, c.req.path)
+        ? null : rateLimitKeyForIp(c.get("clientIp")),
       onStoreError: onRateLimitStoreError,
     })
   );
@@ -270,7 +279,7 @@ export function createApp(deps: AppDeps) {
       limit: 60,
       windowSec: 60,
       key: (c) =>
-        READ_METHODS.has(c.req.method) || (c.req.method === "POST" && c.req.path === "/api/v1/download-plans") || isUploadPartRequest(c.req.method, c.req.path)
+        READ_METHODS.has(c.req.method) || (c.req.method === "POST" && c.req.path === "/api/v1/download-plans") || isPresenceHeartbeat(c.req.method, c.req.path) || isUploadPartRequest(c.req.method, c.req.path)
           ? null
           : (c.get("auth")?.user.id ?? null),
       onStoreError: onRateLimitStoreError,
@@ -294,7 +303,26 @@ export function createApp(deps: AppDeps) {
       await next();
     }, deps.chatUpgrade);
   }
+  if (deps.roomUpgrade) {
+    app.get(ROOM_LIVE_PATH, rateLimit<AppEnv>({
+      store: deps.rateLimitStore, name: "room-live-ip", limit: 60, windowSec: 60,
+      key: c => rateLimitKeyForIp(c.get("clientIp")), onStoreError: onRateLimitStoreError,
+    }), async (c, next) => {
+      const actor = roomActor(c);
+      if (c.req.header("origin") !== new URL(deps.publicOrigin).origin)
+        return jsonError(c, 403, "FORBIDDEN", "Invalid WebSocket origin");
+      if (c.req.header("upgrade")?.toLowerCase() !== "websocket")
+        return jsonError(c, 400, "BAD_REQUEST", "WebSocket upgrade required");
+      await requireActiveSocialUser(services.db, actor);
+      await next();
+    }, deps.roomUpgrade);
+  }
   app.use("/api/v1/search/suggestions",rateLimit<AppEnv>({store:deps.rateLimitStore,name:"search-suggestions-ip",limit:60,windowSec:60,key:c=>rateLimitKeyForIp(c.get("clientIp")),onStoreError:onRateLimitStoreError}));
+  app.use(PRESENCE_HEARTBEAT_PATH, rateLimit<AppEnv>({
+    store: deps.rateLimitStore, name: "presence-heartbeat-ip", limit: 180, windowSec: 60,
+    key: c => isPresenceHeartbeat(c.req.method, c.req.path) ? rateLimitKeyForIp(c.get("clientIp")) : null,
+    onStoreError: onRateLimitStoreError,
+  }));
   app.use("/api/v1/stats/activity", rateLimit<AppEnv>({
     store: deps.rateLimitStore, name: "stats-activity-ip", limit: 60, windowSec: 60,
     key: c => rateLimitKeyForIp(c.get("clientIp")), onStoreError: onRateLimitStoreError,

@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { useChatLive } from "@/client/lib/chat-live";
+import { useChatLive, useRoomLive } from "@/client/lib/chat-live";
 
 class TestSocket extends EventTarget {
   static sockets: TestSocket[] = [];
@@ -86,4 +86,30 @@ test("abandons a silent socket and reconnects immediately when the network retur
   expect(TestSocket.sockets).toHaveLength(3);
   unmount();
   vi.restoreAllMocks();
+});
+
+test("the room uses its own live path and treats heartbeats as liveness only", () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("WebSocket", TestSocket);
+  vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+  const refresh = vi.fn();
+  const { result, unmount } = renderHook(() => useRoomLive("viewer", refresh));
+  const [socket] = TestSocket.sockets;
+  expect(socket.url.pathname).toBe("/api/v1/room/live");
+  expect(result.current).toBe(false);
+
+  act(() => {
+    socket.dispatchEvent(new Event("open"));
+    socket.dispatchEvent(new MessageEvent("message", { data: '{"type":"changed"}' }));
+    socket.dispatchEvent(new MessageEvent("message", { data: '{"type":"room.heartbeat"}' }));
+  });
+  expect(result.current).toBe(true);
+  expect(refresh).toHaveBeenCalledTimes(1);
+  act(() => { socket.dispatchEvent(new MessageEvent("message", { data: '{"type":"room.changed"}' })); });
+  expect(refresh).toHaveBeenCalledTimes(2);
+
+  act(() => { socket.dispatchEvent(new CloseEvent("close", { code: 4403 })); });
+  expect(result.current).toBe(false);
+  expect(refresh).toHaveBeenCalledTimes(3);
+  unmount();
 });

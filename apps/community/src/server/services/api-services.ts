@@ -13,7 +13,9 @@ export type ApiServices = {
   /** Task11 supplies validated role runtime; ordinary pages need no storage config. */
   storage?: import("../storage/contracts").StorageContext;
   db: Db;
+  presence?: import("../presence/service").PresenceService;
   adminPublicIds?: readonly string[];
+  roomChanged?: () => void;
   publicB2VerifiedArchives?: ReadonlySet<string>;
   publicCas?: import("../storage/public-cas").PublicCasStore;
   dashChecks?: Record<string, () => Promise<void>>;

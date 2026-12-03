@@ -1645,5 +1645,18 @@
   "chat_policy_mutual": "Mutual followers only",
   "chat_policy_off": "Off",
   "chat_policy_hint": "You still approve each request. Existing conversations can continue.",
-  "chat_recipient_unavailable": "You can’t send a new message request to this account right now."
+  "chat_recipient_unavailable": "You can’t send a new message request to this account right now.",
+  "presence_online": "{count} online",
+  "room_title": "Community chat",
+  "room_hint": "Chat with community members online.",
+  "room_live": "Live",
+  "room_reconnecting": "Reconnecting…",
+  "room_messages": "Community messages",
+  "room_empty": "No messages yet.",
+  "room_load_older": "Load older messages",
+  "room_message_label": "Message to the community",
+  "room_send": "Send",
+  "room_delete": "Delete message",
+  "room_delete_confirm": "Delete this message?",
+  "room_sign_in": "Sign in to read and join the chat."
 }
