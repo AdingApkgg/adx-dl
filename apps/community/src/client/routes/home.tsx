@@ -35,7 +35,9 @@ type HomeCatalogData =
 const unavailableCatalog: HomeCatalogData = { discovery: null, publicCharts: null, lists: null };
 
 function loadHome(api: ApiClient, navigationSignal: AbortSignal) {
-  const signal = AbortSignal.any([navigationSignal, AbortSignal.timeout(4_500)]);
+  const signal = typeof AbortSignal.any === "function" && typeof AbortSignal.timeout === "function"
+    ? AbortSignal.any([navigationSignal, AbortSignal.timeout(4_500)])
+    : navigationSignal;
   const discovery = discoveryApi(api).discover(signal).catch(() => null);
   const catalog = discovery.then(async (page): Promise<HomeCatalogData> => {
     if (page) return { discovery: page };
@@ -146,8 +148,8 @@ function CatalogPlaceholder() {
       <div className={PUBLIC_CHART_GRID_CLASS} aria-hidden="true">
         <Skeleton className="aspect-square w-full rounded-lg" />
         <Skeleton className="aspect-square w-full rounded-lg" />
-        <Skeleton className="aspect-square w-full rounded-lg" />
-        <Skeleton className="aspect-square w-full rounded-lg" />
+        <div className="hidden md:block"><Skeleton className="aspect-square w-full rounded-lg" /></div>
+        <div className="hidden xl:block"><Skeleton className="aspect-square w-full rounded-lg" /></div>
       </div>
     </section>
   );
@@ -167,7 +169,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           </Toolbar>
         </div>
         <Suspense fallback={<div className="community-home-daily" aria-hidden="true"><Skeleton className="h-20 w-full" /></div>}>
-          <Await resolve={loaderData.daily} errorElement={null}>{chart => <DailyContent chart={chart} />}</Await>
+          <Await resolve={loaderData.daily} errorElement={<DailyContent chart={null} />}>{chart => <DailyContent chart={chart} />}</Await>
         </Suspense>
       </header>
       <Suspense fallback={null}>

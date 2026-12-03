@@ -222,7 +222,10 @@ export function createPreviewPlayer(options: Options): PreviewPlayer {
         if (disposed) return;
         coverUrl = URL.createObjectURL(blob);
         const image = new Image(); image.src = coverUrl;
-        await image.decode(); if (disposed) return; renderer.setBackgroundImage(image); render();
+        await image.decode();
+        if (disposed) return;
+        renderer?.setBackgroundImage(image);
+        render();
       } catch (failure) {
         if (disposed) return;
         if (failure instanceof ApiError && failure.status < 500) throw failure;

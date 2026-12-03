@@ -24,7 +24,6 @@ const discovery: DiscoveryPage = {
   daily: chart, randomAvailable: true, collected: group, updated: group, lists: group, tags: { status: "ready", items: [] },
 };
 
-type LoaderArgs = Parameters<typeof loader>[0];
 type LoaderData = ReturnType<typeof loader>;
 type Fixture = {
   getDiscovery?: () => Promise<Response>;
@@ -55,7 +54,7 @@ function contextFor({ getDiscovery, getCharts, getLists }: Fixture = {}) {
 
 function visit(context: RouterContextProvider, signal?: AbortSignal) {
   const request = new Request("https://adxc.test/", { signal });
-  return loader({ context, request } as LoaderArgs);
+  return loader({ context, request, url: new URL(request.url), params: {}, pattern: "/:lang?" });
 }
 
 function render(data: LoaderData) {
@@ -94,7 +93,6 @@ describe("homepage loading", () => {
     const reader = (await render(data)).getReader();
     const decoder = new TextDecoder();
     let shell = "";
-    let html = "";
     try {
       const first = await reader.read();
       expect(first.done).toBe(false);
@@ -110,7 +108,7 @@ describe("homepage loading", () => {
     } finally {
       deferred.resolve(Response.json(discovery));
     }
-    html = shell;
+    let html = shell;
     for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
       html += decoder.decode(chunk.value, { stream: true });
     }
