@@ -1,14 +1,15 @@
 import { Button } from "@/client/components/ui/button";
 import { CompassIcon, CircleAlertIcon } from "@/client/components/ui/icons";
 import { useId } from "react";
-import { Link, isRouteErrorResponse, useRevalidator, useRouteLoaderData } from "react-router";
+import { Link, isRouteErrorResponse, useLocation, useRevalidator, useRouteLoaderData } from "react-router";
 import { m } from "@/paraglide/messages.js";
 import { localizeHref } from "@/paraglide/runtime.js";
 import type { loader as rootLoader } from "../root";
 
 /** A recovery destination is useful even when the current route cannot be rendered. */
 export function ErrorCard({ error }: { error: unknown }) {
-  const requestId = useRouteLoaderData<typeof rootLoader>("root")?.requestId;
+  const root = useRouteLoaderData<typeof rootLoader>("root"), location = useLocation();
+  const requestId = root?.requestPath === location.pathname + location.search ? root.requestId : undefined;
   const revalidator = useRevalidator(), heading = useId();
   const retrying = revalidator.state === "loading";
   const notFound = isRouteErrorResponse(error) && error.status === 404;

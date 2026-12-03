@@ -37,6 +37,8 @@ function target(url: URL): Target | undefined {
   if (author) return { kind: "works", id: author[1] };
 }
 
+export function isPublicPrefetchDestination(url: URL) { return target(url) !== undefined; }
+
 function cacheKey(url: URL) { return url.origin + url.pathname + url.search; }
 
 function clear() {

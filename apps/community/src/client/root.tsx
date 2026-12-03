@@ -1,7 +1,7 @@
 import { createDOMRenderer, RendererProvider } from "@griffel/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useState } from "react";
-import { Links, Meta, Outlet, Scripts, ScrollRestoration, useRouteLoaderData } from "react-router";
+import { Links, Meta, Outlet, Scripts, ScrollRestoration, useRouteLoaderData, type ShouldRevalidateFunction } from "react-router";
 
 import { getLocale } from "@/paraglide/runtime.js";
 import { paraglideMiddleware } from "@/paraglide/server.js";
@@ -17,6 +17,7 @@ import { LoginEvent } from "./components/login-event";
 import { RouteFeedback } from "./components/route-feedback";
 import { ThemeBootScript } from "./components/theme-boot-script";
 import { getBrowserQueryClient } from "./lib/browser";
+import { isPublicPrefetchDestination } from "./lib/public-prefetch";
 import { themeCss } from "./lib/fluent-theme";
 
 // 页面请求都在 Paraglide 的中间件里处理，之后 getLocale()、m.xxx() 用的都是这个请求的语言。
@@ -28,10 +29,18 @@ export const middleware: Route.MiddlewareFunction[] = [
 // 样式表放进 <head>（spec 第 7.1 节）。?url 拿到构建后的地址：开发服务器里也是真的 <link>，不会先无样式闪一下。
 export const links: Route.LinksFunction = () => [{ rel: "stylesheet", href: appCss }, { rel: "icon", href: "/favicon.ico" }];
 
-export function loader({ context }: Route.LoaderArgs) {
+// The shell only carries deployment configuration and a diagnostic request ID. Keep
+// ordinary public clicks from adding a separate fetch for the already-rendered shell.
+export const shouldRevalidate: ShouldRevalidateFunction = ({ currentUrl, nextUrl, formMethod, defaultShouldRevalidate }) => {
+  const sameDestination = currentUrl.pathname === nextUrl.pathname && currentUrl.search === nextUrl.search;
+  return formMethod || sameDestination || !isPublicPrefetchDestination(nextUrl) ? defaultShouldRevalidate : false;
+};
+
+export function loader({ context, url }: Route.LoaderArgs) {
   const meta = context.get(requestMetaContext);
   return {
     requestId: meta.requestId,
+    requestPath: url.pathname + url.search,
     origin: meta.origin,
     // 统计（spec 第 11.6 节）：没设 UMAMI_WEBSITE_ID 时是 null，页面里不放脚本。
     analytics: meta.umamiWebsiteId ? { websiteId: meta.umamiWebsiteId, domain: new URL(meta.origin).hostname } : null,
