@@ -8,6 +8,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { AccountMenu } from "@/client/components/account-menu";
 import { DashError } from "@/client/components/dash-ui";
+import { formatViewerDateTime } from "@/client/lib/local-time";
 import DashCharts from "@/client/routes/dash-charts";
 import DashNotices from "@/client/routes/dash-notices";
 import DashStatusPage from "@/client/routes/dash-status";
@@ -137,7 +138,9 @@ test("moderated rows retain the public snapshot and audit reason without public 
   render(<RouterProvider router={createMemoryRouter([{ path: "*", element: <ChartsPage loaderData={{ items: [chart], nextCursor: null }} /> }])} />);
   expect(screen.getByRole("heading", { name: /Published snapshot/ })).toBeTruthy();
   expect(screen.getByText("Reviewed reason")).toBeTruthy();
-  expect(screen.getByText(m.dash_moderated_by({ id: "1", date: "2026-10-16 01:00:00 UTC" }))).toBeTruthy();
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const date = formatViewerDateTime(moderated.moderation?.createdAt, timeZone);
+  expect(screen.getByText(m.dash_moderated_by({ id: "1", date: date ?? m.dash_unknown() }))).toBeTruthy();
   expect(screen.queryByRole("link", { name: "Published snapshot" })).toBeNull();
   expect(screen.queryByRole("button", { name: m.dash_take_down() })).toBeNull();
   for (const value of [chart.privateTitle, chart.privateArtist, chart.sourceKey]) expect(document.body.textContent).not.toContain(value);
