@@ -60,9 +60,11 @@ test("notification controls, empty results and next page reflect both URL filter
 });
 test("batch read submits only this page's unread IDs and refreshes the shared unread indicator", async () => {
   const writes: unknown[] = []; let count = 9;
-  vi.stubGlobal("fetch", vi.fn(async (_input: unknown, init?: RequestInit) => {
+  vi.stubGlobal("fetch", vi.fn(async (input: unknown, init?: RequestInit) => {
     if (init?.method === "POST") { writes.push(JSON.parse(String(init.body))); count = 7; return Response.json({ ok: true }); }
-    return Response.json({ items: [], nextCursor: null, unreadCount: count });
+    expect(new URL(String(input)).pathname).toBe("/api/v1/discussions/notifications/count");
+    expect(new Headers(init?.headers).get("X-AstroDX-Actor")).toBe("viewer");
+    return Response.json({ unreadCount: count });
   }));
   view([notice("one"), notice("already", true), notice("two")], { indicator: true });
   await screen.findByRole("status", { name: m.site_unread({ count: "9" }) });

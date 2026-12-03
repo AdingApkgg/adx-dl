@@ -17,7 +17,7 @@ import { withStorageTransaction } from "../storage/transactions";
 import { getFollow,setFollow,listFollowing } from "./relationships";
 import { listFeed,publicationEventId } from "./events";
 import { dispatchFollowingUpdates,followingStatus } from "./notifications";
-import { listNotifications,readNotifications } from "../discussions/notifications";
+import { countNotifications,listNotifications,readNotifications } from "../discussions/notifications";
 import { recordPrivateFact } from "./journal";
 import { requestDeletion,cancelDeletion } from "../services/user-deletion";
 import { followingDeletionHandler } from "./deletion";
@@ -56,6 +56,8 @@ test("only the followed account gets one unread notification for a new follow",a
 
   const inbox = await listNotifications(f.ctx, recipient.id, { kind: "new_follower", unread: true });
   expect(inbox.unreadCount).toBe(1);
+  expect(await countNotifications(f.ctx, recipient.id)).toEqual({ unreadCount: 1 });
+  expect(await countNotifications(f.ctx, unrelated.id)).toEqual({ unreadCount: 0 });
   expect(inbox.items).toHaveLength(1);
   const notice = inbox.items[0]!;
   expect(notice).toMatchObject({ kind: "new_follower", href: `/u/${follower.number}`, available: true, read: false });
@@ -66,6 +68,7 @@ test("only the followed account gets one unread notification for a new follow",a
   expect((await listNotifications(f.ctx, recipient.id, {})).unreadCount).toBe(1);
   await readNotifications(f.ctx, recipient.id, [notice.id]);
   expect((await listNotifications(f.ctx, recipient.id, {})).items[0]).toMatchObject({ id: notice.id, read: true });
+  expect(await countNotifications(f.ctx, recipient.id)).toEqual({ unreadCount: 0 });
 
   const changed = await setFollow(f.ctx, follower.id, recipient.number, { expectedRevision: state.revision, following: true, notify: true });
   expect(await listNotifications(f.ctx, recipient.id, {})).toMatchObject({ items: [{ id: notice.id, read: true }], unreadCount: 0 });

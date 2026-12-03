@@ -106,6 +106,12 @@ test("private followers list returns only the session owner's durable followers 
     expect(await (await request("", outsider)).json()).toEqual({ items: [], nextCursor: null, totals: { followers: 0, mutual: 0 } });
 
     const [identity] = await db.select({ publicId: userPublicIds.publicId }).from(userPublicIds).where(eq(userPublicIds.userId, mutual));
+    const staleFollowBack = await app.request(`/api/v1/me/following/authors/${identity.publicId}`, {
+      method: "PUT",
+      headers: { "x-test-account": outsider, "x-astrodx-actor": owner, "content-type": "application/json" },
+      body: JSON.stringify({ expectedRevision: 0, following: true, notify: false }),
+    });
+    expect(staleFollowBack.status).toBe(403);
     const expected = {
       id: relationIds.get(mutual), followedAt: now.toISOString(),
       follower: { publicId: identity.publicId.toString(), name: "Fá%_谱", image: null },

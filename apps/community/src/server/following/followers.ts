@@ -52,7 +52,7 @@ export async function listFollowers(db: Db, userId: string, input: FollowerQuery
     ), totals as (
       select count(*)::int as followers, count(*) filter (where reciprocal_following)::int as mutual from followers
     ), page as (
-      select id, followed_at, public_id::text, name, image, reciprocal_revision, reciprocal_following,
+      select id, followed_at, public_id::text as public_id, name, image, reciprocal_revision, reciprocal_following,
         reciprocal_followed_at, reciprocal_notify_since
       from followers
       where true ${search} ${reciprocal} ${after}

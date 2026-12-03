@@ -13,7 +13,7 @@ import { StorageUnavailableError } from "../storage/errors";
 import { listBoards, listTopics, getTopic, createTopic, editTopic, removeTopic, createForumReply, setSubscription } from "../discussions/forum";
 import { listChartDiscussion, chartReplies, createChartMessage, editMessage, removeMessage, focusMessage } from "../discussions/messages";
 import { createReport, listReports, resolveReport, moderate, updateBoard, listModeration } from "../discussions/moderation";
-import { listNotifications, readNotifications, myDiscussions } from "../discussions/notifications";
+import { countNotifications, listNotifications, readNotifications, myDiscussions } from "../discussions/notifications";
 const uuid=z.string().uuid().transform(v=>v.toLowerCase()),publicId=z.string().refine(isPublicChartId),expected=z.number().int().min(1).max(2147483646);
 const text=(max:number)=>z.string().max(max*2).refine(v=>[...v.trim()].length>=1&&[...v.trim()].length<=max);
 const key=z.string().min(8).max(128).regex(/^[\w-]+$/);
@@ -57,6 +57,12 @@ export const discussionRoutes=new Hono<AppEnv>()
 .delete("/messages/:id",async c=>c.json(await removeMessage(storage(c),await me(c),id(c.req.param("id")),(await body(c,remove)).expectedRevision)))
 .get("/me",async c=>c.json(await myDiscussions(storage(c),await me(c),parse(z.object({kind:z.enum(["topics","replies","subscriptions"]).optional(),cursor}).strict(),c.req.query()))))
 .get("/notifications",async c=>c.json(await listNotifications(storage(c),await me(c),parse(z.object({unread:bool,cursor,kind:z.enum(notificationFilterKinds).optional()}).strict(),c.req.query()))))
+.get("/notifications/count", async c => {
+ const userId = await me(c);
+ const actor = c.req.header("x-astrodx-actor");
+ if (actor !== undefined && actor !== userId) throw new HTTPException(403);
+ return c.json(await countNotifications(storage(c), userId));
+})
 .post("/notifications/read",async c=>c.json(await readNotifications(storage(c),await me(c),(await body(c,z.object({ids:z.array(uuid).min(1).max(20)}).strict())).ids)))
 .post("/reports",async c=>c.json(await createReport(storage(c),await me(c),await body(c,report)),201))
 .get("/me/reports",async c=>c.json(await listReports(storage(c),parse(z.object({cursor}).strict(),c.req.query()),await me(c))))

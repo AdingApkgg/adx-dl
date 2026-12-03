@@ -1,11 +1,11 @@
 import {sweepLibraryOrphans} from "../library/deletion";
 import { assertFollowingReady, effectiveFollow } from "../following/core";
 import { authorUpdateDto, readUpdateNotifications } from "../following/notifications";
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import type { PgBoss } from "pg-boss";
 import type { StorageContext } from "../storage/contracts";
 import type { DiscussionNotification, MyDiscussion, NotificationFilterKind } from "@/shared/discussions";
-import { rows, page, exported, missing, topicDto, messageDto, stamp, factMatches, author, unavailableTopic, pruneDiscussionNotifications, type MessageRow, type TopicRow } from "./core";
+import { rows, page, exported, topicDto, messageDto, stamp, factMatches, author, unavailableTopic, pruneDiscussionNotifications, type MessageRow, type TopicRow } from "./core";
 import { messageContext } from "./messages";
 import { withStorageTransaction } from "../storage/transactions";
 import { StorageError } from "../storage/errors";
@@ -62,9 +62,8 @@ export async function notificationDto(ctx:StorageContext,n:ListedNotificationRow
  if(n.report_id&&n.kind!=="chart_report_resolution"){const [r]=await rows<{resolution_note:string}>(ctx.db,sql`select resolution_note from discussion_reports where id=${n.report_id}::uuid and reporter_id=${n.user_id}`);if(r){publicReason=r.resolution_note;href="/me/discussions?kind=reports";}else{const [lr]=await rows<{resolution_note:string}>(ctx.db,sql`select resolution_note from chart_list_reports where id=${n.report_id}::uuid and reporter_id=${n.user_id}`);if(lr){publicReason=lr.resolution_note;href="/me/library?view=reports";}}}
  return {id:n.id,kind:n.kind==="chart_report_resolution"?"report_resolution":n.kind,createdAt:stamp(n.created_at),eventAt:stamp(n.event_at),read:!!n.read_at,available:!!href||!!publicReason,href,topic,message,publicReason};
 }
-export async function listNotifications(ctx:StorageContext,userId:string,input:{cursor?:string;unread?:boolean;kind?:NotificationFilterKind}) {
- let followingAvailable=true;try{await assertFollowingReady(ctx.db,userId);}catch{followingAvailable=false;}
- const p=page(input.cursor,{notifications:userId,unread:!!input.unread,kind:input.kind??"all"});
+async function notificationSource(ctx: StorageContext, userId: string) {
+ const followingAvailable = await assertFollowingReady(ctx.db, userId).then(() => true, () => false);
  const union=sql`(select d.id,d.user_id,d.kind,d.event_id,d.topic_id,d.message_id,d.decision_id,d.report_id,d.event_at,d.read_at,d.created_at,
   follower.public_id as follower_public_id,follower.name as follower_name from discussion_notifications d
   left join lateral (
@@ -78,11 +77,24 @@ export async function listNotifications(ctx:StorageContext,userId:string,input:{
   where d.user_id=${userId} and (d.kind<>'new_follower' or follower.public_id is not null)
   union all select id,user_id,'author_update'::text,event_id,null::uuid,null::uuid,null::uuid,null::uuid,event_at,read_at,created_at,null::text,null::text from community_update_notifications
   where user_id=${userId} and ${followingAvailable} and journal_sequence<=${exported})`;
+ return { union, followingAvailable };
+}
+async function unreadNotificationCount(ctx: StorageContext, union: SQL) {
+ const [row] = await rows<{ n: number }>(ctx.db, sql`select count(*)::int n from ${union} n where read_at is null`);
+ return row.n;
+}
+export async function countNotifications(ctx: StorageContext, userId: string) {
+ const { union } = await notificationSource(ctx, userId);
+ return { unreadCount: await unreadNotificationCount(ctx, union) };
+}
+export async function listNotifications(ctx:StorageContext,userId:string,input:{cursor?:string;unread?:boolean;kind?:NotificationFilterKind}) {
+ const p=page(input.cursor,{notifications:userId,unread:!!input.unread,kind:input.kind??"all"});
+ const { union, followingAvailable } = await notificationSource(ctx, userId);
  const rr=await rows<ListedNotificationRow>(ctx.db,sql`select * from ${union} n where (${!input.unread} or n.read_at is null) and (${input.kind === undefined} or n.kind=${input.kind ?? null})
   and ${p.condition(sql`n.event_at`,sql`n.id`)} order by n.event_at desc,n.id desc limit 21`);
  const list=rr.slice(0,20),last=list.at(-1);
- const [n]=await rows<{n:number}>(ctx.db,sql`select count(*)::int n from ${union} n where read_at is null`);
- return {items:await Promise.all(list.map(r=>notificationDto(ctx,r))),unreadCount:n.n,nextCursor:rr.length>20&&last?p.encode(last.event_at,last.id):null,followingUnavailable:!followingAvailable};
+ const unreadCount = await unreadNotificationCount(ctx, union);
+ return {items:await Promise.all(list.map(r=>notificationDto(ctx,r))),unreadCount,nextCursor:rr.length>20&&last?p.encode(last.event_at,last.id):null,followingUnavailable:!followingAvailable};
 }
 export async function readNotifications(ctx:StorageContext,userId:string,ids:string[]) {
  await readUpdateNotifications(ctx,userId,ids);
