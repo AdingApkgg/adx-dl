@@ -5,7 +5,7 @@ on:
     inputs:
       operation:
         type: choice
-        options: [bundle, probe]
+        options: [bundle, probe, backup]
         default: bundle
 
 permissions:
@@ -47,6 +47,104 @@ jobs:
             ${{ runner.temp }}/adxc-preview-image.sha256
           retention-days: 1
           compression-level: 0
+  compatible-backup:
+    if: inputs.operation == 'backup'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          ref: 511f26ff7997db294e981bfc38e33332a718a355
+      - name: Build the exact compatible backup image
+        shell: bash
+        run: |
+          set -euo pipefail
+          candidate=511f26ff7997db294e981bfc38e33332a718a355
+          test "$(git rev-parse HEAD)" = "$candidate"
+          image="astrodx-community-backup:release-$candidate"
+          docker build --platform linux/amd64 --build-arg BUILDKIT_INLINE_CACHE=0 \
+            --label "org.opencontainers.image.revision=$candidate" \
+            -f apps/community/ops/backup/Dockerfile -t "$image" .
+          image_id=$(docker image inspect --format '{{.Id}}' "$image")
+          [[ "$image_id" =~ ^sha256:[a-f0-9]{64}$ ]]
+          test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image_id")" = "$candidate"
+          test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image_id")" = linux/amd64
+          docker run --rm --pull=never --network none --read-only --entrypoint bun "$image_id" -e '
+          import { validJournalRecord } from "./ops/backup/journal";
+          import { replayJournal } from "./ops/backup/restore";
+          const base = { sequence: 1, userId: null, fileId: null, sha256: null, generation: null, createdAt: new Date().toISOString() };
+          const block = { ...base, kind: "private_chat_control", payload: { version: 1, action: "block", actorId: "a", otherUserId: "b" } };
+          if (typeof replayJournal !== "function" ||
+              !validJournalRecord({ ...base, kind: "user_deleted", userId: "a" }) ||
+              !validJournalRecord(block) ||
+              validJournalRecord({ ...block, payload: { ...block.payload, text: "private text" } })) {
+            throw Error("PRIVATE_CHAT_BACKUP_INCOMPATIBLE");
+          }
+          console.log("PRIVATE_CHAT_BACKUP_SMOKE_OK");
+          '
+
+          cd "$RUNNER_TEMP"
+          archive=adxc-compatible-backup-image.tar.gz
+          test "$(docker image inspect --format '{{.Id}}' "$image")" = "$image_id"
+          docker save "$image" | gzip -1 > "$archive"
+          sha256sum "$archive" > adxc-compatible-backup-image.sha256
+          read -r archive_sha _ < adxc-compatible-backup-image.sha256
+          archive_bytes=$(stat --format '%s' -- "$archive")
+          printf 'revision=%s\nimage=%s\nimage_id=%s\nplatform=linux/amd64\narchive_sha256=%s\narchive_bytes=%s\nsmoke=PRIVATE_CHAT_BACKUP_SMOKE_OK\n' \
+            "$candidate" "$image" "$image_id" "$archive_sha" "$archive_bytes" > adxc-compatible-backup-image.receipt
+
+          cat > verify-compatible-backup-image.sh <<'VERIFY'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          cd -- "$(dirname -- "$0")"
+          candidate=511f26ff7997db294e981bfc38e33332a718a355
+          image="astrodx-community-backup:release-$candidate"
+          receipt=adxc-compatible-backup-image.receipt
+          archive=adxc-compatible-backup-image.tar.gz
+          test "$#" = 1 || { echo 'Usage: verify-compatible-backup-image.sh archive|loaded' >&2; exit 2; }
+          grep -Fxq "revision=$candidate" "$receipt"
+          grep -Fxq "image=$image" "$receipt"
+          grep -Fxq 'platform=linux/amd64' "$receipt"
+          grep -Fxq 'smoke=PRIVATE_CHAT_BACKUP_SMOKE_OK' "$receipt"
+          image_id=$(sed -n 's/^image_id=//p' "$receipt")
+          [[ "$image_id" =~ ^sha256:[a-f0-9]{64}$ ]]
+
+          case "$1" in
+            archive)
+              read -r expected file < adxc-compatible-backup-image.sha256
+              [[ "$expected" =~ ^[a-f0-9]{64}$ && "$file" = "$archive" ]]
+              grep -Fxq "archive_sha256=$expected" "$receipt"
+              grep -Fxq "archive_bytes=$(stat --format '%s' -- "$archive")" "$receipt"
+              printf '%s  %s\n' "$expected" "$archive" | sha256sum --check --strict
+              ;;
+            loaded)
+              test "$(docker image inspect --format '{{.Id}}' "$image")" = "$image_id"
+              test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image_id")" = "$candidate"
+              test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image_id")" = linux/amd64
+              ;;
+            *)
+              echo 'Usage: verify-compatible-backup-image.sh archive|loaded' >&2
+              exit 2
+              ;;
+          esac
+          printf 'Verified %s for %s (%s)\n' "$1" "$candidate" "$image_id"
+          VERIFY
+          bash verify-compatible-backup-image.sh archive
+          bash verify-compatible-backup-image.sh loaded
+          cat adxc-compatible-backup-image.receipt
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: adxc-compatible-backup-linux-511f26ff
+          path: |
+            ${{ runner.temp }}/adxc-compatible-backup-image.tar.gz
+            ${{ runner.temp }}/adxc-compatible-backup-image.sha256
+            ${{ runner.temp }}/adxc-compatible-backup-image.receipt
+            ${{ runner.temp }}/verify-compatible-backup-image.sh
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
   external-acceptance:
     if: inputs.operation == 'probe'
     runs-on: ubuntu-26.04
