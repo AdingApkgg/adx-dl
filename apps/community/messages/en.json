@@ -912,6 +912,8 @@
   "site_notice_order": "Order (smaller first)",
   "site_notice_start": "Starts at",
   "site_notice_invalid_local_time": "This time does not exist in your current time zone. Choose another time.",
+  "site_notice_local_time_choice": "This local time occurs twice.",
+  "site_notice_local_time_choose": "Choose an occurrence",
   "site_notice_end": "Expires at",
   "site_notice_link": "Internal link (optional, e.g. /help)",
   "site_notice_link_label": "Link label in Chinese",

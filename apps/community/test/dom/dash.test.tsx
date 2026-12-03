@@ -9,10 +9,12 @@ import { afterEach, expect, test, vi } from "vitest";
 import { AccountMenu } from "@/client/components/account-menu";
 import { DashError } from "@/client/components/dash-ui";
 import DashCharts from "@/client/routes/dash-charts";
+import DashNotices from "@/client/routes/dash-notices";
 import DashStatusPage from "@/client/routes/dash-status";
 import DashUsers from "@/client/routes/dash-users";
 import { m } from "@/paraglide/messages.js";
 import { createApiClient } from "@/shared/api-client";
+import type { NoticePage, SiteNotice } from "@/shared/community-site";
 import type { DashChart, DashChartsPage, DashStatus, DashUser, DashUsersPage } from "@/shared/dash";
 import { makeQueryClient } from "@/shared/query-client";
 
@@ -244,4 +246,37 @@ test("missing role heartbeats and absent backup history remain unknown without s
   expect(within(backup).getByText(m.dash_unknown())).toBeTruthy();
   expect(screen.queryByText(m.dash_backup_succeeded(), { exact: true })).toBeNull();
   expect(screen.getByText(m.dash_backup_hint())).toBeTruthy();
+});
+
+
+test("notice scheduling preserves an existing repeated minute and can save its other occurrence", async () => {
+  const options = Intl.DateTimeFormat().resolvedOptions();
+  vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({ ...options, timeZone: "America/Los_Angeles" });
+  const earlier = "2026-11-01T08:30:00.000Z";
+  const later = "2026-11-01T09:30:00.000Z";
+  const row: SiteNotice = {
+    id: "00000000-0000-4000-8000-000000000011", revision: 1, publication: null, withdrawn: false,
+    draft: { title: { zh: "Notice" }, body: { zh: "Body" }, level: "normal", order: 0,
+      startsAt: later, expiresAt: null, href: null, linkLabel: null },
+  };
+  const request = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+    expect(init?.method).toBe("PUT");
+    expect(JSON.parse(String(init?.body)).draft.startsAt).toBe(earlier);
+    return Response.json({ ...row, revision: 2, draft: { ...row.draft, startsAt: earlier } });
+  });
+  vi.stubGlobal("fetch", request);
+  const client = makeQueryClient();
+  client.setQueryData(["me"], { id: "admin", publicId: "1", name: "Admin", status: "active", isAdmin: true });
+  const NoticesPage = DashNotices as unknown as ComponentType<{ loaderData: { userId: string; page: NoticePage<SiteNotice> } }>;
+  const router = createMemoryRouter([{
+    path: "*", element: <NoticesPage loaderData={{ userId: "admin", page: { items: [row], nextCursor: null } }} />,
+  }], { initialEntries: ["/dash/notices"] });
+  render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>);
+  const input = await screen.findByLabelText(`${m.site_notice_start()} (America/Los_Angeles)`) as HTMLInputElement;
+  expect(input.value).toBe("2026-11-01T01:30");
+  const selection = screen.getByRole("combobox", { name: m.site_notice_local_time_choice() }) as HTMLSelectElement;
+  expect(selection.value).toBe(later);
+  fireEvent.change(selection, { target: { value: earlier } });
+  fireEvent.click(screen.getByRole("button", { name: m.site_save_draft() }));
+  await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
 });

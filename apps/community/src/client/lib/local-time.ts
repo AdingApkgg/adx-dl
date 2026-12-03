@@ -87,10 +87,19 @@ export function formatViewerDateTimeInput(value: TimeValue, timeZone: string): s
   return wall ? `${wall.day}T${wall.minute}` : "";
 }
 
-/** Read a wall-clock input in the current browser zone; nonexistent local minutes fail validation. */
-export function parseViewerDateTimeInput(value: string): string | null {
-  if (!localInput.test(value)) return null;
-  const time = new Date(value);
-  if (!Number.isFinite(time.getTime())) return null;
-  return formatViewerDateTimeInput(time, readDeviceZone()) === value ? time.toISOString() : null;
+/** Resolve wall-clock input without losing either occurrence when the clock moves back. */
+export function viewerDateTimeInputCandidates(value: string, timeZone: string): string[] {
+  if (!localInput.test(value)) return [];
+  const wallTimestamp = Date.parse(`${value}:00Z`);
+  if (!Number.isFinite(wallTimestamp)) return [];
+  const day = 86_400_000;
+  const candidates = new Set<number>();
+  for (const probe of [wallTimestamp - day, wallTimestamp + day]) {
+    const local = wallTime(probe, timeZone);
+    if (!local) continue;
+    const localTimestamp = Date.parse(`${local.day}T${local.minute}:${local.second}Z`);
+    const candidate = wallTimestamp + probe - localTimestamp;
+    if (formatViewerDateTimeInput(candidate, timeZone) === value) candidates.add(candidate);
+  }
+  return [...candidates].sort((left, right) => left - right).map(time => new Date(time).toISOString());
 }

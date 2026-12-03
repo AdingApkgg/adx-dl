@@ -912,6 +912,8 @@
   "site_notice_order": "順序（小さい値を先に表示）",
   "site_notice_start": "開始時刻",
   "site_notice_invalid_local_time": "現在のタイムゾーンにはこの時刻がありません。別の時刻を選択してください。",
+  "site_notice_local_time_choice": "この時刻は現地時間で 2 回発生します。",
+  "site_notice_local_time_choose": "時刻を選択",
   "site_notice_end": "終了時刻",
   "site_notice_link": "サイト内リンク（任意、例：/help）",
   "site_notice_link_label": "リンクの中国語ラベル",

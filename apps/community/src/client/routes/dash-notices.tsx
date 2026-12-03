@@ -11,7 +11,7 @@ import {siteApi} from "../queries/community-site";
 import {getBrowserApi} from "../lib/browser";
 import {requireUser,loginHref} from "../lib/require-user";
 import {headers as privateHeaders} from "../lib/dash";
-import { formatViewerDateTimeInput, parseViewerDateTimeInput, useViewerTimeZone } from "../lib/local-time";
+import { formatViewerDateTime, formatViewerDateTimeInput, useViewerTimeZone, viewerDateTimeInputCandidates } from "../lib/local-time";
 import { DashError, DashViewHeading, DashEmpty } from "../components/dash-ui";
 import {PrivateDiscussionGuard} from "../components/discussion-ui";
 import type {Route} from "./+types/dash-notices";
@@ -27,25 +27,37 @@ type SchedulingField = (typeof schedulingFields)[number];
 
 function NoticeEditor({row}:{row:SiteNotice}){
  const [draft,setDraft]=useState(row.draft),[revision,setRevision]=useState(row.revision),[confirmed,setConfirmed]=useState(false),[pending,setPending]=useState(false),[error,setError]=useState<unknown>(),[saved,setSaved]=useState(row),[latest,setLatest]=useState<SiteNotice|null>(null);
- const [invalidTimes, setInvalidTimes] = useState<Record<SchedulingField, string | undefined>>({ startsAt: undefined, expiresAt: undefined });
- const hasInvalidTime = schedulingFields.some(field => invalidTimes[field] !== undefined);
+ const [unresolvedTimes, setUnresolvedTimes] = useState<Record<SchedulingField, string | undefined>>({ startsAt: undefined, expiresAt: undefined });
+ const hasUnresolvedTime = schedulingFields.some(field => unresolvedTimes[field] !== undefined);
  const timeZone = useViewerTimeZone();
  const revalidator=useRevalidator(),location=useLocation();
  async function mutate(action:"save"|"publish"|"withdraw"){
-  if(pending||(action!=="save"&&!confirmed)||(action!=="withdraw"&&hasInvalidTime))return;setPending(true);setError(undefined);
+  if(pending||(action!=="save"&&!confirmed)||(action!=="withdraw"&&hasUnresolvedTime))return;setPending(true);setError(undefined);
   try{const next=await siteApi(getBrowserApi()).saveNotice(row.id,{expectedRevision:revision,action,...(action==="save"?{draft}:{}),confirm:true});setSaved(next);setLatest(null);setRevision(next.revision);setConfirmed(false);await revalidator.revalidate();}
   catch(failure){setError(failure);try{setLatest(await siteApi(getBrowserApi()).getNotice(row.id));}catch{}await revalidator.revalidate();}finally{setPending(false);}
  }
  function translated(field:"title"|"body",lang:"zh"|"en"|"ja",value:string){setDraft(current=>({...current,[field]:{...current[field],[lang]:value}}));setConfirmed(false);}
+ function setScheduleInstant(field: SchedulingField, instant: string | null) {
+  setConfirmed(false);
+  setUnresolvedTimes(current => ({ ...current, [field]: undefined }));
+  setDraft(current => ({ ...current, [field]: instant }));
+ }
  function setSchedule(field: SchedulingField, value: string) {
   setConfirmed(false);
-  if (value && value === formatViewerDateTimeInput(draft[field], timeZone)) {
-    setInvalidTimes(current => ({ ...current, [field]: undefined }));
+  if (!value) {
+    setScheduleInstant(field, null);
     return;
   }
-  const instant = value ? parseViewerDateTimeInput(value) : null;
-  setInvalidTimes(current => ({ ...current, [field]: value && instant === null ? value : undefined }));
-  if (!value || instant !== null) setDraft(current => ({ ...current, [field]: instant }));
+  if (value === formatViewerDateTimeInput(draft[field], timeZone)) {
+    setUnresolvedTimes(current => ({ ...current, [field]: undefined }));
+    return;
+  }
+  const [instant, alternative] = viewerDateTimeInputCandidates(value, timeZone);
+  if (instant && !alternative) {
+    setScheduleInstant(field, instant);
+    return;
+  }
+  setUnresolvedTimes(current => ({ ...current, [field]: value }));
  }
  const dirty=!sameNoticeDraft(draft,saved.draft);
  const server=latest&&latest.revision>=row.revision?latest:row;
@@ -58,19 +70,31 @@ function NoticeEditor({row}:{row:SiteNotice}){
   <label className="block">{m.site_notice_order()}<input className="ml-2 min-h-11 rounded border bg-background p-2" type="number" min={0} max={1000} value={draft.order} disabled={disabled} onChange={e=>setDraft({...draft,order:Number(e.target.value)})}/></label>
   <div className="grid gap-3 sm:grid-cols-2">{schedulingFields.map(field => {
     const id = `notice-${row.id}-${field}`;
-    const invalid = invalidTimes[field] !== undefined;
-    return <div key={field}>
+    const changedValue = unresolvedTimes[field];
+    const value = changedValue ?? formatViewerDateTimeInput(draft[field], timeZone);
+    const choices = viewerDateTimeInputCandidates(value, timeZone);
+    const invalid = changedValue !== undefined && choices.length === 0;
+    const currentInstant = changedValue === undefined ? draft[field] : null;
+    const currentChoice = choices.find(instant => instant.slice(0, 16) === currentInstant?.slice(0, 16)) ?? "";
+    return <div key={field} className="space-y-1">
       <label htmlFor={id}>{field === "startsAt" ? m.site_notice_start() : m.site_notice_end()} ({timeZone})</label>
       <input id={id} className="block min-h-11 w-full rounded border bg-background p-2" type="datetime-local"
-        value={invalidTimes[field] ?? formatViewerDateTimeInput(draft[field], timeZone)} disabled={disabled}
-        aria-invalid={invalid || undefined} aria-describedby={invalid ? `${id}-error` : undefined}
-        onChange={event => setSchedule(field, event.target.value)} />
+        value={value} disabled={disabled} aria-invalid={invalid || undefined}
+        aria-describedby={invalid ? `${id}-error` : undefined} onChange={event => setSchedule(field, event.target.value)} />
       {invalid ? <p id={`${id}-error`} role="alert" className="text-sm text-destructive">{m.site_notice_invalid_local_time()}</p> : null}
+      {choices.length > 1 || (changedValue !== undefined && choices.length === 1) ? <label className="grid gap-1 text-sm">
+        {choices.length > 1 ? m.site_notice_local_time_choice() : m.site_notice_local_time_choose()}
+        <Select className="min-h-11 rounded border bg-background px-2" value={currentChoice} disabled={disabled}
+          onChange={event => setScheduleInstant(field, event.target.value)}>
+          <option value="" disabled>{m.site_notice_local_time_choose()}</option>
+          {choices.map(instant => <option key={instant} value={instant}>{formatViewerDateTime(instant, timeZone)}</option>)}
+        </Select>
+      </label> : null}
     </div>;
   })}</div>
   <label className="block">{m.site_notice_link()}<input className="mt-1 block min-h-11 w-full rounded border bg-background p-2" value={draft.href??""} disabled={disabled} maxLength={300} onChange={e=>setDraft({...draft,href:e.target.value||null,linkLabel:e.target.value?(draft.linkLabel??{zh:m.site_view()}):null})}/></label>
   {draft.href?<div className="grid gap-3 sm:grid-cols-3">{(["zh","en","ja"] as const).map(lang=><label key={lang} className="block">{m.site_notice_link_label()} ({lang.toUpperCase()})<input className="mt-1 block min-h-11 w-full rounded border bg-background p-2" value={draft.linkLabel?.[lang]??""} disabled={disabled} maxLength={160} onChange={e=>{setDraft({...draft,linkLabel:{zh:"",...draft.linkLabel,[lang]:e.target.value}});setConfirmed(false);}}/></label>)}</div>:null}
-  <div className="flex flex-wrap items-center gap-3"><Button type="submit" disabled={disabled||hasInvalidTime}>{m.site_save_draft()}</Button><label className="flex items-center gap-2"><Checkbox checked={confirmed} onChange={e=>setConfirmed(e.target.checked)} disabled={disabled}/>{m.site_confirm()}</label><Button type="button" disabled={disabled||hasInvalidTime||revision===0||!confirmed||dirty||conflict} onClick={()=>void mutate("publish")}>{m.site_publish_saved()}</Button><Button type="button" variant="outline" disabled={disabled||!saved.publication||!confirmed} onClick={()=>void mutate("withdraw")}>{m.site_withdraw()}</Button></div>
+  <div className="flex flex-wrap items-center gap-3"><Button type="submit" disabled={disabled||hasUnresolvedTime}>{m.site_save_draft()}</Button><label className="flex items-center gap-2"><Checkbox checked={confirmed} onChange={e=>setConfirmed(e.target.checked)} disabled={disabled}/>{m.site_confirm()}</label><Button type="button" disabled={disabled||hasUnresolvedTime||revision===0||!confirmed||dirty||conflict} onClick={()=>void mutate("publish")}>{m.site_publish_saved()}</Button><Button type="button" variant="outline" disabled={disabled||!saved.publication||!confirmed} onClick={()=>void mutate("withdraw")}>{m.site_withdraw()}</Button></div>
   {dirty?<p className="text-sm">{m.site_notice_save_first()}</p>:null}
   {conflict?<div role="alert" className="space-y-2"><p>{m.site_changed()}</p><details><summary>{m.site_server_version()}</summary><p className="whitespace-pre-wrap">{server.draft.title.zh}{"\n"}{server.draft.body.zh}</p></details><Button type="button" variant="outline" onClick={()=>{setRevision(server.revision);setSaved(server);setLatest(null);setConfirmed(false);}}>{m.site_keep_input()}</Button></div>:null}
   {error?<div role="alert"><p>{error instanceof ApiError&&error.code==="SITE_CHANGED"?m.site_changed():m.site_error()}</p>{error instanceof ApiError&&error.code==="REAUTH_REQUIRED"?<Link className="underline" to={loginHref(location.pathname+location.search,{reauth:"1"})}>{m.site_reauth()}</Link>:null}</div>:null}
