@@ -103,12 +103,14 @@ export function SiteHeader({ compactRail = false }: { compactRail?: boolean }) {
   return <><header className="community-header">
     <a id="community-skip-link" href="#main-content" className="community-skip-link">{m.ui_skip_content()}</a>
     <div className="community-header-inner">
-      <NavigationLink to={localizeHref("/")} className="community-brand" aria-label={m.site_name()}>
-        <span className="community-brand-mark"><BrandMark /></span>
-        <span><span className="community-brand-name">INOTE</span><span className="community-brand-subtitle">{m.ui_brand_subtitle()}</span></span>
-      </NavigationLink>
-      <Toolbar className="community-header-actions" aria-label={m.site_name()} size="small">
+      <div className="community-header-brand-group">
+        <NavigationLink to={localizeHref("/")} className="community-brand" aria-label={m.site_name()}>
+          <span className="community-brand-mark"><BrandMark /></span>
+          <span><span className="community-brand-name">INOTE</span><span className="community-brand-subtitle">{m.ui_brand_subtitle()}</span></span>
+        </NavigationLink>
         <OnlineIndicator accountId={workspace ? me.id : undefined} />
+      </div>
+      <Toolbar className="community-header-actions" aria-label={m.site_name()} size="small">
         {workspace ? <Button asChild size="sm" className="community-navigation-upload community-desktop-action"><Link to={localizeHref("/me/charts/new")}><UploadIcon aria-hidden="true" />{m.chart_new()}</Link></Button> : null}
         <Button asChild variant="ghost" size="icon" className="community-donation"><a href={mainSiteHref("/donate", locale)} aria-label={m.ui_support_site()} title={m.ui_support_site()}><HeartHandshakeIcon aria-hidden="true" /></a></Button>
         <Button asChild variant="ghost" size="icon" className="community-mobile-action"><Link to={localizeHref("/search?focus=search")} onClick={focusCurrentSearch} aria-label={m.discovery_search_label()} title={m.discovery_search_label()}><SearchIcon aria-hidden="true" /></Link></Button>

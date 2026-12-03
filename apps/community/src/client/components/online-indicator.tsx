@@ -56,7 +56,7 @@ export function OnlineIndicator({ accountId }: { accountId?: string } = {}) {
 
   const locale = getLocale();
   const label = m.presence_online({ count: new Intl.NumberFormat(locale).format(count.data) });
-  const compact = new Intl.NumberFormat(locale, { notation: "compact" }).format(count.data);
+  const compact = m.presence_online({ count: new Intl.NumberFormat(locale, { notation: "compact" }).format(count.data) });
   return <Link to={localizeHref("/room")} className="community-online-indicator" aria-label={label} title={label}>
     <span className="community-online-dot" aria-hidden="true" />
     <span className="community-online-label" aria-hidden="true">{label}</span>
