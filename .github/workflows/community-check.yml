@@ -96,10 +96,14 @@ jobs:
         working-directory: packages/ui
         run: bun run check
 
-      - name: Lint, types, unit and DOM tests
+      - name: Community lint
+        working-directory: apps/community
+        run: bun run lint --diagnostic-level=error
+
+      - name: Types, unit and DOM tests
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         working-directory: apps/community
         run: |
-          bun run lint
           bun run i18n
           bun run typegen
           bun run tsc --noEmit

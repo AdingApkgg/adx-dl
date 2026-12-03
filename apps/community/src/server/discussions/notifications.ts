@@ -5,7 +5,7 @@ import { sql, type SQL } from "drizzle-orm";
 import type { PgBoss } from "pg-boss";
 import type { StorageContext } from "../storage/contracts";
 import type { DiscussionNotification, MyDiscussion, NotificationFilterKind } from "@/shared/discussions";
-import { rows, page, exported, topicDto, messageDto, stamp, factMatches, author, unavailableTopic, pruneDiscussionNotifications, type MessageRow, type TopicRow } from "./core";
+import { rows, page, exported, withSocialUser, topicDto, messageDto, stamp, factMatches, author, unavailableTopic, pruneDiscussionNotifications, type MessageRow, type TopicRow } from "./core";
 import { messageContext } from "./messages";
 import { withStorageTransaction } from "../storage/transactions";
 import { StorageError } from "../storage/errors";
