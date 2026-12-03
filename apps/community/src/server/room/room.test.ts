@@ -1,7 +1,8 @@
 import { beforeAll, expect, test } from "bun:test";
-import { eq, sql } from "drizzle-orm";
-import { roomMessages, storageJournalProgress, user, userPublicIds } from "../db/schema";
+import { eq } from "drizzle-orm";
+import { roomMessages, user, userPublicIds } from "../db/schema";
 import { resetTestDatabase, testDbHandle } from "../testing/test-db";
+import { exportTestUserIds } from "../testing/user-public-ids";
 import { listRoomMessages, removeRoomMessage, sendRoomMessage } from "./service";
 
 const db = () => testDbHandle().db;
@@ -11,16 +12,13 @@ async function account(name: string) {
   const [reservation] = await db().select().from(userPublicIds).where(eq(userPublicIds.userId, id));
   return { id, publicId: reservation.publicId.toString() };
 }
-async function exportIdentities() {
-  await db().update(storageJournalProgress).set({ exportedSequence: sql`greatest(exported_sequence, (select max(journal_sequence) from user_public_ids))` }).where(eq(storageJournalProgress.id, "global"));
-}
 beforeAll(resetTestDatabase, 30000);
 
 test("room requires an active member and exposes only the exported public identity", async () => {
   const sender = await account("Sender"), viewer = await account("Viewer");
   const input = { clientId: crypto.randomUUID(), text: " Hello\r\nworld " };
   await expect(sendRoomMessage(db(), sender.id, input)).rejects.toMatchObject({ status: 503 });
-  await exportIdentities();
+  await exportTestUserIds();
   const [sent, retry] = await Promise.all([sendRoomMessage(db(), sender.id, input), sendRoomMessage(db(), sender.id, input)]);
   expect([sent.created, retry.created].sort()).toEqual([false, true]);
   expect(sent.message).toEqual(retry.message);
@@ -40,7 +38,7 @@ test("room requires an active member and exposes only the exported public identi
 
 test("admin removal clears the body and cannot be reversed by a send retry", async () => {
   const sender = await account("Sender"), staff = await account("Staff");
-  await exportIdentities();
+  await exportTestUserIds();
   const input = { clientId: crypto.randomUUID(), text: "Remove this" };
   const { message } = await sendRoomMessage(db(), sender.id, input);
   expect(await removeRoomMessage(db(), staff.id, message.sequence, true)).toBe(true);
@@ -52,7 +50,7 @@ test("admin removal clears the body and cannot be reversed by a send retry", asy
 
 test("room history is bounded, uses stable cursors, and rate limits new messages across deletion", async () => {
   const sender = await account("Sender"), other = await account("Other");
-  await exportIdentities();
+  await exportTestUserIds();
   await db().insert(roomMessages).values(Array.from({ length: 54 }, (_, index) => ({
     senderId: sender.id, clientId: crypto.randomUUID(), text: `History ${index}`, createdAt: new Date(Date.now() - 120_000),
   })));
