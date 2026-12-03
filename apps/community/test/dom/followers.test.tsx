@@ -79,7 +79,7 @@ test("follower data disappears when the current account changes", async () => {
   const { client } = view(() => page);
   expect(await screen.findByRole("link", { name: /Sana/ })).toBeTruthy();
   await act(async () => { client.setQueryData(["me"], { id: "other", publicId: "2", status: "active" }); });
-  expect(screen.queryByRole("link", { name: /Sana/ })).toBeNull();
+  await waitFor(() => expect(screen.queryByRole("link", { name: /Sana/ })).toBeNull());
 });
 
 test("follower API sends search, filter and cursor while omitting empty options", async () => {
