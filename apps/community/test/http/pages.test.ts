@@ -241,7 +241,9 @@ describe("接口和健康检查", () => {
     expect(asset.status).toBe(200);
     expect(asset.headers.get("content-type")).toContain("application/json");
     const json = await asset.json();
-    expect(json).toMatchObject({ format: 1, scale: 10_000, polygons: expect.any(Array) });
+    expect(json.format).toBe(1);
+    expect(json.scale).toBe(10_000);
+    expect(Array.isArray(json.polygons)).toBe(true);
     expect(json.polygons.length).toBeGreaterThan(1_000);
   });
 
