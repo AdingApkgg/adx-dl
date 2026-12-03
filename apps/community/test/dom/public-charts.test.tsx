@@ -40,6 +40,27 @@ test("catalog links to public details, names authors and anonymous content, show
   expect(screen.getByRole("link", { name: "下一页" }).getAttribute("href")).toBe("/charts?cursor=next%2F%2B%3D");
   expect(screen.getAllByText("封面 · 未附带").length).toBe(2);
 });
+test("catalog opens with cards and search fields while filter counts are still loading", async () => {
+  const facets = Promise.withResolvers<Response>();
+  const request = new Request("https://community.test/charts?tag=early");
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input));
+    expect(init?.signal).toBe(request.signal);
+    if (url.pathname.endsWith("/facets")) return facets.promise;
+    expect(url.searchParams.get("limit")).toBe("20");
+    return Response.json({ items: [chart], nextCursor: null });
+  }));
+  const result = await catalogLoader({ context: context(), url: new URL(request.url), request } as unknown as Parameters<typeof catalogLoader>[0]);
+  render(<MemoryRouter initialEntries={["/charts?tag=early"]}><PublicCharts loaderData={result.data} params={{}} matches={[] as never} /></MemoryRouter>);
+  expect(screen.getByRole("link", { name: /Published title/ })).toBeTruthy();
+  const search = within(screen.getByRole("search")).getByRole("searchbox");
+  fireEvent.change(search, { target: { value: "Keep this text" } });
+  facets.resolve(Response.json({ tags: [{ key: "late", label: "New hint", count: 2 }], levels: [], designers: [] }));
+  expect(await screen.findByRole("button", { name: /New hint/ })).toBeTruthy();
+  expect(within(screen.getByRole("search")).getByRole("searchbox")).toBe(search);
+  expect((search as HTMLInputElement).value).toBe("Keep this text");
+});
+
 test("cover load failure keeps catalog card readable", () => {
   render(<MemoryRouter><Catalog loaderData={{ items: [{ ...chart, summary: { ...chart.summary, hasCover: true } }], nextCursor: null }} /></MemoryRouter>);
   const image = document.querySelector("img")!;
@@ -125,10 +146,10 @@ test("SSR loaders use only public API, no-store, and fetch fresh state for every
   expect(((await detailLoader(args)) as { data: PublicChartDto }).data.title).toBe("Published title");
   current = { ...chart, title: "Updated snapshot" };
   expect(((await detailLoader(args)) as { data: PublicChartDto }).data.title).toBe("Updated snapshot");
-  const result = await catalogLoader({ context: ctx, url: new URL("https://community.test/charts") } as unknown as Parameters<typeof catalogLoader>[0]);
+  const result = await catalogLoader({ context: ctx, url: new URL("https://community.test/charts"), request: new Request("https://community.test/charts") } as unknown as Parameters<typeof catalogLoader>[0]);
   expect(result.init?.headers).toMatchObject({ "Cache-Control": "private, no-store" });
   expect(catalogHeaders()).toMatchObject({ "Cache-Control": "private, no-store" });
-  expect(paths).toEqual(["/api/v1/charts/42", "/api/v1/charts/42/related", "/api/v1/charts", "/api/v1/charts/42/public-lists", "/api/v1/charts/42", "/api/v1/charts/42/related", "/api/v1/charts", "/api/v1/charts/42/public-lists", "/api/v1/charts"]);
+  expect(paths).toEqual(["/api/v1/charts/42", "/api/v1/charts/42/related", "/api/v1/charts", "/api/v1/charts/42/public-lists", "/api/v1/charts/42", "/api/v1/charts/42/related", "/api/v1/charts", "/api/v1/charts/42/public-lists", "/api/v1/charts", "/api/v1/charts/facets"]);
 });
 test.each([404, 503])("public detail error %s stays no-store and noindex without private fallback", async status => {
   const fetcher = vi.fn(async () => Response.json({ error: { code: "NOT_FOUND", message: "Unavailable" } }, { status }));

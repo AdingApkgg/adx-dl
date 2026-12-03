@@ -27,9 +27,13 @@ test("difficulty details show harder known levels first and preserve unknown uns
   expect(screen.queryAllByRole("button")).toHaveLength(0);
   expect(screen.queryAllByRole("combobox")).toHaveLength(0);
 });
-test("forum board navigation preserves filters, clears pagination and exposes a full reset",()=>{
- const router=createMemoryRouter([{path:"*",element:<Forum loaderData={{userId:null,page:{boards:[{id:"first",name:"First board",description:"Description",order:1,readOnly:false,revision:1,topicCount:0,replyCount:0},{id:"second",name:"Second board",description:"Readonly",order:2,readOnly:true,revision:1,topicCount:0,replyCount:0}],topics:{items:[],pinned:[],nextCursor:null}}}} params={{}} matches={[] as never}/>}],{initialEntries:["/forum?q=星&sort=published&chart=1&unanswered=true&cursor=old"]});render(<RouterProvider router={router}/>);
- const link=screen.getByRole("link",{name:/Second board/}),at=new URL(link.getAttribute("href")!,"https://community.test");
+test("forum shows its main section while board statistics load, then preserves filters in board links", async () => {
+ const boards = Promise.withResolvers<import("@/shared/discussions").DiscussionBoard[]>();
+ const router=createMemoryRouter([{path:"*",element:<Forum loaderData={{userId:null,page:{boards:boards.promise,topics:{items:[],pinned:[],nextCursor:null}}}} params={{}} matches={[] as never}/>}],{initialEntries:["/forum?q=星&sort=published&chart=1&unanswered=true&cursor=old"]});render(<RouterProvider router={router}/>);
+ expect(screen.getByRole("heading", { name: m.ui_forum_topics() })).toBeTruthy();
+ expect(screen.queryByRole("link", { name: /Second board/ })).toBeNull();
+ boards.resolve([{id:"second",name:"Second board",description:"Readonly",order:2,readOnly:true,revision:1,topicCount:0,replyCount:0}]);
+ const link=await screen.findByRole("link",{name:/Second board/}),at=new URL(link.getAttribute("href")!,"https://community.test");
  expect(at.searchParams.get("q")).toBe("星");expect(at.searchParams.get("sort")).toBe("published");expect(at.searchParams.get("chart")).toBe("1");expect(at.searchParams.get("unanswered")).toBe("true");expect(at.searchParams.get("board")).toBe("second");expect(at.searchParams.has("cursor")).toBe(false);
  expect(screen.getAllByRole("link",{name:m.ui_clear_filters()}).every(a=>a.getAttribute("href")==="/forum")).toBe(true);
 });

@@ -1,23 +1,24 @@
 import { Link as FluentLink, NavItem, type SlotRenderFunction } from "@fluentui/react-components";
 import type { ComponentProps, ReactNode } from "react";
-import { Link as RouterLink, matchPath, NavLink as RouterNavLink } from "react-router";
+import { Link as RouterLink, matchPath, NavLink as RouterNavLink, type LinkProps } from "react-router";
 import { useRoutePending } from "../route-feedback";
 
 type AnchorProps = ComponentProps<"a">;
 type NavigationLinkProps = Omit<AnchorProps, "href"> & {
   to: string;
+  prefetch?: LinkProps["prefetch"];
   trackCurrent?: boolean;
   end?: boolean;
 };
 
-export function NavigationLink({ to, trackCurrent, end, children, ...props }: NavigationLinkProps) {
+export function NavigationLink({ to, prefetch, trackCurrent, end, children, ...props }: NavigationLinkProps) {
   const pending = useRoutePending(to);
   // Render Fluent's anchor slot through the router so navigation, prefetch,
   // modified clicks and NavLink's aria-current continue to work.
   const renderRoute: SlotRenderFunction<AnchorProps> = (_, { href: _href, ...anchor }) =>
     trackCurrent
-      ? <RouterNavLink {...anchor} end={end} to={to} data-route-pending={pending || undefined}>{children}</RouterNavLink>
-      : <RouterLink {...anchor} to={to} data-route-pending={pending || undefined}>{children}</RouterLink>;
+      ? <RouterNavLink {...anchor} end={end} to={to} prefetch={prefetch} data-route-pending={pending || undefined}>{children}</RouterNavLink>
+      : <RouterLink {...anchor} to={to} prefetch={prefetch} data-route-pending={pending || undefined}>{children}</RouterLink>;
 
   return (
     <FluentLink {...props} as="a" href={to} appearance="subtle">
@@ -28,11 +29,12 @@ export function NavigationLink({ to, trackCurrent, end, children, ...props }: Na
 
 type NavigationItemProps = Omit<AnchorProps, "href" | "type"> & {
   to: string;
+  prefetch?: LinkProps["prefetch"];
   value: string;
   icon: ReactNode;
 };
 
-export function NavigationItem({ to, value, icon, children, ...props }: NavigationItemProps) {
+export function NavigationItem({ to, prefetch, value, icon, children, ...props }: NavigationItemProps) {
   const pending = useRoutePending(to);
   const renderRoute: SlotRenderFunction<AnchorProps> = (_, {
     href: _href,
@@ -42,7 +44,7 @@ export function NavigationItem({ to, value, icon, children, ...props }: Navigati
     children: iconSlot,
     ...anchor
   }) => (
-    <RouterLink {...anchor} to={to} data-route-pending={pending || undefined} onKeyDown={props.onKeyDown} onKeyUp={props.onKeyUp}>
+    <RouterLink {...anchor} to={to} prefetch={prefetch} data-route-pending={pending || undefined} onKeyDown={props.onKeyDown} onKeyUp={props.onKeyUp}>
       {iconSlot}
       {children ? <span className="community-rail-label">{children}</span> : null}
     </RouterLink>

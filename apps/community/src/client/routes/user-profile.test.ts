@@ -30,7 +30,7 @@ type LoaderData = Exclude<Awaited<ReturnType<typeof loader>>, Response>["data"];
 type MetaArgs = Parameters<typeof meta>[0];
 
 // 实现个人主页 loader 的资料、当前用户和公开作品接口。
-function contextFor(user: object | null, viewer: object | null = null) {
+function contextFor(user: object | null, viewer: object | null = null, charts = async () => Response.json({ items: [], nextCursor: null })) {
   const api = {
     api: {
       v1: {
@@ -41,7 +41,7 @@ function contextFor(user: object | null, viewer: object | null = null) {
           },
         },
         me: { $get: async () => (viewer ? Response.json(viewer) : new Response(null, { status: 401 })) },
-        charts: { $get: async () => Response.json({ items: [], nextCursor: null }) },
+        charts: { $get: charts },
       },
     },
   } as unknown as ApiClient;
@@ -207,7 +207,7 @@ test("legacy aliases redirect to numeric ID after lookup, keeping locale/query a
 
 test("active profile requests only its own public works and pending deletion requests none", async () => {
   const active = await visit(ACTIVE);
-  expect(active.works).toEqual({ items: [], nextCursor: null });
+  expect(await active.works).toEqual({ items: [], nextCursor: null });
   expect(active.worksFilters?.author).toBe(PUBLIC_ID);
   expect(render(active)).toContain(m.user_public_charts());
   const pending = await visit({ id: ID, publicId: PUBLIC_ID, status: "pending_deletion" });
@@ -215,6 +215,18 @@ test("active profile requests only its own public works and pending deletion req
   expect(render(pending)).not.toContain(m.user_public_charts());
 });
 
+
+test("profile renders the author identity before their public works resolve", async () => {
+  const listing = Promise.withResolvers<Response>();
+  const context = contextFor(ACTIVE, null, () => listing.promise);
+  const request = new Request(`https://community.test/u/${PUBLIC_ID}`);
+  const result = await loader({ context, params: { id: PUBLIC_ID }, request } as unknown as LoaderArgs);
+  if (result instanceof Response) throw result;
+  expect(render(result.data)).toContain(ACTIVE.name);
+  expect(result.data.works).toBeInstanceOf(Promise);
+  listing.resolve(Response.json({ items: [], nextCursor: null }));
+  expect(await result.data.works).toEqual({ items: [], nextCursor: null });
+});
 
 test("profile keeps sharing with identity and fixes author scope outside the search controls", async () => {
   const html = render(await visit(ACTIVE));

@@ -1,6 +1,7 @@
 import { type ApiClient, okJson } from "@/shared/api-client";
 import type { ChartAssetRole, PublicChartDto, PublicChartsPageDto } from "@/shared/charts";
 import {publicChartSearchParams, type PublicChartFilters} from "@/shared/public-chart-search";
+import type { SearchFacets } from "@/shared/discovery-search";
 import type { PublicChartSearchInput } from "@/shared/public-chart-search";
 
 export function publicChartsApi(api: ApiClient) {
@@ -8,6 +9,8 @@ export function publicChartsApi(api: ApiClient) {
   return {
     list: async (cursor?: string, limit?: number, filters: PublicChartSearchInput | PublicChartFilters = {}, signal?: AbortSignal): Promise<PublicChartsPageDto> =>
       okJson(await routes.$get({ query: { ...(typeof filters.difficulty === "number" || Array.isArray(filters.tags) || Array.isArray(filters.levels) || typeof filters.preview === "boolean" || typeof filters.minSeconds === "number" || typeof filters.maxSeconds === "number" ? Object.fromEntries(publicChartSearchParams(filters as PublicChartFilters)) : filters as PublicChartSearchInput), ...(cursor ? { cursor } : {}), ...(limit !== undefined ? { limit: String(limit) } : {}) } }, { init: { cache: "no-store", signal } })),
+    facets: async (filters: PublicChartFilters, signal?: AbortSignal): Promise<SearchFacets | null> =>
+      okJson(await routes.facets.$get({ query: Object.fromEntries(publicChartSearchParams(filters)) }, { init: { cache: "no-store", signal } })),
     tags: async (q = ""): Promise<{ key: string; label: string; count: number }[]> =>
       okJson(await routes.tags.$get({ query: { q } }, { init: { cache: "no-store" } })),
     related: async (id: string, signal?: AbortSignal): Promise<PublicChartDto[]> =>

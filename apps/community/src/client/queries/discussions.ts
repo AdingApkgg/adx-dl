@@ -8,17 +8,17 @@ import type * as D from "@/shared/discussions";
 type Rpc = (args?: { query?: Record<string, string>; json?: unknown }, options?: { init: RequestInit; headers?: Record<string, string> }) => Promise<Response>;
 type Node = { [key: string]: unknown };
 export function discussionApi(api: ApiClient) {
-  async function call<T>(method: string, path: string, body?: unknown, query: Record<string, string | undefined> = {}, actorId?: string): Promise<T> {
+  async function call<T>(method: string, path: string, body?: unknown, query: Record<string, string | undefined> = {}, actorId?: string, signal?: AbortSignal): Promise<T> {
     let node = api as unknown as Node;
     for (const part of ["api", "v1", "discussions", ...path.split("/").filter(Boolean)]) node = node[part] as Node;
     const params = Object.fromEntries(Object.entries(query).filter((entry): entry is [string, string] => entry[1] !== undefined));
-    const response = await (node[`$${method}`] as Rpc)({ query: params, ...(body !== undefined ? { json: body } : {}) }, { headers: { ...(method !== "get" ? { "content-type": "application/json" } : {}), ...(actorId ? { "X-AstroDX-Actor": actorId } : {}) }, init: { cache: "no-store" } });
+    const response = await (node[`$${method}`] as Rpc)({ query: params, ...(body !== undefined ? { json: body } : {}) }, { headers: { ...(method !== "get" ? { "content-type": "application/json" } : {}), ...(actorId ? { "X-AstroDX-Actor": actorId } : {}) }, init: { cache: "no-store", signal } });
     return await okJson(response) as T;
   }
   const segment = (id: string) => encodeURIComponent(id);
   return {
-    boards: () => call<{ items: D.DiscussionBoard[] }>("get", "boards"),
-    topics: (query: Record<string, string> = {}) => call<D.ForumTopicsPage>("get", "topics", undefined, query),
+    boards: (signal?: AbortSignal) => call<{ items: D.DiscussionBoard[] }>("get", "boards", undefined, undefined, undefined, signal),
+    topics: (query: Record<string, string> = {}, signal?: AbortSignal) => call<D.ForumTopicsPage>("get", "topics", undefined, query, undefined, signal),
     topic: (id: string, cursor?: string) => call<D.ForumTopicDetail>("get", `topics/${segment(id)}`, undefined, { cursor }),
     createTopic: (input: D.CreateTopicInput) => call<D.ForumTopic>("post", "topics", input),
     editTopic: (id: string, input: D.EditTopicInput) => call<D.ForumTopic>("patch", `topics/${segment(id)}`, input),

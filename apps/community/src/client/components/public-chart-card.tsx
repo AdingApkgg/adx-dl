@@ -73,7 +73,7 @@ export function PublicChartCard({ chart, headingLevel = 2, query = "", selectabl
   const difficulties = layout === "feature" ? rows.slice(0, 3) : rows;
   return <article className="community-chart-asset">
     <Card appearance={layout === "list" ? "outline" : "filled"} focusMode="off" className="community-chart-card" data-chart-card-layout={layout}>
-      <Link to={localizeHref(`/charts/${chart.publicId}`)} state={{ publicListHref: href, publicListCursors: history }}
+      <Link to={localizeHref(`/charts/${chart.publicId}`)} prefetch="intent" state={{ publicListHref: href, publicListCursors: history }}
         className="community-chart-card-link group min-w-0">
         <div className="community-chart-card-cover">
           <PublicCover key={`${chart.id}/${chart.versionId}`} chart={chart} priority={coverPriority} />

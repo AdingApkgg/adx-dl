@@ -103,6 +103,7 @@ export default function PublicChartDetail({ loaderData: chart }: Route.Component
       <div className="community-chart-breadcrumb">
         <Link
           to={returnHref ?? localizeHref("/charts")}
+          prefetch="intent"
           state={returnState ? publicListBackState(returnState) : undefined}
           className={textLinkClass}
         >
@@ -121,7 +122,7 @@ export default function PublicChartDetail({ loaderData: chart }: Route.Component
             <PageTitle description={chart.artist}>{chart.title}</PageTitle>
             <div className="community-chart-detail-author">
               {chart.author && authorHref ? (
-                <Link to={authorHref} state={returnState} className="community-chart-detail-author-link">
+                <Link to={authorHref} prefetch="intent" state={returnState} className="community-chart-detail-author-link">
                   <Avatar image={chart.author.image} id={chart.author.id} name={chart.author.name} size={24} />
                   <span>{m.public_chart_author({ name: chart.author.name })}</span>
                 </Link>

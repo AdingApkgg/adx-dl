@@ -1,12 +1,13 @@
+import type { SearchFacets } from "@/shared/discovery-search";
 import { Select, Checkbox } from "@/client/components/ui/form-controls";
 import { EmptyState } from "./ui-states";
 import { MotionGroup } from "./motion-ui";
 import { Button } from "@/client/components/ui/button";
 import { Input } from "@/client/components/ui/input";
 import { Textarea, Toolbar, ToolbarButton } from "@fluentui/react-components";
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { Suspense, useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import { localizeHref } from "@/paraglide/runtime.js";
-import { Link, useLocation, useNavigate } from "react-router";
+import { Await, Link, useLocation, useNavigate } from "react-router";
 import { m } from "@/paraglide/messages.js";
 import type { PublicChartsPageDto } from "@/shared/charts";
 import { publicChartFiltersFromParams, publicChartSearchParams, type PublicChartFilters } from "@/shared/public-chart-search";
@@ -15,7 +16,17 @@ import { ChevronDownIcon, Grid2X2Icon, ListIcon, SearchIcon } from "@/client/com
 import { useSearchFocus } from "../lib/search-focus";
 import { PUBLIC_CHART_GRID_CLASS, PublicChartCard, publicDifficultyName } from "./public-chart-card";
 
-export function PublicChartSearchForm({ filters, base, facets, lockedAuthor = false }: { filters: PublicChartFilters; base: string; facets?: import("@/shared/discovery-search").SearchFacets | null; lockedAuthor?: boolean }) {
+function facetHints(
+  facets: SearchFacets | Promise<SearchFacets | null> | null | undefined,
+  render: (facets: SearchFacets) => ReactNode,
+) {
+  if (!facets) return null;
+  return <Suspense fallback={null}><Await resolve={facets} errorElement={null}>
+    {(value: SearchFacets | null) => value ? render(value) : null}
+  </Await></Suspense>;
+}
+
+export function PublicChartSearchForm({ filters, base, facets, lockedAuthor = false }: { filters: PublicChartFilters; base: string; facets?: SearchFacets | Promise<SearchFacets | null> | null; lockedAuthor?: boolean }) {
   const navigate=useNavigate(),id=useId(),[error,setError]=useState(false);
   const visibleFilters=lockedAuthor?{...filters,author:undefined}:filters;
   const query=publicChartSearchParams(visibleFilters).toString(),search=/\/search$/.test(base);
@@ -54,10 +65,10 @@ export function PublicChartSearchForm({ filters, base, facets, lockedAuthor = fa
     <details className="community-catalog-advanced" open={!!(tags.length||levels.length||filters.designer||filters.minSeconds!==undefined||filters.maxSeconds!==undefined||filters.preview)}>
       <summary>{m.discovery_advanced()}<ChevronDownIcon aria-hidden="true" /></summary>
       <div className="grid gap-4 pt-2 sm:grid-cols-2">
-      <label className="space-y-1 text-sm">{m.chart_metadata_tags()}<Textarea name="tagLines" rows={3} maxLength={2048} value={tagLines} onChange={(_, data) => setTagLines(data.value)}/><span className="block text-xs text-muted-foreground">{m.discovery_tag_hint()}</span>{facets?.tags.length?<span className="flex flex-wrap gap-1">{facets.tags.map(t=><Button type="button" variant="outline" size="sm" key={t.key} onClick={()=>setTagLines(v=>append(v,t.key,5))}>＋ {t.label} ({t.count})</Button>)}</span>:null}</label>
-      <label className="space-y-1 text-sm">{m.discovery_levels()}<Textarea name="levelLines" rows={3} maxLength={2048} value={levelLines} onChange={(_, data) => setLevelLines(data.value)}/><span className="block text-xs text-muted-foreground">{m.discovery_levels_hint()}</span>{facets?.levels.length?<span className="flex flex-wrap gap-1">{facets.levels.map(t=><Button type="button" variant="outline" size="sm" key={t.value} onClick={()=>setLevelLines(v=>append(v,t.value,8))}>＋ {t.value} ({t.count})</Button>)}</span>:null}</label>
+      <label className="space-y-1 text-sm">{m.chart_metadata_tags()}<Textarea name="tagLines" rows={3} maxLength={2048} value={tagLines} onChange={(_, data) => setTagLines(data.value)}/><span className="block text-xs text-muted-foreground">{m.discovery_tag_hint()}</span>{facetHints(facets, value => value.tags.length ? <span className="flex flex-wrap gap-1">{value.tags.map(t => <Button type="button" variant="outline" size="sm" key={t.key} onClick={() => setTagLines(v => append(v, t.key, 5))}>＋ {t.label} ({t.count})</Button>)}</span> : null)}</label>
+      <label className="space-y-1 text-sm">{m.discovery_levels()}<Textarea name="levelLines" rows={3} maxLength={2048} value={levelLines} onChange={(_, data) => setLevelLines(data.value)}/><span className="block text-xs text-muted-foreground">{m.discovery_levels_hint()}</span>{facetHints(facets, value => value.levels.length ? <span className="flex flex-wrap gap-1">{value.levels.map(t => <Button type="button" variant="outline" size="sm" key={t.value} onClick={() => setLevelLines(v => append(v, t.value, 8))}>＋ {t.value} ({t.count})</Button>)}</span> : null)}</label>
       {!lockedAuthor?<label className="space-y-1 text-sm">{m.discovery_reason_publisher()}<Input name="author" inputMode="numeric" pattern="[1-9][0-9]*" maxLength={19} defaultValue={filters.author??""}/></label>:null}
-      <label className="space-y-1 text-sm">{m.discovery_reason_designer()}<Input name="designer" maxLength={240} defaultValue={filters.designer??""} list={id}/><datalist id={id}>{facets?.designers.map(t=><option key={t.value} value={t.value}>{t.count}</option>)}</datalist></label>
+      <label className="space-y-1 text-sm">{m.discovery_reason_designer()}<Input name="designer" maxLength={240} defaultValue={filters.designer??""} list={id}/><datalist id={id}>{facetHints(facets, value => value.designers.map(t => <option key={t.value} value={t.value}>{t.count}</option>))}</datalist></label>
       <div className="grid grid-cols-2 gap-2"><label className="space-y-1 text-sm">{m.discovery_min_seconds()}<Input name="minSeconds" type="number" min={0} max={3600} step={1} defaultValue={filters.minSeconds??""}/></label><label className="space-y-1 text-sm">{m.discovery_max_seconds()}<Input name="maxSeconds" type="number" min={0} max={3600} step={1} defaultValue={filters.maxSeconds??""}/></label></div>
       <label className="flex min-h-11 items-center gap-2 text-sm"><Checkbox name="preview" value="1" defaultChecked={filters.preview}/>{m.discovery_preview_only()}</label>
     </div><p className="pt-3 text-sm text-muted-foreground">{m.discovery_same_slot()}</p></details>

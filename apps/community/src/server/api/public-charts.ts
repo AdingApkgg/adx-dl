@@ -1,5 +1,6 @@
 import {publicChartFiltersFromParams,publicChartSearchParams} from "@/shared/public-chart-search";
 import {HTTPException} from "hono/http-exception";
+import { catalogFacets } from "../discovery/search";
 import {randomPublicChart,containingPublicLists} from "../discovery/catalog";
 import { Hono, type Context } from "hono";
 import type { AppEnv } from "../app-env";
@@ -38,6 +39,7 @@ export const publicChartRoutes = new Hono<AppEnv>()
       }),
     ),
   )
+  .get("/facets", async c => c.json(await catalogFacets(storage(c), filters(c))))
   .get("/tags", async c => c.json(await suggestPublicChartTags(storage(c), c.req.query("q") ?? "")))
   .get("/random",async c=>c.json(await randomPublicChart(storage(c),filters(c))))
   .get("/:id/public-lists",async c=>c.json(await containingPublicLists(storage(c),c.req.param("id"))))

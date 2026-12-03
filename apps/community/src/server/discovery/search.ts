@@ -58,6 +58,12 @@ export async function suggestPublic(ctx:StorageContext,q:string):Promise<SearchH
  const f=parsePublicChartFilters({q,sort:'relevance'});
  return snapshot(ctx,async tx=>(await queryGroup(tx,'charts',f,undefined,6)).items);
 }
+export async function catalogFacets(ctx: StorageContext, input: PublicChartSearchInput): Promise<SearchFacets | null> {
+  let filters: PublicChartFilters;
+  try { filters = parsePublicChartFilters(input); }
+  catch { throw invalid(); }
+  return snapshot(ctx, (tx, deadline) => groupSavepoint(tx, "charts", deadline, () => queryFacets(tx, filters)));
+}
 export async function catalogPublic(ctx:StorageContext,input:PublicChartSearchInput&{cursor?:string;limit?:number}={}):Promise<PublicChartsPageDto> {
  let f:PublicChartFilters;try{f=parsePublicChartFilters(input);}catch{throw invalid();}
  if(input.limit!==undefined&&(!Number.isSafeInteger(input.limit)||input.limit<1||input.limit>50))throw invalid();

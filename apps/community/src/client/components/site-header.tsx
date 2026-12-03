@@ -47,6 +47,7 @@ function PrimaryNavigation({ drawer = false, compact = false }: { drawer?: boole
   const search = <NavigationItem
     value="search"
     to={localizeHref("/search?focus=search")}
+    prefetch="intent"
     onClick={drawer ? undefined : focusCurrentSearch}
     icon={<SearchIcon aria-hidden="true" />}
     aria-label={compact ? m.discovery_search_label() : undefined}
@@ -57,7 +58,7 @@ function PrimaryNavigation({ drawer = false, compact = false }: { drawer?: boole
   return <Nav role="navigation" aria-label={m.site_navigation()} className={compact ? "community-primary-navigation is-compact" : "community-primary-navigation"} density="small" selectedValue={active ?? ""}>
     {drawer ? <SheetClose asChild>{search}</SheetClose> : search}
     {primaryItems().map(({ key, href, label, icon: Icon }) => {
-      const link = <NavigationItem key={key} value={key} to={localizeHref(href)} icon={<Icon aria-hidden="true" />}
+      const link = <NavigationItem key={key} value={key} to={localizeHref(href)} prefetch={key === "room" ? undefined : "intent"} icon={<Icon aria-hidden="true" />}
         aria-label={compact ? label : undefined} title={compact ? label : undefined}>
         {compact ? null : label}
       </NavigationItem>;
@@ -143,7 +144,7 @@ export function MobileNavigation() {
   return (
     <nav aria-label={m.ui_mobile_navigation()} className="community-bottom-nav lg:hidden">
       {items.map(({ key, href, label, icon: Icon, active }) => (
-        <NavigationLink key={key} to={localizeHref(href)} onClick={key === "charts" ? focusCurrentSearch : undefined} aria-current={active ? "page" : undefined} className="community-bottom-link">
+        <NavigationLink key={key} to={localizeHref(href)} prefetch={active ? undefined : "intent"} onClick={key === "charts" ? focusCurrentSearch : undefined} aria-current={active ? "page" : undefined} className="community-bottom-link">
           <Icon aria-hidden="true" />
           <span>{label}</span>{key === "notices" ? <SiteNoticeBadge /> : null}
         </NavigationLink>

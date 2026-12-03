@@ -15,12 +15,14 @@ import type { Route } from "./+types/public-charts";
 export const publicHeaders = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
 export function headers() { return publicHeaders; }
 export function shouldRevalidate() { return true; }
-export async function loader({ context, url }: Route.LoaderArgs) {
+export async function loader({ context, url, request }: Route.LoaderArgs) {
   try {
     const filters = publicChartFiltersFromParams(url.searchParams);
-    const page = await publicChartsApi(context.get(apiContext)).list(url.searchParams.get("cursor") ?? undefined, undefined,
-      filters);
-    return data(page, { headers: publicHeaders });
+    const charts = publicChartsApi(context.get(apiContext));
+    const { signal } = request;
+    const listing = charts.list(url.searchParams.get("cursor") ?? undefined, 20, filters, signal);
+    const facets = charts.facets(filters, signal).catch(() => null);
+    return data({ ...await listing, facets }, { headers: publicHeaders });
   } catch (error) {
     throw data(null, { status: error instanceof RangeError ? 400 : error instanceof ApiError && error.status < 500 ? error.status : 503, headers: publicHeaders });
   }
@@ -36,13 +38,14 @@ export default function PublicCharts({ loaderData }: Route.ComponentProps) {
   const location = useLocation();
   const filters = publicChartFiltersFromParams(new URLSearchParams(location.search));
   const base = localizeHref("/charts");
+  const { facets, ...page } = loaderData;
   return <main className="community-catalog-page">
     <header className="community-page-heading community-catalog-header">
       <PageTitle description={m.public_charts_description()}>{m.public_charts_title()}</PageTitle>
       <Link className="community-inline-action" to={localizeHref("/me/charts")}>{m.charts_title()}</Link>
     </header>
-    <PublicChartSearchForm filters={filters} base={base} facets={loaderData.facets} />
-    <PublicChartBrowser page={loaderData} filters={filters} base={base} />
+    <PublicChartSearchForm filters={filters} base={base} facets={facets} />
+    <PublicChartBrowser page={page} filters={filters} base={base} />
   </main>;
 }
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) { return <ErrorCard error={error} />; }

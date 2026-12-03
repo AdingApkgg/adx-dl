@@ -6,6 +6,7 @@ import { createLogger } from "@/shared/log";
 
 import type { AppEnv } from "../app-env";
 import { clientIp } from "./client-ip";
+import { IN_PROCESS_ENV } from "../in-process-api";
 import { requestLog } from "./request-log";
 
 describe("requestLog", () => {
@@ -34,6 +35,15 @@ describe("requestLog", () => {
     expect(typeof entry.ms).toBe("number");
     expect(lines[0]).not.toContain("super-secret");
   });
+});
+
+test("adds origin timing to public JSON and route data without changing existing metrics", async () => {
+  const app = new Hono<AppEnv>().use(requestLog(createLogger(() => {})))
+    .get("/page.data", c => c.body("route data", 200, { "Content-Type": "text/x-script", "Server-Timing": "db;dur=2" }))
+    .get("/api/v1/test", c => c.json({ ok: true }));
+  expect((await app.request("/page.data")).headers.get("Server-Timing")).toMatch(/^db;dur=2, app;dur=\d+\.\d$/);
+  expect((await app.request("/api/v1/test")).headers.get("Server-Timing")).toMatch(/^app;dur=\d+\.\d$/);
+  expect((await app.request("/api/v1/test", undefined, IN_PROCESS_ENV)).headers.get("Server-Timing")).toBeNull();
 });
 
 test("profile location capture requests omit the raw address from application access logs", async () => {

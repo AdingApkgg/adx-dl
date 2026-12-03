@@ -3,7 +3,8 @@ import { AccountBlockButton } from "../components/account-block-button";
 import { FollowAuthor } from "../components/follow-author";
 import { Button } from "@/client/components/ui/button";
 import { dehydrate, HydrationBoundary, useQuery } from "@tanstack/react-query";
-import { data, Link, redirect, useLocation } from "react-router";
+import { Suspense } from "react";
+import { Await, data, Link, redirect, useLocation } from "react-router";
 import { ApiError } from "@/shared/api-client";
 import type { PublicChartsPageDto } from "@/shared/charts";
 import { formatLiveLocation } from "@/shared/live-profile";
@@ -14,6 +15,7 @@ import { getLocale, localizeHref } from "@/paraglide/runtime.js";
 import { apiContext, queryClientContext } from "@/shared/router-context";
 
 import { Avatar } from "../components/avatar";
+import { LoadingState } from "../components/ui-states";
 import { LocalTime } from "../components/local-time";
 import { PublicChartBrowser, PublicChartSearchForm } from "../components/public-chart-browser";
 import { publicChartsApi } from "../queries/public-charts";
@@ -61,18 +63,22 @@ export async function loader({ context, params, request }: Route.LoaderArgs) {
     profile.status === "active"
       ? { title: profile.name, description: summarize(profile.bio) || m.user_page_description({ name: profile.name }), index: true }
       : { title: m.user_page_pending_title(), description: m.user_page_pending_body(), index: false };
-  let works: PublicChartsPageDto | null = null;
+  let works: PublicChartsPageDto | Promise<PublicChartsPageDto | null> | null = null;
   let worksFilters: PublicChartFilters | null = null;
   if (profile.status === "active") {
     const url = new URL(request.url);
     try { worksFilters = { ...publicChartFiltersFromParams(url.searchParams), author: profile.publicId }; }
     catch { throw data(null, { status: 400, headers: profileHeaders }); }
-    try {
-      works = await publicChartsApi(api).list(url.searchParams.get("cursor") ?? undefined, undefined,
-        worksFilters);
-    } catch (error) {
-      if (error instanceof ApiError && error.status < 500) throw data(null, { status: error.status, headers: profileHeaders });
-      // Profile remains readable, but unavailable works must not look like an empty list.
+    request.signal.throwIfAborted();
+    const cursor = url.searchParams.get("cursor") ?? undefined;
+    const listing = publicChartsApi(api).list(cursor, 20, worksFilters, request.signal);
+    if (cursor === undefined) {
+      works = listing.catch(() => null);
+    } else {
+      try { works = await listing; }
+      catch (error) {
+        if (error instanceof ApiError && error.status < 500) throw data(null, { status: error.status, headers: profileHeaders });
+      }
     }
   }
   const hasLiveProfile = profile.status === "active" && profile.hasLiveProfile === true;
@@ -102,7 +108,7 @@ export default function UserProfile({ loaderData, params }: Route.ComponentProps
 }
 
 function UserContent({ id, works, worksFilters, hasLiveProfile }: {
-  id: string; works: PublicChartsPageDto | null; worksFilters: PublicChartFilters | null; hasLiveProfile: boolean;
+  id: string; works: PublicChartsPageDto | Promise<PublicChartsPageDto | null> | null; worksFilters: PublicChartFilters | null; hasLiveProfile: boolean;
 }) {
   const location = useLocation();
   const returnState = publicListReturnState(location.state);
@@ -169,9 +175,14 @@ function UserContent({ id, works, worksFilters, hasLiveProfile }: {
       <section aria-labelledby="author-public-charts" className="space-y-4">
         <div className="community-section-heading"><h2 id="author-public-charts" className="community-section-title">{m.user_public_charts()}</h2></div>
         <p className="text-sm leading-6 text-muted-foreground">{m.ui_social_public_works_hint()}</p>
-        {works && worksFilters ? <><PublicChartSearchForm lockedAuthor filters={worksFilters} base={localizeHref(`/u/${profile.publicId}`)} />
-          <PublicChartBrowser page={works} filters={worksFilters} base={localizeHref(`/u/${profile.publicId}`)} headingLevel={3} /></>
-          : <p role="status" className="text-sm text-muted-foreground">{m.public_charts_unavailable()}</p>}
+        {worksFilters ? <PublicChartSearchForm lockedAuthor filters={worksFilters} base={localizeHref(`/u/${profile.publicId}`)} /> : null}
+        <Suspense fallback={<LoadingState label={m.ui_route_loading()} />}>
+          <Await resolve={works}>
+            {(page: PublicChartsPageDto | null) => page && worksFilters
+              ? <PublicChartBrowser page={page} filters={worksFilters} base={localizeHref(`/u/${profile.publicId}`)} headingLevel={3} />
+              : <p role="status" className="text-sm text-muted-foreground">{m.public_charts_unavailable()}</p>}
+          </Await>
+        </Suspense>
       </section>
     </main>
   );
