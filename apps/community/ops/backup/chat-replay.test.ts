@@ -1,11 +1,11 @@
 import { beforeAll, expect, test } from "bun:test";
 import { Client } from "pg";
-import { resetTestDatabase } from "../../src/server/testing/test-db";
+import { prepareTestQueues } from "../../src/server/testing/test-boss";
 import { testDatabaseUrl } from "../../src/server/testing/services";
 import { validJournalRecord, type JournalRecord } from "./journal";
 import { replayJournal } from "./restore";
 
-beforeAll(resetTestDatabase, 30000);
+beforeAll(prepareTestQueues, 30000);
 
 const at = "2026-12-03T12:00:00.000Z";
 

@@ -81,6 +81,7 @@ jobs:
           restore-keys: bun-${{ runner.os }}-${{ runner.arch }}-
 
       - name: Install dependencies
+        id: dependencies
         run: bun install --frozen-lockfile
 
       # 共享界面包的测试和社区站的交互测试（test/dom）用 vitest，它跑在 Node 上（vitest 5 要求 Node ^22.12 || ^24 || >=26）。
@@ -106,6 +107,7 @@ jobs:
           bun run vitest run
 
       - name: CAS publication and last-reference cleanup
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         working-directory: apps/community
         run: |
           bun test --timeout 30000 src/server/charts/publication.test.ts
@@ -115,6 +117,7 @@ jobs:
           bun test --timeout 30000 src/worker/public-cas-sweep.test.ts
 
       - name: Private chat, deletion, and replay
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         working-directory: apps/community
         run: |
           bun test --timeout 30000 src/server/chat
@@ -122,20 +125,25 @@ jobs:
           bun test --timeout 30000 ops/backup/chat-replay.test.ts
 
       - name: Official chart index and central parser
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: |
           bun run apps/community/ops/charts/generate-official-chart-index.ts --check
           bun test apps/community/src/server/charts/official-chart-fingerprint.test.ts packages/maimai-chart-engine
 
       - name: Build
+        id: build
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         working-directory: apps/community
         run: bun run build
 
       # 也检查服务端产物只 import 生产依赖（test/http/build-output.test.ts）：镜像只装这些。
       - name: HTTP tests against the built server
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         working-directory: apps/community
         run: bun run test:http
 
       - name: Validate release configuration
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         working-directory: apps/community
         run: |
           sed -E 's/^([A-Z0-9_]+)=$/\1=ci-placeholder/' .env.example > "$RUNNER_TEMP/compose.env"
