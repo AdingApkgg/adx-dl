@@ -62,7 +62,7 @@ jobs:
         shell: bash
         env:
           PREVIEW_ACCOUNTS_JSON: ${{ secrets.ASTRODX_PREVIEW_FIXTURE_511F26FF_01A23899 }}
-          ASTRODX_PREVIEW_ORIGIN: https://adxc-preview-511f26ff.saop.cc
+          ASTRODX_PREVIEW_ORIGIN: https://adxc-preview-511f26ff.larx.cc
           ASTRODX_PREVIEW_REVISION: 511f26ff7997db294e981bfc38e33332a718a355
           ASTRODX_PREVIEW_REVISION_PATH: /adxc-preview-revision.txt
         run: |
