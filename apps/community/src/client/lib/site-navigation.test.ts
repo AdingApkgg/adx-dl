@@ -15,6 +15,7 @@ describe("site navigation context",()=>{
   expect(workspaceSection("/me/imports")).toBe("create");
   expect(workspaceSection("/me/lists/new")).toBe("library");
   expect(workspaceSection("/me/governance")).toBe("community");
+  expect(workspaceSection("/me/followers")).toBe("community");
   expect(workspaceSection("/settings/account")).toBe("account");
  });
  test("segment boundaries do not match unrelated public pages or admin",()=>{

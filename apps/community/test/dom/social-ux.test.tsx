@@ -27,7 +27,7 @@ function view(items: DiscussionNotification[], { url = "/me/notifications", next
   return { router, client };
 }
 
-test.each(["feed", "following", "notifications"] as const)("social navigation identifies only the current %s page", view => {
+test.each(["feed", "following", "followers", "notifications"] as const)("social navigation identifies only the current %s page", view => {
   render(<MemoryRouter><SocialNavigation view={view} /></MemoryRouter>);
   const nav = screen.getByRole("navigation", { name: m.ui_social_navigation() });
   expect(nav.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
@@ -35,8 +35,16 @@ test.each(["feed", "following", "notifications"] as const)("social navigation id
 });
 test("notification filter changes retain the other dimension and discard the cursor", () => {
   expect(notificationFilterHref("?unread=true&kind=author_update&cursor=old", { unread: false })).toBe("/me/notifications?kind=author_update");
-  expect(notificationFilterHref("?unread=true&cursor=old", { updates: true })).toBe("/me/notifications?unread=true&kind=author_update");
-  expect(notificationFilterHref("?unread=true&kind=author_update&cursor=old", { updates: false })).toBe("/me/notifications?unread=true");
+  expect(notificationFilterHref("?unread=true&cursor=old", { kind: "author_update" })).toBe("/me/notifications?unread=true&kind=author_update");
+  expect(notificationFilterHref("?unread=true&kind=author_update&cursor=old", { kind: null })).toBe("/me/notifications?unread=true");
+  expect(notificationFilterHref("?unread=true&kind=new_follower&cursor=old", { unread: false })).toBe("/me/notifications?kind=new_follower");
+});
+test("new follower notices identify the follower and open their profile", () => {
+  view([notice("follower", false, { kind: "new_follower", followerName: "Sana", href: "/u/7" })], { url: "/me/notifications?kind=new_follower" });
+  expect(screen.getByRole("heading", { name: m.follow_notice_title() })).toBeTruthy();
+  expect(screen.getByText(m.follow_notice_body({ name: "Sana" }))).toBeTruthy();
+  expect(screen.getByRole("link", { name: m.discussion_open() }).getAttribute("href")).toBe("/u/7");
+  expect((screen.getByRole("combobox", { name: m.ui_social_notice_kind() }) as HTMLSelectElement).value).toBe("new_follower");
 });
 test("notification controls, empty results and next page reflect both URL filters", () => {
   view([], { url: "/me/notifications?unread=true&kind=author_update&cursor=old", nextCursor: "next" });

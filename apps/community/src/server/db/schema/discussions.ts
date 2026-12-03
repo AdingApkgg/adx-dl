@@ -44,7 +44,7 @@ export const discussionOutbox = pgTable("discussion_outbox", {
 export const discussionDeliveries = pgTable("discussion_deliveries", { id: uuid().primaryKey().default(sql`uuidv7()`), eventId: uuid().notNull(), userId: text().notNull().references(() => user.id,{onDelete:"cascade"}), createdAt: timestamp(tz).notNull().defaultNow() },t=>[uniqueIndex("discussion_deliveries_event_user").on(t.eventId,t.userId)]);
 export const discussionNotifications = pgTable("discussion_notifications", {
   id: uuid().primaryKey().default(sql`uuidv7()`), userId: text().notNull().references(() => user.id,{onDelete:"cascade"}),
-  kind: text().$type<"direct_reply" | "chart_comment" | "subscription" | "moderation" | "report_resolution">().notNull(),
+  kind: text().$type<"direct_reply" | "chart_comment" | "subscription" | "moderation" | "report_resolution" | "new_follower">().notNull(),
   eventId: uuid().notNull(), topicId: uuid(), messageId: uuid(), decisionId: uuid(), reportId: uuid(),
   eventAt: timestamp(tz).notNull(), readAt: timestamp(tz), createdAt: timestamp(tz).notNull().defaultNow(),
 },t=>[index("discussion_notifications_user_event").on(t.userId,t.eventAt,t.id), uniqueIndex("discussion_notifications_unread_topic").on(t.userId,t.topicId).where(sql`${t.kind}='subscription' and ${t.readAt} is null`)]);

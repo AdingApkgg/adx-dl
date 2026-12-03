@@ -4,10 +4,11 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { m } from "@/paraglide/messages.js";
 import { localizeHref } from "@/paraglide/runtime.js";
+import { notificationFilterKinds, type NotificationFilterKind } from "@/shared/discussions";
 
-export function SocialNavigation({ view }: { view: "feed" | "following" | "notifications" }) {
+export function SocialNavigation({ view }: { view: "feed" | "following" | "followers" | "notifications" }) {
   return <nav className="community-content-nav" aria-label={m.ui_social_navigation()}>
-    {([["feed", "/me/feed", m.following_feed_title()], ["following", "/me/following", m.following_manage()], ["notifications", "/me/notifications", m.site_notifications()]] as const).map(([key, href, label]) => <Link key={key} to={localizeHref(href)} aria-current={view === key ? "page" : undefined}>{label}</Link>)}
+    {([["feed", "/me/feed", m.following_feed_title()], ["following", "/me/following", m.following_manage()], ["followers", "/me/followers", m.followers_title()], ["notifications", "/me/notifications", m.site_notifications()]] as const).map(([key, href, label]) => <Link key={key} to={localizeHref(href)} aria-current={view === key ? "page" : undefined}>{label}</Link>)}
   </nav>;
 }
 
@@ -22,9 +23,10 @@ export function SocialEmpty({ title, children }: { title: string; children?: Rea
 }
 
 // Scope changes deliberately discard pagination; the two supported filters are independent.
-export function notificationFilterHref(search: string, patch: { unread?: boolean; updates?: boolean }) {
+export function notificationFilterHref(search: string, patch: { unread?: boolean; kind?: NotificationFilterKind | null }) {
   const old = new URLSearchParams(search), params = new URLSearchParams();
+  const kind = patch.kind === undefined ? notificationFilterKinds.find(value => value === old.get("kind")) : patch.kind;
   if (patch.unread ?? old.get("unread") === "true") params.set("unread", "true");
-  if (patch.updates ?? old.get("kind") === "author_update") params.set("kind", "author_update");
+  if (kind) params.set("kind", kind);
   return localizeHref("/me/notifications") + (params.size ? `?${params}` : "");
 }

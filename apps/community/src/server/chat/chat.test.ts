@@ -1,11 +1,11 @@
 import { beforeAll, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
-import { user, userPublicIds } from "../db/schema";
+import { chatBlocks, chatRequestCutoffs, user, userPublicIds } from "../db/schema";
 import { resetTestDatabase, testDbHandle } from "../testing/test-db";
 import { listChatReports, readChatReport, resolveChatReport } from "./reports";
 import {
   acceptChatRequest, blockChatPeer, createChatRequest, getChatOverview, listChatMessages, markChatRead,
-  rejectChatRequest, reportChatMessage, sendChatMessage, setChatPreference,
+  rejectChatRequest, reportChatMessage, searchChatRecipients, sendChatMessage, setChatPreference,
 } from "./service";
 
 beforeAll(resetTestDatabase);
@@ -17,6 +17,46 @@ async function account(name: string) {
   const [identity] = await db.update(userPublicIds).set({ journalSequence: 0 }).where(eq(userPublicIds.userId, id)).returning();
   return { id, publicId: identity.publicId.toString() };
 }
+
+test("recipient search matches literal display names and exact public IDs only when eligible", async () => {
+  const { db } = testDbHandle();
+  const prefix = `Fixture${crypto.randomUUID().slice(0, 8)}`;
+  const term = `${prefix}%_谱`;
+  const people = await Promise.all([
+    account(`${term} 自己`), account(term), account(`${term} Prefix`), account(`Substring ${term}`),
+    account(`${prefix}xx谱`), account(`${term} Disabled`), account(`${term} Pending`),
+    account(`${term} Blocker`), account(`${term} Blocked`), account(`${term} Cutoff`), account(`${term} Unexported`), account("谱"),
+  ]);
+  const [actor, exact, start, part, wildcard, disabled, pending, blocker, blocked, cutoff, unexported, single] = people;
+  try {
+    await Promise.all(people.filter(person => person !== disabled).map(person => setChatPreference(db, person.id, true)));
+    const requestedAt = new Date();
+    await db.update(user).set({ status: "pending_deletion", deletionRequestedAt: requestedAt,
+      deletionPurgeAt: new Date(requestedAt.getTime() + 60_000), deletionDeleteContent: true }).where(eq(user.id, pending.id));
+    await db.update(userPublicIds).set({ journalSequence: Number.MAX_SAFE_INTEGER }).where(eq(userPublicIds.userId, unexported.id));
+    await db.insert(chatBlocks).values([
+      { blockerId: blocker.id, blockedId: actor.id, journalSequence: 1 },
+      { blockerId: actor.id, blockedId: blocked.id, journalSequence: 1 },
+    ]);
+    const [userLowId, userHighId] = [actor.id, cutoff.id].sort();
+    await db.insert(chatRequestCutoffs).values({ userLowId, userHighId, journalSequence: 1 });
+
+    expect(await searchChatRecipients(db, actor.id, term.toUpperCase())).toEqual([
+      { publicId: exact.publicId, name: term },
+      { publicId: start.publicId, name: `${term} Prefix` },
+      { publicId: part.publicId, name: `Substring ${term}` },
+    ]);
+    expect(await searchChatRecipients(db, actor.id, exact.publicId)).toEqual([{ publicId: exact.publicId, name: term }]);
+    for (const ignored of [actor, disabled, pending, blocker, blocked, cutoff, unexported]) {
+      expect(await searchChatRecipients(db, actor.id, ignored.publicId)).toEqual([]);
+    }
+    expect(await searchChatRecipients(db, actor.id, wildcard.publicId)).toEqual([{ publicId: wildcard.publicId, name: `${prefix}xx谱` }]);
+    expect(await searchChatRecipients(db, actor.id, "谱")).toEqual([{ publicId: single.publicId, name: "谱" }]);
+    await expect(searchChatRecipients(db, pending.id, term)).rejects.toMatchObject({ status: 403 });
+  } finally {
+    for (const person of people) await db.delete(user).where(eq(user.id, person.id));
+  }
+});
 
 test("direct messages need recipient opt-in and acceptance, and retries do not duplicate messages", async () => {
   const { db } = testDbHandle();

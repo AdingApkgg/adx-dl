@@ -124,6 +124,13 @@ jobs:
           bun test --timeout 30000 src/server/storage/deletion.test.ts
           bun test --timeout 30000 ops/backup/chat-replay.test.ts
 
+      - name: Followers and follow notifications
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        working-directory: apps/community
+        run: |
+          bun test --timeout 30000 src/server/following/following.test.ts
+          bun test --timeout 30000 src/server/following/followers.test.ts
+
       - name: Official chart index and central parser
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: |

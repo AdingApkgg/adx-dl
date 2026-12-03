@@ -9,7 +9,8 @@ test("notification links localize both private ticket routes while rejecting unt
       expect(safeDiscussionHref("/me/reports")).toBe(`${prefix}/me/reports`);
       expect(safeDiscussionHref("/me/discussions?kind=reports")).toBe(`${prefix}/me/discussions?kind=reports`);
       expect(safeDiscussionHref("/forum/1#message-abc")).toBe(`${prefix}/forum/1#message-abc`);
-      for (const href of ["https://evil.test", "//evil.test", "/dash", "/me/reports?next=https://evil.test", null]) expect(safeDiscussionHref(href)).toBeNull();
+      expect(safeDiscussionHref("/u/1")).toBe(`${prefix}/u/1`);
+      for (const href of ["https://evil.test", "//evil.test", "/dash", "/me/reports?next=https://evil.test", "/u/1#message-abc", "/u/1?next=https://evil.test", null]) expect(safeDiscussionHref(href)).toBeNull();
       return new Response();
     });
   }

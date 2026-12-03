@@ -144,3 +144,42 @@ test("contacting a chart publisher sends one request and opens the pending conve
   expect(screen.queryByRole("textbox", { name: m.chat_message_label() })).toBeNull();
   expect(fetch.mock.calls.filter(([input]) => new URL(String(input)).pathname.endsWith("/requests"))).toHaveLength(1);
 });
+
+test("new message finds an eligible user by name and sends a request through the existing consent form", async () => {
+  const outgoing = { ...thread, initiatedByMe: true, unread: false, chartPublicId: null, requestText: "Can we talk?" };
+  let threads: ChatThread[] = [];
+  const request = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input));
+    const path = url.pathname.replace(/\/$/, "");
+    if (path === "/api/v1/me/chat") return Response.json({ enabled: true, threads });
+    if (path === "/api/v1/me/chat/recipients") {
+      expect(url.searchParams.get("q")).toBe("Publisher");
+      expect(new Headers(init?.headers).get("X-AstroDX-Actor")).toBe("viewer");
+      return Response.json({ recipients: [outgoing.peer] });
+    }
+    if (path === "/api/v1/users/2") return Response.json({ id: "publisher", publicId: "2", name: "Publisher", status: "active" });
+    if (path === "/api/v1/me/chat/requests") {
+      expect(JSON.parse(String(init?.body))).toEqual({ recipientPublicId: "2", text: outgoing.requestText });
+      threads = [outgoing];
+      return Response.json({ thread: outgoing }, { status: 201 });
+    }
+    throw new Error(`Unexpected path ${path}`);
+  });
+  vi.stubGlobal("fetch", request);
+  const { router } = show({ enabled: true, threads });
+
+  fireEvent.click(screen.getByRole("button", { name: "新建私信" }));
+  fireEvent.change(screen.getByRole("searchbox", { name: "搜索用户" }), { target: { value: " Publisher " } });
+  fireEvent.click(screen.getByRole("button", { name: "搜索" }));
+  fireEvent.click(await screen.findByRole("button", { name: /Publisher/ }));
+  await waitFor(() => expect(router.state.location.search).toBe("?contact=2"));
+  expect(request.mock.calls.filter(([input]) => new URL(String(input)).pathname.endsWith("/requests"))).toHaveLength(0);
+  const compose = await screen.findByRole("textbox", { name: m.chat_request_label() });
+  fireEvent.change(compose, { target: { value: outgoing.requestText } });
+  fireEvent.click(screen.getByRole("button", { name: m.chat_send_request() }));
+
+  expect(await screen.findByText(outgoing.requestText)).toBeTruthy();
+  expect(screen.getAllByText(m.chat_request_sent()).length).toBeGreaterThan(0);
+  expect(screen.queryByRole("textbox", { name: m.chat_message_label() })).toBeNull();
+  await waitFor(() => expect(router.state.location.search).toBe(""));
+});

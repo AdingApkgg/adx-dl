@@ -19,6 +19,7 @@ export default [
     route("me/notifications", "routes/notifications.tsx"),
     route("me/messages", "routes/messages.tsx"),
     route("me/following", "routes/following.tsx"),
+    route("me/followers", "routes/followers.tsx"),
     route("me/feed", "routes/following-feed.tsx"),
     route("privacy", "routes/privacy.tsx"),
     route("onboarding", "routes/onboarding.tsx"),

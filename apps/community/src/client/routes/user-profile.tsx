@@ -129,6 +129,14 @@ function UserContent({ id, works, worksFilters }: { id: string; works: PublicCha
         <p className="community-profile-bio break-words text-sm leading-7" style={{ whiteSpace: "pre-line" }}>{profile.bio || m.user_page_no_bio()}</p>
         <div className="community-profile-actions">
           <FollowAuthor publicId={profile.publicId} />
+          {me?.status === "active" && me.id === profile.id ? <Button asChild variant="outline" className="min-h-11"><Link to={localizeHref("/me/followers")}>{m.followers_title()}</Link></Button> : null}
+          {me?.status === "active" && me.id !== profile.id ? (
+            <Button asChild variant="outline" className="min-h-11">
+              <Link to={`${localizeHref("/me/messages")}?${new URLSearchParams({ contact: profile.publicId })}`}>
+                {m.chat_send_private_message()}
+              </Link>
+            </Button>
+          ) : null}
           {me?.id === profile.id ? <Button asChild variant="outline" className="min-h-11"><Link to={localizeHref("/settings/profile")}>{m.user_page_edit()}</Link></Button> : null}
           {me?.id === profile.id ? <Button asChild variant="outline" className="min-h-11"><Link to={localizeHref("/me/workbench")}>{m.ui_social_workbench()}</Link></Button> : null}
           <Button asChild variant="outline" className="min-h-11"><Link to={localizeHref(`/lists?author=${profile.publicId}`)}>{m.ui_social_author_lists()}</Link></Button>

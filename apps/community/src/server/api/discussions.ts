@@ -1,5 +1,6 @@
 import { Hono, type Context } from "hono";
 import { isPublicChartId } from "@/shared/chart-public-id";
+import { notificationFilterKinds } from "@/shared/discussions";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import type { AppEnv } from "../app-env";
@@ -55,7 +56,7 @@ export const discussionRoutes=new Hono<AppEnv>()
 .patch("/messages/:id",async c=>c.json(await editMessage(storage(c),await me(c),id(c.req.param("id")),await body(c,messageEdit))))
 .delete("/messages/:id",async c=>c.json(await removeMessage(storage(c),await me(c),id(c.req.param("id")),(await body(c,remove)).expectedRevision)))
 .get("/me",async c=>c.json(await myDiscussions(storage(c),await me(c),parse(z.object({kind:z.enum(["topics","replies","subscriptions"]).optional(),cursor}).strict(),c.req.query()))))
-.get("/notifications",async c=>c.json(await listNotifications(storage(c),await me(c),parse(z.object({unread:bool,cursor,kind:z.literal("author_update").optional()}).strict(),c.req.query()))))
+.get("/notifications",async c=>c.json(await listNotifications(storage(c),await me(c),parse(z.object({unread:bool,cursor,kind:z.enum(notificationFilterKinds).optional()}).strict(),c.req.query()))))
 .post("/notifications/read",async c=>c.json(await readNotifications(storage(c),await me(c),(await body(c,z.object({ids:z.array(uuid).min(1).max(20)}).strict())).ids)))
 .post("/reports",async c=>c.json(await createReport(storage(c),await me(c),await body(c,report)),201))
 .get("/me/reports",async c=>c.json(await listReports(storage(c),parse(z.object({cursor}).strict(),c.req.query()),await me(c))))

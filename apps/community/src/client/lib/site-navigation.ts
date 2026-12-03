@@ -13,7 +13,7 @@ export function workspaceSection(path:string):WorkspaceSection|null {
  path=path.replace(/\/+$/,"")||"/";
  if(["/me/charts","/me/workbench","/me/imports"].some(root=>within(path,root)))return "create";
  if(["/me/library","/me/lists","/me/favorites","/downloads"].some(root=>within(path,root)))return "library";
- if(["/me/feed","/me/following","/me/discussions","/me/notifications","/me/reports","/me/governance"].some(root=>within(path,root)))return "community";
+ if(["/me/feed","/me/following","/me/followers","/me/discussions","/me/notifications","/me/reports","/me/governance"].some(root=>within(path,root)))return "community";
  if(within(path,"/settings"))return "account";
  return null;
 }

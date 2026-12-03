@@ -15,6 +15,11 @@ export type Handle = Db | DbTransaction;
 export type TopicRow = { id:string; author_id:string|null; public_id:string; board_id:string; title:string|null; body:string|null; content_hash:string; revision:number; control_revision:number; state:string; locked:boolean; pin:number|null; linked_chart_ids:string[]; created_at:Date; edited_at:Date|null; reply_count?:number; activity_at?:Date };
 export type MessageRow = { id:string; author_id:string|null; topic_id:string|null; chart_id:string|null; version_id:string|null; root_id:string|null; reply_to_id:string|null; body:string|null; content_hash:string; revision:number; state:string; difficulty:number|null; timestamp_ms:number|null; created_at:Date; edited_at:Date|null };
 export async function rows<T>(db:Handle, query:SQL):Promise<T[]> { return (await db.execute(query)).rows as T[]; }
+export async function pruneDiscussionNotifications(tx: DbTransaction, userId: string) {
+ await tx.execute(sql`delete from discussion_notifications where user_id=${userId} and id in (
+  select id from discussion_notifications where user_id=${userId} order by event_at desc,id desc offset 1000
+ )`);
+}
 export const missing = () => new StorageError(404,"NOT_FOUND");
 export const conflict = (code:StorageErrorCode="DISCUSSION_CHANGED") => new StorageError(409,code);
 export const limited = () => new StorageError(429,"DISCUSSION_LIMIT","DISCUSSION_LIMIT",60);

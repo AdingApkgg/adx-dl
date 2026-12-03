@@ -5,13 +5,14 @@ import { data, Link, redirect, useSearchParams } from "react-router";
 import { Alert } from "@/client/components/ui/alert";
 import { Button } from "@/client/components/ui/button";
 import { ConfirmationDialog } from "@/client/components/ui/confirmation-dialog";
+import { Input } from "@/client/components/ui/input";
 import { Textarea } from "@/client/components/ui/textarea";
 import { m } from "@/paraglide/messages.js";
 import { localizeHref } from "@/paraglide/runtime.js";
 import { ApiError } from "@/shared/api-client";
 import { isPublicChartId } from "@/shared/chart-public-id";
 import { isPublicUserId } from "@/shared/user-public-id";
-import { CHAT_MESSAGE_MAX, CHAT_REPORT_REASON_MAX, CHAT_REQUEST_MAX, type ChatThread } from "@/shared/chat";
+import { CHAT_MESSAGE_MAX, CHAT_RECIPIENT_QUERY_MAX, CHAT_REPORT_REASON_MAX, CHAT_REQUEST_MAX, isChatRecipientQuery, type ChatThread } from "@/shared/chat";
 import { apiContext } from "@/shared/router-context";
 import { PrivateDiscussionGuard, useDiscussionTask } from "../components/discussion-ui";
 import { ErrorCard } from "../components/error-card";
@@ -81,6 +82,7 @@ function Inbox({ accountId, publicId, inbox }: Route.ComponentProps["loaderData"
   const client = useQueryClient();
   const [params, setSearch] = useSearchParams();
   const [selected, select] = useState<string | null>(null);
+  const [searching, setSearching] = useState(false);
   const task = useDiscussionTask(chatError);
   const refresh = useCallback(() => { void client.invalidateQueries({ queryKey: chatKey(accountId) }); }, [client, accountId]);
   useChatLive(accountId, refresh);
@@ -97,12 +99,31 @@ function Inbox({ accountId, publicId, inbox }: Route.ComponentProps["loaderData"
   const threads = query.data.threads;
   const active = threads.find(thread => thread.id === selected);
   const recipientThread = recipientId && threads.find(thread => thread.peer.publicId === recipientId);
-  const showCompose = !!recipientId && !active;
-  const hasDetail = !!active || showCompose;
-  const back = () => { select(null); if (contact || chart) setSearch({}, { replace: true }); };
+  const showCompose = !!recipientId && !active && !searching;
+  const hasDetail = !!active || showCompose || searching;
+  const back = () => {
+    select(null);
+    setSearching(false);
+    if (contact || chart) setSearch({}, { replace: true });
+  };
   const open = (threadId: string) => {
     if (contact || chart) setSearch({}, { replace: true });
+    setSearching(false);
     select(threadId);
+  };
+  const startSearch = () => {
+    select(null);
+    if (contact || chart) setSearch({}, { replace: true });
+    setSearching(true);
+  };
+  const chooseRecipient = (publicId: string) => {
+    const thread = threads.find(item => item.peer.publicId === publicId);
+    if (thread) {
+      open(thread.id);
+      return;
+    }
+    setSearching(false);
+    setSearch({ contact: publicId }, { replace: true });
   };
   const changePreferences = async (enabled: boolean) => {
     if (await task.run(() => chatApi(api, accountId).preferences(enabled))) refresh();
@@ -120,6 +141,9 @@ function Inbox({ accountId, publicId, inbox }: Route.ComponentProps["loaderData"
             onChange={(_, value) => { void changePreferences(value.checked); }} />
           {task.feedback}
           <h2 className="community-section-title">{m.chat_conversations()}</h2>
+          <Button type="button" variant="outline" className="min-h-11 w-full" onClick={startSearch}>
+            {m.chat_new_message()}
+          </Button>
           {threads.length ? <ul className="space-y-1">
             {threads.map(thread => <li key={thread.id}>
               <Button type="button" variant={active?.id === thread.id ? "secondary" : "ghost"} onClick={() => open(thread.id)}
@@ -135,8 +159,9 @@ function Inbox({ accountId, publicId, inbox }: Route.ComponentProps["loaderData"
           </ul> : <p className="text-sm text-muted-foreground">{m.chat_empty()}</p>}
         </div>
       </section>
-      {active ? <Thread key={active.id} thread={active} accountId={accountId} onBack={back} onChange={refresh} />
-        : showCompose ? <section className="community-panel space-y-4" aria-label={m.chat_contact_publisher()}>
+      {searching ? <RecipientPicker accountId={accountId} onChoose={chooseRecipient} onBack={back} />
+        : active ? <Thread key={active.id} thread={active} accountId={accountId} onBack={back} onChange={refresh} />
+        : showCompose ? <section className="community-panel space-y-4" aria-label={chartId ? m.chat_contact_publisher() : m.chat_new_message()}>
           <Button type="button" variant="ghost" className="min-h-11 md:hidden" onClick={back}>{m.chat_back()}</Button>
           {recipientThread ? <Button type="button" onClick={() => open(recipientThread.id)}>{m.chat_open_conversation()}</Button>
             : <RequestComposer recipientId={recipientId} chartId={chartId} accountId={accountId} onBack={back}
@@ -144,6 +169,63 @@ function Inbox({ accountId, publicId, inbox }: Route.ComponentProps["loaderData"
         </section> : <p className="community-panel hidden text-sm text-muted-foreground md:block">{m.chat_select_conversation()}</p>}
     </div>}
   </main>;
+}
+
+function RecipientPicker({ accountId, onChoose, onBack }: {
+  accountId: string;
+  onChoose: (publicId: string) => void;
+  onBack: () => void;
+}) {
+  const [text, setText] = useState("");
+  const [term, setTerm] = useState("");
+  const inputId = useId();
+  const hintId = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const api = getRenderApi();
+  const results = useQuery({
+    queryKey: ["me", "chat-recipients", accountId, term],
+    queryFn: ({ signal }) => chatApi(api, accountId).recipients(term, signal),
+    enabled: !!term,
+    retry: false,
+    gcTime: 0,
+  });
+  const query = text.trim();
+
+  useEffect(() => { input.current?.focus({ preventScroll: true }); }, []);
+
+  return <section className="community-panel space-y-4" aria-label={m.chat_new_message()}>
+    <Button type="button" variant="ghost" className="min-h-11" onClick={onBack}>{m.chat_back()}</Button>
+    <h2 className="community-section-title">{m.chat_new_message()}</h2>
+    <form className="space-y-2" onSubmit={event => {
+      event.preventDefault();
+      if (isChatRecipientQuery(query)) setTerm(query);
+    }}>
+      <label className="block text-sm font-semibold" htmlFor={inputId}>{m.chat_search_recipient()}</label>
+      <p id={hintId} className="text-sm text-muted-foreground">{m.chat_search_recipient_hint()}</p>
+      <div className="flex flex-wrap gap-2">
+        <Input id={inputId} ref={input} type="search" className="min-w-0 flex-1"
+          aria-describedby={hintId} maxLength={CHAT_RECIPIENT_QUERY_MAX * 2} value={text} onChange={event => {
+            setText(event.target.value);
+            setTerm("");
+          }} />
+        <Button type="submit" className="min-h-11" disabled={!isChatRecipientQuery(query)}>{m.chat_search_submit()}</Button>
+      </div>
+    </form>
+    {term && results.isPending ? <p role="status" className="text-sm text-muted-foreground">{m.chat_searching_recipients()}</p> : null}
+    {term && results.isError ? <Alert role="alert" variant="destructive">
+      {chatError(results.error)}{" "}
+      <Button type="button" variant="link" onClick={() => { void results.refetch(); }}>{m.chat_reload()}</Button>
+    </Alert> : null}
+    {results.data?.recipients.length ? <ul className="space-y-1">
+      {results.data.recipients.map(recipient => <li key={recipient.publicId}>
+        <Button type="button" variant="ghost" className="min-h-11 w-full justify-start whitespace-normal text-start"
+          onClick={() => onChoose(recipient.publicId)}>
+          <span className="break-words">{recipient.name}</span>
+          <span className="text-xs text-muted-foreground">{m.user_page_id({ id: recipient.publicId })}</span>
+        </Button>
+      </li>)}
+    </ul> : term && results.isSuccess ? <p role="status" className="text-sm text-muted-foreground">{m.chat_no_recipients()}</p> : null}
+  </section>;
 }
 
 function RequestComposer({ recipientId, chartId, accountId, onBack, onSent }: {
@@ -172,7 +254,8 @@ function RequestComposer({ recipientId, chartId, accountId, onBack, onSent }: {
   }
 
   return <>
-    <h2 className="community-section-title break-words">{profile?.status === "active" ? m.chat_request_to({ name: profile.name }) : m.chat_contact_publisher()}</h2>
+    <h2 className="community-section-title break-words">{profile?.status === "active"
+      ? m.chat_request_to({ name: profile.name }) : chartId ? m.chat_contact_publisher() : m.chat_new_message()}</h2>
     <p className="text-sm text-muted-foreground">{m.chat_request_hint()}</p>
     {chartId ? <Link className="community-inline-action" to={localizeHref(`/charts/${chartId}`)}>{m.chat_view_chart()}</Link> : null}
     <form className="space-y-3" onSubmit={event => { void submit(event); }}>

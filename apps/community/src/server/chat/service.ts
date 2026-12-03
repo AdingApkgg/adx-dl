@@ -1,7 +1,8 @@
-import { and, count, desc, eq, getTableColumns, gt, inArray, lt, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, getTableColumns, gt, inArray, lt, ne, or, sql, type SQLWrapper } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { HTTPException } from "hono/http-exception";
 import type { ChatMessage, ChatThread } from "@/shared/chat";
+import { isPublicUserId } from "@/shared/user-public-id";
 import { publicChartAllowed, publicChartVisibilityQuery } from "../charts/publication";
 import type { Db } from "../db/client";
 import {
@@ -16,6 +17,7 @@ import { awaitChatPrivacy, recordChatPrivacy } from "./privacy-journal";
 import { chatChanged } from "./realtime";
 
 const messagePageSize = 50;
+const recipientResultLimit = 12;
 const maxRecentRequests = 8;
 const maxPendingIncomingRequests = 15;
 const maxRecentIncomingRequests = 30;
@@ -35,9 +37,11 @@ const peerId = (actor: string) => sql<string>`case when ${chatThreads.userLowId}
 const readSequence = (actor: string) => sql<number>`case when ${chatThreads.userLowId} = ${actor} then ${chatThreads.lowReadSequence} else ${chatThreads.highReadSequence} end`;
 const journalExported = sql`(select exported_sequence from storage_journal_progress where id = 'global')`;
 const bothActive = sql`2 = (select count(*) from ${user} where ${user.status} = 'active' and ${user.id} in (${chatThreads.userLowId}, ${chatThreads.userHighId}))`;
-const neitherBlocked = sql`not exists (select 1 from ${chatBlocks} where ${chatBlocks.blocked} and
-  ((${chatBlocks.blockerId} = ${chatThreads.userLowId} and ${chatBlocks.blockedId} = ${chatThreads.userHighId}) or
-   (${chatBlocks.blockerId} = ${chatThreads.userHighId} and ${chatBlocks.blockedId} = ${chatThreads.userLowId})))`;
+const notBlockedBetween = (first: SQLWrapper | string, second: SQLWrapper | string) => sql`not exists (
+  select 1 from ${chatBlocks} where ${chatBlocks.blocked} and (
+    (${chatBlocks.blockerId} = ${first} and ${chatBlocks.blockedId} = ${second}) or
+    (${chatBlocks.blockerId} = ${second} and ${chatBlocks.blockedId} = ${first})))`;
+const neitherBlocked = notBlockedBetween(chatThreads.userLowId, chatThreads.userHighId);
 
 function threadRows(db: ChatDb, actor: string) {
   return db.select({
@@ -79,6 +83,33 @@ export async function getChatOverview(db: Db, actor: string) {
       .orderBy(sql`(${chatThreads.status} = 'pending') desc`, desc(chatThreads.updatedAt), desc(chatThreads.id)).limit(100),
   ]);
   return { enabled, threads: rows.map(row => threadDto(row, actor)) };
+}
+
+export async function searchChatRecipients(db: Db, actor: string, query: string) {
+  await requireActiveSocialUser(db, actor);
+  const numeric = /^[0-9]+$/u.test(query);
+  if (numeric && !isPublicUserId(query)) return [];
+
+  const name = sql`lower(${user.name})`;
+  const needle = sql`lower(${query})`;
+  const position = sql`strpos(${name}, ${needle})`;
+  const match = numeric ? eq(userPublicIds.publicId, BigInt(query))
+    : Array.from(query).length === 1 ? sql`${name} = ${needle}` : sql`${position} > 0`;
+  const rank = sql`case when ${name} = ${needle} then 0 when ${position} = 1 then 1 else 2 end`;
+  const rows = await db.select({ publicId: userPublicIds.publicId, name: user.name }).from(chatPreferences)
+    .innerJoin(user, eq(user.id, chatPreferences.userId))
+    .innerJoin(userPublicIds, eq(userPublicIds.userId, user.id))
+    .where(and(
+      match, ne(user.id, actor), eq(user.status, "active"), eq(chatPreferences.enabled, true),
+      sql`${userPublicIds.journalSequence} <= ${journalExported}`,
+      notBlockedBetween(actor, user.id),
+      sql`not exists (select 1 from ${chatRequestCutoffs} where
+        (${chatRequestCutoffs.userLowId} = ${actor} and ${chatRequestCutoffs.userHighId} = ${user.id}) or
+        (${chatRequestCutoffs.userHighId} = ${actor} and ${chatRequestCutoffs.userLowId} = ${user.id}))`,
+    ))
+    .orderBy(rank, sql`${name} collate "C"`, userPublicIds.publicId)
+    .limit(recipientResultLimit);
+  return rows.map(row => ({ publicId: row.publicId.toString(), name: row.name }));
 }
 
 export async function setChatPreference(db: Db, actor: string, enabled: boolean) {

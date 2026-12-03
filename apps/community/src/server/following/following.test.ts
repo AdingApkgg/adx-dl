@@ -46,6 +46,57 @@ test("private follow is idempotent, optimistic and cannot follow self",async()=>
  expect((await listFollowing(f.ctx,a.id)).items).toHaveLength(0);
  expect((await listFollowing(f.ctx,b.id)).items).toHaveLength(0);
 });
+test("only the followed account gets one unread notification for a new follow",async()=>{
+  const recipient = await owner(), follower = await owner(), unrelated = await owner();
+  const input = { expectedRevision: 0, following: true, notify: false };
+  const [state] = await Promise.all([
+    setFollow(f.ctx, follower.id, recipient.number, input),
+    setFollow(f.ctx, follower.id, recipient.number, input),
+  ]);
+
+  const inbox = await listNotifications(f.ctx, recipient.id, { kind: "new_follower", unread: true });
+  expect(inbox.unreadCount).toBe(1);
+  expect(inbox.items).toHaveLength(1);
+  const notice = inbox.items[0]!;
+  expect(notice).toMatchObject({ kind: "new_follower", href: `/u/${follower.number}`, available: true, read: false });
+  expect(notice.followerName).toBeTruthy();
+  expect((await listNotifications(f.ctx, recipient.id, { kind: "author_update" })).items).toHaveLength(0);
+  expect((await listNotifications(f.ctx, follower.id, {})).unreadCount).toBe(0);
+  await readNotifications(f.ctx, unrelated.id, [notice.id]);
+  expect((await listNotifications(f.ctx, recipient.id, {})).unreadCount).toBe(1);
+  await readNotifications(f.ctx, recipient.id, [notice.id]);
+  expect((await listNotifications(f.ctx, recipient.id, {})).items[0]).toMatchObject({ id: notice.id, read: true });
+
+  const changed = await setFollow(f.ctx, follower.id, recipient.number, { expectedRevision: state.revision, following: true, notify: true });
+  expect(await listNotifications(f.ctx, recipient.id, {})).toMatchObject({ items: [{ id: notice.id, read: true }], unreadCount: 0 });
+  const unfollowed = await setFollow(f.ctx, follower.id, recipient.number, { expectedRevision: changed.revision, following: false, notify: false });
+  expect((await listNotifications(f.ctx, recipient.id, {})).items).toHaveLength(0);
+  await setFollow(f.ctx, follower.id, recipient.number, { expectedRevision: unfollowed.revision, following: true, notify: true });
+  expect((await listNotifications(f.ctx, recipient.id, {})).items).toHaveLength(0);
+});
+test("an unexported follow and a deactivated follower are absent from the inbox and unread count",async()=>{
+  const recipient = await owner(), follower = await owner();
+  const exporter = f.ctx.exportChartJournal;
+  f.ctx.exportChartJournal = async () => {};
+  try {
+    await expect(setFollow(f.ctx, follower.id, recipient.number, { expectedRevision: 0, following: true, notify: false })).rejects.toMatchObject({ status: 503 });
+    expect(await listNotifications(f.ctx, recipient.id, {})).toMatchObject({ items: [], unreadCount: 0 });
+  } finally {
+    f.ctx.exportChartJournal = exporter;
+    await exporter!();
+  }
+  expect((await listNotifications(f.ctx, recipient.id, {})).unreadCount).toBe(1);
+
+  const handler = followingDeletionHandler(f.ctx);
+  await withStorageTransaction(f.ctx.db, async tx => {
+    await tx.update(user).set({ status: "pending_deletion" }).where(eq(user.id, follower.id));
+    await handler.prepare!(follower.id, tx);
+  });
+  await handler.afterPrepare!(follower.id);
+  expect(await listNotifications(f.ctx, recipient.id, {})).toMatchObject({ items: [], unreadCount: 0 });
+  await f.ctx.db.update(user).set({ status: "active" }).where(eq(user.id, follower.id));
+  expect(await listNotifications(f.ctx, recipient.id, {})).toMatchObject({ items: [], unreadCount: 0 });
+});
 test("new follow can browse past public feed but never receives history; drafts do not emit events",async()=>{
  const a=await owner(),b=await owner(),chart=await release(a.id);
  await setFollow(f.ctx,b.id,a.number,{expectedRevision:0,following:true,notify:true});

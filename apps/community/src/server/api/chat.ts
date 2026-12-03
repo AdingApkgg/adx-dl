@@ -2,7 +2,7 @@ import { Hono, type Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { validator } from "hono/validator";
 import { z } from "zod";
-import { CHAT_MESSAGE_MAX, CHAT_REPORT_REASON_MAX, CHAT_REQUEST_MAX } from "@/shared/chat";
+import { CHAT_MESSAGE_MAX, CHAT_RECIPIENT_QUERY_MAX, CHAT_REPORT_REASON_MAX, CHAT_REQUEST_MAX, isChatRecipientQuery } from "@/shared/chat";
 import { isPublicChartId } from "@/shared/chart-public-id";
 import { isPublicUserId } from "@/shared/user-public-id";
 import type { AppEnv } from "../app-env";
@@ -11,7 +11,7 @@ import { isRecentLogin } from "../auth/recent-login";
 import { listChatReports, readChatReport, resolveChatReport } from "../chat/reports";
 import {
   acceptChatRequest, blockChatPeer, createChatRequest, getChatOverview, listChatMessages, markChatRead,
-  rejectChatRequest, reportChatMessage, sendChatMessage, setChatPreference,
+  rejectChatRequest, reportChatMessage, searchChatRecipients, sendChatMessage, setChatPreference,
 } from "../chat/service";
 import { dashAccess } from "../services/dash";
 import { StorageError, StorageUnavailableError } from "../storage/errors";
@@ -34,6 +34,9 @@ const userId = z.string().refine(isPublicUserId);
 const sequence = z.number().int().min(1).max(2147483647);
 const cursor = z.string().regex(/^(?:0|[1-9][0-9]{0,9})$/u).transform(Number).pipe(z.number().int().min(0).max(2147483647));
 const page = z.object({ after: cursor.optional(), before: cursor.optional() }).strict().refine(input => input.after === undefined || input.before === undefined);
+const recipientQuery = z.object({
+  q: z.string().max(CHAT_RECIPIENT_QUERY_MAX * 2).trim().refine(isChatRecipientQuery),
+}).strict();
 
 function actor(c: Context<AppEnv>) {
   const auth = currentAuth(c);
@@ -63,6 +66,9 @@ export const chatRoutes = new Hono<AppEnv>()
     await next();
   })
   .get("/", async c => c.json(await getChatOverview(c.get("services").db, actor(c))))
+  .get("/recipients", validator("query", value => parse(recipientQuery, value)), async c => c.json({
+    recipients: await searchChatRecipients(c.get("services").db, actor(c), c.req.valid("query").q),
+  }))
   .put("/preferences", validator("json", value => parse(z.object({ enabled: z.boolean() }).strict(), value)), async c => {
     await setChatPreference(c.get("services").db, actor(c), c.req.valid("json").enabled);
     return c.body(null, 204);

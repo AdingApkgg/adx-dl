@@ -1,9 +1,10 @@
-import { sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { FollowInput, FollowingItem, FollowState } from "@/shared/following";
 import { FOLLOWING_LIMIT } from "@/shared/following";
 import { isPublicChartId } from "@/shared/chart-public-id";
-import { communityFollows } from "../db/schema";
+import { communityFollows, discussionNotifications } from "../db/schema";
 import type { StorageContext } from "../storage/contracts";
+import { pruneDiscussionNotifications } from "../discussions/core";
 import { requireActiveSocialUser } from "../services/social-page";
 import { storageTime } from "../storage/usage";
 import { recordPrivateFact, awaitPrivateJournal } from "./journal";
@@ -41,6 +42,13 @@ export async function setFollow(ctx:StorageContext,userId:string,publicId:string
   const sequence=await recordPrivateFact(tx,{version:1,entity:"follow",id,userId,authorId:target.id,revision,followedAt:followedAt?stamp(followedAt):null,notifySince:notifySince?stamp(notifySince):null,updatedAt:stamp(now)});
   await tx.insert(communityFollows).values({id,userId,authorId:target.id,revision,followedAt,notifySince,updatedAt:now,journalSequence:sequence})
    .onConflictDoUpdate({target:[communityFollows.userId,communityFollows.authorId],set:{revision,followedAt,notifySince,updatedAt:now,journalSequence:sequence}});
+  // Each pair gets one alert. Keep the relationship tombstone as the deduplication record.
+  if (!prior && followedAt) {
+   await tx.insert(discussionNotifications).values({ id, userId: target.id, kind: "new_follower", eventId: id, eventAt: followedAt, createdAt: now });
+   await pruneDiscussionNotifications(tx, target.id);
+  } else if (!active && followedAt) {
+   await tx.delete(discussionNotifications).where(and(eq(discussionNotifications.id, id), eq(discussionNotifications.kind, "new_follower")));
+  }
   return sequence;
  });
  await awaitPrivateJournal(ctx,sequence);

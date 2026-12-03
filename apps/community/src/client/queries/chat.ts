@@ -5,6 +5,7 @@ import type { ChatMessage, ChatThread } from "@/shared/chat";
 type Rpc = (args: { param?: { id: string }; query?: Record<string, string>; json?: object }, options: { headers: Record<string, string>; init: RequestInit }) => Promise<Response>;
 type ChatNode = {
   $get: Rpc;
+  recipients: { $get: Rpc };
   preferences: { $put: Rpc };
   requests: { $post: Rpc };
   threads: { ":id": {
@@ -34,6 +35,8 @@ export function chatApi(api: ApiClient, accountId: string) {
 
   return {
     inbox: async (signal?: AbortSignal): Promise<ChatInbox> => okJson(await chat.$get({}, request(accountId, signal))),
+    recipients: async (q: string, signal: AbortSignal): Promise<{ recipients: ChatThread["peer"][] }> =>
+      okJson(await chat.recipients.$get({ query: { q } }, request(accountId, signal))),
     preferences: async (enabled: boolean) => expectOk(await chat.preferences.$put({ json: { enabled } }, request(accountId))),
     request: async (recipientPublicId: string, chartPublicId: string | null, text: string): Promise<{ thread: ChatThread }> =>
       okJson(await chat.requests.$post({ json: { recipientPublicId, ...(chartPublicId ? { chartPublicId } : {}), text } }, request(accountId))),

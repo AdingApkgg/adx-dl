@@ -117,6 +117,19 @@ describe("个人主页渲染", () => {
     // React Router 的 Link 会多带一个 data-discover 属性。
     expect(owner).toMatch(new RegExp(`href="/settings/profile"[^>]*>${m.user_page_edit()}</a>`));
     expect(stranger).not.toContain(m.user_page_edit());
+    expect(owner).toMatch(new RegExp(`href="/me/followers"[^>]*>${m.followers_title()}</a>`));
+    expect(stranger).not.toContain('/me/followers');
+  });
+
+  test("已登录的活跃用户可以从其他活跃用户的主页发私信", async () => {
+    const href = `/me/messages?contact=${PUBLIC_ID}`;
+    const stranger = render(await visit(ACTIVE, VIEWER));
+    expect(stranger).toMatch(new RegExp(`href="${href.replace("?", "\\?")}"[^>]*>${m.chat_send_private_message()}</a>`));
+
+    expect(render(await visit(ACTIVE))).not.toContain(href);
+    expect(render(await visit(ACTIVE, { ...VIEWER, id: ID }))).not.toContain(href);
+    expect(render(await visit(ACTIVE, { ...VIEWER, status: "pending_deletion" }))).not.toContain(href);
+    expect(render(await visit({ ...ACTIVE, status: "pending_deletion" }, VIEWER))).not.toContain(href);
   });
 
   // spec 第 10.5 节：正在注销的用户，主页显示"该用户正在注销"。
