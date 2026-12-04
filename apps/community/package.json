@@ -57,7 +57,7 @@
     "react-router-hono-server": "4.1.13",
     "recharts": "^3.10.1",
     "remark-gfm": "4.0.1",
-    "sharp": "0.35.5",
+    "sharp": "0.35.6",
     "ws": "8.22.0",
     "yauzl": "3.2.0",
     "zod": "^4.6.5"
