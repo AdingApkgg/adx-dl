@@ -40,12 +40,14 @@ export default function PublicCharts({ loaderData }: Route.ComponentProps) {
   const filters = publicChartFiltersFromParams(new URLSearchParams(location.search));
   const base = localizeHref("/charts");
   const { facets, ...page } = loaderData;
-  return <main className="community-catalog-page">
-    <header className="community-page-heading community-catalog-header">
-      <PageTitle description={m.public_charts_description()}>{m.public_charts_title()}</PageTitle>
-      <Link className="community-inline-action" to={localizeHref("/me/charts")}>{m.charts_title()}</Link>
+  return <main className="community-catalog-page community-catalog-workspace">
+    <header className="community-catalog-masthead">
+      <div className="community-catalog-heading">
+        <PageTitle description={m.public_charts_description()}>{m.public_charts_title()}</PageTitle>
+        <Link className="community-inline-action" to={localizeHref("/me/charts")}>{m.charts_title()}</Link>
+      </div>
+      <PublicChartSearchForm filters={filters} base={base} facets={facets} />
     </header>
-    <PublicChartSearchForm filters={filters} base={base} facets={facets} />
     <PublicChartBrowser page={page} filters={filters} base={base} />
   </main>;
 }

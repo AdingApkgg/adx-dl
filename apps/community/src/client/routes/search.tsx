@@ -1,33 +1,138 @@
 import { Select } from "@/client/components/ui/form-controls";
-import {Button} from "@/client/components/ui/button";
-import {reasonLabel} from "../components/discovery-search";
-import {SearchText} from "../components/search-text";
-import {data,Link,useLocation} from 'react-router';
-import {m} from '@/paraglide/messages.js';
-import {localizeHref} from '@/paraglide/runtime.js';
-import {apiContext} from '@/shared/router-context';
-import {parseDiscoveryInput,SEARCH_TYPES} from '@/shared/discovery-search';
-import {ApiError} from '@/shared/api-client';
-import {publicChartSearchParams} from '@/shared/public-chart-search';
-import {DiscoverySearch} from '../components/discovery-search';
-import {SearchGroupSection,SearchPagination,RandomDiscovery,typeLabel} from '../components/discovery-ui';
-import {PublicChartBrowser,PublicChartSearchForm} from '../components/public-chart-browser';
-import {ShareChartButton} from '../components/share-chart-button';
-import {ErrorCard} from '../components/error-card';
-import {PageTitle} from '../components/page-title';
-import {discoveryApi} from '../queries/discovery';
-import {canonicalLink,localeAlternates,originFrom} from '../lib/seo';
-import {publicHeaders} from './public-charts';
-import type {Route} from './+types/search';
-export const headers=()=>publicHeaders;
-export const shouldRevalidate=()=>true;
-export async function loader({context,url}:Route.LoaderArgs){try{parseDiscoveryInput(url.searchParams);return data(await discoveryApi(context.get(apiContext)).search(url.searchParams),{headers:publicHeaders});}catch(e){throw data(null,{status:e instanceof RangeError?400:e instanceof ApiError?e.status:503,headers:publicHeaders});}}
-export function meta({matches,location}:Route.MetaArgs){const o=originFrom(matches);return [{title:`${m.discovery_search_label()} - ${m.site_name()}`},{name:'robots',content:'noindex,follow'},canonicalLink(o,location.pathname),...localeAlternates(o,location.pathname)];}
-export default function Search({loaderData:r}:Route.ComponentProps){const location=useLocation(),params=new URLSearchParams(location.search),input=parseDiscoveryInput(params),share=publicChartSearchParams(input.filters);if(input.type!=='all')share.set('type',input.type);
- const group=r.type==='all'?null:r.groups[r.type];
- return <main className="space-y-6"><PageTitle description={m.discovery_public_info()}>{m.discovery_search_label()}</PageTitle><DiscoverySearch initialQuery={r.query}/><nav aria-label={m.discovery_search_label()} className="flex flex-wrap gap-3">{(['all',...SEARCH_TYPES] as const).map(type=>{const p=new URLSearchParams({q:r.query});if(type!=='all')p.set('type',type);return <Link key={type} aria-current={r.type===type?'page':undefined} className={`min-h-11 rounded-full border px-4 py-2 ${r.type===type?'bg-primary text-primary-foreground':''}`} to={`${localizeHref('/search')}?${p}`}>{type==='all'?m.discovery_all():typeLabel(type)}</Link>;})}</nav>
- <ShareChartButton title={m.discovery_search_label()} resource="search" publicId="" searchParams={share.toString()}/>
- {r.type==='all'&&SEARCH_TYPES.some(t=>r.groups[t].status==='unavailable')?<p role="status">{m.discovery_partial()}</p>:null}
- {r.type==='charts'&&group?<><PublicChartSearchForm filters={input.filters} base={localizeHref('/search')} facets={r.facets}/><PublicChartBrowser base={localizeHref('/search')} filters={input.filters} page={{items:group.items.map(h=>h.chart!),nextCursor:group.nextCursor,total:group.total,facets:r.facets}}/><ul className="space-y-1">{group.items.filter(h=>h.reason).map(h=><li className="break-words text-xs text-muted-foreground" key={h.publicId}><Link className="underline" to={localizeHref(h.url)}>{h.title}</Link> · {h.reason?reasonLabel(h.reason.kind, h.type):""}: <SearchText text={h.reason?.label??""} query={r.query}/></li>)}</ul></>:r.type==='all'?SEARCH_TYPES.map(t=>{const p=new URLSearchParams(share);p.set('type',t);p.delete('sort');return <SearchGroupSection key={t} query={r.query} type={t} group={r.groups[t]} more={`${localizeHref('/search')}?${p}`}/>;}):group?<><form method="get" action={localizeHref("/search")} className="flex flex-wrap gap-2"><input type="hidden" name="q" value={r.query}/><input type="hidden" name="type" value={r.type}/><label className="flex items-center gap-2">{m.public_charts_sort()}<Select className="min-h-11 rounded border bg-background p-2" name="sort" defaultValue={input.filters.sort}><option value="relevance">{m.discovery_relevance()}</option><option value="published">{m.public_charts_sort_published()}</option></Select></label><Button type="submit">{m.public_charts_search()}</Button></form><SearchGroupSection query={r.query} type={r.type} group={group}/><SearchPagination cursor={group.nextCursor}/></>:null}
- {group?.total===0?<div className="flex flex-wrap gap-4"><Link className="underline" to={localizeHref('/tags')}>{m.discovery_tags()}</Link><Link className="underline" to={localizeHref('/authors')}>{m.discovery_authors()}</Link><RandomDiscovery params={publicChartSearchParams(input.filters)}/></div>:null}</main>;}
-export function ErrorBoundary({error}:Route.ErrorBoundaryProps){return <ErrorCard error={error}/>;}
+import { Button } from "@/client/components/ui/button";
+import { data, Link, useLocation } from "react-router";
+import { m } from "@/paraglide/messages.js";
+import { localizeHref } from "@/paraglide/runtime.js";
+import { apiContext } from "@/shared/router-context";
+import { parseDiscoveryInput, SEARCH_TYPES, type SearchGroup, type SearchKind } from "@/shared/discovery-search";
+import { ApiError } from "@/shared/api-client";
+import { publicChartSearchParams } from "@/shared/public-chart-search";
+import { DiscoverySearch, reasonLabel } from "../components/discovery-search";
+import { SearchGroupSection, SearchPagination, RandomDiscovery, typeLabel } from "../components/discovery-ui";
+import { PublicChartBrowser, PublicChartSearchForm } from "../components/public-chart-browser";
+import type { PublicChartMatch } from "../components/public-chart-card";
+import { ShareChartButton } from "../components/share-chart-button";
+import { EmptyState } from "../components/ui-states";
+import { ErrorCard } from "../components/error-card";
+import { PageTitle } from "../components/page-title";
+import { discoveryApi } from "../queries/discovery";
+import { canonicalLink, localeAlternates, originFrom } from "../lib/seo";
+import { publicHeaders } from "./public-charts";
+import type { Route } from "./+types/search";
+
+export const headers = () => publicHeaders;
+export const shouldRevalidate = () => true;
+
+export async function loader({ context, url }: Route.LoaderArgs) {
+  try {
+    parseDiscoveryInput(url.searchParams);
+    return data(await discoveryApi(context.get(apiContext)).search(url.searchParams), { headers: publicHeaders });
+  } catch (error) {
+    throw data(null, { status: error instanceof RangeError ? 400 : error instanceof ApiError ? error.status : 503, headers: publicHeaders });
+  }
+}
+
+export function meta({ matches, location }: Route.MetaArgs) {
+  const origin = originFrom(matches);
+  return [{ title: `${m.discovery_search_label()} - ${m.site_name()}` }, { name: "robots", content: "noindex,follow" },
+    canonicalLink(origin, location.pathname), ...localeAlternates(origin, location.pathname)];
+}
+
+function chartResults(group: SearchGroup) {
+  const matches = new Map<string, PublicChartMatch>();
+  const items = group.items.flatMap(hit => {
+    if (!hit.chart) return [];
+    if (hit.reason) matches.set(hit.chart.publicId, { label: reasonLabel(hit.reason.kind, hit.type), text: hit.reason.label });
+    return [hit.chart];
+  });
+  return { matches, page: { items, nextCursor: group.nextCursor, total: group.total } };
+}
+
+export default function Search({ loaderData: result }: Route.ComponentProps) {
+  const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  const input = parseDiscoveryInput(params);
+  const base = localizeHref("/search");
+  const share = publicChartSearchParams(input.filters);
+  if (params.has("sort")) share.set("sort", input.filters.sort);
+  if (result.type !== "all") share.set("type", result.type);
+  const searchParams = new URLSearchParams(share);
+  const view = params.get("view");
+  if (view === "grid" || view === "list") searchParams.set("view", view);
+
+  const group = result.type === "all" ? null : result.groups[result.type];
+  const typesWithResults = SEARCH_TYPES.filter(type => {
+    const group = result.groups[type];
+    return group.status === "unavailable" || group.items.length > 0;
+  });
+  function categoryHref(type: SearchKind) {
+    const category = new URLSearchParams({ q: result.query });
+    if (type !== "all") category.set("type", type);
+    return `${base}?${category}`;
+  }
+  const charts = result.type === "charts" ? chartResults(result.groups.charts) : null;
+
+  return <main className="community-catalog-page community-catalog-workspace community-search-page">
+    <header className="community-catalog-masthead">
+      <div className="community-catalog-heading">
+        <PageTitle description={m.discovery_public_info()}>{m.discovery_search_label()}</PageTitle>
+        <ShareChartButton title={m.discovery_search_label()} label={m.discovery_share_search()} resource="search" publicId="" searchParams={share.toString()} quiet />
+      </div>
+      <DiscoverySearch initialQuery={result.query} compact searchParams={searchParams} />
+      <nav aria-label={m.discovery_search_label()} className="community-search-categories">
+        {(["all", ...SEARCH_TYPES] as const).map(type => (
+          <Link key={type} aria-current={result.type === type ? "page" : undefined} to={categoryHref(type)}>
+            {type === "all" ? m.discovery_all() : typeLabel(type)}
+          </Link>
+        ))}
+      </nav>
+    </header>
+
+    {result.type === "all" ? (
+      <div className="community-search-results">
+        {typesWithResults.some(type => result.groups[type].status === "unavailable") ? <p role="status">{m.discovery_partial()}</p> : null}
+        {typesWithResults.length ? typesWithResults.map(type => {
+          const group = result.groups[type];
+          const next = new URLSearchParams(share);
+          next.set("type", type);
+          next.delete("sort");
+          const hasMore = Boolean(group.nextCursor || (group.total !== null && group.total > group.items.length));
+          return <SearchGroupSection key={type} query={result.query} type={type} group={group} chartLayout="list"
+            more={hasMore ? `${base}?${next}` : undefined} />;
+        }) : <EmptyState title={m.discovery_empty()} description={result.query ? m.ui_search_empty_hint() : undefined} />}
+      </div>
+    ) : result.type === "charts" && charts ? (
+      <>
+        <PublicChartSearchForm filtersOnly filters={input.filters} base={base} facets={result.facets} />
+        {group?.status === "unavailable" ? <p role="status">{m.discovery_unavailable()}</p> :
+          <PublicChartBrowser base={base} filters={input.filters} page={charts.page} matches={charts.matches} />}
+      </>
+    ) : group ? (
+      <div className="community-search-results">
+        <form method="get" action={base} className="community-search-order">
+          <input type="hidden" name="q" value={result.query} />
+          <input type="hidden" name="type" value={result.type} />
+          <label className="community-catalog-choice">{m.public_charts_sort()}
+            <Select name="sort" defaultValue={input.filters.sort}>
+              <option value="relevance">{m.discovery_relevance()}</option>
+              <option value="published">{m.public_charts_sort_published()}</option>
+            </Select>
+          </label>
+          <Button type="submit" variant="outline" className="min-h-11">{m.dash_users_apply()}</Button>
+        </form>
+        <SearchGroupSection query={result.query} type={result.type} group={group} />
+        <SearchPagination cursor={group.nextCursor} />
+      </div>
+    ) : null}
+
+    {group?.total === 0 ? <div className="community-toolbar">
+      <Link className="community-inline-action" to={localizeHref("/tags")}>{m.discovery_tags()}</Link>
+      <Link className="community-inline-action" to={localizeHref("/authors")}>{m.discovery_authors()}</Link>
+      <RandomDiscovery params={publicChartSearchParams(input.filters)} />
+    </div> : null}
+  </main>;
+}
+
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  return <ErrorCard error={error} />;
+}

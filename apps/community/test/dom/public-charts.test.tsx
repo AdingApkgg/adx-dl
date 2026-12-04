@@ -1,3 +1,5 @@
+import Search from "@/client/routes/search";
+import type { SearchResult } from "@/shared/discovery-search";
 import { reasonLabel } from "@/client/components/discovery-search";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { makeQueryClient } from "@/shared/query-client";
@@ -20,6 +22,7 @@ const chart: PublicChartDto = { description: "", credits: "", tags: [], releaseN
   publishedAt: "2026-10-10T00:00:00.000Z", updatedAt: "2026-10-11T00:00:00.000Z", author: { publicId: "1", id: "alice", name: "Alice", image: null },
   summary: { title: "Private title must not become metadata", artist: "Private artist", maidataMd5Base64: "hash", difficulties: [{ difficulty: 4, level: "12+", noteCount: 3, durationMs: 5000, previewSupported: true }, { difficulty: 5, level: null, noteCount: null, durationMs: null, previewSupported: false }], warnings: [], audio: null, hasCover: false },
 };
+const SearchPage = Search as unknown as ComponentType<{ loaderData: SearchResult }>;
 const Catalog = PublicCharts as unknown as ComponentType<{ loaderData: PublicChartsPageDto }>;
 type ChartDetailData = Exclude<Awaited<ReturnType<typeof detailLoader>>, Response>["data"];
 type DetailFixture = PublicChartDto & Partial<Pick<ChartDetailData, "related" | "other" | "lists">>;
@@ -64,6 +67,36 @@ test("catalog opens with cards and search fields while filter counts are still l
   expect(hint.closest("button")).toBeTruthy();
   expect(within(screen.getByRole("search")).getByRole("searchbox")).toBe(search);
   expect((search as HTMLInputElement).value).toBe("Keep this text");
+});
+
+test("chart search has one search field and keeps search text and view when clearing filters", async () => {
+  const empty = { status: "ready", items: [], total: 0, nextCursor: null } as const;
+  const result: SearchResult = {
+    type: "charts", query: "Published", facets: null,
+    groups: {
+      charts: { ...empty, total: 1, items: [{
+        type: "charts", publicId: chart.publicId, title: chart.title, description: "", url: "/charts/42",
+        updatedAt: chart.updatedAt, reason: { kind: "alias", label: "Published alias" }, chart,
+      }] },
+      authors: { ...empty, items: [] }, lists: { ...empty, items: [] }, topics: { ...empty, items: [] },
+    },
+  };
+  const router = createMemoryRouter([{ path: "/search", element: <SearchPage loaderData={result} /> }], {
+    initialEntries: ["/search?q=Published&type=charts&view=list&difficulty=4"],
+  });
+  render(<RouterProvider router={router} />);
+  expect(screen.getAllByRole("search")).toHaveLength(1);
+  const resultCard = screen.getByRole("link", { name: /Published title/ });
+  expect(resultCard.textContent).toContain("Published alias");
+  const reset = screen.getByRole("link", { name: m.public_charts_clear() });
+  const resetParams = new URL(reset.getAttribute("href")!, "https://community.test").searchParams;
+  expect(Object.fromEntries(resetParams)).toEqual({ q: "Published", sort: "relevance", type: "charts", view: "list" });
+  const input = screen.getByRole("combobox", { name: m.discovery_search_label() });
+  fireEvent.change(input, { target: { value: "Another" } });
+  await act(async () => { fireEvent.submit(input.closest("form")!); });
+  expect(Object.fromEntries(new URLSearchParams(router.state.location.search))).toMatchObject({
+    q: "Another", difficulty: "4", type: "charts", view: "list",
+  });
 });
 
 test("cover load failure keeps catalog card readable", () => {

@@ -1206,6 +1206,7 @@
   "discovery_title": "譜面を見つける",
   "discovery_intro": "譜面・ユーザー・リスト・話題から次に遊ぶ譜面を探しましょう。",
   "discovery_search_label": "公開コンテンツを検索",
+  "discovery_share_search": "検索を共有",
   "discovery_search_hint": "曲名・別名・アーティスト・譜面作者・ユーザー・フォーラムの話題を検索…",
   "discovery_suggestions": "譜面の候補",
   "discovery_suggestion_failed": "候補を取得できません。検索は実行できます。",

@@ -53,10 +53,13 @@ export function PublicCover({ chart, priority = false }: { chart: PublicChartDto
       <div className="community-chart-cover-placeholder"><Music2Icon aria-hidden="true" className="size-10 opacity-40"/><span>{m.chart_cover()} · {m.chart_missing()}</span></div>}
   </div>;
 }
-export function PublicChartCard({ chart, headingLevel = 2, query = "", selectable = true, layout = "grid", coverPriority = false }: {
+export type PublicChartMatch = { label: string; text: string };
+
+export function PublicChartCard({ chart, headingLevel = 2, query = "", match, selectable = true, layout = "grid", coverPriority = false }: {
   chart: PublicChartDto;
   headingLevel?: 2 | 3;
   query?: string;
+  match?: PublicChartMatch;
   selectable?: boolean;
   layout?: "grid" | "list" | "feature";
   coverPriority?: boolean;
@@ -88,6 +91,9 @@ export function PublicChartCard({ chart, headingLevel = 2, query = "", selectabl
           {difficulties.length ? <ul aria-label={m.chart_difficulties()} className="community-chart-card-levels">
             {difficulties.map(row => <li key={row.difficulty}><PublicDifficultyPill row={row} compact /></li>)}
           </ul> : null}
+          {match ? <p className="community-chart-card-match" title={match.text}>
+            <span className="font-semibold">{match.label}</span> · <SearchText text={match.text} query={query} />
+          </p> : null}
           <p className="community-chart-card-author">{m.public_chart_author({ name: chart.author?.name ?? m.public_chart_anonymous() })}</p>
         </div>
       </Link>

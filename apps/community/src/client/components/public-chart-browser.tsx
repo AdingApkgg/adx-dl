@@ -14,7 +14,7 @@ import { publicChartFiltersFromParams, publicChartSearchParams, type PublicChart
 import { publicListReturnState, samePublicListScope } from "../lib/public-chart-navigation";
 import { ChevronDownIcon, Grid2X2Icon, ListIcon, SearchIcon } from "@/client/components/ui/icons";
 import { useSearchFocus } from "../lib/search-focus";
-import { PUBLIC_CHART_GRID_CLASS, PublicChartCard, publicDifficultyName } from "./public-chart-card";
+import { PUBLIC_CHART_GRID_CLASS, PublicChartCard, type PublicChartMatch, publicDifficultyName } from "./public-chart-card";
 
 function facetHints(
   facets: SearchFacets | Promise<SearchFacets | null> | null | undefined,
@@ -26,12 +26,15 @@ function facetHints(
   </Await></Suspense>;
 }
 
-export function PublicChartSearchForm({ filters, base, facets, lockedAuthor = false }: { filters: PublicChartFilters; base: string; facets?: SearchFacets | Promise<SearchFacets | null> | null; lockedAuthor?: boolean }) {
+export function PublicChartSearchForm({ filters, base, facets, lockedAuthor = false, filtersOnly = false }: { filters: PublicChartFilters; base: string; facets?: SearchFacets | Promise<SearchFacets | null> | null; lockedAuthor?: boolean; filtersOnly?: boolean }) {
   const navigate=useNavigate(),id=useId(),[error,setError]=useState(false);
   const visibleFilters=lockedAuthor?{...filters,author:undefined}:filters;
   const query=publicChartSearchParams(visibleFilters).toString(),search=/\/search$/.test(base);
-  const input = useSearchFocus(!search && /\/charts$/.test(base));
-  function href(f:PublicChartFilters){const p=publicChartSearchParams(lockedAuthor?{...f,author:undefined}:f);if(search)p.set("type","charts");return base+(p.size?`?${p}`:"");}
+  const defaultFilters: PublicChartFilters = { q: filtersOnly ? filters.q : "", sort: filtersOnly ? "relevance" : "updated" };
+  const view = new URLSearchParams(useLocation().search).get("view");
+  const explicitView = view === "grid" || view === "list" ? view : null;
+  const input = useSearchFocus(!filtersOnly && !search && /\/charts$/.test(base));
+  function href(f:PublicChartFilters){const p=publicChartSearchParams(lockedAuthor?{...f,author:undefined}:f);if(search){p.set("type","charts");p.set("sort",f.sort);}if(explicitView)p.set("view",explicitView);return base+(p.size?`?${p}`:"");}
   function submit(event:FormEvent<HTMLFormElement>){event.preventDefault();const p=new URLSearchParams();for(const [k,v] of new FormData(event.currentTarget))if(typeof v==="string"&&v)p.append(k,v);
     try{publicChartFiltersFromParams(p);setError(false);void navigate(base+(p.size?`?${p}`:""));}catch{setError(true);}}
   const tags=filters.tags??(filters.tag?[filters.tag]:[]),levels=filters.levels??[];
@@ -40,17 +43,21 @@ export function PublicChartSearchForm({ filters, base, facets, lockedAuthor = fa
   useEffect(()=>{setTagLines(initialTags);setLevelLines(initialLevels);},[initialTags,initialLevels]);
   const append=(old:string,value:string,max:number)=>{const rows=old.split("\n").map(v=>v.trim()).filter(Boolean);return rows.includes(value)||rows.length>=max?old:[...rows,value].join("\n");};
   const chip=(label:string,next:PublicChartFilters)=><Link key={label} className="community-catalog-filter-chip" aria-label={m.ui_remove_filter({filter:label})} title={m.ui_remove_filter({filter:label})} to={href(next)}>{label} <span aria-hidden="true">×</span></Link>;
-  return <form key={query} method="get" action={base} onSubmit={submit} role="search" aria-label={m.public_charts_search()} className="community-filter community-catalog-filter">
+  return <form key={query} method="get" action={base} onSubmit={submit} role={filtersOnly ? undefined : "search"}
+    aria-label={filtersOnly ? m.discovery_advanced() : m.public_charts_search()}
+    className={`community-filter community-catalog-filter${filtersOnly ? " community-catalog-filter-only" : ""}`}>
+    {explicitView ? <input type="hidden" name="view" value={explicitView}/> : null}
+    {filtersOnly ? <input type="hidden" name="q" value={filters.q}/> : null}
     {search?<input type="hidden" name="type" value="charts"/>:null}
     <div className="community-catalog-quick-filters">
-      <div className="community-catalog-search-field">
+      {filtersOnly ? null : <div className="community-catalog-search-field">
         <div className="community-catalog-search-input">
           <SearchIcon aria-hidden="true" />
           <Input ref={input} data-community-search="" name="q" type="search" defaultValue={filters.q}
             maxLength={240} aria-label={m.public_charts_search()} placeholder={m.discovery_search_hint()} />
         </div>
         <Button type="submit" className="min-h-11">{m.public_charts_search()}</Button>
-      </div>
+      </div>}
       <label className="community-catalog-choice">{m.chart_difficulties()}
         <Select name="difficulty" defaultValue={filters.difficulty??""}><option value="">{m.public_charts_all_difficulties()}</option>
           {([1,2,3,4,5,6,7] as const).map(d=><option key={d} value={d}>{publicDifficultyName(d)}</option>)}</Select>
@@ -72,13 +79,14 @@ export function PublicChartSearchForm({ filters, base, facets, lockedAuthor = fa
       <div className="grid grid-cols-2 gap-2"><label className="space-y-1 text-sm">{m.discovery_min_seconds()}<Input name="minSeconds" type="number" min={0} max={3600} step={1} defaultValue={filters.minSeconds??""}/></label><label className="space-y-1 text-sm">{m.discovery_max_seconds()}<Input name="maxSeconds" type="number" min={0} max={3600} step={1} defaultValue={filters.maxSeconds??""}/></label></div>
       <label className="flex min-h-11 items-center gap-2 text-sm"><Checkbox name="preview" value="1" defaultChecked={filters.preview}/>{m.discovery_preview_only()}</label>
     </div><p className="pt-3 text-sm text-muted-foreground">{m.discovery_same_slot()}</p></details>
-    <div className="community-catalog-filter-actions">{tags.map(t=>chip(t,{...filters,tag:undefined,tags:tags.filter(v=>v!==t)}))}{levels.map(t=>chip(t,{...filters,levels:levels.filter(v=>v!==t)}))}{filters.designer?chip(filters.designer,{...filters,designer:undefined}):null}{filters.difficulty?chip(publicDifficultyName(filters.difficulty),{...filters,difficulty:undefined}):null}{!lockedAuthor&&filters.author?chip(`${m.discovery_reason_publisher()} #${filters.author}`,{...filters,author:undefined}):null}{filters.minSeconds!==undefined?chip(`${m.discovery_min_seconds()} ${filters.minSeconds}`,{...filters,minSeconds:undefined}):null}{filters.maxSeconds!==undefined?chip(`${m.discovery_max_seconds()} ${filters.maxSeconds}`,{...filters,maxSeconds:undefined}):null}{filters.preview?chip(m.discovery_preview_only(),{...filters,preview:undefined}):null}{query?<Button asChild variant="ghost"><Link to={base+(search?"?type=charts":"")}>{m.public_charts_clear()}</Link></Button>:null}</div>
+    {filtersOnly ? <Button type="submit" variant="outline" className="community-catalog-refine">{m.dash_users_apply()}</Button> : null}
+    <div className="community-catalog-filter-actions">{tags.map(t=>chip(t,{...filters,tag:undefined,tags:tags.filter(v=>v!==t)}))}{levels.map(t=>chip(t,{...filters,levels:levels.filter(v=>v!==t)}))}{filters.designer?chip(filters.designer,{...filters,designer:undefined}):null}{filters.difficulty?chip(publicDifficultyName(filters.difficulty),{...filters,difficulty:undefined}):null}{!lockedAuthor&&filters.author?chip(`${m.discovery_reason_publisher()} #${filters.author}`,{...filters,author:undefined}):null}{filters.minSeconds!==undefined?chip(`${m.discovery_min_seconds()} ${filters.minSeconds}`,{...filters,minSeconds:undefined}):null}{filters.maxSeconds!==undefined?chip(`${m.discovery_max_seconds()} ${filters.maxSeconds}`,{...filters,maxSeconds:undefined}):null}{filters.preview?chip(m.discovery_preview_only(),{...filters,preview:undefined}):null}{query!==publicChartSearchParams(defaultFilters).toString()?<Button asChild variant="ghost"><Link to={href(defaultFilters)}>{m.public_charts_clear()}</Link></Button>:null}</div>
     {error?<p role="alert" className="text-sm text-destructive">{m.discovery_filters_invalid()}</p>:null}
   </form>;
 }
 
-export function PublicChartBrowser({ page, filters, base, headingLevel = 2 }: {
-  page: PublicChartsPageDto; filters: PublicChartFilters; base: string; headingLevel?: 2 | 3;
+export function PublicChartBrowser({ page, filters, base, headingLevel = 2, matches }: {
+  page: PublicChartsPageDto; filters: PublicChartFilters; base: string; headingLevel?: 2 | 3; matches?: ReadonlyMap<string, PublicChartMatch>;
 }) {
   const location = useLocation(),navigate=useNavigate();
   const [preferred,setPreferred]=useState<"grid" | "list">("grid");
@@ -92,7 +100,10 @@ export function PublicChartBrowser({ page, filters, base, headingLevel = 2 }: {
   const params = publicChartSearchParams(filters);
   // An author page scopes queries server-side; its identity is already in the pathname.
   if (/\/u\//.test(base)) params.delete("author");
-  if(/\/search$/.test(base))params.set("type","charts");
+  if (/\/search$/.test(base)) {
+    params.set("type", "charts");
+    params.set("sort", filters.sort);
+  }
   if(viewParam)params.set("view",view);
   const query = params.toString(), first = base + (query ? `?${query}` : "");
   const nextParams = new URLSearchParams(params);
@@ -108,7 +119,7 @@ export function PublicChartBrowser({ page, filters, base, headingLevel = 2 }: {
       </Toolbar>
     </div>
     {page.items.length ? <MotionGroup as="ul" className={view==="list"?"community-chart-list":PUBLIC_CHART_GRID_CLASS}>
-      {page.items.map(chart => <li key={chart.id}><PublicChartCard chart={chart} layout={view} headingLevel={headingLevel} query={filters.q} /></li>)}
+      {page.items.map(chart => <li key={chart.id}><PublicChartCard chart={chart} layout={view} headingLevel={headingLevel} query={filters.q} match={matches?.get(chart.publicId)} /></li>)}
     </MotionGroup>
       : <EmptyState title={filtered ? m.public_charts_no_results() : m.public_charts_empty()} description={filtered ? m.ui_search_empty_hint() : m.ui_public_empty_hint()}><Link className="community-inline-action" to={filtered ? base+(/\/search$/.test(base)?"?type=charts":"") : localizeHref("/discover")}>{filtered ? m.public_charts_clear() : m.discovery_title()}</Link></EmptyState>}
     {hasCursor || page.nextCursor ? <nav aria-label={m.public_charts_pagination()} className="community-catalog-pagination">
