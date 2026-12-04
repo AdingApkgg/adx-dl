@@ -22,7 +22,7 @@ const text=(max:number)=>z.string().max(max*2).refine(v=>[...v.trim()].length>=1
 const key=z.string().min(8).max(128).regex(/^[\w-]+$/);
 const timestamp=z.number().int().min(0).max(2147483647),difficulty=z.number().int().min(1).max(7);
 const charts=z.array(publicId).max(3).refine(v=>new Set(v).size===v.length);
-const topicCreate=z.object({idempotencyKey:key,boardId:z.string().min(1).max(50),title:text(100),body:text(10000),chartIds:charts}).strict();
+const topicCreate=z.object({idempotencyKey:key,boardId:z.string().min(1).max(50),title:text(100),body:text(10000),format:z.literal("markdown").optional(),chartIds:charts}).strict();
 const topicEdit=topicCreate.omit({idempotencyKey:true,boardId:true}).extend({expectedRevision:expected}).strict();
 const messageCreate=z.object({idempotencyKey:key,body:text(2000),replyToId:uuid.optional(),difficulty:difficulty.optional(),timestampMs:timestamp.optional(),subscribe:z.boolean().optional()}).strict();
 const chartCreate=messageCreate.omit({subscribe:true}).extend({versionId:uuid,rootId:uuid.optional(),feedbackKind:z.enum(chartFeedbackKinds).optional()}).strict();
@@ -30,7 +30,7 @@ const feedbackUpdate=z.discriminatedUnion("status", [
  z.object({status:z.literal("acknowledged"),expectedRevision:expected}).strict(),
  z.object({status:z.literal("fixed"),expectedRevision:expected,fixVersionId:uuid}).strict(),
 ]);
-const messageEdit=z.object({expectedRevision:expected,body:text(2000),difficulty:difficulty.nullable().optional(),timestampMs:timestamp.nullable().optional()}).strict();
+const messageEdit=z.object({expectedRevision:expected,body:text(2000),format:z.literal("markdown").optional(),difficulty:difficulty.nullable().optional(),timestampMs:timestamp.nullable().optional()}).strict();
 const remove=z.object({expectedRevision:expected}).strict();
 const cursor=z.string().max(600).optional();
 const bool=z.enum(["true","false"]).transform(v=>v==="true").optional();
@@ -105,7 +105,7 @@ export const discussionRoutes=new Hono<AppEnv>()
 .post("/topics/:publicId/replies", async c => {
  const userId = await me(c);
  const publicId = numberId(c.req.param("publicId"));
- const input = await body(c, messageCreate.omit({difficulty:true,timestampMs:true}).strict());
+ const input = await body(c, messageCreate.omit({difficulty:true,timestampMs:true}).extend({format:z.literal("markdown").optional()}).strict());
  const message = await createForumReply(storage(c), userId, publicId, input, await prepareContentObservation(c, userId));
  return c.json((await observedMessages(c, [message]))[0]!, 201);
 })

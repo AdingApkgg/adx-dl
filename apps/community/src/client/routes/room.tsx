@@ -285,7 +285,7 @@ function RoomContent({ accountId, page, view, missingAnchor }: {
             }
           }} />
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2"><span className="text-xs tabular-nums text-muted-foreground">{length}/{ROOM_MESSAGE_MAX}</span>
+          <div className="flex flex-wrap items-center gap-2"><span className="text-xs tabular-nums text-muted-foreground">{length}/{ROOM_MESSAGE_MAX} · {m.discussion_markdown_hint()}</span>
             <Button type="button" variant="outline" size="sm" aria-expanded={pickingMention} disabled={mentions.length >= ROOM_MENTION_MAX || sendTask.pending}
               onClick={() => { typedMention.current = false; setPickingMention(!pickingMention); }}>{m.room_mention_person()}</Button></div>
           <Button type="submit" className="min-h-11" disabled={sendTask.pending || !valid}>{m.room_send()}</Button>

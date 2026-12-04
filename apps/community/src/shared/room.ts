@@ -20,6 +20,7 @@ export type RoomMessage = {
   sender: RoomIdentity;
   authoredByMe: boolean;
   text: string;
+  format?: "plain" | "markdown";
   createdAt: string;
   editedAt?: string | null;
   revision?: number;

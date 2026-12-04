@@ -10,6 +10,7 @@ import { Avatar } from "./avatar";
 import { useDiscussionTask } from "./discussion-ui";
 import { ProfileObservationDetails } from "./profile-observation-details";
 import { LocalTime } from "./local-time";
+import { DiscussionBody } from "./markdown-body";
 
 export function roomMessageHref(sequence: number) {
   return `${localizeHref("/room")}?at=${sequence}#room-message-${sequence}`;
@@ -58,7 +59,7 @@ export function RoomMessageRow({ message, active, onReply, onMention, onDelete, 
             onChange={event => setEdit({ ...edit, text: event.target.value })} />
           <div className="flex flex-wrap gap-2"><Button type="submit" size="sm" disabled={task.pending || length === 0 || length > ROOM_MESSAGE_MAX}>{m.room_save_edit()}</Button>
             <Button type="button" variant="ghost" size="sm" disabled={task.pending} onClick={() => setEdit(null)}>{m.dash_cancel()}</Button></div>
-        </form> : <p className="whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{message.text}</p>}
+        </form> : <DiscussionBody body={message.text} format={message.format} />}
         <div className="flex flex-wrap items-center gap-1">
           {reactions.map(reaction => <Button key={reaction.emoji} type="button" variant={reaction.reactedByMe ? "secondary" : "outline"} size="sm"
             aria-label={m.room_reaction_count({ emoji: reaction.emoji, count: String(reaction.count) })} aria-pressed={reaction.reactedByMe} disabled={task.pending}

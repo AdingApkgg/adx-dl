@@ -274,6 +274,13 @@
       "when": 1796205610006,
       "tag": "0038_room_interactions",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796205610007,
+      "tag": "0039_discussion_body_formats",
+      "breakpoints": true
     }
   ]
 }

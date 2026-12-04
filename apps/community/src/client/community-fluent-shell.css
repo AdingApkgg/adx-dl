@@ -243,3 +243,17 @@ html[data-reduced-motion] .community-fluent .fui-NavItem::after {
     background: Canvas;
   }
 }
+
+.community-markdown :where(p, ul, ol, blockquote, pre, table, hr) + :where(p, ul, ol, blockquote, pre, table, hr) {
+  margin-block-start: 0.55em;
+}
+.community-markdown :where(h1, h2, h3, h4, h5, h6) { margin-block: 0.65em 0.35em; font-weight: 650; }
+.community-markdown :where(ul, ol) { padding-inline-start: 1.45em; }
+.community-markdown ul { list-style: disc; }
+.community-markdown ol { list-style: decimal; }
+.community-markdown a { text-decoration: underline; text-underline-offset: 0.15em; }
+.community-markdown blockquote { border-inline-start: 0.2em solid currentColor; padding-inline-start: 0.8em; }
+.community-markdown :not(pre) > code { border-radius: 0.25em; padding-inline: 0.25em; background: var(--colorNeutralBackground3); }
+.community-markdown pre { overflow-x: auto; padding: 0.65em; border-radius: 0.45em; background: var(--colorNeutralBackground3); }
+.community-markdown :where(th, td) { border: 1px solid var(--colorNeutralStroke2); padding: 0.35em 0.55em; }
+.community-markdown p { white-space: pre-line; }

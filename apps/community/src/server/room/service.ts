@@ -28,7 +28,7 @@ function identityDto(identity: Identity): RoomIdentity {
 function dto(row: StoredMessage, identity: Identity, viewerId: string): RoomMessage {
   return {
     sequence: row.sequence, sender: identityDto(identity), authoredByMe: row.senderId === viewerId,
-    text: row.text!, createdAt: row.createdAt.toISOString(), editedAt: row.editedAt?.toISOString() ?? null, revision: row.revision,
+    text: row.text!, format: row.bodyFormat, createdAt: row.createdAt.toISOString(), editedAt: row.editedAt?.toISOString() ?? null, revision: row.revision,
   };
 }
 
@@ -188,7 +188,7 @@ export async function editRoomMessage(db: Db, userId: string, sequence: number, 
     if (!row) throw new HTTPException(404);
     if (row.revision !== input.revision || row.revision >= 2_147_483_647) throw new HTTPException(409);
     if (row.text === text) return false;
-    await tx.update(roomMessages).set({ text, revision: row.revision + 1, editedAt: sql`clock_timestamp()`,
+    await tx.update(roomMessages).set({ text, bodyFormat: "markdown", revision: row.revision + 1, editedAt: sql`clock_timestamp()`,
       initialRequestHash: row.initialRequestHash ?? requestHash(row.text!, null, []) }).where(eq(roomMessages.sequence, sequence));
     return true;
   });

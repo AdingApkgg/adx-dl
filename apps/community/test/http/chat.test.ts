@@ -4,7 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { WebSocket } from "ws";
 
 import { shortId } from "../../src/server/auth/short-id";
-import { chatPreferences, discussionRequests, session, user, userPublicIds } from "../../src/server/db/schema";
+import { chatPreferences, discussionMessages, discussionRequests, session, user, userPublicIds } from "../../src/server/db/schema";
 import { testDbHandle } from "../../src/server/testing/test-db";
 import { exportTestUserIds } from "../../src/server/testing/user-public-ids";
 import { CHAT_LIVE_PATH, type ChatThread } from "../../src/shared/chat";
@@ -68,7 +68,7 @@ async function enableChatRequests(account: Account) {
   throw new Error("Chat preference was not committed");
 }
 
-async function publishDiscussion<T>(account: Account, path: string, input: { idempotencyKey: string }, userAgent: string): Promise<T> {
+async function publishDiscussion<T>(account: Account, path: string, input: { idempotencyKey: string; [key: string]: unknown }, userAgent: string): Promise<T> {
   const pending = accountRequest(account, path, "POST", input, { "user-agent": userAgent });
   const { db } = testDbHandle();
   for (let attempt = 0; attempt < 100; attempt++) {
@@ -377,6 +377,7 @@ test("lobby mentions reach the inbox and a reconnect can open the anchored reply
     replyTo: first.sequence, mentions: [author.publicId] });
   expect(reply.status).toBe(201);
   const { message } = await reply.json() as { message: RoomMessage };
+  expect(message.format).toBe("markdown");
   const reconnect = await connect(author.cookie, server.origin, ROOM_LIVE_PATH);
   try {
     const notices = await accountRequest(author, `${inbox}?kind=room_mention`);
@@ -404,4 +405,49 @@ test("lobby mentions reach the inbox and a reconnect can open the anchored reply
     await accountRequest(peer, `${roomPath}/${message.sequence}`, "DELETE");
     await accountRequest(author, `${roomPath}/${first.sequence}`, "DELETE");
   }
+});
+
+test("forum accepts rich editor Markdown while retaining legacy topic and reply formats", async () => {
+  const author = await seedAccount("Forum format author");
+  const peer = await seedAccount("Forum format peer");
+  await exportTestUserIds();
+  const topics = "/api/v1/discussions/topics";
+  const legacy = await publishDiscussion<ForumTopic>(author, topics, {
+    idempotencyKey: crypto.randomUUID(), boardId: "general", title: "Legacy format",
+    body: "# Legacy heading\n\n**kept literal**", chartIds: [],
+  }, firefoxOnLinux);
+  const topic = await publishDiscussion<ForumTopic>(author, topics, {
+    idempotencyKey: crypto.randomUUID(), boardId: "general", title: "Rich forum post",
+    body: "## Rich heading\n\n**strong text**", chartIds: [], format: "markdown",
+  }, firefoxOnLinux);
+  const posts = `${topics}/${topic.publicId}`;
+  const oldReply = await publishDiscussion<DiscussionMessage>(peer, `${posts}/replies`, {
+    idempotencyKey: crypto.randomUUID(), body: "**plain reply**",
+  }, firefoxOnLinux);
+  const reply = await publishDiscussion<DiscussionMessage>(peer, `${posts}/replies`, {
+    idempotencyKey: crypto.randomUUID(), body: "A ~~formatted~~ reply", format: "markdown",
+  }, firefoxOnLinux);
+  expect(legacy.format).toBe("limited_markdown");
+  expect(oldReply.format).toBe("plain");
+  expect(topic.format).toBe("markdown");
+  expect(reply.format).toBe("markdown");
+
+  const edit = accountRequest(peer, `/api/v1/discussions/messages/${reply.id}`, "PATCH", {
+    expectedRevision: reply.revision, body: "Edited with **bold**", format: "markdown",
+  });
+  for (let i = 0; i < 80; i++) {
+    const [row] = await testDbHandle().db.select({ revision: discussionMessages.revision }).from(discussionMessages).where(eq(discussionMessages.id, reply.id));
+    if (row.revision > reply.revision) {
+      await exportTestUserIds();
+      break;
+    }
+    await Bun.sleep(25);
+  }
+  const saved = await edit;
+  expect(saved.status).toBe(200);
+  expect(await saved.json()).toMatchObject({ body: "Edited with **bold**", format: "markdown", revision: reply.revision + 1 });
+  const detail = await accountRequest(author, posts);
+  expect(await detail.json()).toMatchObject({ topic: { format: "markdown" }, replies: { items: [
+    { id: oldReply.id, format: "plain" }, { id: reply.id, format: "markdown" },
+  ] } });
 });
