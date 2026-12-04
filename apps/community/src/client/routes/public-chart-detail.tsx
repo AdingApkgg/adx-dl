@@ -3,12 +3,11 @@ import { MotionGroup } from "../components/motion-ui";
 import {discoveryApi} from "../queries/discovery";
 import {parsePreviewShare,previewShareParams,type PreviewShare} from "@/shared/discovery-search";
 import {PublicListCard} from "../components/library-ui";
-import { DownloadImportGuideLink } from "../components/download-actions";
 import { ChartDownloadAction } from "../components/chart-download-action";
 import { FollowAuthor } from "../components/follow-author";
 import {ChartDiscussion} from "../components/chart-discussion";
 import { useDiscussionUser } from "../components/discussion-ui";
-import { ChevronRightIcon, PlayCircleIcon } from "@/client/components/ui/icons";
+import { ChevronRightIcon, MessageSquareIcon, PlayCircleIcon } from "@/client/components/ui/icons";
 import { ChartEngagement } from "../components/community-stats";
 import { ChartCommunityActions } from "../components/chart-community-actions";
 import { ShareChartButton } from "../components/share-chart-button";
@@ -111,7 +110,7 @@ export default function PublicChartDetail({ loaderData: chart }: Route.Component
 
   return (
     <main className="community-chart-page community-catalog-detail">
-      <div className="community-chart-breadcrumb">
+      <nav className="community-chart-breadcrumb" aria-label={m.ui_content_navigation()}>
         <Link
           to={returnHref ?? localizeHref("/charts")}
           prefetch="intent"
@@ -122,7 +121,7 @@ export default function PublicChartDetail({ loaderData: chart }: Route.Component
         </Link>
         <ChevronRightIcon className="size-4 shrink-0" aria-hidden="true" />
         <span aria-current="page">{chart.title}</span>
-      </div>
+      </nav>
 
       <header className="community-chart-detail-header">
         <div className="community-chart-detail-identity">
@@ -153,61 +152,69 @@ export default function PublicChartDetail({ loaderData: chart }: Route.Component
             size={chart.sourceSize}
             title={chart.title}
           />
-          <div className="community-chart-download-links">
-            <DownloadImportGuideLink />
-          </div>
         </section>
 
         <Toolbar aria-label={m.public_chart_actions()} className="community-public-commands community-chart-detail-secondary-actions">
           {canPreview ? <ToolbarButton as="a" href="#chart-preview" icon={<PlayCircleIcon aria-hidden="true" />}>{m.public_chart_preview_action()}</ToolbarButton> : null}
           <ShareChartButton key={chart.id} title={chart.title} publicId={chart.publicId} searchParams={sharedPreview} quiet />
-          {chart.author?.publicId ? <FollowAuthor publicId={chart.author.publicId} quiet /> : null}
-          {chart.author?.publicId && chart.author.id !== me?.id ? <ToolbarButton as="a" href={`${localizeHref("/me/messages")}?${new URLSearchParams({ contact: chart.author.publicId, chart: chart.publicId })}`}>{m.chat_contact_publisher()}</ToolbarButton> : null}
+          <ToolbarButton as="a" href="#chart-discussion" icon={<MessageSquareIcon aria-hidden="true" />}>{m.discussion_comments()}</ToolbarButton>
         </Toolbar>
       </header>
 
-      {chart.shareInvalid ? <p role="status" className="text-sm text-muted-foreground">{m.discovery_share_invalid()}</p> : null}
-      {canPreview ? (
-        <PrivateChartPreview
-          enableShare
-          initialDifficulty={chart.share?.difficulty}
-          initialPosition={chart.share?.seconds ?? 0}
-          sectionId="chart-preview"
-          key={`${chart.id}/${chart.versionId}/${chart.share?.difficulty ?? ""}/${chart.share?.seconds ?? ""}`}
-          id={chart.publicId}
-          versionId={chart.versionId}
-          summary={chart.summary}
-          assetUrl={publicChartAssetUrl}
-        />
-      ) : null}
-
-      <div className="community-chart-detail-facts">
-        <section id="chart-information" aria-label={m.chart_metadata_heading()} className="community-chart-detail-information">
+      <div className="community-chart-detail-workspace">
+        {canPreview || chart.shareInvalid ? <div className="community-chart-detail-primary">
+          {chart.shareInvalid ? <p role="status" className="text-sm text-muted-foreground">{m.discovery_share_invalid()}</p> : null}
+          {canPreview ? (
+            <PrivateChartPreview
+              enableShare
+              initialDifficulty={chart.share?.difficulty}
+              initialPosition={chart.share?.seconds ?? 0}
+              sectionId="chart-preview"
+              key={`${chart.id}/${chart.versionId}/${chart.share?.difficulty ?? ""}/${chart.share?.seconds ?? ""}`}
+              id={chart.publicId}
+              versionId={chart.versionId}
+              summary={chart.summary}
+              assetUrl={publicChartAssetUrl}
+            />
+          ) : null}
+        </div> : null}
+        <div className="community-chart-detail-sidebar">
+          <section id="chart-difficulties" className="community-chart-detail-difficulties community-chart-detail-card">
+            <h2 className="community-section-title">{m.chart_difficulties()}</h2>
+            {!canPreview ? <p className="text-sm text-muted-foreground">{m.public_chart_preview_unavailable()}</p> : null}
+            <ChartSummary summary={chart.summary} />
+          </section>
+          <section className="community-chart-detail-community community-chart-detail-card" aria-label={m.public_chart_actions()}>
+            <ChartEngagement key={chart.publicId} publicId={chart.publicId} />
+            <ChartCommunityActions chart={chart} />
+            {chart.author?.publicId ? (
+              <Toolbar aria-label={m.chat_contact_publisher()} className="community-public-commands community-chart-author-actions">
+                <FollowAuthor publicId={chart.author.publicId} quiet />
+                {chart.author.id !== me?.id ? <ToolbarButton as="a" href={`${localizeHref("/me/messages")}?${new URLSearchParams({ contact: chart.author.publicId, chart: chart.publicId })}`}>{m.chat_contact_publisher()}</ToolbarButton> : null}
+              </Toolbar>
+            ) : null}
+          </section>
+        </div>
+        <section id="chart-information" aria-label={m.chart_metadata_heading()} className="community-chart-detail-information community-chart-detail-card">
           <h2 className="community-section-title">{m.ui_chart_overview()}</h2>
-          <LocalTime className="text-sm text-muted-foreground" value={chart.updatedAt} dateOnly label={date => m.public_chart_updated({ date })} />
           {chart.tags.length ? <PublicChartTags tags={chart.tags} /> : null}
-          <details className="community-chart-download-source">
-            <summary>{chart.casDownload ? m.chart_publication_version() : m.ui_source_details()}</summary>
-            <p>{m.chart_publication_version_id({ id: chart.versionId })}</p>
-            {!chart.casDownload ? <p>{m.public_chart_download_hint()}</p> : null}
-          </details>
           {chart.aliases?.length ? <p className="text-sm">{m.discovery_aliases()}: {chart.aliases.join(" · ")}</p> : null}
           {chart.description ? <div><h3 className="font-semibold">{m.chart_metadata_description()}</h3><p className="whitespace-pre-wrap">{chart.description}</p></div> : null}
           {chart.credits ? <div><h3 className="font-semibold">{m.chart_metadata_credits()}</h3><p className="whitespace-pre-wrap">{chart.credits}</p></div> : null}
           {chart.releaseNote ? <div><h3 className="font-semibold">{m.chart_metadata_release_note()}</h3><p className="whitespace-pre-wrap">{chart.releaseNote}</p></div> : null}
+          <div className="community-chart-detail-version">
+            <LocalTime className="text-sm text-muted-foreground" value={chart.updatedAt} dateOnly label={date => m.public_chart_updated({ date })} />
+            <details className="community-chart-download-source">
+              <summary>{chart.casDownload ? m.chart_publication_version() : m.ui_source_details()}</summary>
+              <p>{m.chart_publication_version_id({ id: chart.versionId })}</p>
+              {!chart.casDownload ? <p>{m.public_chart_download_hint()}</p> : null}
+            </details>
+          </div>
         </section>
-        <section id="chart-difficulties" className="community-chart-detail-difficulties">
-          <h2 className="community-section-title">{m.chart_difficulties()}</h2>
-          {!canPreview ? <p className="text-sm text-muted-foreground">{m.public_chart_preview_unavailable()}</p> : null}
-          <ChartSummary summary={chart.summary} />
-        </section>
+        <div className="community-chart-detail-discussion">
+          <ChartDiscussion authorId={chart.author?.id} chartId={chart.publicId} versionId={chart.versionId} summary={chart.summary} />
+        </div>
       </div>
-
-      <div className="community-chart-detail-community">
-        <ChartEngagement key={chart.publicId} publicId={chart.publicId} />
-        <ChartCommunityActions chart={chart} />
-      </div>
-      <ChartDiscussion authorId={chart.author?.id} chartId={chart.publicId} versionId={chart.versionId} summary={chart.summary} />
 
       <DeferredRecommendation items={chart.related} title={m.chart_metadata_related()} id="chart-recommendations">{related => related === null || related?.length || authorHref ? (
         <section id="chart-recommendations" className="community-catalog-section" aria-label={m.chart_metadata_related()}>

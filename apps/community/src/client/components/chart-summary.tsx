@@ -20,7 +20,7 @@ export function chartWarningMessage(code: string): string {
 export function ChartSummary({ summary }: { summary: ChartImportSummary }) {
   const difficulties = hardestDifficulties(summary.difficulties);
 
-  return <div className="space-y-3 text-sm">
+  return <div className="community-chart-summary space-y-3 text-sm">
     <dl className="grid grid-cols-2 gap-2">
       <div className="min-w-0 rounded-md border border-border bg-background p-2.5">
         <dt className="text-muted-foreground">{m.chart_audio()}</dt>

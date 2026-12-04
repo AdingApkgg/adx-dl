@@ -304,60 +304,84 @@
 }
 .community-catalog-pagination { justify-content: flex-end; border-block-start: 1px solid var(--border); padding-block-start: .75rem; }
 
+/* Follow the available content width, including when the app rail is visible. */
 .community-catalog-detail {
   container: chart-detail / inline-size;
   width: 100%;
   max-width: 72rem;
   margin-inline: auto;
+  gap: clamp(.75rem, 2vw, 1.5rem);
 }
 .community-chart-breadcrumb {
   display: flex;
   align-items: center;
-  gap: .5rem;
-  min-width: 0;
+  gap: .375rem;
   color: var(--muted-foreground);
   font-size: var(--inote-fontSizeBase300);
-  overflow-wrap: anywhere;
 }
 .community-chart-breadcrumb a {
   display: inline-flex;
-  min-block-size: 2.75rem;
   align-items: center;
+  flex-shrink: 0;
+  min-block-size: 2.75rem;
 }
-.community-chart-breadcrumb [aria-current] { min-width: 0; }
-.community-chart-detail-header,
-.community-chart-detail-facts {
-  display: grid;
+.community-chart-breadcrumb [aria-current] {
   min-width: 0;
-  align-items: start;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
+
 .community-chart-detail-header {
+  display: grid;
   grid-template-areas: "identity" "download" "commands";
-  gap: .875rem;
+  align-items: start;
+  gap: .75rem;
+  min-width: 0;
+  padding: clamp(.875rem, 2.5cqi, 1.5rem);
+  border: 1px solid var(--inote-colorNeutralStroke2);
+  border-radius: var(--inote-borderRadiusLarge);
+  background: linear-gradient(
+    125deg,
+    color-mix(in oklab, var(--inote-colorNeutralBackground1), var(--inote-colorBrandBackground) 9%),
+    var(--inote-colorNeutralBackground1) 70%
+  );
 }
 .community-chart-detail-identity {
   display: grid;
   grid-area: identity;
-  grid-template-columns: clamp(4.75rem, 15cqi, 8.5rem) minmax(0, 1fr);
-  align-items: start;
-  gap: clamp(.75rem, 2cqi, 1.5rem);
+  grid-template-columns: clamp(4rem, 16cqi, 8.125rem) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(.625rem, 2cqi, 1.25rem);
   min-width: 0;
 }
 .community-chart-cover-frame {
-  width: 100%;
   min-width: 0;
-  overflow: hidden;
   border-radius: var(--inote-borderRadiusMedium);
+  box-shadow: var(--inote-shadow4);
+}
+.community-chart-cover-frame .community-chart-cover-placeholder {
+  gap: .25rem;
+  padding: .25rem;
+  line-height: 1.25;
+}
+.community-chart-cover-frame .community-chart-cover-placeholder svg {
+  width: clamp(1.25rem, 5cqi, 2.25rem);
+  height: auto;
 }
 .community-chart-detail-title {
   display: grid;
   min-width: 0;
-  gap: .25rem;
   overflow-wrap: anywhere;
 }
-.community-chart-detail-title .community-page-title {
-  font-size: clamp(1.375rem, 4cqi, 2.25rem);
-  line-height: 1.18;
+.community-fluent .community-chart-detail-title .community-page-heading-copy { gap: .1875rem; }
+.community-fluent .community-chart-detail-title .community-page-title {
+  font-size: clamp(1.25rem, 3.7cqi, 2.375rem);
+  line-height: 1.14;
+}
+.community-chart-detail-title .community-page-description {
+  font-size: clamp(.8125rem, 1.8cqi, 1rem);
+  line-height: 1.45;
 }
 .community-chart-detail-author,
 .community-chart-detail-author-link {
@@ -367,7 +391,7 @@
 }
 .community-chart-detail-author {
   flex-wrap: wrap;
-  gap: .125rem .75rem;
+  gap: 0 .625rem;
   color: var(--muted-foreground);
   font-size: var(--inote-fontSizeBase200);
 }
@@ -382,100 +406,131 @@
 .community-chart-detail-author-link > :first-child { flex-shrink: 0; }
 
 .community-chart-download-panel {
-  display: grid;
-  min-width: 0;
   grid-area: download;
-  gap: .375rem;
-  padding: clamp(.75rem, 2cqi, 1.125rem);
+  min-width: 0;
+  padding: .625rem .625rem .25rem;
   border: 1px solid var(--border);
   border-radius: var(--inote-borderRadiusMedium);
-  background: var(--inote-colorNeutralBackground2);
+  background: var(--inote-colorNeutralBackground1);
 }
-.community-chart-download-primary {
-  min-block-size: 3rem;
-  min-inline-size: 0;
-}
-.community-chart-download-links {
+.community-chart-download-action { gap: .375rem; }
+.community-chart-download-main,
+.community-chart-download-tools {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  gap: .125rem .625rem;
+  min-width: 0;
+}
+.community-chart-download-primary[data-slot="button"] {
+  flex: 1 1 10rem;
+  min-block-size: 3rem;
+  min-inline-size: 0;
+  font-weight: var(--inote-fontWeightSemibold);
+  white-space: normal;
+}
+.community-chart-download-tools {
   align-items: start;
-  gap: 0 1rem;
-  border-block-start: 1px solid var(--border);
   font-size: var(--inote-fontSizeBase200);
 }
-.community-chart-download-source {
-  min-width: 0;
+.community-chart-download-options { flex: 1 1 9rem; }
+.community-chart-download-tools .community-inline-action {
+  padding-inline: .25rem;
   overflow-wrap: anywhere;
 }
-.community-chart-download-source[open] { flex-basis: 100%; }
-.community-chart-download-source summary {
-  min-block-size: 2.75rem;
-  padding-block: .75rem;
-  cursor: pointer;
-}
-.community-chart-download-source p {
-  margin-block-end: .5rem;
-  color: var(--muted-foreground);
-}
-.community-chart-download-links .community-inline-action { padding-inline: 0; }
 
-.community-fluent .community-chart-detail-secondary-actions.fui-Toolbar {
-  grid-area: commands;
+.community-fluent .community-chart-detail-secondary-actions.fui-Toolbar,
+.community-fluent .community-chart-author-actions.fui-Toolbar {
   flex-wrap: wrap;
-  row-gap: .25rem;
+  row-gap: .125rem;
 }
-.community-chart-detail-facts {
-  gap: clamp(1.25rem, 3cqi, 2rem);
-  border-block-start: 1px solid var(--border);
-  padding-block-start: clamp(1rem, 2cqi, 1.5rem);
+.community-fluent .community-chart-detail-secondary-actions.fui-Toolbar { grid-area: commands; }
+.community-chart-author-actions { border-block-start: 1px solid var(--border); }
+
+.community-chart-detail-workspace,
+.community-chart-detail-sidebar,
+.community-chart-detail-primary {
+  display: grid;
+  gap: clamp(.75rem, 2cqi, 1.25rem);
+  min-width: 0;
+  align-content: start;
 }
-.community-chart-detail-information,
-.community-chart-detail-difficulties,
-.community-chart-detail-community {
+.community-chart-detail-discussion { min-width: 0; }
+.community-chart-detail-card {
   display: grid;
   gap: .75rem;
   min-width: 0;
+  padding: clamp(.875rem, 2cqi, 1.25rem);
+  border: 1px solid var(--border);
+  border-radius: var(--inote-borderRadiusLarge);
+  background: var(--card);
   overflow-wrap: anywhere;
+}
+.community-chart-detail-information > div > p { max-inline-size: 68ch; }
+.community-chart-detail-version {
+  display: grid;
+  gap: .125rem .75rem;
+  align-items: center;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+}
+.community-chart-download-source { min-width: 0; }
+.community-chart-download-source summary {
+  min-block-size: 2.75rem;
+  padding-block: .625rem;
+  cursor: pointer;
+}
+.community-chart-download-source p { margin-block-end: .5rem; color: var(--muted-foreground); }
+.community-chart-detail-difficulties .community-chart-summary { display: grid; gap: .75rem; }
+.community-chart-detail-difficulties .community-chart-summary > * { margin-block: 0; }
+.community-chart-detail-difficulties .community-difficulty-rows { order: -1; }
+.community-chart-detail-difficulties .community-difficulty-rows > li { padding-block: .25rem; }
+.community-chart-detail-difficulties .community-difficulty-rows > li + li {
+  border-block-start: 1px solid var(--border);
+  padding-block-start: .625rem;
 }
 .community-chart-detail-difficulties :is(dl > div, [role="status"]) {
   padding: 0;
-  border: none;
+  border: 0;
   background: transparent;
-}
-.community-chart-detail-difficulties .community-difficulty-rows > li { padding-block: .25rem; }
-.community-chart-detail-community {
-  border-block-start: 1px solid var(--border);
-  padding-block-start: 1rem;
 }
 .community-chart-detail-community:empty { display: none; }
 .community-chart-detail-community dl > div { border: 0; padding-inline: 0; }
 .community-chart-detail-community [data-slot="button"] { min-height: 2.75rem; }
 
-@container chart-detail (width < 36rem) {
-  .community-chart-download-primary {
-    flex-basis: 100%;
-    inline-size: 100%;
+@container chart-detail (width < 30rem) {
+  .community-chart-breadcrumb > :not(:first-child) { display: none; }
+  .community-fluent .community-chart-detail-secondary-actions :is(.fui-ToolbarButton, [data-slot="button"]) {
+    padding-inline: .375rem;
+    font-size: var(--inote-fontSizeBase200);
   }
 }
 
-@container chart-detail (width < 30rem) {
-  .community-chart-breadcrumb > :not(:first-child) { display: none; }
+@container chart-detail (width >= 44rem) {
+  .community-chart-detail-header {
+    grid-template-columns: minmax(0, 1fr) clamp(16.5rem, 30cqi, 21rem);
+    grid-template-areas: "identity download" "commands download";
+    align-items: center;
+    column-gap: clamp(1rem, 2.5cqi, 1.75rem);
+  }
+  .community-chart-download-panel { align-self: center; padding-inline: .875rem; padding-block-start: .875rem; }
 }
 
 @container chart-detail (width >= 52rem) {
-  .community-chart-detail-header {
-    grid-template-columns: minmax(0, 1fr) minmax(17rem, .58fr);
-    grid-template-areas: "identity download" "commands download";
-    gap: .5rem clamp(1.25rem, 3cqi, 2rem);
+  .community-chart-detail-workspace {
+    grid-template-columns: minmax(0, 1fr) clamp(16.5rem, 30cqi, 21rem);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-areas: "preview sidebar" "information sidebar" "discussion sidebar";
+    align-items: start;
+    column-gap: clamp(1rem, 2.5cqi, 1.75rem);
   }
-  .community-chart-detail-facts,
-  .community-chart-detail-community {
-    grid-template-columns: minmax(0, 1.35fr) minmax(17rem, 1fr);
+  .community-chart-detail-workspace:not(:has(.community-chart-detail-primary)) {
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: "information sidebar" "discussion sidebar";
   }
-  .community-chart-detail-difficulties {
-    border-inline-start: 1px solid var(--border);
-    padding-inline-start: clamp(1.25rem, 3cqi, 2rem);
-  }
+  .community-chart-detail-primary { grid-area: preview; }
+  .community-chart-detail-information { grid-area: information; }
+  .community-chart-detail-sidebar { grid-area: sidebar; }
+  .community-chart-detail-discussion { grid-area: discussion; }
 }
 
 @container (min-width: 42rem) {

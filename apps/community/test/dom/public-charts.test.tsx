@@ -193,6 +193,8 @@ test("public detail has a visible preview shortcut and sharing without eager pre
   expect(download.compareDocumentPosition(previewLink) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(download.compareDocumentPosition(share) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(previewLink.getAttribute("href")).toBe("#chart-preview");
+  expect(screen.getByRole("link", { name: "谱面评论" }).getAttribute("href")).toBe("#chart-discussion");
+  expect(document.getElementById("chart-discussion")).toBeTruthy();
   expect(preview.getAttribute("tabindex")).toBe("0");
   expect(within(preview).getAllByRole("combobox", { name: "难度" })).toHaveLength(1);
   expect(within(summary).queryAllByRole("button")).toHaveLength(0);

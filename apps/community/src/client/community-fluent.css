@@ -246,10 +246,6 @@ body.community-fluent {
   text-wrap: balance;
 }
 
-@media (min-width: 48rem) {
-  .community-fluent .community-chart-detail-identity .community-page-title { font-size: var(--inote-fontSizeHero700); line-height: var(--inote-lineHeightHero700); }
-}
-
 .community-fluent .community-page-description {
   max-width: 62ch;
   color: var(--muted-foreground);

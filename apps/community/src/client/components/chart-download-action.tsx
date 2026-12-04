@@ -6,6 +6,7 @@ import { Link } from "react-router";
 import { m } from "@/paraglide/messages.js";
 import { localizeHref } from "@/paraglide/runtime.js";
 import type { ChartArchiveFormat } from "../downloads/chart-export";
+import { DownloadImportGuideLink } from "./download-actions";
 import { DownloadFormat } from "./download-format";
 import { canSaveDownloadItem, downloadJobView, formatDownloadBytes } from "../downloads/presentation";
 import { useDownloads } from "../downloads/provider";
@@ -98,15 +99,15 @@ export function ChartDownloadAction({ publicId, versionId, size, title, directDo
   const originalDownload = () => { void recordChartActivity("downloads", [publicId]); };
 
   return <div className="community-chart-download-action grid min-w-0 basis-full gap-2">
-    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+    <div className="community-chart-download-main">
       {!scope && legacyLink ? (
-        <Button asChild size="lg" className="community-chart-download-primary min-w-36 max-w-full" style={{ minBlockSize: 48 }}>
+        <Button asChild size="lg" className="community-chart-download-primary">
           <a href={publicChartDownloadUrl(publicId)} onClick={originalDownload} download>
             <DownloadIcon aria-hidden="true" />{m.public_chart_download()}
           </a>
         </Button>
       ) : (
-        <Button type="button" size="lg" className="community-chart-download-primary min-w-36 max-w-full" style={{ minBlockSize: 48 }}
+        <Button type="button" size="lg" className="community-chart-download-primary"
           disabled={action.disabled} onClick={action.activate}>
           <Icon aria-hidden="true" />{action.label}
         </Button>
@@ -121,27 +122,30 @@ export function ChartDownloadAction({ publicId, versionId, size, title, directDo
       {showQueue ? <Link className="underline underline-offset-2" to={localizeHref("/downloads")}>{m.download_view_queue()}</Link> : null}
     </div>
     {current?.status === "error" ? <p role="alert" className="text-sm">{current.message}</p> : null}
-    {canChooseFormat || canDownloadOriginal ? (
-      <Accordion collapsible className="community-chart-download-options min-w-0">
-        <AccordionItem value="format">
-          <AccordionHeader size="small" expandIconPosition="end" button={{
-            "aria-label": `${m.ui_download_format()} · ${formatLabel}`,
-            style: { minBlockSize: 44 },
-          }}>
-            <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
-              <span>{m.ui_download_format()}</span><span className="text-sm text-muted-foreground">{formatLabel}</span>
-            </span>
-          </AccordionHeader>
-          <AccordionPanel>
-            <div className="flex flex-wrap items-center gap-2 pb-2">
-              {canChooseFormat ? <DownloadFormat value={archiveFormat} disabled={pending} onChange={setFormat} hideLabel /> : null}
-              {canDownloadOriginal ? <Button asChild variant="ghost" className="min-h-11">
-                <a href={publicChartDownloadUrl(publicId)} onClick={originalDownload} download>{m.public_chart_download()}</a>
-              </Button> : null}
-            </div>
-          </AccordionPanel>
-        </AccordionItem>
-      </Accordion>
-    ) : null}
+    <div className="community-chart-download-tools">
+      {canChooseFormat || canDownloadOriginal ? (
+        <Accordion collapsible className="community-chart-download-options min-w-0">
+          <AccordionItem value="format">
+            <AccordionHeader size="small" expandIconPosition="end" button={{
+              "aria-label": `${m.ui_download_format()} · ${formatLabel}`,
+              style: { minBlockSize: 44 },
+            }}>
+              <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+                <span>{m.ui_download_format()}</span><span className="text-sm text-muted-foreground">{formatLabel}</span>
+              </span>
+            </AccordionHeader>
+            <AccordionPanel>
+              <div className="flex flex-wrap items-center gap-2 pb-2">
+                {canChooseFormat ? <DownloadFormat value={archiveFormat} disabled={pending} onChange={setFormat} hideLabel /> : null}
+                {canDownloadOriginal ? <Button asChild variant="ghost" className="min-h-11">
+                  <a href={publicChartDownloadUrl(publicId)} onClick={originalDownload} download>{m.public_chart_download()}</a>
+                </Button> : null}
+              </div>
+            </AccordionPanel>
+          </AccordionItem>
+        </Accordion>
+      ) : null}
+      <DownloadImportGuideLink />
+    </div>
   </div>;
 }
