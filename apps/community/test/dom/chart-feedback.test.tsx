@@ -15,22 +15,24 @@ vi.mock("@/client/lib/browser", () => ({ getRenderApi: () => api, getBrowserApi:
 
 test("chart feedback carries category and version-specific anchor; a later comment remains ordinary", async () => {
   const submit = vi.fn(async () => true);
-  render(<DiscussionComposer allowChartFeedback anchors={[{ difficulty: 4, durationMs: 60_000, previewSupported: true }]} onSubmit={submit} />);
+  render(<DiscussionComposer editor="chart" allowChartFeedback anchors={[{ difficulty: 4, durationMs: 60_000, previewSupported: true }]} onSubmit={submit} />);
 
   const type = screen.getByRole("combobox", { name: m.chart_feedback_type() }) as HTMLSelectElement;
   fireEvent.change(type, { target: { value: "issue" } });
   expect(screen.getByText(m.chart_feedback_public_hint())).toBeTruthy();
   fireEvent.change(screen.getByRole("combobox", { name: m.chart_difficulties() }), { target: { value: "4" } });
   fireEvent.change(screen.getByRole("spinbutton", { name: m.discussion_timestamp() }), { target: { value: "2500" } });
-  const message = screen.getByRole("textbox", { name: m.discussion_reply() });
-  fireEvent.change(message, { target: { value: "A note is missing here" } });
+  const message = await screen.findByRole("textbox", { name: m.discussion_reply() });
+  fireEvent.change(message, { target: { value: "**A note is missing here**" } });
+  fireEvent.click(screen.getByRole("button", { name: m.discussion_preview() }));
+  await screen.findByText("A note is missing here", { selector: "strong" });
   const post = screen.getByRole("button", { name: m.discussion_submit() });
   fireEvent.click(post);
   await waitFor(() => expect(type.value).toBe(""));
-  expect(submit).toHaveBeenNthCalledWith(1, "A note is missing here", expect.any(String), { difficulty: 4, timestampMs: 2500 }, false, "issue");
-  fireEvent.change(message, { target: { value: "Great work" } });
+  expect(submit).toHaveBeenNthCalledWith(1, "**A note is missing here**", expect.any(String), { difficulty: 4, timestampMs: 2500 }, false, "issue", undefined);
+  fireEvent.change(screen.getByRole("textbox", { name: m.discussion_reply() }), { target: { value: "Great work" } });
   fireEvent.click(post);
-  expect(submit).toHaveBeenNthCalledWith(2, "Great work", expect.any(String), { difficulty: 4 }, false, undefined);
+  expect(submit).toHaveBeenNthCalledWith(2, "Great work", expect.any(String), { difficulty: 4 }, false, undefined, undefined);
 });
 
 const at = "2026-12-04T06:00:00Z";

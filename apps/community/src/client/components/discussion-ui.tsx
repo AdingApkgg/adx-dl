@@ -4,7 +4,7 @@ import { Alert } from "@/client/components/ui/alert";
 import { Button } from "@/client/components/ui/button";
 import { Textarea } from "@/client/components/ui/textarea";
 import { useQuery } from "@tanstack/react-query";
-import { type FormEvent, type ReactNode, createContext, useCallback, useContext, useEffect, useId, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, createContext, lazy, Suspense, useCallback, useContext, useEffect, useId, useRef, useState } from "react";
 import { data, isRouteErrorResponse, Link, redirect, type RouterContextProvider, useBlocker, useLocation } from "react-router";
 import { m } from "@/paraglide/messages.js";
 import { localizeHref } from "@/paraglide/runtime.js";
@@ -14,6 +14,7 @@ import type { ChartDifficulty } from "@/shared/charts";
 import type { ChartFeedbackKind, DiscussionAuthor, DiscussionMessage, DiscussionReport, ForumTopic } from "@/shared/discussions";
 import { accountErrorRedirect } from "../lib/account-errors";
 import { getBrowserApi, getRenderApi } from "../lib/browser";
+import { useHydrated } from "../lib/use-hydrated";
 import { LocalTime } from "./local-time";
 import { DiscussionBody } from "./markdown-body";
 import { ForumRichField } from "./forum-rich-field";
@@ -26,6 +27,8 @@ import { ErrorCard } from "./error-card";
 import { ProfileObservationDetails } from "./profile-observation-details";
 import { publicDifficultyName } from "./public-chart-card";
 import { textLinkClass } from "./page-title";
+
+const ChartMarkdownEditor = lazy(() => import("./chart-markdown-editor"));
 
 export const discussionHeaders = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow" };
 export function headers() { return discussionHeaders; }
@@ -99,7 +102,10 @@ export function DiscussionTopicRow({ topic, boardName }: { topic: ForumTopic; bo
 export function discussionDifficultyName(value: number) { return Number.isInteger(value) && value >= 1 && value <= 7 ? publicDifficultyName(value as ChartDifficulty) : m.chart_unsupported(); }
 export type Anchor = { difficulty?: number; timestampMs?: number };
 export type AnchorRow = { difficulty: number; durationMs: number | null; previewSupported: boolean };
-export function DiscussionComposer({ label = m.discussion_reply(), onSubmit, initial = "", initialFormat, richText = false, initialAnchor = {}, anchors, fixedDifficulty, subscribe = false, onCancel, chartScope, requestScope, draftKey, allowChartFeedback = false }: { label?: string; onSubmit: (body: string, key: string, anchor: Anchor, subscribe: boolean, feedbackKind?: ChartFeedbackKind, format?: "markdown") => Promise<boolean>; initial?: string; initialFormat?: DiscussionMessage["format"]; richText?: boolean; initialAnchor?: Anchor; anchors?: AnchorRow[]; fixedDifficulty?: number | null; subscribe?: boolean; onCancel?: () => void; chartScope?: { id: string; versionId: string }; requestScope?: string; draftKey?: string; allowChartFeedback?: boolean }) {
+export function DiscussionComposer({ label = m.discussion_reply(), onSubmit, initial = "", initialFormat, editor, initialAnchor = {}, anchors, fixedDifficulty, subscribe = false, onCancel, chartScope, requestScope, draftKey, allowChartFeedback = false }: { label?: string; onSubmit: (body: string, key: string, anchor: Anchor, subscribe: boolean, feedbackKind?: ChartFeedbackKind, format?: "markdown") => Promise<boolean>; initial?: string; initialFormat?: DiscussionMessage["format"]; editor: "chart" | "forum"; initialAnchor?: Anchor; anchors?: AnchorRow[]; fixedDifficulty?: number | null; subscribe?: boolean; onCancel?: () => void; chartScope?: { id: string; versionId: string }; requestScope?: string; draftKey?: string; allowChartFeedback?: boolean }) {
+  const hydrated = useHydrated();
+  const richText = editor === "forum";
+  const [sentCount, setSentCount] = useState(0);
   const memory = useContext(DraftMemoryContext), memoryKey = draftKey ? `composer:${draftKey}` : null, retained = memoryKey ? memory?.get(memoryKey) as ComposerDraft | undefined : undefined;
   const [body, setBody] = useState(retained?.body ?? initial), [difficulty, setDifficulty] = useState(retained?.difficulty ?? (initialAnchor.difficulty === undefined ? "" : String(initialAnchor.difficulty))), [time, setTime] = useState(retained?.time ?? (initialAnchor.timestampMs === undefined ? "" : String(initialAnchor.timestampMs))), [subscribed, setSubscribed] = useState(retained?.subscribed ?? false), [pending, setPending] = useState(false);
   const [format, setFormat] = useState(retained?.format ?? (initialFormat === "markdown" ? "markdown" as const : undefined));
@@ -117,12 +123,16 @@ export function DiscussionComposer({ label = m.discussion_reply(), onSubmit, ini
   useUnsavedDiscussion(dirtyInput);
   useEffect(() => { if (!memoryKey || !memory) return; if (dirtyInput) memory.set(memoryKey, { body, format, difficulty, time, subscribed, feedbackKind, key: key.current } satisfies ComposerDraft); else memory.delete(memoryKey); }, [memory, memoryKey, dirtyInput, body, format, difficulty, time, subscribed, feedbackKind, pending]);
   async function submit(event: FormEvent) { event.preventDefault(); if (pending || count < 1 || count > 2000 || !validTime) return; setPending(true); key.current ??= crypto.randomUUID();
-    try { if (await onSubmit(body.trim(), key.current, { ...(selected !== null ? { difficulty: selected } : {}), ...(time !== "" ? { timestampMs: Number(time) } : {}) }, subscribed, allowChartFeedback && feedbackKind ? feedbackKind : undefined, richText ? format : undefined)) { submitted.current = true; if (memoryKey) memory?.delete(memoryKey); setBody(""); setFormat(undefined); setTime(""); setFeedbackKind(""); key.current = null; } } finally { setPending(false); } }
+    try { if (await onSubmit(body.trim(), key.current, { ...(selected !== null ? { difficulty: selected } : {}), ...(time !== "" ? { timestampMs: Number(time) } : {}) }, subscribed, allowChartFeedback && feedbackKind ? feedbackKind : undefined, richText ? format : undefined)) { submitted.current = true; if (memoryKey) memory?.delete(memoryKey); setBody(""); setFormat(undefined); setTime(""); setFeedbackKind(""); if (!richText) setSentCount(count => count + 1); key.current = null; } } finally { setPending(false); } }
   function changed() { key.current = null; submitted.current = false; }
+  const loadingEditor = <p role="status" className="min-h-44 rounded border p-3 text-sm text-muted-foreground">{m.forum_editor_loading()}</p>;
   return <form onSubmit={submit} className="space-y-3 rounded-xl border p-4">{richText ? <div className="space-y-2"><p className="text-sm font-medium">{label}</p>
     <ForumRichField body={body} mode={format ? "markdown" : "plain"} label={label} disabled={pending}
       onChange={value => { setBody(value); setFormat("markdown"); changed(); }} />
-  </div> : <label className="grid gap-2 text-sm">{label}<Textarea value={body} onChange={event => { setBody(event.target.value); changed(); }} disabled={pending} required maxLength={4000} rows={4} /></label>}<p className="text-xs text-muted-foreground">{count}/2000{richText ? null : ` · ${m.discussion_markdown_hint()}`}</p><p className="text-xs text-muted-foreground">{m.discussion_post_limits()}</p>
+  </div> : hydrated ? <Suspense fallback={loadingEditor}>
+    <ChartMarkdownEditor key={sentCount} body={body} label={label} disabled={pending}
+      onChange={value => { setBody(value); changed(); }} />
+  </Suspense> : loadingEditor}<p className="text-xs text-muted-foreground">{count}/2000{richText ? null : ` · ${m.discussion_markdown_hint()}`}</p><p className="text-xs text-muted-foreground">{m.discussion_post_limits()}</p>
     {allowChartFeedback ? <div className="space-y-2">
       <label className="grid w-fit gap-1 text-sm">{m.chart_feedback_type()}
         <Select value={feedbackKind} disabled={pending} className="min-h-11 rounded border bg-background px-2" onChange={event => {
@@ -154,7 +164,7 @@ export function DiscussionMessageCard({ message, targetType, onChanged, onReply,
   return <MotionSurface as="article" id={`message-${message.id}`} tabIndex={-1} className="community-message scroll-mt-24 space-y-3 rounded-xl border bg-card p-4 target:ring-2 target:ring-primary">
     {message.state === "visible" ? <><DiscussionIdentity author={message.author} publisher={message.publisher} />{message.feedback ? <ChartFeedbackBadge feedback={message.feedback} /> : null}<p className="text-xs text-muted-foreground"><LocalTime value={message.createdAt} />{message.editedAt ? ` · ${m.discussion_edited()}` : ""}</p><ProfileObservationDetails observation={message.profileObservation} />{message.quote ? <blockquote className="break-words border-l-2 pl-3 text-xs text-muted-foreground">{message.quote.author.name}: {message.quote.text}</blockquote> : message.replyToId ? <p className="text-xs text-muted-foreground">{m.discussion_reply_unavailable()}</p> : null}
     {message.difficulty !== null ? <p className="text-sm">{discussionDifficultyName(message.difficulty)}{message.timestampMs !== null ? <> · {message.locatable && anchor ? <Button variant="link" onClick={() => anchor(message)}>{formatTimestamp(message.timestampMs)}</Button> : <span>{formatTimestamp(message.timestampMs)} · {m.discussion_unlocatable()}</span>}</> : null}</p> : null}
-    {editing && snapshot ? <div className="space-y-3"><DiscussionComposer richText={targetType === "forum_reply"} draftKey={composerKey} initial={snapshot.body} initialFormat={targetType === "forum_reply" ? snapshot.format : undefined} initialAnchor={{ ...(snapshot.difficulty !== null ? { difficulty: snapshot.difficulty } : {}), ...(snapshot.timestampMs !== null ? { timestampMs: snapshot.timestampMs } : {}) }} anchors={anchors} fixedDifficulty={fixedDifficulty} chartScope={chartScope} label={m.discussion_edit()} onCancel={closeEdit} onSubmit={async (body, _key, anchor, _subscribe, _feedback, format) => { const ok = await task.run(() => discussionApi(getBrowserApi()).editMessage(message.id, { expectedRevision: snapshot.revision, body, format, ...(anchors ? { difficulty: anchor.difficulty ?? null, timestampMs: anchor.timestampMs ?? null } : {}) })); if (ok) { closeEdit(); onChanged(); } else setComparison(true); return ok; }} />
+    {editing && snapshot ? <div className="space-y-3"><DiscussionComposer editor={targetType === "forum_reply" ? "forum" : "chart"} draftKey={composerKey} initial={snapshot.body} initialFormat={targetType === "forum_reply" ? snapshot.format : undefined} initialAnchor={{ ...(snapshot.difficulty !== null ? { difficulty: snapshot.difficulty } : {}), ...(snapshot.timestampMs !== null ? { timestampMs: snapshot.timestampMs } : {}) }} anchors={anchors} fixedDifficulty={fixedDifficulty} chartScope={chartScope} label={m.discussion_edit()} onCancel={closeEdit} onSubmit={async (body, _key, anchor, _subscribe, _feedback, format) => { const ok = await task.run(() => discussionApi(getBrowserApi()).editMessage(message.id, { expectedRevision: snapshot.revision, body, format, ...(anchors ? { difficulty: anchor.difficulty ?? null, timestampMs: anchor.timestampMs ?? null } : {}) })); if (ok) { closeEdit(); onChanged(); } else setComparison(true); return ok; }} />
       <Button type="button" variant="outline" disabled={task.pending} onClick={() => { setComparison(true); onChanged(); }}>{m.discussion_compare_latest()}</Button>
       {comparison ? <section className="space-y-3 rounded border p-3"><p className="text-sm">{m.discussion_revision_compare({ expected: String(snapshot.revision), latest: String(message.revision) })}</p><DiscussionBody body={message.body} format={message.format} /><Button type="button" variant="outline" disabled={task.pending || message.revision <= snapshot.revision} onClick={() => { const next = { ...snapshot, revision: message.revision }; memory?.set(editKey, next); setSnapshot(next); setComparison(false); }}>{m.discussion_keep_draft_revision()}</Button></section> : null}
     </div> : <DiscussionBody body={message.body} format={message.format} />}
