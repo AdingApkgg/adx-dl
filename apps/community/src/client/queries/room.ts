@@ -15,7 +15,7 @@ export function roomApi(api: ApiClient, accountId: string) {
   return {
     messages: async (before: number | null, signal?: AbortSignal, view: RoomView = {}): Promise<RoomMessagesPage> =>
       okJson(await messages.$get({ query: {
-        ...(before === null ? (view.around ? { around: String(view.around) } : {}) : { before: String(before) }),
+        ...(before === null ? (view.around ? { around: view.around } : {}) : { before }),
         ...(view.q ? { q: view.q } : {}),
       } }, request(signal))),
     people: async (q: string, signal?: AbortSignal): Promise<{ people: RoomIdentity[] }> =>

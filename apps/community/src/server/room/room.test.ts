@@ -123,3 +123,16 @@ test("revision-checked edits, literal search, and idempotent reactions keep retr
   expect(await setRoomReaction(db(), viewer.id, message.sequence, "👍", false)).toBe(true);
   expect((await listRoomMessages(db(), author.id, { q: "100%" })).messages[0].reactions).toEqual([]);
 });
+
+test("legacy messages gain revision one and their original retry key survives the first edit", async () => {
+  const sender = await account("Legacy room sender");
+  await exportTestUserIds();
+  const original = { clientId: crypto.randomUUID(), text: "Legacy fixture text" };
+  const [legacy] = await db().insert(roomMessages).values({ senderId: sender.id, ...original }).returning();
+  expect(legacy.initialRequestHash).toBeNull();
+  expect((await listRoomMessages(db(), sender.id, { around: legacy.sequence })).messages.find(item => item.sequence === legacy.sequence)).toMatchObject({
+    revision: 1, replyTo: null, mentions: [], reactions: [],
+  });
+  expect(await editRoomMessage(db(), sender.id, legacy.sequence, { revision: 1, text: "Legacy fixed" })).toBe(true);
+  expect(await sendRoomMessage(db(), sender.id, original)).toMatchObject({ created: false, message: { revision: 2, text: "Legacy fixed" } });
+});

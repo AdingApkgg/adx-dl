@@ -1,6 +1,6 @@
 import { type InfiniteData, useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
-import { data, Form, Link, redirect } from "react-router";
+import { data, Form, Link, redirect, useLocation } from "react-router";
 
 import { Alert } from "@/client/components/ui/alert";
 import { Button } from "@/client/components/ui/button";
@@ -41,9 +41,8 @@ export function meta() {
 
 type RoomLoaderData = { accountId: null; page: null } | { accountId: string; page: RoomMessagesPage; view?: RoomView; missingAnchor?: boolean };
 
-export async function loader({ context, request }: Route.LoaderArgs) {
+export async function loader({ context, request, url }: Route.LoaderArgs) {
   const api = context.get(apiContext);
-  const url = new URL(request.url);
   try {
     const me = await context.get(queryClientContext).query(meQuery(api));
     if (!me) return data<RoomLoaderData>({ accountId: null, page: null }, { headers: privateHeaders });
@@ -68,11 +67,12 @@ export async function loader({ context, request }: Route.LoaderArgs) {
 }
 
 export default function Room({ loaderData }: Route.ComponentProps) {
+  const location = useLocation();
   if (loaderData.accountId === null) return <main className="mx-auto w-full max-w-4xl space-y-5">
     <PageTitle description={m.room_hint()}>{m.room_title()}</PageTitle>
     <div className="community-panel space-y-3">
       <p>{m.room_sign_in()}</p>
-      <Button asChild className="min-h-11"><Link to={loginHref(localizeHref("/room"))}>{m.nav_sign_in()}</Link></Button>
+      <Button asChild className="min-h-11"><Link to={loginHref(location.pathname + location.search + location.hash)}>{m.nav_sign_in()}</Link></Button>
     </div>
   </main>;
   return <PrivateDiscussionGuard userId={loaderData.accountId}>
@@ -201,9 +201,14 @@ function RoomContent({ accountId, page, view, missingAnchor }: {
   async function removeFromHistory(sequence: number) {
     const queryKey = roomMessagesKey(accountId, view);
     await client.cancelQueries({ queryKey, exact: true });
+    if (reply?.sequence === sequence) {
+      clientId.current = null;
+      setReply(null);
+    }
     client.setQueryData<InfiniteData<RoomMessagesPage, number | null>>(queryKey, current => current && ({
       ...current,
-      pages: current.pages.map(page => ({ ...page, messages: page.messages.filter(row => row.sequence !== sequence) })),
+      pages: current.pages.map(page => ({ ...page, messages: page.messages.filter(row => row.sequence !== sequence).map(row =>
+        row.replyTo?.sequence === sequence ? { ...row, replyTo: { sequence, sender: null, text: null } } : row) })),
     }));
     refresh();
   }
