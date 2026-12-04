@@ -25,7 +25,7 @@
     "@astrodx/tsconfig": "workspace:*",
     "@aws-sdk/client-s3": "3.1149.0",
     "@aws-sdk/s3-request-presigner": "3.1149.0",
-    "@hono/node-server": "2.1.9",
+    "@hono/node-server": "2.1.11",
     "@fluentui/react-components": "9.75.3",
     "@fluentui/react-icons": "2.0.347",
     "@fluentui/react-motion": "9.16.6",
