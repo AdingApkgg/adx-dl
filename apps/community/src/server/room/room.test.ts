@@ -2,8 +2,10 @@ import { beforeAll, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import { roomMessages, user, userPublicIds } from "../db/schema";
 import { resetTestDatabase, testDbHandle } from "../testing/test-db";
+import { listNotifications, readNotifications } from "../discussions/notifications";
+import type { StorageContext } from "../storage/contracts";
 import { exportTestUserIds } from "../testing/user-public-ids";
-import { listRoomMessages, removeRoomMessage, sendRoomMessage } from "./service";
+import { editRoomMessage, findRoomPeople, listRoomMessages, removeRoomMessage, sendRoomMessage, setRoomReaction } from "./service";
 
 const db = () => testDbHandle().db;
 async function account(name: string) {
@@ -66,4 +68,58 @@ test("room history is bounded, uses stable cursors, and rate limits new messages
   }
   await expect(sendRoomMessage(db(), sender.id, { clientId: crypto.randomUUID(), text: "Too fast" })).rejects.toMatchObject({ status: 429 });
   expect((await sendRoomMessage(db(), other.id, { clientId: crypto.randomUUID(), text: "Independent account" })).created).toBe(true);
+});
+
+test("a reply and an explicit mention deliver one owned, jumpable notice; removal hides the quote", async () => {
+  const author = await account("Reply fixture author"), replier = await account("Reply fixture replier");
+  const outsider = await account("Reply fixture outsider");
+  await exportTestUserIds();
+  const original = await sendRoomMessage(db(), author.id, { clientId: crypto.randomUUID(), text: "Original quote" });
+  const input = { clientId: crypto.randomUUID(), text: "Reply text", replyTo: original.message.sequence,
+    mentions: [author.publicId, author.publicId] };
+  const results = await Promise.all([sendRoomMessage(db(), replier.id, input), sendRoomMessage(db(), replier.id, input)]);
+  expect(results.filter(result => result.created)).toHaveLength(1);
+  const sequence = results[0].message.sequence;
+  expect(results[0].message).toMatchObject({ replyTo: { sequence: original.message.sequence, text: "Original quote" },
+    mentions: [{ publicId: author.publicId }] });
+  const ctx = { db: db() } as StorageContext;
+  const inbox = await listNotifications(ctx, author.id, { kind: "room_mention", unread: true });
+  expect(inbox.unreadCount).toBe(1);
+  expect(inbox.items).toHaveLength(1);
+  expect(inbox.items[0]).toMatchObject({ roomSenderName: "Reply fixture replier", href: `/room?at=${sequence}#room-message-${sequence}` });
+  expect((await listNotifications(ctx, replier.id, { kind: "room_mention" })).items).toEqual([]);
+  await readNotifications(ctx, outsider.id, [inbox.items[0].id]);
+  expect((await listNotifications(ctx, author.id, { kind: "room_mention", unread: true })).items).toHaveLength(1);
+  await readNotifications(ctx, author.id, [inbox.items[0].id]);
+  expect((await listNotifications(ctx, author.id, { kind: "room_mention", unread: true })).items).toEqual([]);
+
+  const replyOnly = await sendRoomMessage(db(), replier.id, { clientId: crypto.randomUUID(), text: "Another reply", replyTo: original.message.sequence });
+  expect((await listNotifications(ctx, author.id, { kind: "room_reply" })).items).toHaveLength(1);
+  await removeRoomMessage(db(), author.id, original.message.sequence, false);
+  const anchored = await listRoomMessages(db(), outsider.id, { around: sequence });
+  expect(anchored.messages.find(row => row.sequence === sequence)?.replyTo).toEqual({ sequence: original.message.sequence, sender: null, text: null });
+  await expect(listRoomMessages(db(), outsider.id, { around: original.message.sequence })).rejects.toMatchObject({ status: 404 });
+  await removeRoomMessage(db(), replier.id, replyOnly.message.sequence, false);
+  expect((await listNotifications(ctx, author.id, { kind: "room_reply" })).items).toEqual([]);
+});
+
+test("revision-checked edits, literal search, and idempotent reactions keep retry semantics", async () => {
+  const author = await account("Room search needle"), viewer = await account("Room search viewer");
+  await exportTestUserIds();
+  expect(await findRoomPeople(db(), viewer.id, "Search Needle")).toMatchObject([{ publicId: author.publicId }]);
+  const input = { clientId: crypto.randomUUID(), text: "Original searchable room text" };
+  const { message } = await sendRoomMessage(db(), author.id, input);
+  await expect(editRoomMessage(db(), viewer.id, message.sequence, { text: "Others cannot edit", revision: 1 })).rejects.toMatchObject({ status: 404 });
+  expect(await editRoomMessage(db(), author.id, message.sequence, { text: "Corrected unique 100% phrase", revision: 1 })).toBe(true);
+  await expect(editRoomMessage(db(), author.id, message.sequence, { text: "Lost race", revision: 1 })).rejects.toMatchObject({ status: 409 });
+  expect(await sendRoomMessage(db(), author.id, input)).toMatchObject({ created: false, message: { text: "Corrected unique 100% phrase", revision: 2 } });
+  expect((await listRoomMessages(db(), viewer.id, { q: "ORIGINAL SEARCHABLE ROOM" })).messages).toEqual([]);
+  expect(await setRoomReaction(db(), viewer.id, message.sequence, "👍", true)).toBe(true);
+  expect(await setRoomReaction(db(), viewer.id, message.sequence, "👍", true)).toBe(false);
+  expect((await listRoomMessages(db(), viewer.id, { q: "100%" })).messages).toMatchObject([
+    { sequence: message.sequence, revision: 2, reactions: [{ emoji: "👍", count: 1, reactedByMe: true }] },
+  ]);
+  expect((await listRoomMessages(db(), author.id, { q: "100%" })).messages[0].reactions?.[0].reactedByMe).toBe(false);
+  expect(await setRoomReaction(db(), viewer.id, message.sequence, "👍", false)).toBe(true);
+  expect((await listRoomMessages(db(), author.id, { q: "100%" })).messages[0].reactions).toEqual([]);
 });

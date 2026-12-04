@@ -37,7 +37,7 @@ function NotificationCenter({ page, userId }: { page: Route.ComponentProps["load
       <nav className="flex flex-wrap gap-2" aria-label={m.discussion_unread()}>{([false, true] as const).map(value => <Button asChild key={String(value)} variant={unread === value ? "default" : "outline"} className="min-h-11"><Link aria-current={unread === value ? "page" : undefined} to={notificationFilterHref(location.search, { unread: value })}>{value ? m.discussion_unread() : m.discussion_all()}</Link></Button>)}</nav>
       <form key={`${unread}/${kind ?? ""}`} method="get" action={localizeHref("/me/notifications")} className="flex flex-wrap items-end gap-3">
         {unread ? <input type="hidden" name="unread" value="true" /> : null}
-        <label className="flex min-w-0 flex-1 basis-48 flex-col gap-1.5 text-sm font-medium">{m.ui_social_notice_kind()}<Select name="kind" defaultValue={kind ?? ""} className="min-h-11 w-full rounded-lg border bg-background px-3"><option value="">{m.discussion_all()}</option><option value="author_update">{m.following_updates()}</option><option value="new_follower">{m.follow_notice_title()}</option><option value="chart_feedback">{m.chart_feedback_title()}</option></Select></label>
+        <label className="flex min-w-0 flex-1 basis-48 flex-col gap-1.5 text-sm font-medium">{m.ui_social_notice_kind()}<Select name="kind" defaultValue={kind ?? ""} className="min-h-11 w-full rounded-lg border bg-background px-3"><option value="">{m.discussion_all()}</option><option value="author_update">{m.following_updates()}</option><option value="new_follower">{m.follow_notice_title()}</option><option value="chart_feedback">{m.chart_feedback_title()}</option><option value="room_mention">{m.room_notice_mention()}</option><option value="room_reply">{m.room_notice_reply()}</option></Select></label>
         <Button type="submit" variant="outline" className="min-h-11">{m.discussion_apply()}</Button>
         {filtered ? <Button asChild variant="ghost" className="min-h-11"><Link to={localizeHref("/me/notifications")}>{m.ui_clear_filters()}</Link></Button> : null}
       </form>
@@ -51,12 +51,13 @@ function NotificationCenter({ page, userId }: { page: Route.ComponentProps["load
 }
 function NotificationRow({ item, refresh }: { item: DiscussionNotification; refresh: () => void }) {
   const task = useDiscussionTask(), href = item.available ? safeDiscussionHref(item.href) : null;
-  const kind = { direct_reply: m.discussion_notice_reply, chart_comment: m.discussion_notice_chart, subscription: m.discussion_notice_subscription, moderation: m.discussion_notice_moderation, report_resolution: m.discussion_notice_resolution, author_update: m.following_updates, new_follower: m.follow_notice_title, chart_feedback: m.chart_feedback_title }[item.kind]();
+  const kind = { direct_reply: m.discussion_notice_reply, chart_comment: m.discussion_notice_chart, subscription: m.discussion_notice_subscription, moderation: m.discussion_notice_moderation, report_resolution: m.discussion_notice_resolution, author_update: m.following_updates, new_follower: m.follow_notice_title, chart_feedback: m.chart_feedback_title, room_mention: m.room_notice_mention, room_reply: m.room_notice_reply }[item.kind]();
   const feedback = item.feedback;
   return <MotionSurface as="article" className={`community-notification space-y-4 ${item.read ? "" : "is-unread"}`}>
     <div className="community-notification-head"><h3 className="text-sm font-semibold">{kind}</h3><span className={`community-status ${item.read ? "" : "is-accent"}`}>{item.read ? m.ui_social_notice_read() : m.discussion_unread()}</span><LocalTime className="text-xs text-muted-foreground" value={item.eventAt} /></div>
     <div className="community-notification-body space-y-3">{item.available ? <>
       {item.kind === "new_follower" && item.followerName ? <p className="break-words font-medium">{m.follow_notice_body({ name: item.followerName })}</p> : null}
+      {item.roomSenderName ? <p className="break-words font-medium">{m.room_notice_from({ name: item.roomSenderName })}</p> : null}
       {feedback ? <p className="break-words font-medium">{feedback.status === "fixed" && feedback.versionNumber !== null
         ? m.chart_feedback_notice_fixed({ title: feedback.chartTitle, version: String(feedback.versionNumber) })
         : m.chart_feedback_notice_acknowledged({ title: feedback.chartTitle })}</p> : null}

@@ -1,15 +1,16 @@
-import { type InfiniteData, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { type InfiniteData, useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
-import { data, Link, redirect } from "react-router";
+import { data, Form, Link, redirect } from "react-router";
 
 import { Alert } from "@/client/components/ui/alert";
 import { Button } from "@/client/components/ui/button";
 import { ConfirmationDialog } from "@/client/components/ui/confirmation-dialog";
+import { Input } from "@/client/components/ui/input";
 import { Textarea } from "@/client/components/ui/textarea";
 import { m } from "@/paraglide/messages.js";
 import { localizeHref } from "@/paraglide/runtime.js";
 import { ApiError } from "@/shared/api-client";
-import { ROOM_MESSAGE_MAX, type RoomMessage, type RoomMessagesPage } from "@/shared/room";
+import { ROOM_MENTION_MAX, ROOM_MESSAGE_MAX, ROOM_SEQUENCE_MAX, type RoomIdentity, type RoomMessage, type RoomMessagesPage, type RoomQuote } from "@/shared/room";
 import { apiContext, queryClientContext } from "@/shared/router-context";
 
 import { Avatar } from "../components/avatar";
@@ -20,10 +21,10 @@ import { ProfileObservationDetails } from "../components/profile-observation-det
 import { accountErrorRedirect } from "../lib/account-errors";
 import { getRenderApi } from "../lib/browser";
 import { useRoomLive } from "../lib/chat-live";
-import { LocalTime } from "../components/local-time";
+import { RoomMessageRow, RoomQuotePreview } from "../components/room-message";
 import { loginHref } from "../lib/require-user";
 import { meQuery, refreshMe } from "../queries/me";
-import { roomApi, roomMessagesKey, roomMessagesQuery } from "../queries/room";
+import { roomApi, roomMessagesKey, roomMessagesQuery, type RoomView } from "../queries/room";
 import type { Route } from "./+types/room";
 
 const privateHeaders = {
@@ -38,7 +39,7 @@ export function meta() {
   return [{ title: `${m.room_title()} · ${m.site_name()}` }, { name: "robots", content: "noindex, nofollow" }];
 }
 
-type RoomLoaderData = { accountId: null; page: null } | { accountId: string; page: RoomMessagesPage };
+type RoomLoaderData = { accountId: null; page: null } | { accountId: string; page: RoomMessagesPage; view?: RoomView; missingAnchor?: boolean };
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const api = context.get(apiContext);
@@ -47,8 +48,17 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     const me = await context.get(queryClientContext).query(meQuery(api));
     if (!me) return data<RoomLoaderData>({ accountId: null, page: null }, { headers: privateHeaders });
     if (me.status !== "active") throw redirect(localizeHref("/account-deletion"), { headers: privateHeaders });
-    const page = await roomApi(api, me.id).messages(null, request.signal);
-    return data<RoomLoaderData>({ page, accountId: me.id }, { headers: privateHeaders });
+    const raw = url.searchParams.get("at"), anchor = raw && /^[1-9]\d{0,9}$/.test(raw) ? Number(raw) : 0;
+    const q = url.searchParams.get("q")?.trim().slice(0, 80);
+    const view: RoomView = anchor && anchor <= ROOM_SEQUENCE_MAX ? { around: anchor } : q ? { q } : {};
+    const room = roomApi(api, me.id);
+    try {
+      const page = await room.messages(null, request.signal, view);
+      return data<RoomLoaderData>({ page, accountId: me.id, view }, { headers: privateHeaders });
+    } catch (error) {
+      if (!view.around || !(error instanceof ApiError) || error.status !== 404) throw error;
+      return data<RoomLoaderData>({ page: await room.messages(null, request.signal), accountId: me.id, missingAnchor: true }, { headers: privateHeaders });
+    }
   } catch (error) {
     if (error instanceof Response) throw error;
     const next = accountErrorRedirect(error, url.pathname + url.search);
@@ -66,24 +76,28 @@ export default function Room({ loaderData }: Route.ComponentProps) {
     </div>
   </main>;
   return <PrivateDiscussionGuard userId={loaderData.accountId}>
-    <RoomContent key={loaderData.accountId} accountId={loaderData.accountId} page={loaderData.page} />
+    <RoomContent key={`${loaderData.accountId}/${loaderData.view?.around ?? ""}/${loaderData.view?.q ?? ""}`}
+      accountId={loaderData.accountId} page={loaderData.page} view={loaderData.view} missingAnchor={loaderData.missingAnchor} />
   </PrivateDiscussionGuard>;
 }
 
 function roomError(error: unknown) {
   const status = error instanceof ApiError ? error.status : 0;
   if (status === 429) return m.chat_rate_limited();
+  if (status === 409) return m.room_conflict();
   if (status === 400) return m.chat_invalid();
   if (status === 403 || status === 404) return m.discussion_unavailable();
   return m.chat_retry();
 }
 
-function RoomContent({ accountId, page }: { accountId: string; page: RoomMessagesPage }) {
+function RoomContent({ accountId, page, view, missingAnchor }: {
+  accountId: string; page: RoomMessagesPage; view?: RoomView; missingAnchor?: boolean;
+}) {
   const me = useDiscussionUser();
   const client = useQueryClient();
   const api = getRenderApi();
   const query = useInfiniteQuery({
-    ...roomMessagesQuery(api, accountId),
+    ...roomMessagesQuery(api, accountId, view),
     initialData: { pages: [page], pageParams: [null] },
   });
   const refreshState = useRef({ requested: false, running: false });
@@ -93,7 +107,7 @@ function RoomContent({ accountId, page }: { accountId: string; page: RoomMessage
     if (queue.running) return;
     queue.running = true;
     void (async () => {
-      const filters = { queryKey: roomMessagesKey(accountId), exact: true };
+      const filters = { queryKey: roomMessagesKey(accountId, view), exact: true };
       try {
         while (queue.requested) {
           queue.requested = false;
@@ -104,8 +118,12 @@ function RoomContent({ accountId, page }: { accountId: string; page: RoomMessage
         }
       } finally { queue.running = false; }
     })();
-  }, [accountId, client]);
-  const live = useRoomLive(accountId, refresh);
+  }, [accountId, client, view]);
+  const onLiveChange = useCallback(() => {
+    refresh();
+    void client.invalidateQueries({ queryKey: ["me", "notifications", "count", accountId] }, { cancelRefetch: false });
+  }, [accountId, client, refresh]);
+  const live = useRoomLive(accountId, onLiveChange);
   const denied = query.error instanceof ApiError && [401, 403].includes(query.error.status);
   useEffect(() => {
     if (denied) void refreshMe(client, api).catch(() => {});
@@ -113,16 +131,50 @@ function RoomContent({ accountId, page }: { accountId: string; page: RoomMessage
 
   const [deleteSequence, setDeleteSequence] = useState<number | null>(null);
   const [text, setText] = useState("");
+  const [reply, setReply] = useState<RoomQuote | null>(null);
+  const [mentions, setMentions] = useState<RoomIdentity[]>([]);
+  const [pickingMention, setPickingMention] = useState(false);
+  const [awayFromLatest, setAwayFromLatest] = useState(false);
+  const composer = useRef<HTMLTextAreaElement>(null);
+  const typedMention = useRef(false);
   const clientId = useRef<string | null>(null);
-  const followingLatest = useRef(true);
+  const followingLatest = useRef(!view?.around && !view?.q);
   const history = useRef<HTMLDivElement>(null);
   const textId = useId();
   const sendTask = useDiscussionTask(roomError);
-  const messages = denied ? [] : [...query.data.pages].reverse().flatMap(page => page.messages);
+  const anchorMissing = !!view?.around && query.error instanceof ApiError && query.error.status === 404;
+  const messages = denied || anchorMissing ? [] : [...query.data.pages].reverse().flatMap(page => page.messages);
   const newest = messages.at(-1)?.sequence;
   useEffect(() => {
     if (followingLatest.current && history.current && newest) history.current.scrollTop = history.current.scrollHeight;
   }, [newest]);
+
+  useEffect(() => {
+    if (!view?.around) return;
+    const frame = requestAnimationFrame(() => {
+      const anchor = document.getElementById(`room-message-${view.around}`);
+      anchor?.scrollIntoView?.({ block: "center" });
+      anchor?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [view?.around]);
+
+  function selectReply(message: RoomMessage) {
+    clientId.current = null;
+    setReply({ sequence: message.sequence, sender: message.sender, text: message.text });
+    composer.current?.focus();
+  }
+
+  function addMention(person: RoomIdentity) {
+    if (!mentions.some(item => item.publicId === person.publicId) && mentions.length < ROOM_MENTION_MAX) {
+      clientId.current = null;
+      setMentions([...mentions, person]);
+      if (typedMention.current) setText(value => value.replace(/@$/u, ""));
+    }
+    typedMention.current = false;
+    setPickingMention(false);
+    composer.current?.focus();
+  }
 
   const trimmed = text.trim();
   const length = [...trimmed].length;
@@ -132,16 +184,22 @@ function RoomContent({ accountId, page }: { accountId: string; page: RoomMessage
     if (!valid || denied) return;
     clientId.current ??= crypto.randomUUID();
     const id = clientId.current;
-    if (await sendTask.run(() => roomApi(api, accountId).send(id, trimmed))) {
+    if (await sendTask.run(() => roomApi(api, accountId).send({
+      clientId: id, text: trimmed, replyTo: reply?.sequence,
+      mentions: mentions.length ? mentions.map(person => person.publicId) : undefined,
+    }))) {
       clientId.current = null;
-      followingLatest.current = true;
+      followingLatest.current = !view?.around && !view?.q;
+      setAwayFromLatest(false);
       setText("");
+      setReply(null);
+      setMentions([]);
       refresh();
     }
   }
 
   async function removeFromHistory(sequence: number) {
-    const queryKey = roomMessagesKey(accountId);
+    const queryKey = roomMessagesKey(accountId, view);
     await client.cancelQueries({ queryKey, exact: true });
     client.setQueryData<InfiniteData<RoomMessagesPage, number | null>>(queryKey, current => current && ({
       ...current,
@@ -159,52 +217,109 @@ function RoomContent({ accountId, page }: { accountId: string; page: RoomMessage
       {roomError(query.error)} <Button type="button" variant="link" onClick={refresh}>{m.chat_reload()}</Button>
     </Alert> : null}
     {!denied ? <section className="community-panel min-w-0 space-y-4">
+      <Form className="flex flex-wrap items-end gap-2" action={localizeHref("/room")} method="get">
+        <label className="grid flex-1 gap-1 text-sm font-medium">{m.room_search()}
+          <Input type="search" name="q" defaultValue={view?.q ?? ""} maxLength={80} /></label>
+        <Button type="submit" variant="outline">{m.room_search_action()}</Button>
+        {view?.q || view?.around ? <Button asChild variant="outline"><Link to={localizeHref("/room")}>{m.room_latest()}</Link></Button> : null}
+      </Form>
+      {missingAnchor || anchorMissing ? <p role="status" className="text-sm text-muted-foreground">{m.room_quote_unavailable()}</p> : null}
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: The message viewport is scrollable. */}
       <div ref={history} role="region" aria-label={m.room_messages()} tabIndex={0}
         className="max-h-[min(56dvh,38rem)] min-h-32 space-y-3 overflow-y-auto px-1"
         onScroll={event => {
           const pane = event.currentTarget;
+          if (view?.around || view?.q) return;
           followingLatest.current = pane.scrollHeight - pane.clientHeight - pane.scrollTop <= 8;
+          setAwayFromLatest(!followingLatest.current);
         }}>
         {query.hasNextPage ? <Button type="button" variant="outline" className="min-h-11" disabled={query.isFetching}
-          onClick={() => { followingLatest.current = false; void query.fetchNextPage({ cancelRefetch: false }); }}>
+          onClick={() => {
+            followingLatest.current = false;
+            const pane = history.current, height = pane?.scrollHeight ?? 0, top = pane?.scrollTop ?? 0;
+            void query.fetchNextPage({ cancelRefetch: false }).then(() => requestAnimationFrame(() => {
+              if (pane && pane === history.current) pane.scrollTop = top + pane.scrollHeight - height;
+            }));
+          }}>
           {m.room_load_older()}
         </Button> : null}
         {messages.length ? <ol className="space-y-2">
-          {messages.map(message => <RoomMessageRow key={message.sequence} message={message}
-            onDelete={message.authoredByMe || me?.isAdmin ? () => setDeleteSequence(message.sequence) : undefined} />)}
-        </ol> : !query.isError ? <p role="status" className="py-8 text-center text-sm text-muted-foreground">{m.room_empty()}</p> : null}
+          {messages.map(message => <RoomMessageRow key={message.sequence} message={message} active={message.sequence === view?.around}
+            onReply={() => selectReply(message)} onMention={message.authoredByMe ? undefined : () => addMention(message.sender)}
+            onEdit={async (body, revision) => { await roomApi(api, accountId).edit(message.sequence, revision, body); refresh(); }}
+            onReaction={async (emoji, enabled) => { await roomApi(api, accountId).react(message.sequence, emoji, enabled); refresh(); }}
+            error={roomError} onDelete={message.authoredByMe || me?.isAdmin ? () => setDeleteSequence(message.sequence) : undefined} />)}
+        </ol> : !query.isError ? <p role="status" className="py-8 text-center text-sm text-muted-foreground">{view?.q ? m.room_search_empty() : m.room_empty()}</p> : null}
       </div>
+      {awayFromLatest ? <Button type="button" variant="outline" onClick={() => {
+        followingLatest.current = true;
+        if (history.current) history.current.scrollTop = history.current.scrollHeight;
+        setAwayFromLatest(false);
+      }}>{m.room_latest()}</Button> : null}
       <form className="space-y-2 border-t pt-3" onSubmit={event => { void send(event); }}>
         <label className="block text-sm font-semibold" htmlFor={textId}>{m.room_message_label()}</label>
-        <Textarea id={textId} className="w-full" rows={2} maxLength={ROOM_MESSAGE_MAX * 2} value={text} disabled={sendTask.pending}
-          onChange={event => { clientId.current = null; setText(event.target.value); }} />
+        {reply ? <div className="flex items-center gap-2 rounded bg-muted p-2"><RoomQuotePreview quote={reply} />
+          <Button type="button" variant="ghost" size="sm" onClick={() => { clientId.current = null; setReply(null); }}>{m.room_cancel_reply()}</Button></div> : null}
+        {mentions.length ? <div className="flex flex-wrap gap-1">{mentions.map(person => <Button key={person.publicId} type="button" variant="outline" size="sm"
+          onClick={() => { clientId.current = null; setMentions(mentions.filter(item => item.publicId !== person.publicId)); }}
+          aria-label={m.room_remove_mention({ name: person.name })}>@{person.name} ×</Button>)}</div> : null}
+        <Textarea ref={composer} id={textId} className="w-full" rows={2} maxLength={ROOM_MESSAGE_MAX * 2} value={text} disabled={sendTask.pending}
+          onKeyDown={event => {
+            if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              event.currentTarget.form?.requestSubmit();
+            }
+          }}
+          onChange={event => {
+            const value = event.target.value;
+            clientId.current = null;
+            setText(value);
+            if (/(?:^|\s)@$/u.test(value) && mentions.length < ROOM_MENTION_MAX) {
+              typedMention.current = true;
+              setPickingMention(true);
+            }
+          }} />
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs tabular-nums text-muted-foreground">{length}/{ROOM_MESSAGE_MAX}</span>
+          <div className="flex flex-wrap items-center gap-2"><span className="text-xs tabular-nums text-muted-foreground">{length}/{ROOM_MESSAGE_MAX}</span>
+            <Button type="button" variant="outline" size="sm" aria-expanded={pickingMention} disabled={mentions.length >= ROOM_MENTION_MAX || sendTask.pending}
+              onClick={() => { typedMention.current = false; setPickingMention(!pickingMention); }}>{m.room_mention_person()}</Button></div>
           <Button type="submit" className="min-h-11" disabled={sendTask.pending || !valid}>{m.room_send()}</Button>
         </div>
         {sendTask.feedback}
       </form>
+      {pickingMention ? <RoomMentionPicker accountId={accountId} onPick={addMention}
+        onClose={() => { setPickingMention(false); composer.current?.focus(); }} /> : null}
       {deleteSequence !== null ? <DeleteMessage key={deleteSequence} accountId={accountId} sequence={deleteSequence}
         onClose={() => setDeleteSequence(null)} onRemoved={removeFromHistory} fallbackFocus={() => history.current} /> : null}
     </section> : null}
   </main>;
 }
 
-function RoomMessageRow({ message, onDelete }: { message: RoomMessage; onDelete?: () => void }) {
-  const { sender } = message;
-  return <li><article className={`flex min-w-0 items-start gap-3 rounded-lg p-3 ${message.authoredByMe ? "bg-primary/10" : "bg-muted"}`}>
-    <Avatar id={sender.publicId} image={sender.image} name={sender.name} size={32} />
-    <div className="min-w-0 flex-1 space-y-1">
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <Link className="break-words text-sm font-semibold underline-offset-2 hover:underline" to={localizeHref(`/u/${sender.publicId}`)}>{sender.name}</Link>
-        <LocalTime className="text-xs text-muted-foreground" value={message.createdAt} />
-      </div>
-      <ProfileObservationDetails observation={message.profileObservation} />
-      <p className="whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{message.text}</p>
-    </div>
-    {onDelete ? <Button type="button" variant="ghost" size="sm" className="min-h-11 shrink-0" onClick={onDelete}>{m.room_delete()}</Button> : null}
-  </article></li>;
+function RoomMentionPicker({ accountId, onPick, onClose }: {
+  accountId: string; onPick: (person: RoomIdentity) => void; onClose: () => void;
+}) {
+  const id = useId(), input = useRef<HTMLInputElement>(null);
+  const [q, setQ] = useState(""), [search, setSearch] = useState("");
+  useEffect(() => { input.current?.focus(); }, []);
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(q.trim()), 200);
+    return () => clearTimeout(timer);
+  }, [q]);
+  const people = useQuery({
+    queryKey: ["room", "people", accountId, search], enabled: !!search, retry: false, staleTime: 0, gcTime: 0,
+    queryFn: ({ signal }) => roomApi(getRenderApi(), accountId).people(search, signal),
+  });
+  return <section className="space-y-2 rounded-lg border p-3" aria-labelledby={id}>
+    <div className="flex flex-wrap items-center justify-between gap-2"><label id={id} className="text-sm font-semibold" htmlFor={`${id}-search`}>{m.room_mention_search()}</label>
+      <Button type="button" variant="ghost" size="sm" onClick={onClose}>{m.dash_cancel()}</Button></div>
+    <Input id={`${id}-search`} ref={input} type="search" maxLength={80} value={q} onChange={event => setQ(event.target.value)}
+      onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); onClose(); } }} />
+    {search === q.trim() && people.isError ? <p role="alert">{roomError(people.error)}</p> : null}
+    {search && search === q.trim() && people.data ? people.data.people.length ? <ul className="flex flex-wrap gap-2">
+      {people.data.people.map(person => <li key={person.publicId}><Button type="button" variant="outline" size="sm"
+        onClick={() => onPick(person)}>{person.name} · #{person.publicId}</Button></li>)}
+    </ul> : <p role="status" className="text-sm text-muted-foreground">{m.room_mention_empty()}</p> : null}
+  </section>;
 }
 
 function DeleteMessage({ accountId, sequence, onClose, onRemoved, fallbackFocus }: {

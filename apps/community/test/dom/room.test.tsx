@@ -140,3 +140,29 @@ test("room history displays the selected information attached to the individual 
   expect(observation.children).toHaveLength(2);
   expect(article.querySelector("time")?.getAttribute("datetime")).toBe(posted);
 });
+
+test("reply and mention picker send structured targets and can be cancelled without clearing the draft", async () => {
+  const writes: unknown[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith("/people")) return Response.json({ people: [peer] });
+    if (init?.method === "POST") {
+      writes.push(JSON.parse(String(init.body)));
+      return Response.json({ message: initial[0] });
+    }
+    return Response.json({ messages: initial, nextBefore: null });
+  }));
+  show();
+  fireEvent.click(screen.getByRole("button", { name: m.room_reply() }));
+  const composer = screen.getByRole("textbox", { name: m.room_message_label() });
+  fireEvent.change(composer, { target: { value: "Reply text" } });
+  fireEvent.click(screen.getByRole("button", { name: m.room_cancel_reply() }));
+  expect((composer as HTMLTextAreaElement).value).toBe("Reply text");
+  fireEvent.click(screen.getByRole("button", { name: m.room_reply() }));
+  fireEvent.click(within(composer.closest("form")!).getByRole("button", { name: m.room_mention_person() }));
+  const input = screen.getByRole("searchbox", { name: m.room_mention_search() });
+  fireEvent.change(input, { target: { value: "Sana" } });
+  fireEvent.click(await screen.findByRole("button", { name: "Sana · #2" }));
+  fireEvent.click(screen.getByRole("button", { name: m.room_send() }));
+  await waitFor(() => expect(writes).toEqual([{ clientId: expect.any(String), text: "Reply text", replyTo: 3, mentions: ["2"] }]));
+});

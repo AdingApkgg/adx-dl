@@ -15,7 +15,7 @@ import { StorageError } from "../storage/errors";
 export const DISCUSSION_DISPATCH_QUEUE="discussion.dispatch";
 type EventRow={id:string;actor_id:string|null;kind:"message"|"moderation"|"report_resolution"|"chart_report_resolution"|"chart_feedback";topic_id:string|null;message_id:string|null;recipient_id:string|null;decision_id:string|null;report_id:string|null;feedback_version_id:string|null;sequence:number;cursor:string|null;completed:boolean;created_at:Date};
 type NotificationRow={id:string;user_id:string;kind:DiscussionNotification["kind"]|"chart_report_resolution";event_id:string;topic_id:string|null;message_id:string|null;decision_id:string|null;report_id:string|null;feedback_version_id:string|null;event_at:Date;read_at:Date|null;created_at:Date};
-type ListedNotificationRow = NotificationRow & { follower_public_id: string | null; follower_name: string | null };
+type ListedNotificationRow = NotificationRow & { follower_public_id: string | null; follower_name: string | null; room_sequence: number | null; room_sender_name: string | null };
 function unavailable(error:unknown) {if(error instanceof StorageError&&[404,409].includes(error.status))return true;return false;}
 async function eventMessage(ctx:StorageContext,e:EventRow) {if(!e.message_id)return null;const [m]=await rows<MessageRow>(ctx.db,sql`select * from discussion_messages where id=${e.message_id}::uuid`);if(!m||!await factMatches(ctx.db,"message",m)||!await author(ctx.db,m.author_id))return null;try{const c=await messageContext(ctx,m);if(c.topic){const dto=await topicDto(ctx,c.topic.t);if(dto.state!=="visible")return null;}return {m,c};}catch(error){if(unavailable(error))return null;throw error;}}
 async function deliverChartFeedback(ctx: StorageContext, event: EventRow) {
@@ -71,6 +71,11 @@ export async function dispatchDiscussionOutbox(ctx:StorageContext) {
 }
 export async function registerDiscussionWorker(ctx:StorageContext,boss:PgBoss) {await boss.work(DISCUSSION_DISPATCH_QUEUE,async()=>{await dispatchDiscussionOutbox(ctx);});await boss.schedule(DISCUSSION_DISPATCH_QUEUE,"* * * * *",{});}
 export async function notificationDto(ctx:StorageContext,n:ListedNotificationRow):Promise<DiscussionNotification> {
+ if (n.kind === "room_mention" || n.kind === "room_reply") {
+  return { id: n.id, kind: n.kind, createdAt: stamp(n.created_at), eventAt: stamp(n.event_at), read: !!n.read_at,
+   available: n.room_sequence !== null, href: n.room_sequence === null ? null : `/room?at=${n.room_sequence}#room-message-${n.room_sequence}`,
+   roomSenderName: n.room_sender_name ?? undefined, topic: null, message: null, publicReason: null };
+ }
  if (n.kind === "chart_feedback") {
   const notice = await chartFeedbackNotice(ctx.db, n.user_id, n.message_id, n.feedback_version_id);
   return { id: n.id, kind: n.kind, createdAt: stamp(n.created_at), eventAt: stamp(n.event_at), read: !!n.read_at,
@@ -95,7 +100,7 @@ export async function notificationDto(ctx:StorageContext,n:ListedNotificationRow
 async function notificationSource(ctx: StorageContext, userId: string) {
  const followingAvailable = await assertFollowingReady(ctx.db, userId).then(() => true, () => false);
  const union=sql`(select d.id,d.user_id,d.kind,d.event_id,d.topic_id,d.message_id,d.decision_id,d.report_id,d.feedback_version_id,d.event_at,d.read_at,d.created_at,
-  follower.public_id as follower_public_id,follower.name as follower_name from discussion_notifications d
+  follower.public_id as follower_public_id,follower.name as follower_name,null::int as room_sequence,null::text as room_sender_name from discussion_notifications d
   left join lateral (
    select p.public_id::text as public_id,u.name from community_follows f
    join "user" u on u.id=f.user_id and u.status='active'
@@ -112,9 +117,18 @@ async function notificationSource(ctx: StorageContext, userId: string) {
     )
    ))
    and (d.kind<>'chart_feedback' or ${feedbackNoticeVisible(ctx.db, sql`d.message_id`, sql`d.user_id`, sql`d.feedback_version_id`)})
-  union all select id,user_id,'author_update'::text,event_id,null::uuid,null::uuid,null::uuid,null::uuid,null::uuid,event_at,read_at,created_at,null::text,null::text from community_update_notifications
+  union all select id,user_id,'author_update'::text,event_id,null::uuid,null::uuid,null::uuid,null::uuid,null::uuid,event_at,read_at,created_at,null::text,null::text,null::int,null::text from community_update_notifications
   where user_id=${userId} and ${followingAvailable} and journal_sequence<=${exported}
-   and ${socialNotificationAllowed(userId, "authorUpdate")} and ${notBlockedBetween(userId, sql`community_update_notifications.author_id`)})`;
+   and ${socialNotificationAllowed(userId, "authorUpdate")} and ${notBlockedBetween(userId, sql`community_update_notifications.author_id`)}
+  union all select r.id,r.user_id,case when r.mentioned then 'room_mention' else 'room_reply' end,r.id,
+   null::uuid,null::uuid,null::uuid,null::uuid,null::uuid,m.created_at,r.read_at,m.created_at,null::text,null::text,m.sequence,sender.name
+  from room_message_recipients r
+  join room_messages m on m.sequence=r.message_sequence and m.removed_at is null
+  join "user" sender on sender.id=m.sender_id and sender.status='active'
+  join "user" recipient on recipient.id=r.user_id and recipient.status='active'
+  join user_public_ids p on p.user_id=sender.id and p.journal_sequence<=${exported}
+  where r.user_id=${userId} and r.notify and ${socialNotificationAllowed(userId, "reply")}
+   and ${notBlockedBetween(userId, sql`sender.id`)})`;
  return { union, followingAvailable };
 }
 async function unreadNotificationCount(ctx: StorageContext, union: SQL) {
@@ -136,7 +150,11 @@ export async function listNotifications(ctx:StorageContext,userId:string,input:{
 }
 export async function readNotifications(ctx:StorageContext,userId:string,ids:string[]) {
  await readUpdateNotifications(ctx,userId,ids);
- await withSocialUser(ctx.db,userId,tx=>tx.execute(sql`update discussion_notifications set read_at=clock_timestamp() where user_id=${userId} and id in (${sql.join(ids.map(id=>sql`${id}::uuid`),sql`,`)}) and read_at is null`));
+ const selected = sql.join(ids.map(id=>sql`${id}::uuid`),sql`,`);
+ await withSocialUser(ctx.db,userId,async tx=>{
+  await tx.execute(sql`update discussion_notifications set read_at=clock_timestamp() where user_id=${userId} and id in (${selected}) and read_at is null`);
+  await tx.execute(sql`update room_message_recipients set read_at=clock_timestamp() where user_id=${userId} and notify and id in (${selected}) and read_at is null`);
+ });
  return {ok:true as const};
 }
 export async function myDiscussions(ctx:StorageContext,userId:string,input:{kind?:string;cursor?:string}) {

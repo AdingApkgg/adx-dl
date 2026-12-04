@@ -28,9 +28,9 @@ export async function requireActiveSocialUser(db: Db, id: string): Promise<void>
   if (account?.status !== "active") throw new HTTPException(403);
 }
 /** Serialize caps and duplicate checks with account deletion and other social mutations. */
-export async function withSocialUser<T>(db: Db, id: string, run: (tx: DbTransaction) => Promise<T>): Promise<T> {
+export async function withSocialUser<T>(db: Db, id: string, run: (tx: DbTransaction) => Promise<T>, lock: "update" | "no key update" = "update"): Promise<T> {
   return withStorageTransaction(db, async tx => {
-    const [account] = await tx.select({ status: user.status }).from(user).where(eq(user.id, id)).for("update");
+    const [account] = await tx.select({ status: user.status }).from(user).where(eq(user.id, id)).for(lock);
     if (account?.status !== "active") throw new HTTPException(403);
     await tx.execute(sql`select set_config('adxc.governance_actor',${id},true)`);
     return run(tx);
