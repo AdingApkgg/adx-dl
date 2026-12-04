@@ -14,6 +14,8 @@ export default defineConfig({
   },
   test: {
     environment: "happy-dom",
+    // UIW 的 ESM 入口会导入自己的样式，交给 Vite 处理。
+    server: { deps: { inline: [/@uiw\/react-(?:md-editor|markdown-preview)/] } },
     // 页面地址决定语言（Paraglide 的 url 策略）：默认是中文首页，用例可以用 history.replaceState 换。
     environmentOptions: { happyDOM: { url: "https://community.test/" } },
     include: ["test/dom/**/*.test.tsx"],
