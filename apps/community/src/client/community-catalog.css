@@ -658,6 +658,13 @@
 .community-catalog-workspace .community-chart-card[data-chart-card-layout="grid"] .community-chart-card-body {
   padding: clamp(.5rem, 1.1cqi, .75rem);
 }
+.community-chart-difficulty-more {
+  align-self: center;
+  padding-inline: .25rem;
+  color: var(--muted-foreground);
+  font-size: var(--inote-fontSizeBase200);
+  font-variant-numeric: tabular-nums;
+}
 .community-chart-card-match {
   display: -webkit-box;
   min-width: 0;
@@ -679,7 +686,8 @@
     padding-inline: .375rem;
     font-size: var(--inote-fontSizeBase200);
   }
-  .community-search-categories a { padding-inline: .5rem; }
+  .community-search-categories { gap: .125rem; }
+  .community-search-categories a { padding-inline: .375rem; }
   .community-search-page .community-search-hit-grid { grid-template-columns: minmax(0, 1fr); }
   .community-catalog-workspace .community-catalog-view-switch .fui-ToolbarButton { padding-inline: .375rem; }
 }

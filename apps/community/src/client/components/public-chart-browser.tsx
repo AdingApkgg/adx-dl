@@ -119,7 +119,8 @@ export function PublicChartBrowser({ page, filters, base, headingLevel = 2, matc
       </Toolbar>
     </div>
     {page.items.length ? <MotionGroup as="ul" className={view==="list"?"community-chart-list":PUBLIC_CHART_GRID_CLASS}>
-      {page.items.map(chart => <li key={chart.id}><PublicChartCard chart={chart} layout={view} headingLevel={headingLevel} query={filters.q} match={matches?.get(chart.publicId)} /></li>)}
+      {page.items.map(chart => <li key={chart.id}><PublicChartCard chart={chart} layout={view} headingLevel={headingLevel} query={filters.q} match={matches?.get(chart.publicId)}
+        maxDifficulties={view === "grid" && (/\/charts$/.test(base) || /\/search$/.test(base)) ? 2 : undefined} selectedDifficulty={filters.difficulty} /></li>)}
     </MotionGroup>
       : <EmptyState title={filtered ? m.public_charts_no_results() : m.public_charts_empty()} description={filtered ? m.ui_search_empty_hint() : m.ui_public_empty_hint()}><Link className="community-inline-action" to={filtered ? base+(/\/search$/.test(base)?"?type=charts":"") : localizeHref("/discover")}>{filtered ? m.public_charts_clear() : m.discovery_title()}</Link></EmptyState>}
     {hasCursor || page.nextCursor ? <nav aria-label={m.public_charts_pagination()} className="community-catalog-pagination">

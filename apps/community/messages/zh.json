@@ -1207,6 +1207,7 @@
   "discovery_intro": "从谱面、用户、谱单和讨论中找到下一首想玩的谱面。",
   "discovery_search_label": "搜索公开内容",
   "discovery_share_search": "分享搜索",
+  "discovery_share_result": "分享结果",
   "discovery_search_hint": "搜索曲名、别名、曲师、谱师、用户或论坛主题…",
   "discovery_suggestions": "谱面联想",
   "discovery_suggestion_failed": "联想暂不可用，仍可提交搜索。",

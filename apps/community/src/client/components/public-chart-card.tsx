@@ -55,11 +55,13 @@ export function PublicCover({ chart, priority = false }: { chart: PublicChartDto
 }
 export type PublicChartMatch = { label: string; text: string };
 
-export function PublicChartCard({ chart, headingLevel = 2, query = "", match, selectable = true, layout = "grid", coverPriority = false }: {
+export function PublicChartCard({ chart, headingLevel = 2, query = "", match, maxDifficulties, selectedDifficulty, selectable = true, layout = "grid", coverPriority = false }: {
   chart: PublicChartDto;
   headingLevel?: 2 | 3;
   query?: string;
   match?: PublicChartMatch;
+  maxDifficulties?: number;
+  selectedDifficulty?: ChartDifficulty;
   selectable?: boolean;
   layout?: "grid" | "list" | "feature";
   coverPriority?: boolean;
@@ -73,7 +75,13 @@ export function PublicChartCard({ chart, headingLevel = 2, query = "", match, se
     .map(cursor => location.pathname + (cursor ? `?cursor=${cursor}` : ""));
   const history = publicListCursors(favorites ? privateHistory : location.state?.publicChartCursors, href);
   const rows = hardestDifficulties(chart.summary.difficulties);
-  const difficulties = layout === "feature" ? rows.slice(0, 3) : rows;
+  const difficulties = rows.slice(0, maxDifficulties ?? (layout === "feature" ? 3 : rows.length));
+  if (maxDifficulties && selectedDifficulty && !difficulties.some(row => row.difficulty === selectedDifficulty)) {
+    const selected = rows.find(row => row.difficulty === selectedDifficulty);
+    if (selected) difficulties[maxDifficulties - 1] = selected;
+  }
+  const omitted = maxDifficulties ? rows.filter(row => !difficulties.includes(row)) : [];
+  const omittedLabel = omitted.map(row => [publicDifficultyName(row.difficulty), row.level].filter(Boolean).join(" ")).join(" · ");
   return <article className="community-chart-asset">
     <Card appearance={layout === "list" ? "outline" : "filled"} focusMode="off" className="community-chart-card" data-chart-card-layout={layout}>
       <Link to={localizeHref(`/charts/${chart.publicId}`)} prefetch="intent" state={{ publicListHref: href, publicListCursors: history }}
@@ -90,6 +98,9 @@ export function PublicChartCard({ chart, headingLevel = 2, query = "", match, se
           </div>
           {difficulties.length ? <ul aria-label={m.chart_difficulties()} className="community-chart-card-levels">
             {difficulties.map(row => <li key={row.difficulty}><PublicDifficultyPill row={row} compact /></li>)}
+            {omitted.length ? <li className="community-chart-difficulty-more" title={omittedLabel}>
+              <span aria-hidden="true">+{omitted.length}</span><span className="sr-only">{omittedLabel}</span>
+            </li> : null}
           </ul> : null}
           {match ? <p className="community-chart-card-match" title={match.text}>
             <span className="font-semibold">{match.label}</span> · <SearchText text={match.text} query={query} />

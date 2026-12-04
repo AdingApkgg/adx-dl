@@ -37,7 +37,7 @@ export function SearchHitCard({ hit, query = "", selectable = true, chartLayout 
     {hit.board ? <Link className="block text-sm underline" to={`${localizeHref("/forum")}?${new URLSearchParams({ board: hit.board.id })}`}>{m.discussion_board()}: {hit.board.name}</Link> : null}
     <div className="community-search-hit-actions">
       {hit.type === "authors" ? <FollowAuthor publicId={hit.publicId} /> : null}
-      <ShareChartButton title={hit.title} publicId={hit.publicId} resource={hit.type === "authors" ? "u" : hit.type === "topics" ? "forum" : "lists"} />
+      <ShareChartButton title={hit.title} publicId={hit.publicId} label={m.discovery_share_result()} resource={hit.type === "authors" ? "u" : hit.type === "topics" ? "forum" : "lists"} />
     </div>
   </MotionSurface>;
 }
