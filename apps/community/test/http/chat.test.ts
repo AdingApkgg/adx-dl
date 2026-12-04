@@ -410,6 +410,8 @@ test("lobby mentions reach the inbox and a reconnect can open the anchored reply
 test("forum accepts rich editor Markdown while retaining legacy topic and reply formats", async () => {
   const author = await seedAccount("Forum format author");
   const legacyAuthor = await seedAccount("Legacy format author");
+  // Topic and reply creation share a per-author cooldown.
+  const legacyPeer = await seedAccount("Legacy format peer");
   const peer = await seedAccount("Forum format peer");
   await exportTestUserIds();
   const topics = "/api/v1/discussions/topics";
@@ -422,7 +424,7 @@ test("forum accepts rich editor Markdown while retaining legacy topic and reply 
     body: "## Rich heading\n\n**strong text**", chartIds: [], format: "markdown",
   }, firefoxOnLinux);
   const posts = `${topics}/${topic.publicId}`;
-  const oldReply = await publishDiscussion<DiscussionMessage>(legacyAuthor, `${posts}/replies`, {
+  const oldReply = await publishDiscussion<DiscussionMessage>(legacyPeer, `${posts}/replies`, {
     idempotencyKey: crypto.randomUUID(), body: "**plain reply**",
   }, firefoxOnLinux);
   const reply = await publishDiscussion<DiscussionMessage>(peer, `${posts}/replies`, {
