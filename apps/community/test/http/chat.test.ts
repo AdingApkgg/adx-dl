@@ -354,3 +354,54 @@ test("forum topics and replies display their own public send-time metadata", asy
   ]);
   expect(detail.replies.items[1]).not.toHaveProperty("profileObservation");
 });
+
+test("lobby mentions reach the inbox and a reconnect can open the anchored reply", async () => {
+  const author = await seedAccount("Lobby anchor author");
+  const peer = await seedAccount("Lobby anchor peer");
+  const outsider = await seedAccount("Lobby anchor outsider");
+  await exportTestUserIds();
+  const roomPath = "/api/v1/room/messages";
+  const inbox = "/api/v1/discussions/notifications";
+  const socket = await connect(author.cookie, server.origin, ROOM_LIVE_PATH);
+  const firstChange = nextChange(socket);
+  const original = await accountRequest(author, roomPath, "POST", { clientId: crypto.randomUUID(), text: "First anchor" });
+  expect(original.status).toBe(201);
+  const { message: first } = await original.json() as { message: RoomMessage };
+  expect(await firstChange).toEqual({ type: "room.changed" });
+  socket.terminate();
+
+  const people = await accountRequest(peer, "/api/v1/room/people?q=Lobby%20anchor%20author");
+  expect(people.status).toBe(200);
+  expect(await people.json()).toMatchObject({ people: [{ publicId: author.publicId, name: "Lobby anchor author" }] });
+  const reply = await accountRequest(peer, roomPath, "POST", { clientId: crypto.randomUUID(), text: "Offline mentioned reply",
+    replyTo: first.sequence, mentions: [author.publicId] });
+  expect(reply.status).toBe(201);
+  const { message } = await reply.json() as { message: RoomMessage };
+  const reconnect = await connect(author.cookie, server.origin, ROOM_LIVE_PATH);
+  try {
+    const notices = await accountRequest(author, `${inbox}?kind=room_mention`);
+    expect(notices.status).toBe(200);
+    expect(await notices.json()).toMatchObject({ unreadCount: 1, items: [{ kind: "room_mention", available: true,
+      href: `/room?at=${message.sequence}#room-message-${message.sequence}` }] });
+    const untouched = await accountRequest(outsider, `${inbox}?kind=room_mention`);
+    expect(await untouched.json()).toMatchObject({ items: [], unreadCount: 0 });
+    const surrounding = await accountRequest(author, `${roomPath}?around=${message.sequence}`);
+    expect(await surrounding.json()).toMatchObject({ messages: [
+      { sequence: first.sequence },
+      { sequence: message.sequence, text: "Offline mentioned reply", replyTo: { sequence: first.sequence, text: "First anchor" } },
+    ] });
+    const changed = nextChange(reconnect);
+    const react = await accountRequest(author, `${roomPath}/${message.sequence}/reaction`, "PUT", { emoji: "🎉", active: true });
+    expect(react.status).toBe(204);
+    expect(await changed).toEqual({ type: "room.changed" });
+    const history = await accountRequest(author, `${roomPath}?q=Offline%20mentioned`);
+    expect(await history.json()).toMatchObject({ messages: [{ sequence: message.sequence, reactions: [
+      { emoji: "🎉", count: 1, reactedByMe: true },
+    ] }] });
+    expect((await accountRequest(peer, `${roomPath}/${message.sequence}`, "PATCH", { revision: 1, text: "Edited reply" })).status).toBe(204);
+  } finally {
+    reconnect.terminate();
+    await accountRequest(peer, `${roomPath}/${message.sequence}`, "DELETE");
+    await accountRequest(author, `${roomPath}/${first.sequence}`, "DELETE");
+  }
+});
