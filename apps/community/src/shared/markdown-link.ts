@@ -1,6 +1,6 @@
 export function safeMarkdownHref(value: string): string | undefined {
   const href = value.trim();
-  if (!href || /[\\\u0000-\u0020\u007f]/u.test(href)) return;
+  if (!href || /[\\\p{Cc}\s]/u.test(href)) return;
   if (href.startsWith("/") && !href.startsWith("//")) return href;
   try {
     const url = new URL(href);

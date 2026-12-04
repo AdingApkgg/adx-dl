@@ -409,10 +409,11 @@ test("lobby mentions reach the inbox and a reconnect can open the anchored reply
 
 test("forum accepts rich editor Markdown while retaining legacy topic and reply formats", async () => {
   const author = await seedAccount("Forum format author");
+  const legacyAuthor = await seedAccount("Legacy format author");
   const peer = await seedAccount("Forum format peer");
   await exportTestUserIds();
   const topics = "/api/v1/discussions/topics";
-  const legacy = await publishDiscussion<ForumTopic>(author, topics, {
+  const legacy = await publishDiscussion<ForumTopic>(legacyAuthor, topics, {
     idempotencyKey: crypto.randomUUID(), boardId: "general", title: "Legacy format",
     body: "# Legacy heading\n\n**kept literal**", chartIds: [],
   }, firefoxOnLinux);
