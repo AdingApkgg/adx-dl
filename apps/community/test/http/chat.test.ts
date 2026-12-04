@@ -422,7 +422,7 @@ test("forum accepts rich editor Markdown while retaining legacy topic and reply 
     body: "## Rich heading\n\n**strong text**", chartIds: [], format: "markdown",
   }, firefoxOnLinux);
   const posts = `${topics}/${topic.publicId}`;
-  const oldReply = await publishDiscussion<DiscussionMessage>(peer, `${posts}/replies`, {
+  const oldReply = await publishDiscussion<DiscussionMessage>(legacyAuthor, `${posts}/replies`, {
     idempotencyKey: crypto.randomUUID(), body: "**plain reply**",
   }, firefoxOnLinux);
   const reply = await publishDiscussion<DiscussionMessage>(peer, `${posts}/replies`, {
