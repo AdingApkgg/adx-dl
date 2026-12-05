@@ -1,7 +1,8 @@
 import { EmptyState } from "./ui-states";
 import { MotionSurface, MotionGroup } from "./motion-ui";
 import {SearchText} from "./search-text";
-import { ShuffleIcon } from "@/client/components/ui/icons";
+import { ListIcon, ShuffleIcon, UsersIcon } from "@/client/components/ui/icons";
+import { TagRegular } from "@fluentui/react-icons";
 import {Button} from '@/client/components/ui/button';
 import { ToolbarButton, type ToolbarButtonProps } from "@fluentui/react-components";
 import {useState, type ReactNode} from 'react';
@@ -22,11 +23,11 @@ export function PublicCommandLink({ to, icon, children }: { to: string; icon: To
 }
 
 export function typeLabel(type:SearchType){return ({charts:m.public_charts_title,authors:m.discovery_authors,lists:m.library_public_title,topics:m.site_forum})[type]();}
-export function SearchHitCard({ hit, query = "", selectable = true, chartLayout = "grid" }: {
-  hit: SearchHit; query?: string; selectable?: boolean; chartLayout?: "grid" | "list";
+export function SearchHitCard({ hit, query = "", selectable = true, chartLayout = "grid", chartDifficultyLimit }: {
+  hit: SearchHit; query?: string; selectable?: boolean; chartLayout?: "grid" | "list"; chartDifficultyLimit?: number;
 }) {
   const match = hit.reason ? { label: reasonLabel(hit.reason.kind, hit.type), text: hit.reason.label } : undefined;
-  if (hit.chart) return <PublicChartCard chart={hit.chart} headingLevel={3} query={query} selectable={selectable} layout={chartLayout} match={match} />;
+  if (hit.chart) return <PublicChartCard chart={hit.chart} headingLevel={3} query={query} selectable={selectable} layout={chartLayout} match={match} maxDifficulties={chartDifficultyLimit} />;
   return <MotionSurface as="article" hover className="community-search-hit h-full space-y-3 rounded-xl border bg-card p-4">
     <h3 className="break-words font-semibold">
       <Link className="underline underline-offset-4" to={localizeHref(hit.url)}><SearchText text={hit.title} query={query} /></Link>
@@ -42,8 +43,8 @@ export function SearchHitCard({ hit, query = "", selectable = true, chartLayout 
   </MotionSurface>;
 }
 
-export function SearchGroupSection({ type, group, more, query = "", title, selectable = true, chartLayout = "grid" }: {
-  type: SearchType; group: SearchGroup; more?: string; query?: string; title?: string; selectable?: boolean; chartLayout?: "grid" | "list";
+export function SearchGroupSection({ type, group, more, query = "", title, selectable = true, chartLayout = "grid", chartDifficultyLimit }: {
+  type: SearchType; group: SearchGroup; more?: string; query?: string; title?: string; selectable?: boolean; chartLayout?: "grid" | "list"; chartDifficultyLimit?: number;
 }) {
   const heading = title ?? typeLabel(type);
   const grid = type === "charts" && chartLayout === "grid" ? PUBLIC_CHART_GRID_CLASS : "community-search-hit-grid grid gap-3 sm:grid-cols-2";
@@ -57,7 +58,7 @@ export function SearchGroupSection({ type, group, more, query = "", title, selec
     </div>
     {group.status === "unavailable" ? <p role="status">{m.discovery_unavailable()}</p> : group.items.length ? (
       <MotionGroup as="ul" className={grid}>
-        {group.items.map(hit => <li key={`${hit.type}/${hit.publicId}`}><SearchHitCard hit={hit} query={query} selectable={selectable} chartLayout={chartLayout} /></li>)}
+        {group.items.map(hit => <li key={`${hit.type}/${hit.publicId}`}><SearchHitCard hit={hit} query={query} selectable={selectable} chartLayout={chartLayout} chartDifficultyLimit={chartDifficultyLimit} /></li>)}
       </MotionGroup>
     ) : <EmptyState title={m.discovery_empty()} description={query ? m.ui_search_empty_hint() : undefined} />}
   </section>;
@@ -90,9 +91,81 @@ export function RandomDiscovery({ params, command = false }: { params?: URLSearc
     {status ? <p role="status" className="community-command-status">{status === "failed" ? m.discovery_unavailable() : m.discovery_random_empty()}</p> : null}
   </>;
 }
-export function DiscoverySections({value,home=false}:{value:DiscoveryPage;home?:boolean}){
- const trim=(g:SearchGroup)=>({...g,items:g.items.slice(0,8)});
- const directories=<nav aria-label={m.ui_group_explore()} className="community-toolbar"><Link className="community-primary-link" to={localizeHref('/authors')}>{m.discovery_authors()}</Link><Link className="community-primary-link" to={localizeHref('/tags')}>{m.discovery_tags()}</Link><Link className="community-primary-link" to={localizeHref('/lists')}>{m.library_public_title()}</Link>{!home?<a className="community-primary-link" href="/feed.xml">RSS</a>:null}</nav>;
- if(home)return <div className="community-home-sections"><SearchGroupSection type="charts" group={trim(value.updated)} title={m.ui_latest_charts()} more={localizeHref('/charts')} selectable={false}/>{value.lists.status==='unavailable'?<p role="status" className="text-sm text-muted-foreground">{m.library_unavailable()}</p>:value.lists.items.length?<SearchGroupSection type="lists" group={trim(value.lists)} more={localizeHref('/lists')}/>:null}<div className="flex flex-wrap items-center justify-between gap-3 border-t pt-5">{directories}</div></div>;
- return <div className="community-home-sections">{directories}{value.tags.status==='unavailable'||value.tags.items.length?<section className="space-y-3"><h2 className="text-xl font-semibold">{m.discovery_tags()}</h2>{value.tags.status==='unavailable'?<p role="status">{m.discovery_unavailable()}</p>:<ul className="flex flex-wrap gap-2">{value.tags.items.map(t=><li key={t.key}><Link className="inline-block min-h-11 rounded-full border bg-card px-3 py-2 text-sm" to={localizeHref(`/tags/${encodeURIComponent(t.key)}`)}>{t.label} ({t.count})</Link></li>)}</ul>}</section>:null}{value.daily?<section className="community-panel space-y-3"><div className="community-section-heading"><div><h2 className="text-xl font-semibold">{m.discovery_daily()}</h2><p className="mt-1 text-sm text-muted-foreground">{m.discovery_daily_hint()}</p></div>{home ? null : <RandomDiscovery/>}</div><div className="max-w-xs"><PublicChartCard chart={value.daily} headingLevel={3}/></div></section>:home ? null : <RandomDiscovery/>}<SearchGroupSection type="charts" group={trim(value.collected)} title={m.discovery_collected()} more={localizeHref('/charts?sort=collected')}/><SearchGroupSection type="charts" group={trim(value.updated)} title={m.public_charts_sort_updated()} more={localizeHref('/charts')}/><SearchGroupSection type="lists" group={trim(value.lists)} more={localizeHref('/lists')}/></div>;
+export function DailyDiscovery({ chart, showHint = false, selectable = false }: {
+  chart: DiscoveryPage["daily"]; showHint?: boolean; selectable?: boolean;
+}) {
+  if (!chart) return null;
+  return (
+    <section className="community-discovery-daily" aria-labelledby="community-discovery-daily">
+      <div className="community-discovery-daily-heading">
+        <h2 id="community-discovery-daily">{m.discovery_daily()}</h2>
+        {showHint ? <p>{m.discovery_daily_hint()}</p> : null}
+      </div>
+      <PublicChartCard chart={chart} layout="feature" headingLevel={3} selectable={selectable} maxDifficulties={2} coverPriority />
+    </section>
+  );
+}
+
+function discoveryDirectories() {
+  return [
+    { to: "/authors", label: m.discovery_authors(), Icon: UsersIcon },
+    { to: "/tags", label: m.discovery_tags(), Icon: TagRegular },
+    { to: "/lists", label: m.library_public_title(), Icon: ListIcon },
+  ];
+}
+
+export function DiscoveryDirectoryCommands() {
+  return discoveryDirectories().map(({ to, label, Icon }) => (
+    <PublicCommandLink key={to} to={localizeHref(to)} icon={<Icon aria-hidden="true" />}>{label}</PublicCommandLink>
+  ));
+}
+
+function DiscoveryTags({ tags }: { tags: DiscoveryPage["tags"] }) {
+  if (tags.status !== "unavailable" && !tags.items.length) return null;
+  return (
+    <section className="community-discovery-tags" aria-label={m.discovery_tags()}>
+      <header className="community-search-group-heading">
+        <h2 className="community-section-title">{m.discovery_tags()}</h2>
+        <Link className="community-inline-action" to={localizeHref("/tags")}>{m.discovery_more()}</Link>
+      </header>
+      {tags.status === "unavailable" ? <p role="status">{m.discovery_unavailable()}</p> : (
+        <ul className="community-discovery-tag-list">
+          {tags.items.map(tag => (
+            <li key={tag.key}>
+              <Link to={localizeHref(`/tags/${encodeURIComponent(tag.key)}`)}>
+                <span>{tag.label}</span><span className="community-discovery-tag-count">({tag.count})</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+export function DiscoverySections({ value, home = false }: { value: DiscoveryPage; home?: boolean }) {
+  const trim = (group: SearchGroup) => ({ ...group, items: group.items.slice(0, 8) });
+  return (
+    <div className="community-discovery-sections">
+      {home ? null : (
+        <SearchGroupSection type="charts" group={trim(value.collected)} title={m.discovery_collected()}
+          more={localizeHref("/charts?sort=collected")} chartDifficultyLimit={2} />
+      )}
+      <SearchGroupSection type="charts" group={trim(value.updated)}
+        title={home ? m.ui_latest_charts() : m.public_charts_sort_updated()}
+        more={localizeHref("/charts")} selectable={!home} chartDifficultyLimit={2} />
+      {home && value.lists.status === "unavailable" ? (
+        <p role="status" className="text-sm text-muted-foreground">{m.library_unavailable()}</p>
+      ) : !home || value.lists.items.length ? (
+        <SearchGroupSection type="lists" group={trim(value.lists)} more={localizeHref("/lists")} />
+      ) : null}
+      {home ? (
+        <nav aria-label={m.ui_group_explore()} className="community-discovery-directory-links">
+          {discoveryDirectories().map(({ to, label }) => (
+            <Link key={to} className="community-inline-action" to={localizeHref(to)}>{label}</Link>
+          ))}
+        </nav>
+      ) : <DiscoveryTags tags={value.tags} />}
+    </div>
+  );
 }

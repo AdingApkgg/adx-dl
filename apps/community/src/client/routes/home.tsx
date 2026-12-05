@@ -13,13 +13,14 @@ import type { PublicListSummary } from "@/shared/library";
 import { apiContext } from "@/shared/router-context";
 
 import { DiscoverySearch } from "../components/discovery-search";
-import { DiscoverySections, PublicCommandLink, RandomDiscovery } from "../components/discovery-ui";
+import { DailyDiscovery, DiscoverySections, PublicCommandLink, RandomDiscovery } from "../components/discovery-ui";
 import { PublicListCard } from "../components/library-ui";
 import { MotionGroup } from "../components/motion-ui";
 import { PageTitle } from "../components/page-title";
 import { PUBLIC_CHART_GRID_CLASS, PublicChartCard } from "../components/public-chart-card";
 import { SiteNoticeList } from "../components/site-notice-list";
 import { Skeleton } from "../components/ui/skeleton";
+import { CompassIcon } from "../components/ui/icons";
 import { getBrowserApi } from "../lib/browser";
 import { canonicalLink, localeAlternates, openGraph, originFrom } from "../lib/seo";
 import { siteApi } from "../queries/community-site";
@@ -84,16 +85,6 @@ export function meta({ matches, location }: Route.MetaArgs) {
   ];
 }
 
-function DailyContent({ chart }: { chart: DiscoveryPage["daily"] }) {
-  if (!chart) return null;
-  return (
-    <section className="community-home-daily" aria-labelledby="community-home-daily">
-      <h2 id="community-home-daily">{m.discovery_daily()}</h2>
-      <PublicChartCard chart={chart} layout="feature" headingLevel={3} selectable={false} coverPriority />
-    </section>
-  );
-}
-
 function NoticeContent({ value }: { value: NoticePage<PublicNotice> | null }) {
   if (value === null) return <p role="status" className="text-sm text-muted-foreground">{m.site_notices_unavailable()}</p>;
   if (!value.items.length) return null;
@@ -106,12 +97,12 @@ function ChartSection({ title, charts, unavailable }: {
   return (
     <section className="community-catalog-section">
       <header className="community-section-heading community-catalog-section-heading">
-        <h2>{title}</h2>
+        <h2 className="community-section-title">{title}</h2>
         <Link className="community-inline-action" to={localizeHref("/charts")}>{m.discovery_more()}</Link>
       </header>
       {charts.length ? (
         <MotionGroup as="ul" className={PUBLIC_CHART_GRID_CLASS}>
-          {charts.map(chart => <li key={chart.id}><PublicChartCard chart={chart} headingLevel={3} selectable={false} /></li>)}
+          {charts.map(chart => <li key={chart.id}><PublicChartCard chart={chart} headingLevel={3} selectable={false} maxDifficulties={2} /></li>)}
         </MotionGroup>
       ) : <p className="community-empty">{unavailable ? m.public_charts_unavailable() : m.public_charts_empty()}</p>}
     </section>
@@ -143,13 +134,14 @@ function FeaturedContent({ value }: { value: FeaturedState | null }) {
 
 function CatalogPlaceholder() {
   return (
-    <section className="community-catalog-section" aria-busy="true" aria-label={m.ui_latest_charts()}>
+    <section className="community-catalog-section community-discovery-placeholder" aria-busy="true" aria-label={m.ui_latest_charts()}>
       <Skeleton className="h-6 w-28" />
       <div className={PUBLIC_CHART_GRID_CLASS} aria-hidden="true">
         <Skeleton className="aspect-square w-full rounded-lg" />
         <Skeleton className="aspect-square w-full rounded-lg" />
-        <div className="hidden md:block"><Skeleton className="aspect-square w-full rounded-lg" /></div>
-        <div className="hidden xl:block"><Skeleton className="aspect-square w-full rounded-lg" /></div>
+        <Skeleton className="aspect-square w-full rounded-lg" />
+        <Skeleton className="aspect-square w-full rounded-lg" />
+        <Skeleton className="aspect-square w-full rounded-lg" />
       </div>
     </section>
   );
@@ -157,19 +149,22 @@ function CatalogPlaceholder() {
 
 export default function Home({ loaderData }: Route.ComponentProps) {
   return (
-    <main className="community-home">
-      <header className="community-home-header">
-        <div className="community-home-search">
-          <PageTitle>{m.site_name()}</PageTitle>
+    <main className="community-catalog-page community-catalog-workspace community-discovery-page">
+      <header className="community-catalog-masthead community-discovery-masthead">
+        <div className="community-discovery-lead">
+          <div className="community-catalog-heading">
+            <PageTitle>{m.site_name()}</PageTitle>
+          </div>
           <DiscoverySearch compact />
-          <Toolbar aria-label={m.ui_group_explore()} className="community-public-commands">
+          <Toolbar aria-label={m.ui_group_explore()} className="community-public-commands community-discovery-commands">
             <PublicCommandLink to={localizeHref("/charts")} icon={<GridRegular />}>{m.public_charts_browse()}</PublicCommandLink>
+            <PublicCommandLink to={localizeHref("/discover")} icon={<CompassIcon />}>{m.discovery_title()}</PublicCommandLink>
             <RandomDiscovery command />
             <PublicCommandLink to={localizeHref("/me/charts/new")} icon={<AddRegular />}>{m.chart_new()}</PublicCommandLink>
           </Toolbar>
         </div>
-        <Suspense fallback={<div className="community-home-daily" aria-hidden="true"><Skeleton className="h-20 w-full" /></div>}>
-          <Await resolve={loaderData.daily} errorElement={<DailyContent chart={null} />}>{chart => <DailyContent chart={chart} />}</Await>
+        <Suspense fallback={<div className="community-discovery-daily" aria-hidden="true"><Skeleton className="h-24 w-full" /></div>}>
+          <Await resolve={loaderData.daily} errorElement={<DailyDiscovery chart={null} />}>{chart => <DailyDiscovery chart={chart} />}</Await>
         </Suspense>
       </header>
       <Suspense fallback={null}>
