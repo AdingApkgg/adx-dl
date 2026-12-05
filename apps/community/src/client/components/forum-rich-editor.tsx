@@ -44,7 +44,7 @@ export default function ForumRichEditor({ body, mode, label, disabled, onChange 
     shouldRerenderOnTransaction: false,
     editorProps: {
       attributes: {
-        class: "community-markdown min-h-28 w-full px-3 py-2 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary",
+        class: "community-markdown community-forum-rich-content w-full px-3 py-2 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary",
         role: "textbox",
         "aria-label": label,
         "aria-multiline": "true",
@@ -86,8 +86,8 @@ export default function ForumRichEditor({ body, mode, label, disabled, onChange 
     }
     setLink(null);
   }
-  return <div className="overflow-hidden rounded-lg border bg-background">
-    <div className="flex flex-wrap gap-1 border-b bg-muted/60 p-2" role="group" aria-label={m.forum_editor_toolbar()}>
+  return <div className="community-forum-rich overflow-hidden rounded-lg border bg-background">
+    <div className="community-forum-rich-toolbar" role="group" aria-label={m.forum_editor_toolbar()}>
       {tools().map(item => <Button key={item.key} type="button" variant="ghost" size="sm" disabled={disabled}
         aria-pressed={selections?.active[item.key] ?? false} onClick={() => item.run(editor)}>{item.label}</Button>)}
       <Button type="button" variant="ghost" size="sm" disabled={disabled} aria-expanded={link !== null}

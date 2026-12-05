@@ -16,7 +16,7 @@ import { MobileNavigation, SiteHeader } from "./site-header";
 import { SiteNoticeBanner } from "./site-notice-status";
 import { WorkspaceNavigation } from "./workspace-navigation";
 
-const wideSections = ["/charts", "/discover", "/search", "/authors", "/tags", "/lists", "/dash", "/forum"];
+const wideSections = ["/charts", "/discover", "/search", "/authors", "/tags", "/lists", "/dash", "/forum", "/room"];
 
 export function SiteShell({ children }: { children: ReactNode }) {
   const path = deLocalizeHref(useLocation().pathname);
