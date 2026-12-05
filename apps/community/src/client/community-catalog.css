@@ -590,6 +590,13 @@
   padding-block-start: .25rem;
   border-block-start: 1px solid var(--border);
 }
+.community-fluent .community-discovery-commands > .fui-Button {
+  justify-content: flex-start;
+  min-block-size: 2.75rem;
+  min-inline-size: 0;
+  text-align: start;
+  white-space: normal;
+}
 .community-discovery-commands .community-command-status { grid-column: 1 / -1; }
 .community-discovery-sections { gap: clamp(1rem, 2cqi, 1.5rem); }
 .community-discovery-sections > :is(section, nav) + :is(section, nav) {
@@ -644,7 +651,7 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .community-fluent .community-discovery-commands .fui-ToolbarButton { padding-inline: .375rem; }
+  .community-fluent .community-discovery-commands > .fui-Button { padding-inline: .375rem; }
   .community-discovery-page .community-search-hit-grid { grid-template-columns: minmax(0, 1fr); }
   .community-discovery-placeholder .community-chart-grid > :nth-child(n+3) { display: none; }
 }
