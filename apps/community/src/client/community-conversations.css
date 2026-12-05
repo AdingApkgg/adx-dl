@@ -38,7 +38,7 @@
 .community-forum-clear { grid-area: clear; }
 .community-forum-advanced { grid-area: advanced; }
 .community-forum-filter:not(:has(.community-forum-clear)) .community-forum-advanced { grid-column: 1 / -1; }
-.community-forum-filter :is([data-slot="input"], [data-slot="select"]) { width: 100%; }
+.community-forum-filter :is([data-slot="input"], [data-slot="select"]) { width: 100%; min-block-size: 2.75rem; }
 .community-forum-filter summary,
 .community-room-search summary,
 .community-room-message-actions summary {
@@ -139,7 +139,11 @@
   gap: .625rem;
   block-size: clamp(18rem, calc(var(--community-room-viewport, 100dvh) - var(--community-header-height) - var(--community-bottom-space) - 1.5rem), 58rem);
 }
-.community-room-masthead .community-status { align-self: start; margin-block-start: .25rem; }
+.community-room-masthead .community-catalog-heading > .community-status {
+  flex: 0 1 auto;
+  align-self: start;
+  margin-block-start: .25rem;
+}
 .community-room-panel {
   display: flex;
   flex: 1 1 auto;
