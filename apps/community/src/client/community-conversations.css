@@ -139,7 +139,7 @@
   gap: .625rem;
   block-size: clamp(18rem, calc(var(--community-room-viewport, 100dvh) - var(--community-header-height) - var(--community-bottom-space) - 1.5rem), 58rem);
 }
-.community-room-masthead .community-catalog-heading > .community-status {
+.community-room-page .community-room-masthead .community-catalog-heading > .community-status {
   flex: 0 1 auto;
   align-self: start;
   margin-block-start: .25rem;
