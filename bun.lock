@@ -107,7 +107,7 @@
         "@astrodx/content-schema": "workspace:*",
         "@astrodx/ui": "workspace:*",
         "@lxns-network/maimai-chart-engine": "workspace:*",
-        "@zip.js/zip.js": "2.25.0",
+        "@zip.js/zip.js": "2.25.1",
         "fflate": "^0.8.3",
         "framer-motion": "^14.0.0",
         "fuse.js": "^7.5.0",
@@ -1224,7 +1224,7 @@
 
     "@vitest/spy": ["@vitest/spy@5.0.3", "", {}, "sha512-XhFysQTB8AZ+P4gMi+Lpo99vg2AZi0qKpaB9yXQl37+CaMEAPO3iH/wGVnSyL5MPERiLezpqTVtrR6UZH5GCXg=="],
 
-    "@zip.js/zip.js": ["@zip.js/zip.js@2.25.0", "", {}, "sha512-oNRqUuU1XFu6G5d7Z0jufJ9dS9WteO0xiU/PNxsUrb4itZCsSbn191jpJzU00Gmc6S680X3DPZeF5EV4zAEMAg=="],
+    "@zip.js/zip.js": ["@zip.js/zip.js@2.25.1", "", {}, "sha512-/ZRBU5LNmnmj/4SGnvSmYe5UMavqeOg4MvfoMhAr0CRQGpRITwOJ8QD+9ppCIEkuzXJVDz0pIc8ZHCXoKCio1Q=="],
 
     "accepts": ["accepts@2.0.0", "", { "dependencies": { "mime-types": "^3.0.0", "negotiator": "^1.0.0" } }, "sha512-5cvg6CtKwfgdmVqY1WIiXKc3Q1bkRqGLi+2W/6ao+6Y7gu/RCwRuAhGEzh5B4KlszSuTLgZYuqFqo5bImjNKng=="],
 
