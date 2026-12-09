@@ -43,33 +43,15 @@ const duration = 4;
 const noteTimes = [1, 2]; // &first=1, then quarter notes at 60 BPM; lane 8 is KeyQ.
 const maidata = `&title=${title}\n&artist=${artist}\n&first=1.0\n&inote_4=(60){4}1,1,E\n&inote_5=(60){4}8,8,E\n`;
 
-function silentWav(seconds) {
-  const rate = 16000;
-  const bytes = rate * seconds * 2;
-  const wav = Buffer.alloc(44 + bytes);
-  wav.write("RIFF", 0);
-  wav.writeUInt32LE(wav.length - 8, 4);
-  wav.write("WAVEfmt ", 8);
-  wav.writeUInt32LE(16, 16);
-  wav.writeUInt16LE(1, 20); // PCM
-  wav.writeUInt16LE(1, 22); // mono
-  wav.writeUInt32LE(rate, 24);
-  wav.writeUInt32LE(rate * 2, 28);
-  wav.writeUInt16LE(2, 32);
-  wav.writeUInt16LE(16, 34);
-  wav.write("data", 36);
-  wav.writeUInt32LE(bytes, 40);
-  return wav;
-}
-const wav = silentWav(duration);
+const flac = await readFile(join(root, "test/fixtures/silence.flac"));
 
 function chart(versionId) {
   return {
     id: "wm-fixture", publicId: chartId, versionId, ordinal: versionId === version1 ? 1 : 2,
     title, artist, author: null, tags: [], description: "", credits: "", releaseNote: "",
-    publishedAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z", sourceSize: wav.length,
+    publishedAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z", sourceSize: flac.length,
     summary: {
-      title, artist, warnings: [], hasCover: false, audio: { mime: "audio/wav", size: wav.length },
+      title, artist, warnings: [], hasCover: false, audio: { mime: "audio/flac", size: flac.length },
       difficulties: slots.map(slot => ({ difficulty: slot, level: "1", noteCount: 2, durationMs: 2000, previewSupported: true })),
     },
   };
@@ -215,7 +197,7 @@ async function makeContext(browser, origin, version, errors, { heat = [], accoun
       if (path === "/api/v1/site/featured") return route.fulfill({ json: { revision: 0, ids: [], items: [] } });
       if (path === `/api/v1/discussions/charts/${chartId}`) return route.fulfill({ json: { items: [], count: 0, relatedTopics: [], nextCursor: null } });
       if (path === `${chartApi}/versions/${version()}/assets/maidata`) return route.fulfill({ contentType: "text/plain; charset=utf-8", body: maidata });
-      if (path === `${chartApi}/versions/${version()}/assets/audio`) return route.fulfill({ contentType: "audio/wav", body: wav });
+      if (path === `${chartApi}/versions/${version()}/assets/audio`) return route.fulfill({ contentType: "audio/flac", body: flac });
     }
     errors.push(`Unexpected request: ${request.method()} ${url.href}`);
     return route.abort();
@@ -769,13 +751,14 @@ async function acceptLocal(browser, origin, errors, scores) {
     const page = await context.newPage();
     page.setDefaultTimeout(9000);
     const button = key => page.getByRole("button", { name: label(key), exact: true });
+    await observeAudio(page);
     await page.goto("/en/play");
     await page.getByRole("heading", { name: label("play_catalog_title"), exact: true }).waitFor();
     await page.getByText(title, { exact: true }).waitFor();
     await page.getByRole("link", { name: label("play_local_title"), exact: true }).click();
     await page.getByLabel(label("play_local_choose_files")).setInputFiles([
       { name: "maidata.txt", mimeType: "text/plain", buffer: Buffer.from(maidata) },
-      { name: "track.wav", mimeType: "audio/wav", buffer: wav },
+      { name: "track.flac", mimeType: "audio/flac", buffer: flac },
     ]);
     await button("play_local_save").click();
     await page.getByRole("button", { name: label("play_local_saved_open", { title }), exact: true }).waitFor();
@@ -792,6 +775,7 @@ async function acceptLocal(browser, origin, errors, scores) {
     await button("play_media_record").click();
     await page.getByRole("status").filter({ hasText: label("play_media_recording") }).waitFor();
     await button("play_start").click();
+    await page.waitForFunction(() => window.wmAcceptance.starts > 0);
     await page.getByRole("status").filter({ hasText: label("play_practice_result") }).waitFor();
     await page.getByRole("status").filter({ hasText: label("play_media_ready") }).waitFor();
     const downloaded = page.waitForEvent("download");
@@ -804,7 +788,7 @@ async function acceptLocal(browser, origin, errors, scores) {
   } finally {
     await context.close();
   }
-  console.log("OK browser catalogue, IndexedDB local library, private WAV run, game-only audio recording/download and field mirror");
+  console.log("OK browser catalogue, IndexedDB local library, private FLAC run, game-only audio recording/download and field mirror");
 }
 
 const temp = await mkdtemp(join(tmpdir(), "community-wm-browser-"));

@@ -41,6 +41,15 @@ test("accepts BOM-normalized legacy and nonstandard unique filenames without MIM
   expect(loaded.files).toEqual({ maidata: score, audio });
 });
 
+test("recognizes local FLAC without MIME metadata but rejects incomplete FLAC headers", async () => {
+  const flac = await Bun.file(new URL("../../../test/fixtures/silence.flac", import.meta.url)).arrayBuffer();
+  const score = maidata();
+  const audio = new File([flac], "song.FLAC");
+  expect((await inspectPlayLocalFiles([score, audio])).files.audio).toBe(audio);
+  expect((await inspectPlayLocalFiles([relative(score, "song"), relative(audio, "song")], "folder")).files.audio).toBe(audio);
+  await expect(inspectPlayLocalFiles([score, new File([flac.slice(0, 42)], "track.flac")])).rejects.toMatchObject({ code: "invalid" });
+});
+
 test("only matches folder assets in one directory and ignores system sidecars", async () => {
   const score = relative(maidata(), "wrapper/chart");
   const audio = relative(wav(), "wrapper/chart");

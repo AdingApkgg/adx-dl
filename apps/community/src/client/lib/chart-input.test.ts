@@ -101,10 +101,16 @@ test("loose chart parts package canonical names and original bytes deterministic
   expect([...entries["pv.mp4"]!]).toEqual([0, 0, 0, 24, 102, 116, 121, 112]);
 });
 
+test("packages loose FLAC audio as track.flac without changing the bytes", async () => {
+  const flac = await Bun.file(new URL("../../../test/fixtures/silence.flac", import.meta.url)).arrayBuffer();
+  const zip = await chartInput.packChartParts({ maidata: new File(["score"], "maidata.txt"), audio: new File([flac], "song.FLAC") });
+  expect(unzipSync(new Uint8Array(await zip.arrayBuffer()))["track.flac"]).toEqual(new Uint8Array(flac));
+});
+
 test("loose parts reject missing score, wrong role type and oversized source before packaging", () => {
   expect(() => chartInput.packChartParts({ audio: new File(["audio"], "song.mp3") })).toThrow();
   expect(() => chartInput.packChartParts({ maidata: new File(["text"], "score.exe") })).toThrow();
-  expect(() => chartInput.packChartParts({ maidata: new File(["text"], "score.txt"), audio: new File(["x"], "song.flac") })).toThrow();
+  expect(() => chartInput.packChartParts({ maidata: new File(["text"], "score.txt"), audio: new File(["x"], "song.aac") })).toThrow();
   const large = new File(["x"], "movie.mp4");
   Object.defineProperty(large, "size", { value: 64 * 1024 * 1024 + 1 });
   expect(() => chartInput.packChartParts({ maidata: new File(["text"], "score.txt"), video: large })).toThrow();

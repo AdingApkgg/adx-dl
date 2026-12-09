@@ -1,3 +1,4 @@
+import { CHART_AUDIO_MIMES } from "@/shared/chart-audio";
 import type { ChartDifficulty, ChartDifficultySummary, PublicChartDto } from "@/shared/charts";
 import { parsePublicChartFilters, type PublicChartFilters } from "@/shared/public-chart-search";
 import type { publicChartsApi } from "../queries/public-charts";
@@ -11,7 +12,7 @@ export type PlayCatalogSong = { chart: PublicChartDto; slots: { item: PlaySetIte
 /** Metadata eligibility only; the full player still validates the actual chart and audio at startup. */
 export function playableCatalogSong(chart: PublicChartDto, difficulty?: ChartDifficulty): PlayCatalogSong | null {
   const audio = chart.summary.audio;
-  if (!audio || !["audio/mpeg", "audio/ogg", "audio/wav"].includes(audio.mime)
+  if (!audio || !CHART_AUDIO_MIMES.includes(audio.mime)
     || !Number.isSafeInteger(audio.size) || audio.size < 1 || audio.size > 33_554_432) return null;
   const slots: PlayCatalogSong["slots"] = [];
   for (const row of chart.summary.difficulties) {

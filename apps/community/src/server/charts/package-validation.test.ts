@@ -80,6 +80,22 @@ describe("bounded private chart ZIP", () => {
     expect(() => validateChartPreviewManifest(result.manifest, result.artifact.size + 1)).toThrow();
     await reject([{ name: "maidata.txt", bytes: maidata }, { name: "track.mp3", bytes: wav }], "CHART_ASSET_INVALID");
   });
+  test("recognizes FLAC in a ZIP, preserves the preview bytes and rejects bad headers", async () => {
+    const flac = await Bun.file(new URL("../../../test/fixtures/silence.flac", import.meta.url)).arrayBuffer();
+    const track = Buffer.from(flac);
+    const { input, output } = await fixture([{ name: "maidata.txt", bytes: maidata }, { name: "TRACK.FLAC", bytes: track }]);
+    const result = await inspectChartPackage(input, output);
+    expect(result.summary.audio).toEqual({ mime: "audio/flac", size: track.length });
+    expect(result.summary.warnings).not.toContainEqual({ code: "AUDIO_MISSING" });
+    const { dataStart } = await readChartArtifactManifest(output);
+    expect((await readFile(output)).subarray(dataStart + maidata.length)).toEqual(track);
+    for (const invalid of [track.subarray(0, 42), Buffer.from("not audio"), Buffer.from([4, 5, 6])]) {
+      await reject([{ name: "maidata.txt", bytes: maidata }, { name: "track.flac", bytes: invalid }], "CHART_ASSET_INVALID");
+    }
+    await reject([{ name: "maidata.txt", bytes: maidata }, { name: "track.wav", bytes: track }], "CHART_ASSET_INVALID");
+    await reject([{ name: "maidata.txt", bytes: maidata }, { name: "track.flac", bytes: track }, { name: "track.wav", bytes: track }], "CHART_ASSET_AMBIGUOUS");
+  });
+
   test("cancels during actual extraction and removes every owned selected scratch file", async () => {
     const { input, output } = await fixture([{ name: "maidata.txt", bytes: maidata }, { name: "track.mp3", bytes: Buffer.alloc(4 * 1024 * 1024), method: 8 }]);
     const controller = new AbortController(); let interruptedExtraction = false;
@@ -130,6 +146,19 @@ describe("direct loose chart assets", () => {
     expect(reads).toEqual([[files[0].path, maidata.length, 0], [files[2].path, 4096, 0], [files[2].path, 4, 10 + id3Size]]);
   });
 
+  test("classifies and inspects a loose FLAC as audio/flac", async () => {
+    const flac = await Bun.file(new URL("../../../test/fixtures/silence.flac", import.meta.url)).arrayBuffer();
+    const files = [
+      { path: "maidata.txt", size: maidata.length, bytes: maidata },
+      { path: "music.FLAC", size: flac.byteLength, bytes: new Uint8Array(flac) },
+    ];
+    const assets = selectLooseChartAssets(files);
+    expect(looseChartSourceMime(files[1], assets)).toBe("audio/flac");
+    const result = await inspectLooseChartAssets(files, assets, tmpdir(), async (file, length, offset = 0) =>
+      file.bytes.subarray(offset, offset + length));
+    expect(result.summary.audio).toEqual({ mime: "audio/flac", size: flac.byteLength });
+  });
+
   test("applies preview limits before any range reads and rejects truncated asset reads", async () => {
     const score = { path: "maidata.txt", size: maidata.length };
     expect(() => selectLooseChartAssets([score, { path: "wrapped/track.mp3", size: 100 }])).toThrow("CHART_PACKAGE_INVALID");
@@ -174,6 +203,24 @@ describe("chart CAS staging", () => {
     expect(manifest.preview[0].key).toBe(manifest.files[0].key!);
     expect(puts).toEqual([manifest.preview[0].key, manifest.files[1].key!]);
     expect(await readdir(join(input, ".."))).toEqual(["input.zip"]);
+  });
+
+  test("stores the original FLAC once for the package and preview", async () => {
+    const flac = await Bun.file(new URL("../../../test/fixtures/silence.flac", import.meta.url)).arrayBuffer();
+    const track = Buffer.from(flac);
+    const { result, puts } = await stage([
+      { name: "maidata.txt", bytes: maidata },
+      { name: "music.flac", bytes: track },
+    ]);
+    const { summary, manifest } = await result;
+    expect(summary.audio).toEqual({ mime: "audio/flac", size: track.length });
+    const audio = manifest.preview.find(asset => asset.role === "audio");
+    const source = manifest.files.find(file => file.path === "music.flac");
+    if (!audio || !source?.key) throw new Error("Missing FLAC preview or source");
+    expect(audio.mime).toBe("audio/flac");
+    expect(audio.key).toEndWith(".flac");
+    expect(audio.key).toBe(source.key);
+    expect(puts.filter(key => key.endsWith(".flac"))).toEqual([audio.key]);
   });
 
   test("denies nested package bytes and blocked digests before any PUT", async () => {

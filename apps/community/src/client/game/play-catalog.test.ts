@@ -27,6 +27,13 @@ describe("playable public catalog", () => {
     expect(playableCatalogSong({ ...dto, title: "  " })).toBeNull();
   });
 
+  test("offers charts with FLAC and still rejects audio past the size limit", () => {
+    const dto = chart("1");
+    const withAudio = (size: number) => ({ ...dto, summary: { ...dto.summary, audio: { mime: "audio/flac", size } } });
+    expect(playableCatalogSong(withAudio(473))?.slots.map(({ item }) => item.difficulty)).toEqual([4]);
+    expect(playableCatalogSong(withAudio(33_554_433))).toBeNull();
+  });
+
   test("builds the existing public search request and preserves cursor on empty playable pages", async () => {
     const signal = new AbortController().signal;
     const page: PublicChartsPageDto = { items: [chart("1", [slot(5)])], nextCursor: "more" };

@@ -4,6 +4,7 @@ import { md5 } from "@noble/hashes/legacy.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
 import { Inflate } from "fflate";
+import { CHART_AUDIO_NAME, CHART_TRACK_NAME, hasFlacStreamInfo } from "@/shared/chart-audio";
 import { isNestedChartArchive } from "@/shared/chart-archive";
 import { chartPlainText } from "@/shared/chart-metadata";
 import { normalizeChartMaidata } from "@/shared/charts-maidata";
@@ -315,6 +316,7 @@ function tagAt(bytes: Uint8Array, offset: number, tag: string) {
 }
 
 function audioMime(bytes: Uint8Array, name: string) {
+  if (/\.flac$/i.test(name)) return hasFlacStreamInfo(bytes, bytes.length) ? "audio/flac" : undefined;
   if (/\.ogg$/i.test(name) && tagAt(bytes, 0, "OggS")) return "audio/ogg";
   if (/\.wav$/i.test(name) && tagAt(bytes, 0, "RIFF") && tagAt(bytes, 8, "WAVE")) return "audio/wav";
   if (!/\.mp3$/i.test(name)) return undefined;
@@ -410,7 +412,7 @@ async function preparePreview(file: Blob, source: string, bytes: Uint8Array<Arra
   files: ReturnType<typeof chartFiles>, offsets: Map<Entry, number>): Promise<LocalChartPreview | undefined> {
   const { difficulties, warnings } = playbackSummary(source);
   if (!difficulties.length) return undefined;
-  const audio = await optionalAsset(file, chooseAsset(files, /^track\.(mp3|ogg|wav)$/i, /\.(mp3|ogg|wav)$/i), offsets, MAX_PREVIEW_AUDIO, audioMime);
+  const audio = await optionalAsset(file, chooseAsset(files, CHART_TRACK_NAME, CHART_AUDIO_NAME), offsets, MAX_PREVIEW_AUDIO, audioMime);
   const cover = await optionalAsset(file, chooseAsset(files, /^bg\.(jpe?g|png|webp)$/i, /\.(jpe?g|png|webp)$/i), offsets, MAX_PREVIEW_COVER, coverMime);
   return {
     summary: {
@@ -499,7 +501,7 @@ async function prepareLooseFile(file: File, entry: Entry, offset: number, limit:
 /** Used only after publication is confirmed. Verify every file before returning upload payloads. */
 export async function extractLocalChartFiles(file: File): Promise<PreparedLocalChartFiles> {
   const { entries, files, maidata, offsets } = await openChartArchive(file);
-  const audio = chooseAsset(files, /^track\.(mp3|ogg|wav)$/i, /\.(mp3|ogg|wav)$/i, false, true)?.entry;
+  const audio = chooseAsset(files, CHART_TRACK_NAME, CHART_AUDIO_NAME, false, true)?.entry;
   const cover = chooseAsset(files, /^bg\.(jpe?g|png|webp)$/i, /\.(jpe?g|png|webp)$/i, false, true)?.entry;
   const limits = new Map<Entry, number>([[maidata, MAX_MAIDATA]]);
   if (audio) limits.set(audio, MAX_AUDIO);

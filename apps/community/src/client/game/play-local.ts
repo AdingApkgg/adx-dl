@@ -1,4 +1,5 @@
 import { ParseLimitError, parseSimaiChart } from "@lxns-network/maimai-chart-engine/parser";
+import { CHART_AUDIO_ACCEPT, CHART_AUDIO_NAME, CHART_TRACK_NAME, hasFlacStreamInfo } from "@/shared/chart-audio";
 import type { ChartDifficulty } from "@/shared/charts";
 import { normalizeChartMaidata } from "@/shared/charts-maidata";
 import { preparePlayChart } from "./play-run";
@@ -32,11 +33,11 @@ export type PlayLocalDirectory = { kind: "directory"; name: string; values(): As
 
 const ASSETS = {
   maidata: { standard: /^maidata\.txt$/i, extension: /\.txt$/i },
-  audio: { standard: /^track\.(mp3|ogg|wav)$/i, extension: /\.(mp3|ogg|wav)$/i },
+  audio: { standard: CHART_TRACK_NAME, extension: CHART_AUDIO_NAME },
   cover: { standard: /^bg\.(jpe?g|png|webp)$/i, extension: /\.(jpe?g|png|webp)$/i },
   video: { standard: /^pv\.(mp4|webm)$/i, extension: /\.(mp4|webm)$/i },
 } as const;
-export const PLAY_LOCAL_ACCEPT = ".txt,.mp3,.ogg,.wav,.jpg,.jpeg,.png,.webp,.mp4,.webm";
+export const PLAY_LOCAL_ACCEPT = `.txt,${CHART_AUDIO_ACCEPT},.jpg,.jpeg,.png,.webp,.mp4,.webm`;
 const ROLES = ["maidata", "audio", "cover", "video"] as const;
 
 function safePath(raw: string) {
@@ -134,6 +135,7 @@ async function checkMedia(file: File, signal?: AbortSignal) {
       if (bytes.length >= 10 && (hasTag(bytes, 0, "ID3") || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0))) return;
       break;
     case "ogg": if (bytes.length >= 27 && hasTag(bytes, 0, "OggS") && bytes[4] === 0) return; break;
+    case "flac": if (hasFlacStreamInfo(bytes, file.size)) return; break;
     case "wav": {
       if (bytes.length < 44 || !hasTag(bytes, 0, "RIFF") || !hasTag(bytes, 8, "WAVE")) break;
       const header = new DataView(bytes.buffer);

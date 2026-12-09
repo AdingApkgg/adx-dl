@@ -6,6 +6,7 @@ import { Readable } from "node:stream";
 import { createInflateRaw } from "node:zlib";
 import sharp from "sharp";
 import * as yauzl from "yauzl";
+import { chartAudioMime, CHART_AUDIO_NAME, CHART_TRACK_NAME, hasFlacStreamInfo } from "../../shared/chart-audio";
 import type { ChartPackageInspection } from "../../shared/charts";
 import { inspectContainer } from "../../media-worker/image-child";
 import { ChartImportError } from "./errors";
@@ -148,7 +149,7 @@ export function selectLooseChartAssets<T extends LooseChartFile>(files: readonly
   const candidates = files.map(file => ({ file, path: wrapped ? file.path.slice(first.length + 1) : file.path }));
   if (candidates.some(entry => entry.path.includes("/"))) fail("CHART_PACKAGE_INVALID");
   const maidata = select(candidates, /^maidata\.txt$/i, /\.txt$/i, true)!.file;
-  const audio = select(candidates, /^track\.(mp3|ogg|wav)$/i, /\.(mp3|ogg|wav)$/i)?.file;
+  const audio = select(candidates, CHART_TRACK_NAME, CHART_AUDIO_NAME)?.file;
   const cover = select(candidates, /^bg\.(jpe?g|png|webp)$/i, /\.(jpe?g|png|webp)$/i)?.file;
   for (const [file, limit] of [[maidata, MAX_MAIDATA], [audio, MAX_AUDIO], [cover, MAX_COVER]] as const) {
     if (file && (!Number.isSafeInteger(file.size) || file.size < 1 || file.size > limit)) fail("CHART_ASSET_TOO_LARGE");
@@ -156,17 +157,9 @@ export function selectLooseChartAssets<T extends LooseChartFile>(files: readonly
   return { maidata, audio, cover };
 }
 
-function audioMime(path: string) {
-  const normalized = path.toLowerCase();
-  if (normalized.endsWith(".mp3")) return "audio/mpeg";
-  if (normalized.endsWith(".ogg")) return "audio/ogg";
-  return "audio/wav";
-}
-
 export function looseChartSourceMime<T extends LooseChartFile>(file: T, assets: LooseChartAssets<T>) {
   if (file === assets.maidata) return "text/plain; charset=utf-8";
-  if (file === assets.audio) return audioMime(file.path);
-  return "application/octet-stream";
+  return (file === assets.audio ? chartAudioMime(file.path) : undefined) ?? "application/octet-stream";
 }
 
 async function readExact(read: ReadBytes, length: number, offset = 0): Promise<Buffer> {
@@ -180,6 +173,7 @@ async function sniffAudioBytes(size: number, read: ReadBytes) {
   // An OGG segment table fits in 27 + 255 bytes. WAV chunks and the MP3
   // frame after an ID3 header can be probed in place without reading their payloads.
   const head = await readExact(read, Math.min(size, 4096));
+  if (hasFlacStreamInfo(head, size)) return "audio/flac";
   const sample = (length: number, offset: number) => offset + length <= head.length
     ? Promise.resolve(head.subarray(offset, offset + length)) : readExact(read, length, offset);
   if (head.toString("ascii", 0, 4) === "OggS" && head.length >= 27 && head[4] === 0 && (head[5] & ~7) === 0 && head.length >= 27 + head[26]) {
@@ -264,7 +258,7 @@ export async function inspectLooseChartAssets<T extends LooseChartFile>(
   const summary = summarizeMaidata(await readExact(readFileBytes(assets.maidata), assets.maidata.size));
   if (assets.audio) {
     const mime = await sniffAudioBytes(assets.audio.size, readFileBytes(assets.audio));
-    if (mime !== audioMime(assets.audio.path)) fail("CHART_ASSET_INVALID");
+    if (mime !== chartAudioMime(assets.audio.path)) fail("CHART_ASSET_INVALID");
     summary.audio = { mime, size: assets.audio.size };
   }
   let cover: Blob | undefined;
@@ -364,7 +358,7 @@ async function collectChartPackage<T>(
     const inputs: ChartArtifactInput[] = [{ role: "maidata", path: leafName(maidata), mime: "text/plain; charset=utf-8", inputPath: selected.get(maidata.entry)!.path }];
     if (audio) {
       const path = selected.get(audio.entry)!.path, mime = await sniffAudio(path);
-      if (mime !== audioMime(audio.path)) fail("CHART_ASSET_INVALID");
+      if (mime !== chartAudioMime(audio.path)) fail("CHART_ASSET_INVALID");
       summary.audio = { mime, size: (await stat(path)).size }; inputs.push({ role: "audio", path: leafName(audio), mime, inputPath: path });
     }
     if (cover) { const path = join(scratch, "cover.jpg"); await renderCover(selected.get(cover.entry)!.path, path); summary.hasCover = true; inputs.push({ role: "cover", path: leafName(cover).replace(/\.[^.]+$/, ".jpg"), mime: "image/jpeg", inputPath: path }); }

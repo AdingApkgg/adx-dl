@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { open, rm, stat } from "node:fs/promises";
+import { CHART_AUDIO_MIMES } from "../../shared/chart-audio";
 import type { ChartAssetRole, ChartImportSummary, ChartPreviewManifest } from "../../shared/charts";
 import { ChartImportError } from "./errors";
 
@@ -28,7 +29,7 @@ function validateSummary(value: unknown): asserts value is ChartImportSummary {
     seen.add(item.difficulty);
   }
   for (const item of value.warnings) if (!object(item) || !keys(item, ["code", "difficulty", "line"]) || typeof item.code !== "string" || !/^[A-Z][A-Z0-9_]{0,63}$/.test(item.code) || !(item.difficulty === undefined || integer(item.difficulty, 1, 7)) || !(item.line === undefined || integer(item.line, 1, 1048576))) invalid();
-  if (value.audio !== null && (!object(value.audio) || !keys(value.audio, ["mime", "size"]) || !["audio/mpeg", "audio/ogg", "audio/wav"].includes(value.audio.mime as string) || !integer(value.audio.size, 1, 33554432))) invalid();
+  if (value.audio !== null && (!object(value.audio) || !keys(value.audio, ["mime", "size"]) || !CHART_AUDIO_MIMES.includes(value.audio.mime as string) || !integer(value.audio.size, 1, 33554432))) invalid();
 }
 
 /** Validate both the shape and byte segmentation before a DB manifest is used for a private Range. */

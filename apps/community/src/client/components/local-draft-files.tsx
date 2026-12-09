@@ -4,6 +4,7 @@ import { Alert } from "@/client/components/ui/alert";
 import { Button } from "@/client/components/ui/button";
 import { ChevronDownIcon, FileIcon, FolderInputIcon } from "@/client/components/ui/icons";
 import { m } from "@/paraglide/messages.js";
+import { CHART_AUDIO_ACCEPT } from "@/shared/chart-audio";
 import { formatDownloadBytes } from "../downloads/presentation";
 import type { ImportSelection } from "../imports/model";
 import { type ChartParts, packChartFolder, packChartParts } from "../lib/chart-input";
@@ -166,7 +167,7 @@ function DraftParts({ id, multiple, onSelect }: { id: string; multiple: boolean;
       <div className="grid gap-3 sm:grid-cols-2">
         {([
           ["maidata", m.chart_part_maidata(), ".txt"],
-          ["audio", m.chart_part_audio(), ".mp3,.ogg,.wav"],
+          ["audio", m.chart_part_audio(), CHART_AUDIO_ACCEPT],
           ["cover", m.chart_part_cover(), ".jpg,.jpeg,.png,.webp"],
           ["video", m.chart_part_video(), ".mp4,.webm"],
         ] as const).map(([role, label, accept]) => {

@@ -27,6 +27,13 @@ test("ADX uses a single song folder, normalizes asset names and preserves every 
   });
 });
 
+test("normalizes FLAC audio names in ADX without changing the bytes", async () => {
+  const flac = await Bun.file(new URL("../../../test/fixtures/silence.flac", import.meta.url)).arrayBuffer();
+  const audio = new Uint8Array(flac);
+  const adx = await buildChartAdx(upload({ "maidata.txt": encode("score"), "song.FLAC": audio }), "chart");
+  expect(unzipSync(new Uint8Array(await adx.arrayBuffer()))["chart/track.flac"]).toEqual(audio);
+});
+
 test("rejects unsafe paths and multiple song folders instead of building an unusable ADX", async () => {
   await expect(buildChartAdx(upload({ "../maidata.txt": encode("score") }), "chart")).rejects.toThrow("Invalid chart path");
   await expect(buildChartAdx(upload({ "one/maidata.txt": encode("one"), "two/maidata.txt": encode("two") }), "chart")).rejects.toThrow("Expected one chart folder");

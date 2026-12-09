@@ -4,6 +4,7 @@ import { ProgressBar } from "@/client/components/ui/progress";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { useLocation } from "react-router";
 import { m } from "@/paraglide/messages.js";
+import { CHART_AUDIO_ACCEPT } from "@/shared/chart-audio";
 import type { ChartDto } from "@/shared/charts";
 import type { SingleSaveTarget, SingleCommit } from "../imports/store";
 import { ApiError } from "@/shared/api-client";
@@ -85,7 +86,7 @@ export function ChartUpload({ userId, target = {kind:"new"}, onSaved }: { userId
       <div className="grid gap-3 sm:grid-cols-2">
         {([
           ["maidata", m.chart_part_maidata(), ".txt"],
-          ["audio", m.chart_part_audio(), ".mp3,.ogg,.wav"],
+          ["audio", m.chart_part_audio(), CHART_AUDIO_ACCEPT],
           ["cover", m.chart_part_cover(), ".jpg,.jpeg,.png,.webp"],
           ["video", m.chart_part_video(), ".mp4,.webm"],
         ] as const).map(([role, label, accept]) => <div key={role} className="min-w-0">

@@ -107,6 +107,17 @@ test("reads bounded local audio and cover and skips an oversized decoded image",
   expect(largeCover.preview?.summary.difficulties).toHaveLength(1);
 });
 
+test("uses original FLAC bytes in the local preview and ignores an invalid FLAC header", async () => {
+  const flac = await Bun.file(new URL("../../../test/fixtures/silence.flac", import.meta.url)).arrayBuffer();
+  const audio = new Uint8Array(flac);
+  const input = (bytes: Uint8Array) => archive(zipSync({ "maidata.txt": score, "track.FLAC": bytes }));
+  const { preview } = await inspectLocalChartArchive(input(audio), true);
+  expect(preview?.summary.audio).toEqual({ mime: "audio/flac", size: audio.length });
+  expect(await preview?.files.audio?.arrayBuffer()).toEqual(flac);
+  const invalid = await inspectLocalChartArchive(input(audio.subarray(0, 42)), true);
+  expect(invalid.preview?.summary.audio).toBeNull();
+});
+
 test("extracts normalized original paths, exact loose bytes and archive identity for publication", async () => {
   const soundData = Uint8Array.from({ length: 1_200_000 }, (_, index) => index % 251);
   const prefix = "cafe\u0301";

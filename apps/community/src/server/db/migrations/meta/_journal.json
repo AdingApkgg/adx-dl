@@ -302,6 +302,13 @@
       "when": 1796205610010,
       "tag": "0042_play_settings_backup",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1796205610011,
+      "tag": "0043_chart_preview_flac",
+      "breakpoints": true
     }
   ]
 }

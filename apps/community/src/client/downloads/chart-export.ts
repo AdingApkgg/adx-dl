@@ -1,4 +1,5 @@
 import { unzipSync, zipSync } from "fflate";
+import { CHART_AUDIO_NAME, CHART_TRACK_NAME } from "@/shared/chart-audio";
 import { DOWNLOAD_CACHE_BYTES } from "@/shared/downloads";
 
 export type ChartArchiveFormat = "adx" | "zip";
@@ -49,7 +50,7 @@ export async function buildChartAdx(blob: Blob, title: string): Promise<Blob> {
   const names = paths.map(parts => parts.at(-1)!);
   const maidata = chooseFilename(names, /^maidata\.txt$/i, /\.txt$/i);
   if (!maidata) throw new Error("Missing maidata");
-  const audio = chooseFilename(names, /^track\.(mp3|ogg|wav)$/i, /\.(mp3|ogg|wav)$/i);
+  const audio = chooseFilename(names, CHART_TRACK_NAME, CHART_AUDIO_NAME);
   const cover = chooseFilename(names, /^bg\.(jpe?g|png|webp)$/i, /\.(jpe?g|png|webp)$/i);
   const videos = names.filter(name => /\.(mp4|webm)$/i.test(name));
   const video = videos.length === 1 ? videos[0] : undefined;

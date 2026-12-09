@@ -1,4 +1,5 @@
 import { ApiError } from "@/shared/api-client";
+import { CHART_AUDIO_EXTENSIONS } from "@/shared/chart-audio";
 
 export const CHART_ZIP_LIMIT = 64 * 1024 * 1024;
 export type FolderFile = { file: File; path: string };
@@ -36,7 +37,7 @@ export function packChartParts(parts: ChartParts, signal?: AbortSignal): Promise
   let total = 0;
   for (const [role, stem, extensions, limit] of [
     ["maidata", "maidata", ["txt"], 1_048_576],
-    ["audio", "track", ["mp3", "ogg", "wav"], 33_554_432],
+    ["audio", "track", CHART_AUDIO_EXTENSIONS, 33_554_432],
     ["cover", "bg", ["jpg", "jpeg", "png", "webp"], 8_388_608],
     ["video", "pv", ["mp4", "webm"], CHART_ZIP_LIMIT],
   ] as const) {
