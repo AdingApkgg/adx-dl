@@ -2,6 +2,7 @@ import {
   CopyObjectCommand, DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, type S3Client,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { publicB2FileExtension } from "@/shared/downloads";
 import { StorageError, StorageUnavailableError } from "./errors";
 
 export const CHART_STAGING_PREFIX = "chart-staging/";
@@ -151,13 +152,14 @@ export function createChartDirectObjects(client: S3Client, { bucket, endpoint }:
 
     async copy(staged, { key, mime }, signal) {
       validateVersion(staged);
-      if (!key.startsWith(`${staged.sha256}.`) || !/^[a-f0-9]{64}\.[a-z0-9]+$/u.test(key))
+      if (!key.startsWith(`${staged.sha256}.`) || publicB2FileExtension(key) === null)
         throw new TypeError("Invalid chart CAS destination");
       try {
         const copied = await client.send(new CopyObjectCommand({
           Bucket: bucket, Key: key, CopySource: `${bucket}/${staged.key}?versionId=${encodeURIComponent(staged.versionId)}`,
           MetadataDirective: "REPLACE", Metadata: { sha256: staged.sha256 }, ContentType: mime,
-          CacheControl: "public, max-age=3600, immutable", ...(key.endsWith(".bin") ? { ContentDisposition: stagingDisposition } : {}),
+          CacheControl: "public, max-age=3600, immutable",
+          ...(mime.split(";", 1)[0] === stagingType ? { ContentDisposition: stagingDisposition } : {}),
         }), { abortSignal: deadline(signal, 90_000) });
         if (copied.CopySourceVersionId !== staged.versionId || !validVersion(copied.VersionId))
           throw new StorageUnavailableError();

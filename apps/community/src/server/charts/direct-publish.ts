@@ -9,7 +9,7 @@ import { chartDirectUploads } from "../db/schema";
 import { chartStagingKey, type VerifiedChartStaging } from "../storage/chart-direct-objects";
 import type { StorageContext } from "../storage/contracts";
 import { StorageError, StorageUnavailableError } from "../storage/errors";
-import { publicCasKey, type PublicCasObject } from "../storage/public-cas";
+import { publicCasKey, publicCasSourceKey, type PublicCasObject } from "../storage/public-cas";
 import { withStorageTransaction } from "../storage/transactions";
 import { lockUploadAccounting, storageTime } from "../storage/usage";
 import { sha256Blob, verifiedCasManifest, type CasChartAsset, type CasChartFile } from "./cas-manifest";
@@ -71,7 +71,7 @@ function describe(files: LooseFile[]) {
   const assets = selectLooseChartAssets(files);
   const sources = files.map(file => {
     const mime = looseChartSourceMime(file, assets);
-    return { file, mime, key: file.size ? publicCasKey(file.sha256, mime) : null };
+    return { file, mime, key: file.size ? publicCasSourceKey(file.sha256, file.path) : null };
   });
   return { assets, size, sources };
 }
@@ -244,13 +244,13 @@ export async function completeDirectChart(ctx: StorageContext, ownerId: string, 
         const copyJobs = new Map(objects.flatMap(object => object.key && object.stage
           ? [[object.key, { file: object.file, mime: object.mime, stage: object.stage }] as const] : []));
         await forObjects([...copyJobs], async ([key, { file, mime, stage }]) =>
-          checkCanonical(await direct.promote(stage, { key, mime }, signal), file, mime));
+          checkCanonical(await direct.promote(stage, { key, mime, sourcePath: file.path }, signal), file, mime));
         const publicFiles: CasChartFile[] = sources.map(({ file, key }) => ({ ...file, key }));
         const preview: CasChartAsset[] = [];
         for (const [role, file] of [["maidata", assets.maidata], ["audio", assets.audio]] as const) {
           if (!file) continue;
           const { key, mime } = byFile.get(file)!;
-          if (!key) throw new StorageUnavailableError();
+          if (!key || key !== publicCasKey(file.sha256, mime)) throw new StorageUnavailableError();
           preview.push({ role, key, mime, sha256: file.sha256, size: file.size });
         }
         if (cover) {

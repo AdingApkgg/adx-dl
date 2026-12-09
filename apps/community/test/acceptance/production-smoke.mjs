@@ -105,7 +105,7 @@ try {
         const r = route.request(), url = new URL(r.url());
         if (!['http:', 'https:'].includes(url.protocol)) return route.continue();
         if (url.origin === 'https://adxc-s3.saop.cc' && !url.search &&
-          /^\/[a-f0-9]{64}\.[a-z0-9]{2,5}$/.test(url.pathname) && ['GET', 'HEAD', 'OPTIONS'].includes(r.method())) {
+          /^\/[a-f0-9]{64}\.[a-z0-9]{1,16}$/.test(url.pathname) && ['GET', 'HEAD', 'OPTIONS'].includes(r.method())) {
           const headers = { ...r.headers() };
           delete headers.cookie; delete headers.authorization;
           return route.continue({ headers });

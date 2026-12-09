@@ -70,6 +70,22 @@ test("range inspection reads only bounded bytes from the verified immutable vers
   await expect(port.read(staged, { start: 0, end: object.size })).rejects.toThrow();
 });
 
+test("source copies force every octet-stream suffix to attachment and reject unsafe destination syntax", async () => {
+  for (const extension of ["bin", "ini", "html", "x", "1234567890abcdef"]) {
+    const key = `${sha256}.${extension}`;
+    const mime = "application/octet-stream; charset=utf-8";
+    const { port, sent } = transport(command => command instanceof CopyObjectCommand
+      ? { CopySourceVersionId: staged.versionId, VersionId: "4_final" }
+      : { ...stageMetadata, VersionId: "4_final", Metadata: { sha256 }, ContentType: mime });
+    await port.copy(staged, { key, mime });
+    expect(sent[0]?.input).toMatchObject({ Key: key, ContentType: mime, ContentDisposition: "attachment" });
+  }
+  const { port, sent } = transport(() => ({}));
+  for (const key of [`${sha256}.abcdefghijklmnopq`, `${sha256}.png\n`, `${sha256}.PNG`, `${sha256}.png/../ini`, `${sha256}.png?x`, `${"ff".repeat(32)}.ini`])
+    await expect(port.copy(staged, { key, mime: "application/octet-stream" })).rejects.toThrow();
+  expect(sent).toHaveLength(0);
+});
+
 test("server-side promotion copies and verifies pinned versions, and deletion targets only the staging version", async () => {
   const key = `${sha256}.bin`;
   const finalVersion = "4_verified-canonical";

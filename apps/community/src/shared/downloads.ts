@@ -6,10 +6,17 @@ export const PUBLIC_B2_DOWNLOAD_ORIGIN = "https://adxc-s3.saop.cc";
 export function publicB2ZipUrl(sha256: string) {
   return `${PUBLIC_B2_DOWNLOAD_ORIGIN}/${sha256}.zip`;
 }
-export const PUBLIC_B2_FILE_EXTENSIONS = ["txt", "mp3", "ogg", "opus", "wav", "aac", "m4a", "flac", "mp4", "webm", "mkv", "mov", "jpg", "png", "webp", "avif", "gif", "json", "bin"] as const;
-export type PublicB2FileExtension = (typeof PUBLIC_B2_FILE_EXTENSIONS)[number];
+// Known media suffixes; source objects may use any syntactically safe suffix.
+export const PUBLIC_B2_FILE_EXTENSIONS = ["txt", "mp3", "ogg", "opus", "wav", "aac", "m4a", "flac", "mp4", "webm", "mkv", "mov", "jpg", "jpeg", "png", "webp", "avif", "gif", "json", "bin"] as const;
+export type PublicB2FileExtension = string;
+export function publicB2FileExtension(key: string): string | null {
+  const match = /^[a-f0-9]{64}\.([a-z0-9]{1,16})$/u.exec(key);
+  return match?.[0] === key ? match[1] : null;
+}
 export function publicB2FileUrl(sha256: string, extension: PublicB2FileExtension) {
-  return `${PUBLIC_B2_DOWNLOAD_ORIGIN}/${sha256}.${extension}`;
+  const key = `${sha256}.${extension}`;
+  if (publicB2FileExtension(key) === null) throw new TypeError("Invalid public CAS key");
+  return `${PUBLIC_B2_DOWNLOAD_ORIGIN}/${key}`;
 }
 const emptySha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
 const encoder = new TextEncoder();
@@ -25,9 +32,11 @@ export const downloadPlanFile = z.object({
   size: z.number().int().min(0).max(DOWNLOAD_CACHE_BYTES),
   sha256: digest,
   url: z.string().nullable(),
-}).strict().refine(file => file.size === 0
-  ? file.url === null && file.sha256 === emptySha256
-  : PUBLIC_B2_FILE_EXTENSIONS.some(extension => file.url === publicB2FileUrl(file.sha256, extension)));
+}).strict().refine(file => {
+  if (file.size === 0) return file.url === null && file.sha256 === emptySha256;
+  const extension = publicB2FileExtension(file.url?.slice(PUBLIC_B2_DOWNLOAD_ORIGIN.length + 1) ?? "");
+  return extension !== null && file.url === `${PUBLIC_B2_DOWNLOAD_ORIGIN}/${file.sha256}.${extension}`;
+});
 export type DownloadPlanFile = z.infer<typeof downloadPlanFile>;
 const downloadManifest = z.array(downloadPlanFile).min(1).max(128).refine(files => {
   const paths = new Set(files.map(file => file.path.toLowerCase()));

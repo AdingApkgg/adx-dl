@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { FetchHttpHandler } from "@smithy/fetch-http-handler";
 import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, ListObjectVersionsCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
-import { PUBLIC_B2_DOWNLOAD_ORIGIN } from "@/shared/downloads";
+import { publicB2FileExtension, publicB2FileUrl } from "@/shared/downloads";
 import { sql } from "drizzle-orm";
 import type { DbTransaction, ObjectRead, StorageContext } from "./contracts";
 import { ObjectMissingError, StorageUnavailableError } from "./errors";
@@ -32,11 +32,32 @@ const extensions = {
   "image/avif": "avif",
   "image/gif": "gif",
 } as const;
-const allowedExtensions = new Set<string>(Object.values(extensions));
 const mimeByExtension = new Map<string, string>(Object.entries(extensions).map(([mime, extension]) => [extension, mime]));
+mimeByExtension.set("jpeg", "image/jpeg");
 
 export function publicCasMime(key: string): string | null {
-  return mimeByExtension.get(key.split(".")[1]) ?? null;
+  const extension = publicB2FileExtension(key);
+  return extension === null ? null : mimeByExtension.get(extension) ?? "application/octet-stream";
+}
+
+function sourceExtension(path: string): string {
+  const filename = path.split(/[\\/]/u).at(-1) ?? "";
+  const dot = filename.lastIndexOf(".");
+  const extension = dot > 0 ? filename.slice(dot + 1) : "";
+  return extension.length >= 1 && extension.length <= 16 && !/[^A-Za-z0-9]/u.test(extension)
+    ? extension.toLowerCase() : "bin";
+}
+
+export function publicCasSourceKey(sha256: string, path: string): string {
+  // The URL builder validates the digest and suffix without interpreting paths.
+  const key = `${sha256}.${sourceExtension(path)}`;
+  publicCasUrl(key);
+  return key;
+}
+
+export function publicCasSourceMime(path: string): string {
+  const mime = mimeByExtension.get(sourceExtension(path)) ?? "application/octet-stream";
+  return mime === "text/plain" ? "text/plain; charset=utf-8" : mime;
 }
 
 export type PublicCasObject = {
@@ -51,9 +72,9 @@ export type PublicCasStore = {
   direct?: ChartDirectObjects & {
     origin: string;
     claim(key: string): Promise<void>;
-    promote(staged: VerifiedChartStaging, destination: { key: string; mime: string }, signal?: AbortSignal): Promise<PublicCasObject>;
+    promote(staged: VerifiedChartStaging, destination: { key: string; mime: string; sourcePath?: string }, signal?: AbortSignal): Promise<PublicCasObject>;
   };
-  put(input: { body: Blob; sha256: string; mime: string; signal?: AbortSignal }): Promise<PublicCasObject>;
+  put(input: { body: Blob; sha256: string; mime: string; sourcePath?: string; signal?: AbortSignal }): Promise<PublicCasObject>;
   head(input: ReadKey): Promise<PublicCasObject | null>;
   get(input: ReadKey & { range?: { start: number; end: number } }): Promise<ObjectRead>;
   remove(input: ReadKey): Promise<void>;
@@ -62,15 +83,21 @@ export type PublicCasStore = {
 export function publicCasKey(sha256: string, mime: string): string {
   const base = mime.split(";", 1)[0];
   const extension = extensions[base as keyof typeof extensions];
-  if (!hashPattern.test(sha256) || !Object.hasOwn(extensions, base) || !extension)
+  if (sha256.length !== 64 || !hashPattern.test(sha256) || !Object.hasOwn(extensions, base) || !extension)
     throw new TypeError("Invalid public CAS object");
   return `${sha256}.${extension}`;
 }
 export function publicCasUrl(key: string): string {
-  const [sha256, extension, ...rest] = key.split(".");
-  if (!hashPattern.test(sha256) || !allowedExtensions.has(extension) || rest.length)
-    throw new TypeError("Invalid public CAS key");
-  return `${PUBLIC_B2_DOWNLOAD_ORIGIN}/${key}`;
+  const extension = publicB2FileExtension(key);
+  if (extension === null) throw new TypeError("Invalid public CAS key");
+  return publicB2FileUrl(key.slice(0, 64), extension);
+}
+
+function writeKey(sha256: string, mime: string, sourcePath?: string): string {
+  if (sourcePath === undefined) return publicCasKey(sha256, mime);
+  if (mime.split(";", 1)[0] !== publicCasSourceMime(sourcePath).split(";", 1)[0])
+    throw new TypeError("Invalid public CAS source MIME");
+  return publicCasSourceKey(sha256, sourcePath);
 }
 
 function status(error: unknown): number | undefined {
@@ -109,7 +136,7 @@ function metadata(key: string, value: {
   const sha256 = key.slice(0, 64);
   const { ContentLength: size, ContentType: mime } = value;
   if (!Number.isSafeInteger(size) || size === undefined || size < 1 || size > maxObjectSize ||
-      !mime || publicCasKey(sha256, mime) !== key || value.Metadata?.sha256 !== sha256)
+      !mime || publicCasMime(key) !== mime.split(";", 1)[0] || value.Metadata?.sha256 !== sha256)
     throw new StorageUnavailableError();
   return { key, url, sha256, size, mime };
 }
@@ -172,21 +199,21 @@ export function createPublicCasStore(config: {
         return lockWrite(key, tx => reserve(key, tx));
       },
       async promote(staged, destination, signal) {
-        const { key, mime } = destination;
-        if (key !== publicCasKey(staged.sha256, mime)) throw new StorageUnavailableError();
+        const { key, mime, sourcePath } = destination;
+        if (key !== writeKey(staged.sha256, mime, sourcePath)) throw new StorageUnavailableError();
         return lockWrite(key, async tx => {
           await reserve(key, tx);
           const existing = await head({ key, signal });
-          if (existing) return existing;
-          await objects.copy(staged, destination, signal);
-          const saved = await head({ key, signal });
-          if (!saved) throw new StorageUnavailableError();
+          if (!existing) await objects.copy(staged, destination, signal);
+          const saved = existing ?? await head({ key, signal });
+          if (!saved || saved.size !== staged.size || saved.sha256 !== staged.sha256 ||
+              saved.mime.split(";", 1)[0] !== mime.split(";", 1)[0]) throw new StorageUnavailableError();
           return saved;
         });
       },
     },
-    async put({ body, sha256, mime, signal }) {
-      const key = publicCasKey(sha256, mime);
+    async put({ body, sha256, mime, sourcePath, signal }) {
+      const key = writeKey(sha256, mime, sourcePath);
       if (body.size < 1 || body.size > maxObjectSize) throw new TypeError("Invalid public CAS object size");
       await verifyBody(body, sha256, signal);
       await reserve(key);
@@ -203,7 +230,7 @@ export function createPublicCasStore(config: {
                 Bucket: bucket, Key: key, Body: body, ContentLength: body.size, ContentType: mime,
                 Metadata: { sha256 },
                 CacheControl: "public, max-age=3600, immutable",
-                ...(key.endsWith(".bin") ? { ContentDisposition: "attachment" } : {}),
+                ...(mime.split(";", 1)[0] === "application/octet-stream" ? { ContentDisposition: "attachment" } : {}),
               }), { abortSignal });
             }, signal, 90_000);
             if (existing) return existing;

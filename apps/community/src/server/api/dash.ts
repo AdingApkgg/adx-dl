@@ -54,7 +54,7 @@ const validateMediaPage = validator("query", (value, c) => {
   return parsed.success ? parsed.data : jsonError(c, 400, "BAD_REQUEST", "Invalid page");
 });
 const validateMediaKey = validator("param", (value, c) =>
-  /^[a-f0-9]{64}\.[a-z0-9]{2,5}$/u.test(value.key) && publicCasMime(value.key)
+  publicCasMime(value.key)
     ? { key: value.key } : jsonError(c, 404, "NOT_FOUND", "Media not found"));
 const validateMediaNote = validator("json", (value, c) => {
   const parsed = z.object({

@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { isNestedChartArchive } from "@/shared/chart-archive";
 import type { ChartAssetRole } from "@/shared/charts";
-import { publicCasKey, publicCasUrl, type PublicCasStore } from "../storage/public-cas";
+import { publicCasKey, publicCasSourceKey, publicCasSourceMime, publicCasUrl, type PublicCasStore } from "../storage/public-cas";
 import { StorageUnavailableError } from "../storage/errors";
 import { ChartImportError } from "./errors";
 import { assertNoOfficialChartNotation } from "./official-chart-policy";
@@ -108,21 +108,20 @@ function persistLooseChart(input: Parameters<typeof stageCasChart>[0], directory
       return { asset, body, sha256: await sha256Blob(body, signal) };
     }));
     await input.allowDigests([input.archiveSha256, ...entries.map(entry => entry.sha256), ...preview.map(asset => asset.sha256)]);
-    const previewMime = new Map(preview.map(({ asset, sha256 }) => [sha256, asset.mime]));
     const files: CasChartFile[] = [];
     const outputs: CasChartAsset[] = [];
     const objects = new Map<string, Awaited<ReturnType<PublicCasStore["put"]>>>();
-    async function persist(body: Blob, sha256: string, mime: string) {
-      const key = publicCasKey(sha256, mime);
-      const saved = objects.get(key) ?? await store.put({ body, sha256, mime, signal });
+    async function persist(body: Blob, sha256: string, mime: string, sourcePath?: string) {
+      const key = sourcePath === undefined ? publicCasKey(sha256, mime) : publicCasSourceKey(sha256, sourcePath);
+      const saved = objects.get(key) ?? await store.put({ body, sha256, mime, signal, sourcePath });
       if (saved.key !== key || saved.sha256 !== sha256 || saved.size !== body.size)
         throw new StorageUnavailableError();
       objects.set(key, saved);
       return saved.key;
     }
     for (const { entry, body } of data) {
-      const mime = previewMime.get(entry.sha256) ?? "application/octet-stream";
-      files.push({ ...entry, key: entry.size ? await persist(body, entry.sha256, mime) : null });
+      const mime = publicCasSourceMime(entry.path);
+      files.push({ ...entry, key: entry.size ? await persist(body, entry.sha256, mime, entry.path) : null });
     }
     for (const { asset, body, sha256 } of preview) {
       outputs.push({ role: asset.role, mime: asset.mime, size: body.size, sha256,

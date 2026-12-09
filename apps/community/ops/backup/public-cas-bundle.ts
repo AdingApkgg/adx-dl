@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import type { Client } from "pg";
 import { verifiedCasManifest, type CasChartManifest } from "../../src/server/charts/cas-manifest";
-import { publicCasKey, publicCasUrl, type PublicCasStore } from "../../src/server/storage/public-cas";
+import { publicCasKey, publicCasMime, publicCasUrl, type PublicCasStore } from "../../src/server/storage/public-cas";
 
 export type PublicCasEntry = { key: string; sha256: string; size: number };
 export type StoredPublicCasEntry = PublicCasEntry & { mime: string };
@@ -10,7 +10,7 @@ export function validPublicCasEntry(entry: StoredPublicCasEntry) {
   try {
     return !!entry && typeof entry.sha256 === "string" && typeof entry.mime === "string"
       && Number.isSafeInteger(entry.size) && entry.size > 0 && entry.size <= 128 * 1024 * 1024
-      && publicCasKey(entry.sha256, entry.mime) === entry.key;
+      && publicCasMime(entry.key) === entry.mime.split(";", 1)[0] && entry.key.slice(0, 64) === entry.sha256;
   } catch {
     return false;
   }
@@ -80,7 +80,7 @@ export async function restorePublicCasBundle(
     if (!saved || saved.size !== entry.size || saved.sha256 !== entry.sha256)
       throw new Error("STORAGE_PUBLIC_CAS_BACKUP_MISSING");
     await store.put({ body: Bun.file(join(bundle, "public-cas", entry.key)),
-      sha256: entry.sha256, mime: saved.mime, signal });
+      sha256: entry.sha256, mime: saved.mime, sourcePath: entry.key, signal });
     const restored = await store.head({ key: entry.key, signal });
     if (restored?.size !== entry.size || restored.sha256 !== entry.sha256)
       throw new Error("STORAGE_PUBLIC_CAS_RESTORE_FAILED");

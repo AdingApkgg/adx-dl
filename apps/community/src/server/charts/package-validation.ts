@@ -9,6 +9,7 @@ import * as yauzl from "yauzl";
 import { chartAudioMime, CHART_AUDIO_NAME, CHART_TRACK_NAME, hasFlacStreamInfo } from "../../shared/chart-audio";
 import type { ChartPackageInspection } from "../../shared/charts";
 import { inspectContainer } from "../../media-worker/image-child";
+import { publicCasSourceMime } from "../storage/public-cas";
 import { ChartImportError } from "./errors";
 import { summarizeMaidata } from "./maidata-summary";
 import { writeChartArtifact, type ChartArtifactInput } from "./artifact";
@@ -157,9 +158,8 @@ export function selectLooseChartAssets<T extends LooseChartFile>(files: readonly
   return { maidata, audio, cover };
 }
 
-export function looseChartSourceMime<T extends LooseChartFile>(file: T, assets: LooseChartAssets<T>) {
-  if (file === assets.maidata) return "text/plain; charset=utf-8";
-  return (file === assets.audio ? chartAudioMime(file.path) : undefined) ?? "application/octet-stream";
+export function looseChartSourceMime<T extends LooseChartFile>(file: T, _assets: LooseChartAssets<T>) {
+  return publicCasSourceMime(file.path);
 }
 
 async function readExact(read: ReadBytes, length: number, offset = 0): Promise<Buffer> {

@@ -132,7 +132,7 @@ describe("direct loose chart assets", () => {
     expect(assets.maidata).toBe(files[0]);
     expect(assets.audio).toBe(files[2]);
     expect(looseChartSourceMime(files[0], assets)).toBe("text/plain; charset=utf-8");
-    expect(looseChartSourceMime(files[1], assets)).toBe("application/octet-stream");
+    expect(looseChartSourceMime(files[1], assets)).toBe("text/plain; charset=utf-8");
     expect(looseChartSourceMime(files[2], assets)).toBe("audio/mpeg");
 
     const reads: Array<[string, number, number]> = [];
@@ -176,9 +176,10 @@ describe("chart CAS staging", () => {
     const unavailable = async () => { throw new Error("Unexpected store operation"); };
     const store: PublicCasStore = {
       get: unavailable, head: unavailable, remove: unavailable,
-      async put({ body, sha256, mime }) {
+      async put({ body, sha256, mime, sourcePath }) {
         expect(await sha256Blob(body)).toBe(sha256);
-        const key = publicCasKey(sha256, mime);
+        const suffix = sourcePath?.split("/").at(-1)?.match(/\.([a-z0-9]{1,16})$/iu)?.[1].toLowerCase() ?? "bin";
+        const key = sourcePath === undefined ? publicCasKey(sha256, mime) : `${sha256}.${suffix}`;
         puts.push(key);
         return { key, sha256, mime, size: body.size, url: publicCasUrl(key) };
       },
@@ -221,6 +222,42 @@ describe("chart CAS staging", () => {
     expect(audio.key).toEndWith(".flac");
     expect(audio.key).toBe(source.key);
     expect(puts.filter(key => key.endsWith(".flac"))).toEqual([audio.key]);
+  });
+
+  test("keeps source suffixes independently of preview roles and generated cover format", async () => {
+    const png = await readFile(new URL("../../../test/storage/images/safe.png", import.meta.url));
+    const flac = Buffer.from(await Bun.file(new URL("../../../test/fixtures/silence.flac", import.meta.url)).arrayBuffer());
+    const { result } = await stage([
+      { name: "score/maidata.txt", bytes: maidata },
+      { name: "score/track.FLAC", bytes: flac },
+      { name: "score/bg.PNG", bytes: png },
+      { name: "score/readme.txt", bytes: Buffer.from("read me") },
+      { name: "score/metadata.JSON", bytes: maidata },
+      { name: "score/options.INI", bytes: Buffer.from("setting=1") },
+      { name: "score/copy.dat", bytes: flac },
+      { name: "score/LICENSE", bytes: Buffer.from("license") },
+    ]);
+    const { manifest } = await result;
+    const source = (name: string) => manifest.files.find(file => file.path === `score/${name}`)!;
+    for (const [name, suffix] of [
+      ["maidata.txt", "txt"], ["track.FLAC", "flac"], ["bg.PNG", "png"], ["readme.txt", "txt"],
+      ["metadata.JSON", "json"], ["options.INI", "ini"], ["copy.dat", "dat"], ["LICENSE", "bin"],
+    ]) {
+      const file = source(name);
+      expect(file.key).toBe(`${file.sha256}.${suffix}`);
+    }
+    const score = manifest.preview.find(asset => asset.role === "maidata")!;
+    expect(score.key).toBe(source("maidata.txt").key!);
+    expect(source("metadata.JSON").sha256).toBe(score.sha256);
+    expect(source("metadata.JSON").key).not.toBe(score.key);
+    const audio = manifest.preview.find(asset => asset.role === "audio")!;
+    expect(audio.key).toBe(source("track.FLAC").key!);
+    expect(source("copy.dat").sha256).toBe(audio.sha256);
+    expect(source("copy.dat").key).not.toBe(audio.key);
+    const cover = manifest.preview.find(asset => asset.role === "cover")!;
+    expect(cover.mime).toBe("image/jpeg");
+    expect(cover.key).toBe(`${cover.sha256}.jpg`);
+    expect(cover.key).not.toBe(source("bg.PNG").key);
   });
 
   test("denies nested package bytes and blocked digests before any PUT", async () => {

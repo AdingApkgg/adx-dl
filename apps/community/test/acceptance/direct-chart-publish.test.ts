@@ -4,9 +4,11 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { eq, sql } from "drizzle-orm";
+import sharp from "sharp";
 import { exportJournal, initializeJournal } from "../../ops/backup/journal";
 import { shortId } from "../../src/server/auth/short-id";
 import { completeDirectChart, prepareDirectChart } from "../../src/server/charts/direct-publish";
+import { looseChartSourceMime, selectLooseChartAssets } from "../../src/server/charts/package-validation";
 import { charts, chartVersions, files, uploadSessions, user } from "../../src/server/db/schema";
 import type { VerifiedChartStaging } from "../../src/server/storage/chart-direct-objects";
 import type { ObjectDriver, StorageContext } from "../../src/server/storage/contracts";
@@ -28,18 +30,29 @@ const noLegacyStorage: ObjectDriver = {
   list: unexpectedIo, copy: unexpectedIo, ready: unexpectedIo,
 };
 
-function memoryB2() {
+function memoryB2({ allowGeneratedCover = false } = {}) {
   const origin = "https://s3.test.backblaze.invalid";
   const canonical = new Map<string, PublicCasObject & { bytes: Uint8Array<ArrayBuffer> }>();
   const latest = new Map<string, VerifiedChartStaging>();
   const versions = new Map<string, Uint8Array<ArrayBuffer>>();
   const verified = new Map<string, string>();
-  const promoted: Array<{ key: string; source: VerifiedChartStaging }> = [];
+  const promoted: Array<{ key: string; mime: string; sourcePath: string; source: VerifiedChartStaging }> = [];
+  const generatedCovers: PublicCasObject[] = [];
   const byteReads: Array<{ key: string; length: number }> = [];
   const signed = new Map<string, { key: string; sha256: string; size: number }>();
 
   const store: PublicCasStore = {
-    put: unexpectedIo,
+    async put({ body, sha256: digest, mime }) {
+      if (!allowGeneratedCover) return unexpectedIo();
+      expect(mime).toBe("image/jpeg");
+      const bytes = new Uint8Array(await body.arrayBuffer());
+      expect(sha256(bytes)).toBe(digest);
+      const key = publicCasKey(digest, mime);
+      const object = { key, bytes, size: bytes.byteLength, sha256: digest, mime, url: publicCasUrl(key) };
+      generatedCovers.push(object);
+      canonical.set(key, object);
+      return object;
+    },
     async head({ key }) { return canonical.get(key) ?? null; },
     async get({ key, range }) {
       const object = canonical.get(key);
@@ -73,14 +86,14 @@ function memoryB2() {
       },
       async claim() {},
       copy: unexpectedIo,
-      async promote(source, { key, mime }) {
+      async promote(source, { key, mime, sourcePath }: { key: string; mime: string; sourcePath?: string }) {
         expect(source.versionId).toBe(verified.get(source.key)!);
         const bytes = versions.get(source.versionId);
         if (!bytes) throw new ObjectMissingError();
         expect(sha256(bytes)).toBe(source.sha256);
-        expect(key).toBe(publicCasKey(source.sha256, mime));
+        if (!sourcePath) throw Error("Original promotion must include sourcePath");
         const object = { key, bytes, size: bytes.byteLength, sha256: source.sha256, mime, url: publicCasUrl(key) };
-        promoted.push({ key, source });
+        promoted.push({ key, mime, sourcePath, source });
         canonical.set(key, object);
         return object;
       },
@@ -100,8 +113,22 @@ function memoryB2() {
     return staged;
   }
 
-  return { store, canonical, signed, promoted, byteReads, browserPut };
+  return { store, canonical, signed, promoted, generatedCovers, byteReads, browserPut };
 }
+
+test("direct source MIME follows every original suffix, not only preview roles", () => {
+  const files = [
+    { path: "maidata.txt", size: 1, mime: "text/plain" },
+    { path: "track.FLAC", size: 1, mime: "audio/flac" },
+    { path: "bg.PNG", size: 1, mime: "image/png" },
+    { path: "originalcover.JPEG", size: 1, mime: "image/jpeg" },
+    { path: "readme.txt", size: 1, mime: "text/plain" },
+    { path: "metadata.JSON", size: 1, mime: "application/json" },
+    { path: "settings.ini", size: 1, mime: "application/octet-stream" },
+  ];
+  const assets = selectLooseChartAssets(files);
+  for (const file of files) expect(looseChartSourceMime(file, assets).split(";")[0]).toBe(file.mime);
+});
 
 test("direct publication uploads only missing loose CAS objects and replays without duplicate writes", async () => {
   if (!process.env.TEST_DATABASE_URL) throw Error("Use a dedicated disposable TEST_DATABASE_URL ending in _test");
@@ -112,6 +139,7 @@ test("direct publication uploads only missing loose CAS objects and replays with
     const keyFile = join(directory, "key");
     await writeFile(keyFile, crypto.getRandomValues(new Uint8Array(32)), { mode: 0o600 });
     const journal = { directory: join(directory, "journal"), keyFile, databaseUrl: testDatabaseUrl() };
+    await deps.services.db.execute(sql`update storage_journal_progress set exported_sequence=0,chain_hash=null,exported_at=null where id='global'`);
     await initializeJournal(journal);
     const b2 = memoryB2();
     const ctx: StorageContext = {
@@ -220,3 +248,136 @@ test("direct publication uploads only missing loose CAS objects and replays with
     await rm(directory, { recursive: true, force: true });
   }
 }, 30000);
+
+for (const coverExtension of ["PNG", "JPEG"]) {
+  test(`direct publication preserves original suffixes with a ${coverExtension} cover and canonical previews`, async () => {
+    if (!process.env.TEST_DATABASE_URL) throw Error("Use a dedicated disposable TEST_DATABASE_URL ending in _test");
+    await resetTestDatabase();
+    const { deps } = testAppDeps();
+    const directory = await mkdtemp(join(tmpdir(), "adxc-direct-suffix-test-"));
+    try {
+      const keyFile = join(directory, "key");
+      await writeFile(keyFile, crypto.getRandomValues(new Uint8Array(32)), { mode: 0o600 });
+      const journal = { directory: join(directory, "journal"), keyFile, databaseUrl: testDatabaseUrl() };
+      await deps.services.db.execute(sql`update storage_journal_progress set exported_sequence=0,chain_hash=null,exported_at=null where id='global'`);
+      await initializeJournal(journal);
+      const b2 = memoryB2({ allowGeneratedCover: true });
+      const ctx: StorageContext = {
+        db: deps.services.db, config: await storageFixtureConfig(), driver: noLegacyStorage, publicCas: b2.store,
+        boss: deps.services.boss, log: deps.log, exportChartJournal: async () => { await exportJournal(journal); },
+      };
+      const ownerId = shortId();
+      await ctx.db.insert(user).values({ id: ownerId, name: "Direct suffix test", email: `${ownerId}@placeholder.invalid` });
+      const score = new TextEncoder().encode("&title=Source suffix fixture\n&inote_4=(120){4}1,2,E\n");
+      const track = new Uint8Array(await Bun.file(new URL("../fixtures/silence.flac", import.meta.url)).arrayBuffer());
+      const png = new Uint8Array(await sharp({ create: {
+        width: 4, height: 3, channels: 3, background: "#2468ac",
+      } }).png().toBuffer());
+      const jpeg = new Uint8Array(await sharp({ create: {
+        width: 3, height: 4, channels: 3, background: "#ca8642",
+      } }).jpeg({ quality: 65 }).toBuffer());
+      const text = (value: string) => new TextEncoder().encode(value);
+      const contents = {
+        "Fixture/MAIDATA.TXT": score,
+        "Fixture/track.FLAC": track,
+        [`Fixture/bg.${coverExtension}`]: coverExtension === "PNG" ? png : jpeg,
+        "Fixture/originalcover.jpeg": jpeg,
+        "Fixture/extra.PNG": png,
+        "Fixture/readme.txt": text("Source extension fixture notes"),
+        "Fixture/metadata.JSON": text('{"fixture":"source suffix"}'),
+        "Fixture/settings.ini": text("opaque=true"),
+        "Fixture/custom.WeIrD123": text("arbitrary safe suffix"),
+        "Fixture/single.7": text("single character suffix"),
+        "Fixture/long.AbCdEfGhIjKlMnOp": text("sixteen character suffix"),
+        "Fixture/extensionless": text("no suffix"),
+        "Fixture/invalid.not-safe": text("invalid suffix"),
+        "Fixture/toolong.abcdefghijklmnopq": text("seventeen character suffix"),
+      };
+      const suffixes: Record<string, string> = {
+        "Fixture/MAIDATA.TXT": "txt", "Fixture/track.FLAC": "flac",
+        [`Fixture/bg.${coverExtension}`]: coverExtension.toLowerCase(),
+        "Fixture/originalcover.jpeg": "jpeg", "Fixture/extra.PNG": "png",
+        "Fixture/readme.txt": "txt", "Fixture/metadata.JSON": "json", "Fixture/settings.ini": "ini",
+        "Fixture/custom.WeIrD123": "weird123", "Fixture/single.7": "7", "Fixture/long.AbCdEfGhIjKlMnOp": "abcdefghijklmnop",
+        "Fixture/extensionless": "bin", "Fixture/invalid.not-safe": "bin", "Fixture/toolong.abcdefghijklmnopq": "bin",
+      };
+      const mimes: Record<string, string> = {
+        txt: "text/plain", flac: "audio/flac", png: "image/png", jpeg: "image/jpeg", json: "application/json",
+      };
+      const bytes = new Map(Object.values(contents).map(file => [sha256(file), file] as const));
+      const request = {
+        input: { draftId: crypto.randomUUID(), title: "Source suffix fixture" },
+        archiveSha256: sha256(`browser source suffix snapshot ${coverExtension}`),
+        files: Object.entries(contents).map(([path, file]) => ({ path, size: file.byteLength, sha256: sha256(file) })),
+      };
+      const invalidTrack = new Uint8Array([0xff, 0xfb, 0x90, 0x44]);
+      const invalid = await prepareDirectChart(ctx, ownerId, {
+        ...request,
+        files: request.files.map(file => file.path.endsWith(".FLAC")
+          ? { ...file, size: invalidTrack.byteLength, sha256: sha256(invalidTrack) } : file),
+      });
+      if (invalid.mode !== "direct") throw Error("Expected a new direct upload");
+      for (const upload of invalid.uploads) b2.browserPut(upload.url, bytes.get(upload.sha256) ?? invalidTrack);
+      await expect(completeDirectChart(ctx, ownerId, invalid.sessionId)).rejects.toMatchObject({ code: "CHART_ASSET_INVALID" });
+      expect(b2.promoted).toHaveLength(0);
+      expect(b2.generatedCovers).toHaveLength(0);
+
+      const prepared = await prepareDirectChart(ctx, ownerId, request);
+      if (prepared.mode !== "direct") throw Error("Expected a new direct upload");
+      expect(prepared.uploads).toHaveLength(bytes.size);
+      for (const upload of prepared.uploads) b2.browserPut(upload.url, bytes.get(upload.sha256)!);
+      const first = await completeDirectChart(ctx, ownerId, prepared.sessionId);
+      const [stored] = await ctx.db.select().from(chartVersions).where(eq(chartVersions.chartId, first.id));
+      const manifest = stored.casManifest;
+      if (!manifest) throw Error("Expected a persisted CAS manifest");
+      expect(manifest.files).toHaveLength(request.files.length);
+      const expectedKeys = new Set<string>();
+      for (const file of request.files) {
+        const suffix = suffixes[file.path];
+        const key = `${file.sha256}.${suffix}`;
+        expectedKeys.add(key);
+        expect(manifest.files.find(original => original.path === file.path)).toEqual({ ...file, key });
+        const object = b2.canonical.get(key);
+        expect(object?.mime.split(";")[0]).toBe(mimes[suffix] ?? "application/octet-stream");
+        expect(object?.bytes).toEqual(bytes.get(file.sha256)!);
+      }
+      expect(b2.promoted).toHaveLength(expectedKeys.size);
+      expect(new Set(b2.promoted.map(object => object.key))).toEqual(expectedKeys);
+      for (const promotion of b2.promoted) {
+        const file = request.files.find(file => file.path === promotion.sourcePath);
+        expect(file?.sha256).toBe(promotion.source.sha256);
+        expect(promotion.key).toBe(`${promotion.source.sha256}.${suffixes[promotion.sourcePath]}`);
+      }
+      expect(manifest.preview.map(asset => asset.role).sort()).toEqual(["audio", "cover", "maidata"]);
+      for (const asset of manifest.preview) {
+        expect(asset.key).toBe(publicCasKey(asset.sha256, asset.mime));
+        const object = b2.canonical.get(asset.key);
+        expect(object?.size).toBe(asset.size);
+        expect(object?.sha256).toBe(asset.sha256);
+        expect(object?.mime).toBe(asset.mime);
+        expect(sha256(object!.bytes)).toBe(asset.sha256);
+      }
+      expect(manifest.preview.find(asset => asset.role === "maidata")?.key).toBe(publicCasKey(sha256(score), "text/plain"));
+      expect(manifest.preview.find(asset => asset.role === "audio")?.key).toBe(publicCasKey(sha256(track), "audio/flac"));
+      expect(stored.summary.audio).toEqual({ mime: "audio/flac", size: track.byteLength });
+      expect(b2.generatedCovers).toHaveLength(1);
+      const [generated] = b2.generatedCovers;
+      expect(manifest.preview.find(asset => asset.role === "cover")?.key).toBe(generated.key);
+      expect(generated.key).toBe(`${generated.sha256}.jpg`);
+      expect((await sharp(b2.canonical.get(generated.key)!.bytes).metadata()).format).toBe("jpeg");
+      const originalCover = manifest.files.find(file => file.path === "Fixture/originalcover.jpeg")!;
+      expect(originalCover.key).toBe(`${sha256(jpeg)}.jpeg`);
+      expect(originalCover.key).not.toBe(generated.key);
+      expect(b2.canonical.size).toBe(expectedKeys.size + 1);
+      expect(await prepareDirectChart(ctx, ownerId, request)).toEqual({ mode: "published", result: first });
+      const reused = await prepareDirectChart(ctx, ownerId, { ...request, input: { ...request.input, draftId: crypto.randomUUID() } });
+      if (reused.mode !== "direct") throw Error("Expected a new publication using existing originals");
+      expect(reused.uploads).toHaveLength(0);
+      const second = await completeDirectChart(ctx, ownerId, reused.sessionId);
+      expect(second.publicId).not.toBe(first.publicId);
+      expect(b2.promoted).toHaveLength(expectedKeys.size);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  }, 30000);
+}
