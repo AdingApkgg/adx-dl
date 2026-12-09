@@ -14,21 +14,21 @@ import type { PublicChartsPageDto } from "@/shared/charts";
 import type { ForumTopic } from "@/shared/discussions";
 import type { LibraryPage, PublicList, PublicListSummary } from "@/shared/library";
 
-const HomePage = Home as unknown as ComponentType<{ loaderData: {
-  catalog: Promise<{ discovery: null; publicCharts: PublicChartsPageDto | null; lists: PublicListSummary[] | null }>;
-  daily: Promise<null>; featured: Promise<{ items: [] }>; notices: Promise<{ items: [] }>;
-} }>;
 const ListsPage = PublicLists as unknown as ComponentType<{ loaderData: LibraryPage<PublicListSummary> }>;
 function renderPage(element: React.ReactNode, path = "/") {
   const router = createMemoryRouter([{ path: "*", element }], { initialEntries: [path] });
   return render(<RouterProvider router={router} />);
 }
-function home(publicCharts: PublicChartsPageDto | null, lists: PublicListSummary[] | null) {
-  return <HomePage loaderData={{ catalog: Promise.resolve({ discovery: null, publicCharts, lists }), daily: Promise.resolve(null), featured: Promise.resolve({ items: [] }), notices: Promise.resolve({ items: [] }) }} />;
+function home(publicCharts: PublicChartsPageDto | null, lists: PublicListSummary[] | null, playHeat: [] | null) {
+  return <Home loaderData={{
+    catalog: Promise.resolve({ discovery: null, publicCharts, lists }), daily: Promise.resolve(null),
+    featured: Promise.resolve({ revision: 1, ids: [], items: [] }), notices: Promise.resolve({ items: [], nextCursor: null }),
+    playHeat: Promise.resolve(playHeat),
+  }} params={{}} matches={[] as never} />;
 }
 
 test("home announces an unavailable chart catalog without presenting a normal empty state", async () => {
-  renderPage(home(null, null));
+  renderPage(home(null, null, []));
   const status = await screen.findByText(m.public_charts_unavailable());
   expect(status.getAttribute("role")).toBe("status");
   expect(status.closest(".community-empty")).toBeNull();
@@ -37,11 +37,12 @@ test("home announces an unavailable chart catalog without presenting a normal em
 });
 
 test("home distinguishes a successfully loaded empty catalog from an outage", async () => {
-  renderPage(home({ items: [], nextCursor: null }, []));
+  renderPage(home({ items: [], nextCursor: null }, [], null));
   const status = await screen.findByText(m.public_charts_empty());
   expect(status.getAttribute("role")).toBe("status");
   expect(screen.queryByText(m.public_charts_unavailable())).toBeNull();
   expect(screen.queryByText(m.library_unavailable())).toBeNull();
+  expect((await screen.findByText(m.home_play_heat_unavailable())).getAttribute("role")).toBe("status");
 });
 
 
