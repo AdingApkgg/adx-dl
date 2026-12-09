@@ -1,7 +1,7 @@
 import performanceVerification from "./verification.json";
 import {createHash,randomInt} from 'node:crypto';
 import {sql} from 'drizzle-orm';
-import {normalizeSearchText,type AuthorSummary,type DirectoryPage,type SearchFacets,type DiscoveryPage} from '@/shared/discovery-search';
+import {normalizeSearchText,type AuthorSummary,type DirectoryPage,type SearchFacets,type DiscoveryPage,type DiscoveryCharts,type SearchType} from '@/shared/discovery-search';
 import {parsePublicChartFilters,type PublicChartSearchInput} from '@/shared/public-chart-search';
 import {isPublicChartId} from '@/shared/chart-public-id';
 import type {PublicChartDto} from '@/shared/charts';
@@ -43,13 +43,18 @@ export async function containingPublicLists(ctx:StorageContext,id:string):Promis
  const result=await rows<{data:PublicListSummary}>(tx.db,sql`select c.data from (${listRelation()}) c join chart_lists l on l.id::text=c.id where l.fact->'publication'->'chartIds' @> ${JSON.stringify([chart.id])}::jsonb order by c.at desc,c.public_id::bigint asc limit 6`);return result.map(r=>r.data);
  });
 }
-export async function discoverPublic(ctx:StorageContext):Promise<DiscoveryPage> {
+export async function discoverPublic(ctx:StorageContext,stream?:{charts:(value:DiscoveryCharts)=>void;signal:AbortSignal}):Promise<DiscoveryPage> {
  return snapshot(ctx,async(tx,deadline)=>{
- const collected=await groupSavepoint(tx,'charts',deadline,()=>queryGroup(tx,'charts',parsePublicChartFilters({sort:'collected'}),undefined,8))??unavailable();
- const updated=await groupSavepoint(tx,'charts',deadline,()=>queryGroup(tx,'charts',parsePublicChartFilters(),undefined,8))??unavailable();
- const lists=await groupSavepoint(tx,'lists',deadline,()=>queryGroup(tx,'lists',parsePublicChartFilters({sort:'published'}),undefined,8))??unavailable();
- const tags=await groupSavepoint(tx,'charts',deadline,()=>tagPageIn(tx,{limit:12}));
- const random=await groupSavepoint(tx,'charts',deadline,()=>randomIn(tx,{},(ctx.now?.()??new Date()).toISOString().slice(0,10)));
+ const group=<T>(type:SearchType,run:()=>Promise<T>)=>{
+  stream?.signal.throwIfAborted();
+  return groupSavepoint(tx,type,deadline,run);
+ };
+ const collected=await group('charts',()=>queryGroup(tx,'charts',parsePublicChartFilters({sort:'collected'}),undefined,8))??unavailable();
+ const updated=await group('charts',()=>queryGroup(tx,'charts',parsePublicChartFilters(),undefined,8))??unavailable();
+ stream?.charts({collected,updated});
+ const lists=await group('lists',()=>queryGroup(tx,'lists',parsePublicChartFilters({sort:'published'}),undefined,8))??unavailable();
+ const tags=await group('charts',()=>tagPageIn(tx,{limit:12}));
+ const random=await group('charts',()=>randomIn(tx,{},(ctx.now?.()??new Date()).toISOString().slice(0,10)));
  return {collected,updated,lists,tags:{status:tags?'ready':'unavailable',items:tags?.items??[]},daily:random??null,randomAvailable:random!==null};
  },{partial:true});
 }

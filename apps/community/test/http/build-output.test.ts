@@ -1,9 +1,30 @@
 import { describe, expect, test } from "bun:test";
 import { isBuiltin } from "node:module";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // apps/community/，末尾带斜杠。
 const appRoot = fileURLToPath(new URL("../..", import.meta.url));
+
+type ClientEntry = { module: string; imports?: string[]; clientLoaderModule?: string };
+
+test("公共首页、隐私页和发现页的首屏模块不包含导入和下载队列运行时", async () => {
+  const clientRoot = join(appRoot, "build/client");
+  const manifests = await Array.fromAsync(new Bun.Glob("assets/manifest-*.js").scan({ cwd: clientRoot }));
+  expect(manifests).toHaveLength(1);
+  const source = await Bun.file(join(clientRoot, manifests[0]!)).text();
+  const { entry, routes } = JSON.parse(source.slice(source.indexOf("=") + 1).trim().replace(/;$/, "")) as {
+    entry: ClientEntry;
+    routes: Record<string, ClientEntry>;
+  };
+  for (const leaf of ["routes/home", "routes/privacy", "routes/discover"]) {
+    const initial = [entry, routes.root, routes["routes/locale"], routes[leaf]];
+    const files = new Set(initial.flatMap(({ module, imports, clientLoaderModule }) => [module, ...(imports ?? []), clientLoaderModule]));
+    for (const file of files) {
+      if (file) expect(/adxc-download-identity|adxc-import-executor/.test(await Bun.file(join(clientRoot, file)).text()), `${leaf}: ${file}`).toBe(false);
+    }
+  }
+});
 
 // 包名：@scope/name/sub → @scope/name，name/sub → name。
 function packageName(specifier: string): string {

@@ -9,8 +9,11 @@ import {storageApi,type StorageApi} from "../queries/storage";
 import {IMPORT_TTL,importFailure,selectionInfo,validatePlan,type ImportRow,type ImportSelection} from "./model";
 import * as persistence from "./persistence";
 import type {ImportScope,Executor} from "./persistence";
+import { IMPORT_IDENTITY_KEY } from "./identity";
+
 export type SingleSaveTarget={kind:"new"}|{kind:"append";id:string;expectedRevision:number};
 export type SingleCommit={signal:AbortSignal;assertActive:()=>Promise<void>};
+
 export type ImportSnapshot={scope:string|null;rows:ImportRow[];persistent:boolean;capable:boolean;busy:boolean;failure:string|null;single:{origin:string;state:UploadSnapshot;target?:SingleSaveTarget}|null};
 const empty:ImportSnapshot={scope:null,rows:[],persistent:false,capable:false,busy:false,failure:null,single:null};
 export class ImportStore {
@@ -25,12 +28,12 @@ export class ImportStore {
  private async persist(g:number){await this.fence(g);if(this.database&&this.executor)try{await persistence.saveImportPlan(this.scope!,this.executor,this.snapshot.rows);this.dirty=false;this.emit({persistent:true});}catch(e){this.check(g);if(e instanceof Error&&["SCOPE_CHANGED","EXECUTOR_BUSY"].includes(e.message))throw e;this.dirty=true;this.emit({persistent:false,failure:"PERSISTENCE"});}this.check(g);}
  connect(onIdentity:()=>void){this.onIdentity=onIdentity;
   const invalid=()=>{this.halt();onIdentity();};
-  if(typeof BroadcastChannel==="function"){this.channel=new BroadcastChannel("adxc-import-identity");this.channel.onmessage=e=>{if(e.data?.kind==="identity")invalid();else if(e.data?.kind==="plan"&&!this.snapshot.busy)void this.refreshLocal();};}
-  const storage=(e:StorageEvent)=>{if(e.key==="adxc-import-identity")invalid();};window.addEventListener("storage",storage);
+  if(typeof BroadcastChannel==="function"){this.channel=new BroadcastChannel(IMPORT_IDENTITY_KEY);this.channel.onmessage=e=>{if(e.data?.kind==="identity")invalid();else if(e.data?.kind==="plan"&&!this.snapshot.busy)void this.refreshLocal();};}
+  const storage=(e:StorageEvent)=>{if(e.key===IMPORT_IDENTITY_KEY)invalid();};window.addEventListener("storage",storage);
   const offline=()=>this.pause();window.addEventListener("offline",offline);
   return()=>{window.removeEventListener("storage",storage);window.removeEventListener("offline",offline);this.channel?.close();this.channel=null;this.onIdentity=null;this.halt();};
  }
- private announceIdentity(){this.channel?.postMessage({kind:"identity"});try{localStorage.setItem("adxc-import-identity",crypto.randomUUID());}catch{}}
+ private announceIdentity(){this.channel?.postMessage({kind:"identity"});try{localStorage.setItem(IMPORT_IDENTITY_KEY,crypto.randomUUID());}catch{}}
  async activate(owner:string|null){
   if(owner===this.scope?.scope)return;
   const previous=this.scope;this.halt();

@@ -8,7 +8,7 @@ import {useState, type ReactNode} from 'react';
 import {Link,useLinkClickHandler,useLocation,useNavigate} from 'react-router';
 import {m} from '@/paraglide/messages.js';
 import {localizeHref} from '@/paraglide/runtime.js';
-import type {SearchGroup,SearchHit,SearchType,DiscoveryPage} from '@/shared/discovery-search';
+import type {SearchGroup,SearchHit,SearchType,DiscoveryCharts,DiscoveryExtras,DiscoveryPage} from '@/shared/discovery-search';
 import {PublicChartCard,PUBLIC_CHART_GRID_CLASS} from './public-chart-card';
 import {FollowAuthor} from './follow-author';
 import {ShareChartButton} from './share-chart-button';
@@ -142,21 +142,29 @@ function DiscoveryTags({ tags }: { tags: DiscoveryPage["tags"] }) {
   );
 }
 
-export function DiscoverySections({ value, home = false }: { value: DiscoveryPage; home?: boolean }) {
-  const trim = (group: SearchGroup) => ({ ...group, items: group.items.slice(0, 8) });
+const trimDiscoveryGroup = (group: SearchGroup) => ({ ...group, items: group.items.slice(0, 8) });
+
+export function DiscoveryChartSections({ value, home = false }: { value: DiscoveryCharts; home?: boolean }) {
   return (
-    <div className="community-discovery-sections">
+    <>
       {home ? null : (
-        <SearchGroupSection type="charts" group={trim(value.collected)} title={m.discovery_collected()}
+        <SearchGroupSection type="charts" group={trimDiscoveryGroup(value.collected)} title={m.discovery_collected()}
           more={localizeHref("/charts?sort=collected")} chartDifficultyLimit={2} />
       )}
-      <SearchGroupSection type="charts" group={trim(value.updated)}
+      <SearchGroupSection type="charts" group={trimDiscoveryGroup(value.updated)}
         title={home ? m.ui_latest_charts() : m.public_charts_sort_updated()}
         more={localizeHref("/charts")} selectable={!home} chartDifficultyLimit={2} />
+    </>
+  );
+}
+
+export function DiscoveryExtraSections({ value, home = false }: { value: DiscoveryExtras; home?: boolean }) {
+  return (
+    <>
       {home && value.lists.status === "unavailable" ? (
         <p role="status" className="community-public-unavailable">{m.library_unavailable()}</p>
       ) : !home || value.lists.items.length ? (
-        <SearchGroupSection type="lists" group={trim(value.lists)} more={localizeHref("/lists")} />
+        <SearchGroupSection type="lists" group={trimDiscoveryGroup(value.lists)} more={localizeHref("/lists")} />
       ) : null}
       {home ? (
         <nav aria-label={m.ui_group_explore()} className="community-discovery-directory-links">
@@ -165,6 +173,15 @@ export function DiscoverySections({ value, home = false }: { value: DiscoveryPag
           ))}
         </nav>
       ) : <DiscoveryTags tags={value.tags} />}
+    </>
+  );
+}
+
+export function DiscoverySections({ value, home = false }: { value: DiscoveryPage; home?: boolean }) {
+  return (
+    <div className="community-discovery-sections">
+      <DiscoveryChartSections value={value} home={home} />
+      <DiscoveryExtraSections value={value} home={home} />
     </div>
   );
 }

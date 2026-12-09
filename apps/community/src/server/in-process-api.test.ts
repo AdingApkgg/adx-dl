@@ -43,6 +43,84 @@ describe("createInProcessApi", () => {
     expect(body).toEqual({ cookie: "session=abc", requestId: "req-1", ip: "203.0.113.7", other: null });
   });
 
+  test("等待正常响应头并在返回前转发续期 Cookie，不等待流内容", async () => {
+    const controller = new AbortController();
+    let headers!: (response: Response) => void;
+    const pending = new Promise<Response>(resolve => { headers = resolve; });
+    const received: string[] = [];
+    const api = createInProcessApi({ request: () => pending }, new Request(`${ORIGIN}/`), META, cookie => received.push(cookie));
+    let returned = false;
+    const response = api.api.v1.meta.$get({}, { init: { signal: controller.signal } }).then(value => {
+      returned = true;
+      expect(received).toEqual(["session=renewed; Path=/"]);
+      return value;
+    });
+    await Bun.sleep(0);
+    expect(returned).toBe(false);
+    const body = new ReadableStream<Uint8Array>();
+    headers(new Response(body, { headers: { "Set-Cookie": "session=renewed; Path=/" } }));
+    const result = await response;
+    expect(result.body).not.toBeNull();
+    controller.abort();
+    await result.body?.cancel();
+  });
+
+  test("已取消的请求不再调用 app.request", async () => {
+    const controller = new AbortController();
+    const reason = new DOMException("Cancelled before headers", "AbortError");
+    controller.abort(reason);
+    let dispatched = false;
+    const api = createInProcessApi({ request: () => {
+      dispatched = true;
+      return Response.json({});
+    } }, new Request(`${ORIGIN}/`), META, ignoreCookie);
+    await expect(api.api.v1.meta.$get({}, { init: { signal: controller.signal } })).rejects.toBe(reason);
+    expect(dispatched).toBe(false);
+  });
+
+  test("app.request 忽略 signal 时仍及时结束响应头等待", async () => {
+    const controller = new AbortController();
+    let headers!: (response: Response) => void;
+    const pending = new Promise<Response>(resolve => { headers = resolve; });
+    const api = createInProcessApi({ request: () => pending }, new Request(`${ORIGIN}/`), META, ignoreCookie);
+    const outcome = api.api.v1.meta.$get({}, { init: { signal: controller.signal } }).then(
+      () => "unexpected response",
+      error => error
+    );
+    const reason = new DOMException("Discovery timed out", "TimeoutError");
+    controller.abort(reason);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      expect(await Promise.race([
+        outcome,
+        new Promise<string>(resolve => { timer = setTimeout(() => resolve("still waiting for headers"), 100); }),
+      ])).toBe(reason);
+    } finally {
+      clearTimeout(timer);
+      headers(new Response(null));
+      await outcome;
+    }
+  });
+
+  test("取消后晚到的响应不转发 Cookie，并取消未读取的 body", async () => {
+    const controller = new AbortController();
+    let headers!: (response: Response) => void;
+    const pending = new Promise<Response>(resolve => { headers = resolve; });
+    const received: string[] = [];
+    let cancelled = false;
+    const api = createInProcessApi({ request: () => pending }, new Request(`${ORIGIN}/`), META, cookie => received.push(cookie));
+    const response = api.api.v1.meta.$get({}, { init: { signal: controller.signal } }).catch(() => undefined);
+    controller.abort();
+    await Bun.sleep(0);
+    headers(new Response(new ReadableStream({ cancel() { cancelled = true; } }), {
+      headers: { "Set-Cookie": "session=too-late; Path=/" },
+    }));
+    await response;
+    await Bun.sleep(0);
+    expect(received).toEqual([]);
+    expect(cancelled).toBe(true);
+  });
+
   // 会话续期发生在进程内的请求里：新的会话 Cookie 只在那次请求的响应上，要交出去，由页面响应带回浏览器。
   test("接口响应里的每条 Set-Cookie 都交给 onSetCookie", async () => {
     const stub = new Hono().get("/api/v1/meta", (c) => {

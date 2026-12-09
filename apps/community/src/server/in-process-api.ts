@@ -49,11 +49,29 @@ export function createInProcessApi(
   }
   return createApiClient(meta.origin, {
     fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
-      const res = await app.request(input, init, IN_PROCESS_ENV);
-      for (const cookie of res.headers.getSetCookie()) {
-        onSetCookie(cookie);
+      const signal = init?.signal;
+      signal?.throwIfAborted();
+      let abort: (() => void) | undefined;
+      const aborted = signal && new Promise<never>((_, reject) => {
+        abort = () => reject(signal.reason);
+        signal.addEventListener("abort", abort, { once: true });
+      });
+      try {
+        // app.request 不保证响应 signal：主动结束等待，并处理取消后才返回的响应。
+        const response = Promise.resolve().then(() => app.request(input, init, IN_PROCESS_ENV)).then(res => {
+          if (signal?.aborted) {
+            void res.body?.cancel().catch(() => undefined);
+            throw signal.reason;
+          }
+          for (const cookie of res.headers.getSetCookie()) {
+            onSetCookie(cookie);
+          }
+          return res;
+        });
+        return await (aborted ? Promise.race([response, aborted]) : response);
+      } finally {
+        if (abort) signal?.removeEventListener("abort", abort);
       }
-      return res;
     },
     headers,
   });

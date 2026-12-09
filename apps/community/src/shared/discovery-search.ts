@@ -37,7 +37,9 @@ export type SearchResult = {type:SearchKind;query:string;groups:Record<SearchTyp
 export type SearchFacets = {tags:{key:string;label:string;count:number}[];levels:{value:string;count:number}[];designers:{value:string;count:number}[]};
 export type AuthorSummary = {publicId:string;name:string;bio:string;image:string|null;count:number;updatedAt:string};
 export type DirectoryPage<T> = {items:T[];nextCursor:string|null};
-export type DiscoveryPage = {collected:SearchGroup;updated:SearchGroup;lists:SearchGroup;tags:{status:"ready"|"unavailable";items:SearchFacets["tags"]};daily:PublicChartDto|null;randomAvailable:boolean};
+export type DiscoveryCharts = {collected:SearchGroup;updated:SearchGroup};
+export type DiscoveryExtras = {lists:SearchGroup;tags:{status:"ready"|"unavailable";items:SearchFacets["tags"]};daily:PublicChartDto|null};
+export type DiscoveryPage = DiscoveryCharts & DiscoveryExtras & {randomAvailable:boolean};
 export type PreviewShare = {difficulty:ChartDifficulty;seconds?:number};
 export function parsePreviewShare(params:URLSearchParams):PreviewShare|null {
   const d=params.get('difficulty'),t=params.get('t');

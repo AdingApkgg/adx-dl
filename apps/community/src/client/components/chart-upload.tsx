@@ -17,18 +17,21 @@ import type { ChartParts } from "../lib/chart-input";
 import { readUploadRecords, type UploadRecord, type UploadSnapshot } from "../lib/file-upload";
 import { ChartSummary } from "./chart-summary";
 
+const emptySubscribe = () => () => {};
+const empty = () => null;
+
 export function ChartUpload({ userId, target = {kind:"new"}, onSaved }: { userId: string; target?: SingleSaveTarget; onSaved: (chart: ChartDto, operation: SingleCommit) => Promise<void> }) {
   const id = useId();
   const location = useLocation();
   const lifecycle = useRef(0);
   const fallbackReady = useRef<Promise<void>>(Promise.resolve());
   const imports = useImports();
-  const [fallback] = useState(() => new ImportStore());
-  const fallbackSnapshot = useSyncExternalStore(fallback.subscribe, fallback.getSnapshot, fallback.getServerSnapshot);
-  const sharedStore = imports?.store;
-  const store = sharedStore ?? fallback, snapshot = imports?.snapshot ?? fallbackSnapshot;
+  const [fallback] = useState(() => imports ? null : new ImportStore());
+  const fallbackSnapshot = useSyncExternalStore(fallback?.subscribe ?? emptySubscribe, fallback?.getSnapshot ?? empty, fallback?.getServerSnapshot ?? empty);
+  const store = imports ? imports.store : fallback;
+  const snapshot = imports?.snapshot ?? fallbackSnapshot;
   const origin = `${location.pathname}${location.search}`;
-  const state: UploadSnapshot = snapshot.single?.origin === origin ? snapshot.single.state : {phase:"idle",progress:0};
+  const state: UploadSnapshot = snapshot?.single?.origin === origin ? snapshot.single.state : {phase:"idle",progress:0};
   const [parts, setParts] = useState<ChartParts>({});
   const [pending, setPending] = useState(false);
   const [records, setRecords] = useState<UploadRecord[]>([]);
@@ -39,26 +42,29 @@ export function ChartUpload({ userId, target = {kind:"new"}, onSaved }: { userId
     if (target) window.location.assign(target); else setError(failure);
   };
   useEffect(() => {
-    if(!sharedStore) fallbackReady.current=fallback.activate(userId);
-    return () => { if(!sharedStore) fallback.halt(); };
-  }, [fallback, sharedStore, userId]);
+    if (fallback) fallbackReady.current = fallback.activate(userId);
+    return () => fallback?.halt();
+  }, [fallback, userId]);
   useEffect(() => { lifecycle.current++; return () => { lifecycle.current++; }; }, [userId, origin]);
-  useEffect(() => { try { setRecords(readUploadRecords(localStorage,userId,"chart-source")); } catch {} }, [userId,state.phase,snapshot.busy]);
+  useEffect(() => { try { setRecords(readUploadRecords(localStorage,userId,"chart-source")); } catch {} }, [userId,state.phase,snapshot?.busy]);
   const packing = false;
   const singleConflict=state.error instanceof ApiError&&state.error.code==="CHART_CHANGED";
-  const busy = snapshot.scope !== userId || snapshot.busy || pending || Boolean(snapshot.single && snapshot.single.origin !== origin);
+  const busy = !store || snapshot?.scope !== userId || snapshot.busy || pending || Boolean(snapshot.single && snapshot.single.origin !== origin);
   async function choose(selection: ImportSelection) {
+    if (!store) return;
     setError(undefined); const owner=lifecycle.current; const record=resume;setResume(null);
-    try { if(!sharedStore)await fallbackReady.current;if(owner!==lifecycle.current)return;await store.runSingle(origin,selection,record??undefined); }
+    try { if(fallback)await fallbackReady.current;if(owner!==lifecycle.current)return;await store.runSingle(origin,selection,record??undefined); }
     catch(failure) { if(owner===lifecycle.current)handleError(failure); }
   }
   async function discard() {
+    if (!store) return;
     const owner=lifecycle.current;setPending(true);setError(undefined);
     try { await store.cancelSingle(origin);if(owner===lifecycle.current){setParts({});setResume(null);} }
     catch(failure) { if(owner===lifecycle.current)handleError(failure); }
     finally { if(owner===lifecycle.current)setPending(false); }
   }
   async function save() {
+    if (!store) return;
     const owner=lifecycle.current;setPending(true);setError(undefined);
     try { await store.saveSingle(origin,target,onSaved);if(owner===lifecycle.current)setParts({}); }
     catch(failure) { if(owner===lifecycle.current)handleError(failure); }
@@ -115,8 +121,8 @@ export function ChartUpload({ userId, target = {kind:"new"}, onSaved }: { userId
     {["hashing", "uploading"].includes(state.phase) ? <ProgressBar max={1} value={state.progress} aria-label={status ?? m.avatar_uploading()} /> : null}
     {state.file?.chart ? <ChartSummary summary={state.file.chart} /> : null}
     {error || state.error ? <Alert role="alert" variant="destructive">{chartErrorMessage(error ?? state.error)}</Alert> : null}
-    {snapshot.single?.target?.kind==="append"?<p>r{snapshot.single.target.expectedRevision}</p>:null}
-    {singleConflict?<Button variant="outline" disabled={busy} onClick={()=>{setError(undefined);void store.reconfirmSingle(origin).catch(handleError);}}>{m.author_reconfirm()}</Button>:null}
+    {snapshot?.single?.target?.kind==="append"?<p>r{snapshot.single.target.expectedRevision}</p>:null}
+    {singleConflict?<Button variant="outline" disabled={busy} onClick={()=>{setError(undefined);void store?.reconfirmSingle(origin).catch(handleError);}}>{m.author_reconfirm()}</Button>:null}
     <div className="flex gap-2">
       {state.phase === "ready" ? <Button disabled={busy || singleConflict} onClick={() => void save()}>{m.chart_save_private()}</Button> : null}
       {packing || state.phase !== "idle" ? <Button variant="outline" disabled={pending} onClick={() => void discard()}>{m.avatar_cancel()}</Button> : null}
