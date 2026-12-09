@@ -1,0 +1,144 @@
+.veil {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-block: max(0.75rem, env(safe-area-inset-top)) max(0.75rem, calc(env(safe-area-inset-bottom) + 3px));
+  padding-inline: max(0.75rem, env(safe-area-inset-left)) max(0.75rem, env(safe-area-inset-right));
+  background: radial-gradient(ellipse at center, #0a0e1859 15%, #0a0e18da 85%);
+}
+
+.panel {
+  --state-accent: var(--play-mint);
+  display: grid;
+  gap: 1rem;
+  inline-size: min(100%, 28rem);
+  margin: auto;
+  padding: clamp(0.875rem, 3cqi, 1.5rem);
+  border: 1px solid var(--play-line);
+  border-block-start: 2px solid var(--state-accent);
+  border-radius: 0.75rem;
+  background: linear-gradient(145deg, #19243b, var(--play-stage) 70%);
+  box-shadow: 0 1.25rem 3.5rem #0009;
+  overflow-wrap: anywhere;
+}
+
+.panel[data-phase="paused"] { --state-accent: var(--play-amber); }
+.panel[data-phase="error"] { --state-accent: #ffabb8; }
+
+.song {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(0.625rem, 3cqi, 1.125rem);
+}
+
+.jacket {
+  display: grid;
+  place-items: center;
+  inline-size: clamp(3.5rem, 19cqi, 6rem);
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 1px solid var(--play-line);
+  border-radius: 0.5rem;
+  color: var(--play-mint);
+  background:
+    repeating-radial-gradient(circle, transparent 0 0.5rem, #66e8d41c 0.5rem calc(0.5rem + 1px)),
+    radial-gradient(circle at center, #263c50, #101625 72%);
+}
+
+.jacket > svg { inline-size: 38%; block-size: auto; }
+.jacket > img { inline-size: 100%; block-size: 100%; object-fit: contain; }
+.jacket :global(.community-chart-cover-placeholder) { padding: 0; }
+.jacket :global(.community-chart-cover-placeholder) span { display: none; }
+
+.songText { display: grid; gap: 0.3rem; }
+.songText h2 {
+  margin: 0;
+  color: var(--play-ink);
+  font-size: clamp(1.25rem, 5.5cqi, 1.9rem);
+  font-weight: 780;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+
+.state {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--state-accent);
+  font-size: 0.8rem;
+  font-weight: 750;
+  line-height: 1.25;
+}
+
+.state > span {
+  flex: none;
+  inline-size: 0.4rem;
+  block-size: 0.4rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.state > svg,
+.practice > svg { flex: none; inline-size: 1em; block-size: 1em; }
+.difficulty { color: var(--play-muted); font-size: 0.825rem; font-weight: 650; }
+
+.practice {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  border-inline-start: 2px solid var(--state-accent);
+  border-radius: 0.25rem;
+  padding: 0.5rem 0.625rem;
+  background: #ffd08610;
+  color: var(--play-ink);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.practice > svg { align-self: flex-start; margin-block-start: 0.18em; color: var(--state-accent); }
+.controls { color: var(--play-muted); font-size: 0.8rem; line-height: 1.45; text-wrap: pretty; }
+
+.actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.actions > button {
+  flex: 1 1 8rem;
+  min-inline-size: 0;
+  block-size: auto;
+  padding-block: 0.375rem;
+  white-space: normal;
+  text-align: center;
+}
+.actions > .primary {
+  display: inline-flex;
+  flex-basis: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-block-size: 2.75rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--play-mint);
+  border-radius: 0.5rem;
+  background: var(--play-mint);
+  color: #10232a;
+  font-size: 0.9rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.primary > svg { flex: none; inline-size: 1rem; block-size: 1rem; }
+.primary:hover { background: #a5f7e9; }
+
+@media (min-width: 32rem) and (max-height: 25rem) {
+  .panel { gap: 0.625rem; }
+  .jacket { inline-size: 3.5rem; }
+  .actions > .primary { flex-basis: 8rem; }
+}
+
+@media (forced-colors: active) {
+  .veil { background: Canvas; }
+  .state > span { background: CanvasText; }
+  .actions > .primary { border-color: ButtonText; }
+}

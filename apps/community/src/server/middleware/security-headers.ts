@@ -53,7 +53,9 @@ export function securityHeaders({ isProduction, chartUploadOrigin, chatOrigin }:
       payment: false,
       usb: false,
       bluetooth: false,
-      serial: false,
+      // 打歌页可由站内导航进入；只允许同源，打开手台仍须用户主动选串口。
+      serial: ["self"],
+      gamepad: ["self"],
       hid: false,
       midi: false,
     },

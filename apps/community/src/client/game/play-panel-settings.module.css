@@ -1,0 +1,70 @@
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(12rem, 0.85fr);
+  gap: 0.65rem;
+  align-items: stretch;
+}
+
+.controls,
+.monitor {
+  min-inline-size: 0;
+  margin: 0;
+  padding: clamp(0.8rem, 2.5vw, 1.25rem);
+  border: 1px solid var(--settings-line);
+  border-radius: 0.75rem;
+  background: var(--settings-base);
+}
+
+.controls { display: grid; align-content: start; justify-items: start; gap: 0.65rem; }
+.connection { display: flex; flex-wrap: wrap; align-items: center; gap: 0.65rem; }
+.status { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.86rem; font-weight: 700; }
+.status::before { content: ""; flex: none; inline-size: 0.52rem; block-size: 0.52rem; border-radius: 50%; background: currentColor; }
+.status[data-status="on"] { color: var(--settings-mint); }
+.status[data-status="connecting"],
+.status[data-status="error"] { color: #ffd28c; }
+.device, .metrics { font-variant-numeric: tabular-nums; }
+.device, .hint, .metrics dt { color: var(--settings-muted); }
+.hint, .device, .problem { font-size: 0.8rem; line-height: 1.5; }
+.problem { color: #ffd28c; }
+
+.connect {
+  min-block-size: 2.75rem;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid var(--settings-mint);
+  border-radius: 0.5rem;
+  background: #163837;
+  color: var(--settings-mint);
+  font: inherit;
+  font-weight: 720;
+  cursor: pointer;
+}
+.connect:enabled:hover { background: #214b45; }
+.connect:disabled { opacity: 0.55; cursor: not-allowed; }
+.mapping {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  inline-size: 100%;
+  margin-block-start: 0.45rem;
+  padding-block-start: 0.75rem;
+  border-block-start: 1px solid var(--settings-line);
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+.mapping input { flex: none; margin-inline-start: auto; inline-size: 1.12rem; block-size: 1.12rem; accent-color: var(--settings-mint); }
+
+.monitor { display: grid; justify-items: center; align-content: center; gap: 0.5rem; background: #0c1525; }
+.monitor figcaption { font-size: 0.84rem; font-weight: 710; }
+.sensorMap { inline-size: min(100%, 12rem); }
+.rim { fill: #111d31; stroke: var(--settings-line); }
+.sensorMap [data-held] { fill: #23354c; stroke: #52617a; stroke-width: 1; }
+.sensorMap [data-held="true"] { fill: var(--settings-mint); stroke: #e6fffa; stroke-width: 2; }
+.held { min-block-size: 1.3rem; color: var(--settings-mint); font-size: 0.8rem; text-align: center; overflow-wrap: anywhere; }
+.metrics { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; text-align: center; font-size: 0.76rem; }
+.metrics dd { margin: 0.15rem 0 0; font-weight: 720; }
+
+@media (max-width: 35rem) { .grid { grid-template-columns: minmax(0, 1fr); } }
+@media (forced-colors: active) {
+  .sensorMap [data-held] { fill: Canvas; stroke: CanvasText; }
+  .sensorMap [data-held="true"] { fill: Highlight; stroke: HighlightText; }
+}

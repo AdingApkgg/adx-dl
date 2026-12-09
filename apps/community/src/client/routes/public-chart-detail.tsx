@@ -12,6 +12,7 @@ import { ChartEngagement } from "../components/community-stats";
 import { ChartCommunityActions } from "../components/chart-community-actions";
 import { ShareChartButton } from "../components/share-chart-button";
 import { Toolbar } from "@cloudflare/kumo";
+import { Button } from "../components/ui/button";
 import { Suspense, type ReactNode } from "react";
 import { Await, data, Link, redirect, useLocation } from "react-router";
 import { publicListBackState, publicListReturnState } from "../lib/public-chart-navigation";
@@ -155,6 +156,7 @@ export default function PublicChartDetail({ loaderData: chart }: Route.Component
         </section>
 
         <Toolbar aria-label={m.public_chart_actions()} className="community-public-commands community-chart-detail-secondary-actions">
+          {canPreview && chart.summary.audio ? <Button asChild size="sm"><Link prefetch="intent" to={localizeHref(`/charts/${encodeURIComponent(chart.publicId)}/play${chart.share ? `?difficulty=${chart.share.difficulty}` : ""}`)}>{m.play_title()}</Link></Button> : null}
           {canPreview ? <Toolbar.Link href="#chart-preview" icon={<PlayCircleIcon aria-hidden="true" />}>{m.public_chart_preview_action()}</Toolbar.Link> : null}
           <ShareChartButton key={chart.id} title={chart.title} publicId={chart.publicId} searchParams={sharedPreview} quiet />
           <Toolbar.Link href="#chart-discussion" icon={<MessageSquareIcon aria-hidden="true" />}>{m.discussion_comments()}</Toolbar.Link>

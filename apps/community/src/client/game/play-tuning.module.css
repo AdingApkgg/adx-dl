@@ -1,0 +1,172 @@
+.tuning {
+  --tuning-ink: #f2f6ff;
+  --tuning-muted: #becbe1;
+  --tuning-line: #374965;
+  --tuning-mint: #83f1da;
+  display: grid;
+  gap: 0.7rem;
+  min-inline-size: 0;
+  color: var(--tuning-ink);
+  color-scheme: dark;
+  overflow-wrap: anywhere;
+}
+
+.tuning :is(button, input):focus-visible {
+  outline: 2px solid var(--tuning-mint);
+  outline-offset: 2px;
+}
+
+.card {
+  display: grid;
+  gap: 0.55rem;
+  min-inline-size: 0;
+  padding: 0.85rem;
+  border: 1px solid var(--tuning-line);
+  border-radius: 0.75rem;
+  background: #10192a;
+}
+
+.card h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.hint,
+.current {
+  margin: 0;
+  color: var(--tuning-muted);
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.current { font-variant-numeric: tabular-nums; }
+
+.status:not(:empty) {
+  padding: 0.55rem 0.7rem;
+  border-inline-start: 2px solid var(--tuning-mint);
+  border-radius: 0.25rem;
+  background: #142033;
+  font-size: 0.9rem;
+}
+
+.status:empty { position: absolute; }
+
+.progress {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.65rem;
+  color: var(--tuning-muted);
+  font-size: 0.85rem;
+}
+
+.progress progress {
+  inline-size: 100%;
+  block-size: 0.6rem;
+  accent-color: var(--tuning-mint);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.button,
+.primary,
+.tap {
+  min-block-size: 2.75rem;
+  max-inline-size: 100%;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid var(--tuning-line);
+  border-radius: 0.55rem;
+  background: #152137;
+  color: inherit;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.button:hover:not(:disabled) { background: #253650; }
+.button:disabled { opacity: 0.55; cursor: default; }
+
+.primary,
+.tap {
+  border-color: var(--tuning-mint);
+  background: #153635;
+  color: var(--tuning-mint);
+}
+
+.primary:hover,
+.tap:hover { background: #1e4846; }
+
+.tap {
+  flex: 1 1 9rem;
+  min-block-size: 3.25rem;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.tap:active { background: #2a5955; }
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.5rem;
+}
+
+.field {
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+  min-inline-size: 0;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--tuning-line);
+  border-radius: 0.55rem;
+  background: #0b1425;
+  font-size: 0.9rem;
+}
+
+.toggle,
+.fieldValue {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.toggle {
+  min-block-size: 2.75rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.toggle input {
+  appearance: auto;
+  flex: none;
+  inline-size: 1.15rem;
+  block-size: 1.15rem;
+  margin: 0;
+  accent-color: var(--tuning-mint);
+}
+
+.fieldValue {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  color: var(--tuning-muted);
+  font-size: 0.85rem;
+}
+
+.fieldValue span {
+  color: var(--tuning-mint);
+  font-variant-numeric: tabular-nums;
+}
+
+.field input[type="range"] {
+  inline-size: 100%;
+  min-block-size: 2.75rem;
+  margin: 0;
+  accent-color: var(--tuning-mint);
+  cursor: pointer;
+}

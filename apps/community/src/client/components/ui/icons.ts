@@ -55,6 +55,7 @@ export {
   TagIcon,
   TagIcon as TagsIcon,
   TrophyIcon,
+  UsbIcon,
   UploadSimpleIcon as UploadIcon,
   UserIcon,
   UserCircleIcon as UserRoundIcon,

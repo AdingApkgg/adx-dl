@@ -1,11 +1,11 @@
 import { Button } from "@/client/components/ui/button";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BookmarkIcon, DownloadIcon, EyeIcon, HeartIcon } from "@/client/components/ui/icons";
-import { useEffect } from "react";
+import { type CSSProperties, useEffect } from "react";
 import { Link, useLocation } from "react-router";
 import { m } from "@/paraglide/messages.js";
 import { getLocale, localizeHref } from "@/paraglide/runtime.js";
-import { statMetrics, type ChartStats, type Engagement, type StatMetric, type StatsRanking } from "@/shared/community-stats";
+import { leaderboardMetrics, statMetrics, type ChartStats, type Engagement, type LeaderboardMetric, type StatsRanking } from "@/shared/community-stats";
 import { getBrowserApi, getRenderApi } from "../lib/browser";
 import { recordChartView } from "../lib/chart-activity";
 import { loginHref } from "../lib/require-user";
@@ -15,8 +15,8 @@ import { useDiscussionTask } from "./discussion-ui";
 import { textLinkClass } from "./page-title";
 
 const icons = { views: EyeIcon, downloads: DownloadIcon, likes: HeartIcon, favorites: BookmarkIcon };
-export function metricName(metric: StatMetric) {
-  return { views: m.stats_views, downloads: m.stats_downloads, likes: m.stats_likes, favorites: m.stats_favorites }[metric]();
+export function metricName(metric: LeaderboardMetric) {
+  return { views: m.stats_views, downloads: m.stats_downloads, likes: m.stats_likes, favorites: m.stats_favorites, plays: m.stats_plays }[metric]();
 }
 export function statNumber(value: number) { return new Intl.NumberFormat(getLocale()).format(value); }
 
@@ -80,13 +80,15 @@ export function StatTiles({ stats, charts }: { stats: Engagement; charts?: numbe
   </dl></div>;
 }
 
-export function StatsRankingTable({ items, rankedBy }: { items: StatsRanking[]; rankedBy?: StatMetric }) {
+export function StatsRankingTable({ items, rankedBy }: { items: StatsRanking[]; rankedBy?: LeaderboardMetric }) {
   if (!items.length) return <p className="community-empty">{m.stats_empty()}</p>;
   const Entries = rankedBy ? "ol" : "ul";
-  return <div className="community-ranking">
+  const metrics = rankedBy ? leaderboardMetrics : statMetrics;
+  const metricColumns = rankedBy ? `repeat(${metrics.length}, minmax(0, 1fr))` : undefined;
+  return <div className="community-ranking" style={metricColumns ? { "--community-ranking-columns": `minmax(9rem, 2fr) ${metricColumns}` } as CSSProperties : undefined}>
     <div className="community-ranking-labels" aria-hidden="true">
       <span>{m.stats_chart()}</span>
-      {statMetrics.map(metric => <span key={metric}>{metricName(metric)}</span>)}
+      {metrics.map(metric => <span key={metric} className="[overflow-wrap:anywhere]">{metricName(metric)}</span>)}
     </div>
     <Entries role="list">
       {items.map((item, index) => <li className="community-ranking-row" key={item.publicId}>
@@ -96,10 +98,11 @@ export function StatsRankingTable({ items, rankedBy }: { items: StatsRanking[]; 
           </span> : null}
           <Link className={`${textLinkClass} min-w-0 break-words text-base`} to={localizeHref(`/charts/${item.publicId}`)}>{item.title}</Link>
         </div>
-        <dl>
-          {statMetrics.map(metric => <div key={metric} data-ranked={metric === rankedBy}>
+        <dl className={metricColumns ? "@max-[28rem]:[--ranking-metric-columns:repeat(3,minmax(0,1fr))]" : undefined}
+          style={metricColumns ? { gridTemplateColumns: `var(--ranking-metric-columns, ${metricColumns})` } : undefined}>
+          {metrics.map(metric => <div key={metric} data-ranked={metric === rankedBy}>
             <dt>{metricName(metric)}</dt>
-            <dd>{statNumber(item[metric])}</dd>
+            <dd>{statNumber(item[metric] ?? 0)}</dd>
           </div>)}
         </dl>
       </li>)}

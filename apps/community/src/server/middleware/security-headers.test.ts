@@ -53,6 +53,13 @@ describe("securityHeaders", () => {
     expect(policy).not.toContain("publickey-credentials");
   });
 
+  test("Web Serial 只允许同源，不放开 WebUSB 或 WebHID", async () => {
+    const policy = (await probe(true).request("/")).headers.get("permissions-policy") ?? "";
+    expect(policy).toContain("serial=(self)");
+    expect(policy).toContain("usb=()");
+    expect(policy).toContain("hid=()");
+  });
+
   test("其余几个头", async () => {
     const res = await probe(true).request("/");
     expect(res.headers.get("x-frame-options")).toBe("DENY");

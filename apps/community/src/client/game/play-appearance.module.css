@@ -1,0 +1,51 @@
+.group {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+  border: 1px solid var(--color-kumo-line, currentColor);
+  border-radius: 0.75rem;
+  padding: 0.75rem;
+}
+
+.group > legend {
+  padding-inline: 0.25rem;
+  font-weight: 600;
+}
+
+.hint {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.settings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 0.75rem 1rem;
+}
+
+.setting {
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+  min-width: 0;
+  font-size: 0.9rem;
+}
+
+.setting > :is(input, select) {
+  width: 100%;
+}
+
+.setting > select {
+  border: 1px solid var(--color-kumo-line, currentColor);
+  border-radius: 0.5rem;
+  padding: 0.25rem 0.5rem;
+  color: inherit;
+  background: var(--color-kumo-base, Canvas);
+}
+
+.readout {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.25rem;
+  font-variant-numeric: tabular-nums;
+}

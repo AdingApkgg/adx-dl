@@ -1,0 +1,25 @@
+.group {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+  border: 1px solid var(--color-kumo-line, currentColor);
+  border-radius: 0.75rem;
+  padding: 0.75rem;
+}
+
+.group > legend {
+  padding-inline: 0.25rem;
+  font-weight: 600;
+}
+
+.group > p,
+.group > [role="status"] {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}

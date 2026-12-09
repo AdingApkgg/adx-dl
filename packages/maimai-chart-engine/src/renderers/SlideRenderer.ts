@@ -463,14 +463,15 @@ export class SlideRenderer extends BaseRenderer {
   ): boolean {
     this.withContext(() => {
       const ctx = this.context.ctx;
-      ctx.lineWidth = this.scaleByRadius(SLIDE_ARROW_WIDTH_RATIO);
+      ctx.lineWidth = this.scaleByRadius(SLIDE_ARROW_WIDTH_RATIO) * this.getAppearanceScale("slide");
 
-      if (isBreak && !normalBreakColor) {
+      const useBreakColors = isBreak && !normalBreakColor;
+      if (useBreakColors) {
         ctx.strokeStyle = COLORS.BREAK_ORANGE;
       } else if (isSimultaneous) {
         ctx.strokeStyle = COLORS.SLIDE_SIMULTANEOUS;
       } else {
-        ctx.strokeStyle = COLORS.SLIDE_CYAN;
+        ctx.strokeStyle = this.getAppearanceColor("slide") ?? COLORS.SLIDE_CYAN;
       }
 
       ctx.lineCap = "round";
@@ -481,7 +482,7 @@ export class SlideRenderer extends BaseRenderer {
         return;
       }
 
-      this.drawSegmentArrows(segment, progress, isJunctionEnd);
+      this.drawSegmentArrows(segment, progress, isJunctionEnd, useBreakColors);
     });
 
     return true;
@@ -509,6 +510,7 @@ export class SlideRenderer extends BaseRenderer {
     const dFirst = 0.075 * axisLen;
     const dLast = 0.975 * axisLen;
     const startExtra = this.scaleByRadius(0.075);
+    const appearanceScale = this.getAppearanceScale("slide");
 
     const chevrons: {
       x: number;
@@ -522,8 +524,8 @@ export class SlideRenderer extends BaseRenderer {
     for (let i = N - 1; i >= hiddenCount; i--) {
       const t = i / (N - 1);
       const d = dFirst + (dLast - dFirst) * SLIDE_WIFI_CORNER_FRACS[i];
-      const armLen = cosA * d + startExtra * (1 - t);
-      const width = this.scaleByRadius(SLIDE_WIFI_LINE_WIDTH_RATIO * (0.7 + 0.3 * t));
+      const armLen = (cosA * d + startExtra * (1 - t)) * appearanceScale;
+      const width = this.scaleByRadius(SLIDE_WIFI_LINE_WIDTH_RATIO * (0.7 + 0.3 * t)) * appearanceScale;
       chevrons.push({
         x: pivot.x + axisUx * d,
         y: pivot.y + axisUy * d,
@@ -742,11 +744,17 @@ export class SlideRenderer extends BaseRenderer {
   }
 
   // 绘制单段 Slide 的可见箭头（阴影、本体、Break 双色分层绘制），缓存 Path2D
-  private drawSegmentArrows(segment: SlideSegment, progress: number, isJunctionEnd: boolean): void {
+  private drawSegmentArrows(
+    segment: SlideSegment,
+    progress: number,
+    isJunctionEnd: boolean,
+    isBreak: boolean,
+  ): void {
     const chain = this.getBarChain(segment);
     if (!chain) return;
 
-    const basis = `${this.context.radius}|${this.context.config.mirrorMode}`;
+    const appearanceScale = this.getAppearanceScale("slide");
+    const basis = `${this.context.radius}|${this.context.config.mirrorMode}|${appearanceScale}`;
     let cache = this.arrowPathsCache.get(segment);
     if (!cache || cache.basis !== basis) {
       cache = { basis, byKey: new Map() };
@@ -759,22 +767,19 @@ export class SlideRenderer extends BaseRenderer {
     if (!paths) {
       const bars = this.getVisibleBarsForSegment(segment, hiddenCount, isJunctionEnd);
       if (!bars || bars.length === 0) return;
-      paths = this.buildArrowPaths(bars);
+      paths = this.buildArrowPaths(bars, appearanceScale);
       cache.byKey.set(key, paths);
     }
 
     const ctx = this.context.ctx;
     const mainStroke = ctx.strokeStyle;
-    const isBreak =
-      typeof mainStroke === "string" &&
-      mainStroke.toLowerCase() === COLORS.BREAK_ORANGE.toLowerCase();
     const leftColor = isBreak ? COLORS.SLIDE_SIMULTANEOUS : mainStroke;
     const rightColor = isBreak ? COLORS.SLIDE_ARROW_RIGHT : mainStroke;
 
     ctx.save();
     ctx.lineCap = "butt";
     ctx.lineJoin = "miter";
-    ctx.lineWidth = this.getNoteStrokeWidth();
+    ctx.lineWidth = this.getNoteStrokeWidth() * appearanceScale;
 
     const baseAlpha = ctx.globalAlpha;
     for (const arrow of paths) {
@@ -939,10 +944,13 @@ export class SlideRenderer extends BaseRenderer {
   }
 
   // 构建箭头 Path2D 集合：本体、反向偏移阴影、Break 左半部遮罩
-  private buildArrowPaths(arrows: { x: number; y: number; angle: number }[]): ArrowPathSet {
-    const arrowHeight = this.scaleByRadius(SLIDE_ARROW_HEIGHT_RATIO);
-    const arrowWidth = this.scaleByRadius(SLIDE_ARROW_SPAN_RATIO);
-    const lineWidth = this.scaleByRadius(SLIDE_ARROW_WIDTH_RATIO);
+  private buildArrowPaths(
+    arrows: { x: number; y: number; angle: number }[],
+    appearanceScale: number,
+  ): ArrowPathSet {
+    const arrowHeight = this.scaleByRadius(SLIDE_ARROW_HEIGHT_RATIO) * appearanceScale;
+    const arrowWidth = this.scaleByRadius(SLIDE_ARROW_SPAN_RATIO) * appearanceScale;
+    const lineWidth = this.scaleByRadius(SLIDE_ARROW_WIDTH_RATIO) * appearanceScale;
     const pad = this.scaleByRadius(SLIDE_ARROW_PADDING_RATIO);
     // 各箭头朝向不一，阴影沿其自身反向偏移并直接烘焙入顶点坐标
     const shadowOffset = this.scaleByRadius(5 / 300);
@@ -1157,20 +1165,8 @@ export class SlideRenderer extends BaseRenderer {
 
     this.withContext(() => {
       this.context.ctx.globalAlpha = starAlpha;
-      const size = this.context.radius * SLIDE_STAR_SIZE_RATIO * starScale;
-
-      let color: string;
-      const isBreak =
-        note.allSlideBreaks?.[pathIndex] && !this.context.config.normalColorBreakSlide;
-
-      if (isBreak) {
-        color = COLORS.BREAK_ORANGE;
-      } else if (isSimultaneous) {
-        color = COLORS.SLIDE_SIMULTANEOUS;
-      } else {
-        color = this.context.config.pinkSlideStart ? COLORS.SLIDE_PINK : COLORS.SLIDE_CYAN;
-      }
-
+      const size = this.context.radius * SLIDE_STAR_SIZE_RATIO * starScale * this.getAppearanceScale("slide");
+      const color = this.getMovingStarColor(note, pathIndex, isSimultaneous);
       this.drawStar(starPos.x, starPos.y, size, color, rotation, note.isEx ?? false);
     });
   }
@@ -1226,23 +1222,19 @@ export class SlideRenderer extends BaseRenderer {
 
         if (starPos) {
           this.context.ctx.globalAlpha = starAlpha;
-          const size = this.context.radius * SLIDE_STAR_SIZE_RATIO * starScale;
-          const isBreak =
-            note.allSlideBreaks?.[pathIndex] && !this.context.config.normalColorBreakSlide;
-
-          let color: string;
-          if (isBreak) {
-            color = COLORS.BREAK_ORANGE;
-          } else if (isSimultaneous) {
-            color = COLORS.SLIDE_SIMULTANEOUS;
-          } else {
-            color = this.context.config.pinkSlideStart ? COLORS.SLIDE_PINK : COLORS.SLIDE_CYAN;
-          }
-
+          const size = this.context.radius * SLIDE_STAR_SIZE_RATIO * starScale * this.getAppearanceScale("slide");
+          const color = this.getMovingStarColor(note, pathIndex, isSimultaneous);
           this.drawStar(starPos.x, starPos.y, size, color, rotation, note.isEx ?? false);
         }
       }
     });
+  }
+
+  private getMovingStarColor(note: SlideNote, pathIndex: number, isSimultaneous: boolean): string {
+    if (note.allSlideBreaks?.[pathIndex] && !this.context.config.normalColorBreakSlide) return COLORS.BREAK_ORANGE;
+    if (isSimultaneous) return COLORS.SLIDE_SIMULTANEOUS;
+    return this.getAppearanceColor("slide")
+      ?? (this.context.config.pinkSlideStart ? COLORS.SLIDE_PINK : COLORS.SLIDE_CYAN);
   }
 
   // 绘制单颗五角星音符头部（黑底描边、镂空环面、白色轮廓及中心圆点）

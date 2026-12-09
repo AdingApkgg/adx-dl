@@ -1,0 +1,49 @@
+wmai
+
+Copyright (c) 2026 AdingApkgg
+
+This product includes third-party work. The full license texts are reproduced
+below or kept next to the files they cover.
+
+----------------------------------------------------------------------------
+1. Rendering engine — maimai-prober-frontend (MIT)
+----------------------------------------------------------------------------
+
+`packages/chart-engine` is copied almost verbatim from Lxns-Network's
+`maimai-prober-frontend` (`packages/maimai-chart-engine`), upstream commit
+`a6a1f76ee9db1891fce4ba9ebb058224ab671330`. The only change is a set of import
+paths. Files from the vendoring are listed in `packages/chart-engine/README.md`.
+
+  Copyright (c) 2026 Lxns-Network
+  MIT License — full text in `packages/chart-engine/LICENSE`.
+
+----------------------------------------------------------------------------
+2. Judgment and geometry rules — simai_flutter (MIT)
+----------------------------------------------------------------------------
+
+The judgment windows, sensor geometry and slide tracing in `packages/gameplay`
+are a re-implementation of the rules documented in
+[simai_flutter](https://github.com/Project-Fukakai/simai_flutter) (`GAMEPLAY.md`).
+
+  Copyright (c) Project-Fukakai and simai_flutter contributors
+  MIT License.
+
+----------------------------------------------------------------------------
+3. Chart data — ADX 谱面资源 (CC BY 4.0)
+----------------------------------------------------------------------------
+
+The online catalogue (`apps/api`, `apps/web/src/sources/catalog.ts`) reads
+catalogue metadata from `AdingApkgg/adx-dl`, published under CC BY 4.0.
+Attribution is displayed with the list; chart text, audio and artwork stay on
+the source host and are not re-hosted here.
+
+  Attribution requirements: https://creativecommons.org/licenses/by/4.0/
+
+----------------------------------------------------------------------------
+4. Test fixtures
+----------------------------------------------------------------------------
+
+`apps/web/test/fixtures/songs/demo/` is a real recording plus its chart, kept
+only as a fixture. `apps/web/test/fixtures/online/` holds three recordings of
+catalogue chart text, and their README lists the upstream URL and SHA-256 of
+each.

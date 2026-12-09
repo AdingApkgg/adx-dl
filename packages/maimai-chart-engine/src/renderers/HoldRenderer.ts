@@ -55,7 +55,8 @@ export class HoldRenderer extends BaseRenderer {
     exScaleFactor: number = 1,
   ): void {
     const angle = this.getButtonAngle(buttonPosition);
-    const baseSize = this.scaleByRadius(NOTE_SIZE_RATIO) * HOLD_WIDTH_RATIO;
+    const appearanceScale = this.getAppearanceScale("hold");
+    const baseSize = this.scaleByRadius(NOTE_SIZE_RATIO) * HOLD_WIDTH_RATIO * appearanceScale;
     const holdWidth = baseSize * startPosition.scale;
 
     const startX = startPosition.x;
@@ -199,7 +200,7 @@ export class HoldRenderer extends BaseRenderer {
         brightness === 1 ? hex : this.scaleHexBrightness(hex, brightness);
       const outlineColor = tint(COLORS.WHITE);
 
-      const strokeWidth = this.scaleByRadius(NOTE_STROKE_WIDTH_RATIO);
+      const strokeWidth = this.scaleByRadius(NOTE_STROKE_WIDTH_RATIO) * appearanceScale;
 
       // 先画 3 倍宽黑底，后续填充会盖住内侧半边，露出的外黑边刚好是标准线宽；EX 自身已有外框故只留内轮廓
       if (!isEx) {

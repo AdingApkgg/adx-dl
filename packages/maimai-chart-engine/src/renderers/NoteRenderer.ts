@@ -1,4 +1,6 @@
 import { BaseRenderer, type RenderContext, getGradientColors } from "./BaseRenderer";
+
+type TapAppearanceKind = "tap" | "slide";
 import type { Note, Point2D, NoteRenderPosition, ButtonPosition } from "../types";
 import {
   NOTE_SIZE_RATIO,
@@ -280,14 +282,6 @@ export class NoteRenderer extends BaseRenderer {
     });
   }
 
-  private getTapRingColors(
-    ddrColor: string | null,
-    isBreak: boolean,
-    isSimultaneous: boolean,
-  ): [string, string] {
-    return getGradientColors(ddrColor, isBreak, isSimultaneous);
-  }
-
   /** 渲染四段方向渐变圆环（起始角与按键方位对齐）。 */
   private renderDirectionalTapRing(
     x: number,
@@ -335,7 +329,10 @@ export class NoteRenderer extends BaseRenderer {
     isEx: boolean,
     timing: number,
     highlightExScale: number = 1,
+    kind: TapAppearanceKind = "tap",
   ): void {
+    const appearanceScale = this.getAppearanceScale(kind);
+    noteScale *= appearanceScale;
     // DDR 节拍颜色随 timing 实时变化，无法烘焙缓存，回退矢量路径绘制
     if (this.context.config.ddrColorMode) {
       this.drawTapNoteVector(
@@ -348,10 +345,12 @@ export class NoteRenderer extends BaseRenderer {
         isEx,
         timing,
         highlightExScale,
+        kind,
+        appearanceScale,
       );
       return;
     }
-    const sprite = this.getTapSprite(position, isBreak, isSimultaneous, isEx, highlightExScale);
+    const sprite = this.getTapSprite(position, isBreak, isSimultaneous, isEx, highlightExScale, kind);
     let cropSize = Math.ceil(
       this.getTapSpriteCropHalf(isEx, highlightExScale) * 2 * TAP_SPRITE_SUPERSAMPLE,
     );
@@ -436,13 +435,14 @@ export class NoteRenderer extends BaseRenderer {
     isSimultaneous: boolean,
     isEx: boolean,
     highlightExScale: number,
+    kind: TapAppearanceKind,
   ): HTMLCanvasElement {
-    const basis = `${this.context.radius}|${this.context.config.mirrorMode}`;
+    const basis = `${this.context.radius}|${this.context.config.mirrorMode}|${this.getAppearanceColor("tap") ?? ""}|${this.getAppearanceColor("slide") ?? ""}`;
     if (basis !== this.tapSpriteBasis) {
       this.tapSpriteCache.clear();
       this.tapSpriteBasis = basis;
     }
-    const key = `${position}|${+isBreak}|${+isSimultaneous}|${+isEx}|${highlightExScale}`;
+    const key = `${position}|${+isBreak}|${+isSimultaneous}|${+isEx}|${highlightExScale}|${kind}`;
     let sprite = this.tapSpriteCache.get(key);
     if (sprite) return sprite;
 
@@ -461,7 +461,7 @@ export class NoteRenderer extends BaseRenderer {
     const mainCtx = this.context.ctx;
     this.context.ctx = offscreenCtx;
     try {
-      this.drawTapNoteVector(0, 0, 1, position, isBreak, isSimultaneous, isEx, 0, highlightExScale);
+      this.drawTapNoteVector(0, 0, 1, position, isBreak, isSimultaneous, isEx, 0, highlightExScale, kind);
     } finally {
       this.context.ctx = mainCtx;
     }
@@ -479,7 +479,9 @@ export class NoteRenderer extends BaseRenderer {
     isSimultaneous: boolean,
     isEx: boolean,
     timing: number,
-    highlightExScale: number = 1,
+    highlightExScale: number,
+    kind: TapAppearanceKind,
+    strokeScale = 1,
   ): void {
     const baseSize = this.scaleByRadius(NOTE_SIZE_RATIO) * noteScale * 1.36;
     const outerRadius = baseSize;
@@ -500,11 +502,12 @@ export class NoteRenderer extends BaseRenderer {
       }
 
       const ddrColor = this.getDdrColor(timing);
-      const ringColors = this.getTapRingColors(ddrColor, isBreak, isSimultaneous);
+      const color = this.getAppearanceColor(kind);
+      const ringColors = getGradientColors(ddrColor, isBreak, isSimultaneous, color);
       this.renderDirectionalTapRing(x, y, innerRadius, outerRadius, position, ringColors);
 
       // 白边外各贴一圈黑边；EX 占用外圈跳过外黑边保留内黑边，黑边宽度跟随 strokeW 缩放
-      const strokeW = this.getNoteStrokeWidth();
+      const strokeW = this.getNoteStrokeWidth() * strokeScale;
       const blackBandW = strokeW;
       if (!isEx) {
         this.drawCircle(x, y, outerRadius + strokeW / 2 + blackBandW / 2);
@@ -529,7 +532,7 @@ export class NoteRenderer extends BaseRenderer {
       } else if (isBreak) {
         ctx.fillStyle = COLORS.BREAK_ORANGE;
       } else {
-        ctx.fillStyle = isSimultaneous ? COLORS.SIMULTANEOUS_GOLD : COLORS.TAP_PINK;
+        ctx.fillStyle = isSimultaneous ? COLORS.SIMULTANEOUS_GOLD : (color ?? COLORS.TAP_PINK);
       }
       ctx.fill();
     });

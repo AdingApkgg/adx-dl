@@ -17,3 +17,5 @@ export * from "./governance";
 export * from "./avatar-cas";
 export * from "./chat";
 export * from "./room";
+export * from "./play-scores";
+export * from "./play-settings-backup";

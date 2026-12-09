@@ -8,6 +8,7 @@ import {
   DDR_DARKEN_RATIO,
 } from "../utils/constants";
 import { mirrorTouchSensor, touchSensorPoint } from "../utils/touchGeometry";
+import type { NoteAppearance, NoteAppearanceKind } from "./NoteAppearance";
 
 /** 插值混合两个十六进制 RGB 颜色（#rrggbb），amount 范围 0~1。 */
 export function mixHexColor(color: string, target: string, amount: number): string {
@@ -40,6 +41,7 @@ export function getGradientColors(
   ddrColor: string | null,
   isBreak: boolean,
   isSimultaneous: boolean,
+  color?: string,
 ): [string, string] {
   if (ddrColor) {
     return [ddrColor, mixHexColor(ddrColor, COLORS.BLACK, DDR_DARKEN_RATIO)];
@@ -50,7 +52,8 @@ export function getGradientColors(
   if (isSimultaneous) {
     return [COLORS.SIMULTANEOUS_GRADIENT_START, COLORS.SIMULTANEOUS_GRADIENT_END];
   }
-  return [COLORS.TAP_GRADIENT_START, COLORS.TAP_GRADIENT_END];
+  return color ? [color, mixHexColor(color, COLORS.BLACK, 0.24)]
+    : [COLORS.TAP_GRADIENT_START, COLORS.TAP_GRADIENT_END];
 }
 
 /** 渲染上下文，持有 Canvas、中心半径几何参数、流速与渲染配置。 */
@@ -63,6 +66,7 @@ export interface RenderContext {
   hiSpeed: number;
   baseApproachTimeMs: number;
   config: RendererConfig;
+  noteAppearance?: NoteAppearance;
 }
 
 /** 渲染器基类，封装坐标与角度映射、流速计算及基础 Canvas 绘图辅助。 */
@@ -161,6 +165,14 @@ export abstract class BaseRenderer {
 
   protected scaleByRadius(ratio: number): number {
     return ratio * this.context.radius;
+  }
+
+  protected getAppearanceScale(kind: NoteAppearanceKind): number {
+    return this.context.noteAppearance?.[kind]?.scale ?? 1;
+  }
+
+  protected getAppearanceColor(kind: NoteAppearanceKind): string | undefined {
+    return this.context.noteAppearance?.[kind]?.color;
   }
 
   protected getNoteStrokeWidth(): number {

@@ -6,6 +6,7 @@ import {
 } from "../utils/touchDrawOrder";
 import { type RenderContext, getGradientColors } from "./BaseRenderer";
 import { NoteRenderer } from "./NoteRenderer";
+import { type NoteAppearance, normalizeNoteAppearance } from "./NoteAppearance";
 import { SlideRenderer } from "./SlideRenderer";
 import { HoldRenderer } from "./HoldRenderer";
 import { TouchRenderer } from "./TouchRenderer";
@@ -277,6 +278,9 @@ export class MainRenderer {
   private bpmChangeTime: number = 0;
   private bpmChangeType: "up" | "down" | null = null;
   private isPlaying: boolean = false;
+  private noteAppearance: NoteAppearance = {};
+  // Gameplay can hide judged objects without mutating the cached preview chart.
+  private gameVisibility?: { consumed(note: Note): boolean; headConsumed(note: SlideNote): boolean };
 
   private beatDisplayInfo: {
     measure: number;
@@ -304,6 +308,7 @@ export class MainRenderer {
   private backgroundVideoSrc = "";
   // 本地补丁：无 PV 的谱面用封面图当圆盘背景，上游只支持视频。re-sync 时须重打。
   private backgroundImage: HTMLImageElement | null = null;
+  private backgroundBrightness = 0.4;
   private timingTimelineChart: Chart | null = null;
   private timingTimeline: TimingTimeline | null = null;
 
@@ -397,6 +402,7 @@ export class MainRenderer {
       hiSpeed: this.config.hiSpeed,
       baseApproachTimeMs: BASE_APPROACH_TIME_MS,
       config: this.config,
+      noteAppearance: this.noteAppearance,
     };
   }
 
@@ -529,6 +535,18 @@ export class MainRenderer {
     this.fps = fps;
   }
 
+  setGameVisibility(visibility: MainRenderer["gameVisibility"]): void {
+    this.gameVisibility = visibility;
+    this.slideRenderer.invalidateTrackLayer();
+  }
+
+  /** 只更新绘制样式，不改变谱面、判定或触区。 */
+  setNoteAppearance(appearance: NoteAppearance): void {
+    this.noteAppearance = normalizeNoteAppearance(appearance);
+    this.updateRenderersContext();
+    this.slideRenderer.invalidateTrackLayer();
+  }
+
   setIsPlaying(isPlaying: boolean): void {
     this.isPlaying = isPlaying;
   }
@@ -626,6 +644,10 @@ export class MainRenderer {
     this.backgroundImage = image;
   }
 
+  setBackgroundBrightness(brightness: number): void {
+    if (Number.isFinite(brightness)) this.backgroundBrightness = Math.max(0, Math.min(1, brightness));
+  }
+
   private cacheBackgroundVideoFrame(video: HTMLVideoElement): void {
     const w = video.videoWidth;
     const h = video.videoHeight;
@@ -663,7 +685,7 @@ export class MainRenderer {
     const dw = sourceWidth * scale;
     const dh = sourceHeight * scale;
     this.ctx.drawImage(source, (s - dw) / 2, (s - dh) / 2, dw, dh);
-    this.ctx.fillStyle = "rgba(0, 0, 0, 0.6)";
+    this.ctx.fillStyle = `rgba(0, 0, 0, ${1 - this.backgroundBrightness})`;
     this.ctx.fillRect(0, 0, s, s);
     this.ctx.restore();
   }
@@ -797,6 +819,7 @@ export class MainRenderer {
     const layerTracks = this.pendingStableTracks;
     layerTracks.length = 0;
     for (let i = slideHi - 1; i >= slideLo; i--) {
+      if (this.gameVisibility?.consumed(slides[i])) continue;
       layerTracks.push({
         note: slides[i],
         index: i,
@@ -812,6 +835,7 @@ export class MainRenderer {
     this.profileMark("tracks");
 
     for (let i = slideHi - 1; i >= slideLo; i--) {
+      if (this.gameVisibility?.consumed(slides[i])) continue;
       this.slideRenderer.renderSlide(
         slides[i],
         timing.currentBeat,
@@ -838,6 +862,7 @@ export class MainRenderer {
 
     const touchCommands: TouchDrawCommand[] = [];
     for (let i = touchHi - 1; i >= touchLo; i--) {
+      if (this.gameVisibility?.consumed(touches[i])) continue;
       this.touchRenderer.renderTouch(
         touches[i],
         timing.currentBeat,
@@ -1276,6 +1301,8 @@ export class MainRenderer {
       visible.length = 0;
 
       for (const item of group.notes) {
+        if (this.gameVisibility?.consumed(item.note) ||
+            (item.kind === "slide" && this.gameVisibility?.headConsumed(item.note))) continue;
         let note: HoldStartNote | SlideNote;
         let pos: { x: number; y: number; visible: boolean };
         let color: string;
@@ -1363,7 +1390,12 @@ export class MainRenderer {
     const isSimultaneous = meta.simultaneousNoteCount >= 2;
 
     const ddrColor = this.config.ddrColorMode ? this.getDdrColor(hold.timing) : null;
-    const color = getGradientColors(ddrColor, hold.isBreakHold ?? false, isSimultaneous);
+    const color = getGradientColors(
+      ddrColor,
+      hold.isBreakHold ?? false,
+      isSimultaneous,
+      this.noteAppearance.hold?.color,
+    );
 
     this.holdRenderer.renderHold(
       startPos,
@@ -1408,7 +1440,7 @@ export class MainRenderer {
     visibleByPos.clear();
     for (let i = touchLo; i < touchHi; i++) {
       const touch = touches[i];
-      if (touch.type === "touch-hold-start") continue;
+      if (touch.type === "touch-hold-start" || this.gameVisibility?.consumed(touch)) continue;
       const timeDiff = touch.timingMs - currentTimeMs;
       const approachTime = baseApproachTime / (Math.abs(touch.hiSpeed ?? 1) || 1);
       if (timeDiff <= approachTime && timeDiff >= -50) {
@@ -1419,6 +1451,7 @@ export class MainRenderer {
 
     for (let i = touchHi - 1; i >= touchLo; i--) {
       const touch = touches[i];
+      if (this.gameVisibility?.consumed(touch)) continue;
       const pos = this.touchRenderer.getTouchPosition(touch.position);
       const isSimultaneous = this.getNoteMeta(noteMeta, touch).simultaneousNoteCount >= 2;
       this.touchRenderer.renderTouchBorder(
@@ -1453,6 +1486,7 @@ export class MainRenderer {
         slide.isEx ?? false,
         slide.timing,
         this.exScale,
+        "slide",
       );
     } else {
       const color = this.getStarHeadColor(
@@ -1465,7 +1499,7 @@ export class MainRenderer {
         : 0;
 
       if (slide.isSplitSlide) {
-        const noteSize = this.getStarNoteSize(pos.scale);
+        const noteSize = this.getStarNoteSize(pos.scale, "slide");
         if (slide.isEx) {
           this.slideRenderer.renderExSplitStarRing(
             pos.x,
@@ -1608,8 +1642,9 @@ export class MainRenderer {
     isEx: boolean,
     isBreak: boolean,
     isSimultaneous: boolean,
+    kind: "tap" | "slide" = "slide",
   ): void {
-    const noteSize = this.getStarNoteSize(scale);
+    const noteSize = this.getStarNoteSize(scale, kind);
 
     if (isEx) {
       this.slideRenderer.renderExStarRing(x, y, noteSize, isBreak, isSimultaneous, this.exScale);
@@ -1622,11 +1657,16 @@ export class MainRenderer {
     return this.config.highlightExNotes ? 1.2 : 1;
   }
 
-  private getStarNoteSize(scale: number): number {
-    return (this.radius / 12.5) * scale * 1.15 * 1.25;
+  private getStarNoteSize(scale: number, kind: "tap" | "slide"): number {
+    return (this.radius / 12.5) * scale * 1.15 * 1.25 * (this.noteAppearance[kind]?.scale ?? 1);
   }
 
-  private getStarHeadColor(timing: number, isBreak: boolean, isSimultaneous: boolean): string {
+  private getStarHeadColor(
+    timing: number,
+    isBreak: boolean,
+    isSimultaneous: boolean,
+    kind: "tap" | "slide" = "slide",
+  ): string {
     if (this.config.ddrColorMode) {
       const ddrColor = this.getDdrColor(timing);
       if (ddrColor) return ddrColor;
@@ -1634,8 +1674,8 @@ export class MainRenderer {
 
     if (isBreak) return COLORS.BREAK_ORANGE;
     if (isSimultaneous) return COLORS.SLIDE_SIMULTANEOUS;
-    if (this.config.pinkSlideStart) return COLORS.SLIDE_PINK;
-    return COLORS.SLIDE_CYAN;
+    return this.noteAppearance[kind]?.color
+      ?? (this.config.pinkSlideStart ? COLORS.SLIDE_PINK : COLORS.SLIDE_CYAN);
   }
 
   // 按预排序好的时间分层顺序（早到达的后绘制以位于顶层）依次渲染 Tap、Hold、Slide 头部
@@ -1649,6 +1689,8 @@ export class MainRenderer {
   ): void {
     for (let i = headHi - 1; i >= headLo; i--) {
       const item = layered[i];
+      if (this.gameVisibility?.consumed(item.note) ||
+          (item.kind === "slideStart" && this.gameVisibility?.headConsumed(item.note))) continue;
       if (item.kind === "tap")
         this.renderSingleTap(item.note, noteMeta, timing.currentBeat, timing.currentTimeMs);
       else if (item.kind === "hold") this.renderSingleHold(item.note, holdEndMap, noteMeta, timing);
@@ -1669,7 +1711,7 @@ export class MainRenderer {
     arcs.length = 0;
     for (let i = headHi - 1; i >= headLo; i--) {
       const item = layered[i];
-      if (item.kind !== "tap") continue;
+      if (item.kind !== "tap" || this.gameVisibility?.consumed(item.note)) continue;
       const tap = item.note;
       if (tap.timingMs <= timing.currentTimeMs) continue;
       const pos = this.noteRenderer.calculateNotePosition(
@@ -1742,11 +1784,12 @@ export class MainRenderer {
       x,
       y,
       scale,
-      this.getStarHeadColor(tap.timing, tap.type === "break", isSimultaneous),
+      this.getStarHeadColor(tap.timing, tap.type === "break", isSimultaneous, "tap"),
       rotation,
       tap.isEx ?? false,
       tap.type === "break",
       isSimultaneous,
+      "tap",
     );
   }
 

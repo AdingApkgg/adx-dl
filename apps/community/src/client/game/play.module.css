@@ -1,0 +1,404 @@
+.game,
+.result {
+  --play-stage: #101625;
+  --play-panel: #151e30;
+  --play-line: #34415b;
+  --play-ink: #f2f6ff;
+  --play-muted: #b9c6db;
+  --play-mint: #66e8d4;
+  --play-amber: #ffd086;
+  min-inline-size: 0;
+  color: var(--play-ink);
+  background: var(--play-stage);
+  border: 1px solid var(--play-line);
+  border-radius: 0.75rem;
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+}
+
+.game {
+  position: relative;
+  display: grid;
+  grid-template-areas: "hud" "field";
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 100%;
+  padding-block: max(0.55rem, env(safe-area-inset-top)) max(0.55rem, env(safe-area-inset-bottom));
+  padding-inline: max(0.55rem, env(safe-area-inset-left)) max(0.55rem, env(safe-area-inset-right));
+  border: 0;
+  border-radius: 0;
+  background: radial-gradient(ellipse at 50% 60%, #17243b, #0a0e18 72%);
+  container: play-board / inline-size;
+}
+
+.hud {
+  grid-area: hud;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas: "song stats pause";
+  align-items: center;
+  gap: 0.375rem 0.875rem;
+  justify-self: center;
+  inline-size: min(100%, 68rem);
+  min-inline-size: 0;
+  padding: 0.25rem 0.3125rem 0.625rem;
+}
+
+.identity { grid-area: song; min-inline-size: 0; }
+.boardTitle {
+  overflow: hidden;
+  color: var(--play-ink);
+  font-size: 0.9rem;
+  font-weight: 750;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.difficulty {
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  color: var(--play-amber);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.identity .difficulty {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.liveStats {
+  grid-area: stats;
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(3.25rem, 1fr);
+  font-variant-numeric: tabular-nums;
+}
+
+.liveStats > div { padding-inline: 0.65rem; border-inline-start: 1px solid var(--play-line); }
+.liveStats dt { color: var(--play-muted); font-size: 0.7rem; line-height: 1.2; }
+.liveStats dd { font-size: 1.125rem; font-weight: 780; line-height: 1.3; }
+.liveAchievement dd { min-inline-size: 9ch; color: var(--play-mint); }
+.liveCombo dd { color: var(--play-amber); }
+
+.game .pause,
+.game .secondary,
+.result .resultActions [data-variant="outline"] {
+  min-block-size: 2.75rem;
+  border: 1px solid var(--play-line);
+  background: var(--play-panel);
+  color: var(--play-ink);
+  box-shadow: none;
+}
+
+.pause { grid-area: pause; justify-self: end; }
+.game :is(.pause, .secondary):hover:not(:disabled),
+.result .resultActions [data-variant="outline"]:hover:not(:disabled) {
+  border-color: var(--play-muted);
+  background: #202d44;
+}
+
+.progress {
+  position: absolute;
+  z-index: 1;
+  inset-inline: 0;
+  inset-block-end: env(safe-area-inset-bottom, 0px);
+  display: block;
+  inline-size: 100%;
+  block-size: 0.1875rem;
+  margin: 0;
+  overflow: hidden;
+  border: 0;
+  pointer-events: none;
+  appearance: none;
+  accent-color: var(--play-mint);
+  background: var(--play-line);
+}
+
+.progress::-webkit-progress-bar { background: var(--play-line); }
+.progress::-webkit-progress-value { background: var(--play-mint); }
+.progress::-moz-progress-bar { background: var(--play-mint); }
+
+.field {
+  grid-area: field;
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-inline-size: 0;
+  min-block-size: 0;
+  container-type: size;
+}
+
+.arena {
+  position: relative;
+  /* A square sized by whichever safe-area-adjusted dimension is shorter. */
+  inline-size: min(100cqi, 100cqb);
+  aspect-ratio: 1;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 50%;
+  background: #03050a;
+  box-shadow: 0 0 0 1px #6275a344, 0 0 3rem #0008;
+}
+
+.arena canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  touch-action: none;
+  user-select: none;
+}
+
+.arena canvas:focus { outline: none; }
+.arena:has(canvas:focus-visible) { outline: 2px solid var(--play-mint); outline-offset: -2px; }
+
+.mediaTools { width: 100%; max-width: 23rem; min-width: 0; margin-inline: auto; text-align: start; }
+.mediaTools > summary { cursor: pointer; font-size: 0.8rem; color: var(--play-muted); }
+.mediaTools[open] > summary { margin-block-end: 0.45rem; }
+.mediaTools fieldset { max-block-size: min(25dvh, 12rem); overflow: auto; }
+
+.countdown {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  color: var(--play-ink);
+  text-shadow: 0 2px 12px #000;
+  font-size: clamp(2rem, 16cqi, 5rem);
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+}
+
+@container play-board (max-width: 27rem) {
+  .hud { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "song pause" "stats stats"; }
+  .liveStats { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .liveStats > div { padding: 0.3125rem 0.625rem; background: var(--play-panel); }
+  .liveStats > div:first-child { border-inline-start: 0; }
+}
+
+/* In short landscape viewports, center the dial and keep the HUD in the side space. */
+@media (orientation: landscape) and (min-width: 32rem) and (max-height: 34rem) {
+  .game {
+    grid-template-columns: clamp(8rem, 20vw, 12rem) minmax(0, 1fr) clamp(8rem, 20vw, 12rem);
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: "hud field .";
+    column-gap: 0.75rem;
+  }
+  .hud { grid-template-columns: minmax(0, 1fr); grid-template-areas: "song" "stats" "pause"; align-content: center; gap: 0.8rem; }
+  .liveStats { grid-template-columns: minmax(0, 1fr); gap: 0.3rem; }
+  .pause { justify-self: start; }
+}
+
+/* If the viewport is not wide enough for two rails, give that space to the dial. */
+@media (orientation: landscape) and (min-width: 32rem) and (max-width: 40rem) and (max-height: 34rem) {
+  .game { grid-template-columns: minmax(8rem, 22vw) minmax(0, 1fr); grid-template-areas: "hud field"; }
+}
+
+.result {
+  display: grid;
+  container: play-result / inline-size;
+  gap: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.resultHeader,
+.scorePlate,
+.breakdown,
+.resultFooter { padding-inline: clamp(0.75rem, 3cqi, 1.875rem); }
+
+.resultHeader {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  padding-block: 0.875rem;
+}
+
+.cover {
+  display: grid;
+  flex: none;
+  inline-size: clamp(3rem, 10cqi, 4.5rem);
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 1px solid var(--play-line);
+  border-radius: 0.375rem;
+  background: var(--play-panel);
+}
+
+.cover :global(.community-chart-cover-placeholder) { padding: 0; }
+.cover :global(.community-chart-cover-placeholder) span { display: none; }
+.resultIdentity { min-inline-size: 0; }
+.resultIdentity h2 { color: var(--play-muted); font-size: 0.85rem; font-weight: 650; }
+.songTitle { color: var(--play-ink); font-size: clamp(1.125rem, 3.8cqi, 1.625rem); font-weight: 780; line-height: 1.2; }
+.resultIdentity .difficulty { margin-block-start: 0.25rem; }
+
+.scorePlate {
+  display: grid;
+  gap: 0.625rem;
+  padding-block: clamp(0.875rem, 2.5cqi, 1.25rem);
+  border-block: 1px solid var(--play-line);
+  border-block-start-color: var(--play-mint);
+  background: var(--play-panel);
+}
+
+.score {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.score dt,
+.runStats dt { color: var(--play-muted); font-size: 0.8rem; font-weight: 600; }
+.achievement dd:first-of-type {
+  color: var(--play-mint);
+  font-size: clamp(1.75rem, 11cqi, 5.5rem);
+  font-weight: 850;
+  letter-spacing: -0.055em;
+  line-height: 1;
+  white-space: nowrap;
+}
+.bestDelta { margin-block-start: 0.45rem; color: var(--play-muted); font-size: 0.85rem; font-weight: 650; }
+.bestDelta[data-gain] { color: var(--play-amber); }
+
+.grade {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  min-inline-size: clamp(4rem, 17cqi, 8rem);
+  padding: 0.375rem 0.625rem;
+  border-inline: 1px solid var(--play-line);
+  text-align: center;
+}
+
+.grade dd {
+  color: var(--play-amber);
+  font-size: clamp(1.3rem, 5.5cqi, 2.5rem);
+  font-weight: 850;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.scoreMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem 1rem; }
+.clear {
+  padding: 0.1875rem 0.5rem;
+  border: 1px solid currentColor;
+  border-radius: 0.25rem;
+  color: var(--play-amber);
+  font-size: 0.8rem;
+  font-weight: 750;
+}
+.clear[data-failed] { color: #ffabb8; }
+.runStats { display: flex; flex-wrap: wrap; gap: 0.375rem 1rem; }
+.runStats > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.5rem; }
+.runStats dd { color: var(--play-ink); font-size: 0.875rem; font-weight: 700; }
+
+.breakdown {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(0.875rem, 3cqi, 1.75rem);
+  padding-block: 1rem;
+}
+.breakdown h3 { margin-block-end: 0.5rem; font-size: 0.875rem; font-weight: 750; }
+.judgmentList { border-block-start: 1px solid var(--play-line); }
+.judgment {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: 1.85rem;
+  border-block-end: 1px solid var(--play-line);
+  font-size: 0.8rem;
+}
+.judgment dt { color: var(--play-muted); }
+.judgment dd {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(4ch, max-content);
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--play-ink);
+  font-weight: 750;
+  text-align: end;
+}
+.density { background: var(--play-line); }
+.density,
+.density > span { display: block; height: 0.25rem; border-radius: 0.125rem; }
+.density > span { background: var(--judgment-fill); }
+.judgment[data-judgment="critical"] { --judgment-fill: var(--play-amber); }
+.judgment[data-judgment="perfect"] { --judgment-fill: #f1ae6f; }
+.judgment[data-judgment="great"] { --judgment-fill: #e5a9e8; }
+.judgment[data-judgment="good"] { --judgment-fill: var(--play-mint); }
+.judgment[data-judgment="miss"] { --judgment-fill: #ffabb8; }
+
+.timingSides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.timingSides > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+  padding: 0.375rem 0.5rem;
+  border-block-start: 2px solid currentColor;
+  background: var(--play-panel);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.early { color: var(--play-mint); }
+.late { color: var(--play-amber); }
+.histogram { margin-block: 0.375rem 0.5rem; }
+.histogram svg {
+  display: block;
+  inline-size: 100%;
+  block-size: 3.5rem;
+  border-block-end: 1px solid var(--play-line);
+  background: var(--play-panel);
+  color: var(--play-muted);
+}
+.timingAxis { display: flex; justify-content: space-between; color: var(--play-muted); font-size: 0.6875rem; }
+.timingStats { display: grid; margin-block-start: 0.375rem; gap: 0.1875rem; }
+.timingStats > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 0.5rem; font-size: 0.75rem; }
+.timingStats dt { color: var(--play-muted); }
+.timingStats dd { font-weight: 700; }
+
+.resultFooter {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5625rem;
+  padding-block: 0.875rem;
+  border-block-end: 1px solid var(--play-line);
+  background: var(--play-panel);
+}
+.resultActions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.saveStatus { color: var(--play-muted); font-size: 0.8rem; }
+.saveStatus[role="alert"] { color: #ffabb8; }
+
+:is(.game, .result) :is(button, a, h2):focus-visible { outline: 2px solid var(--play-mint); outline-offset: 3px; }
+
+@container play-result (max-width: 35rem) {
+  .breakdown { grid-template-columns: minmax(0, 1fr); }
+  .achievement dd:first-of-type { font-size: clamp(1.75rem, 10cqi, 3.35rem); }
+}
+
+@container play-result (max-width: 24rem) {
+  .score { gap: 0.375rem; }
+  .grade { padding-inline: 0.25rem; }
+  .resultActions > :is(a, button) { flex: 1 1 8rem; }
+}
+
+@media (forced-colors: active) {
+  .arena:has(canvas:focus-visible),
+  :is(.game, .result) :is(button, a, h2):focus-visible { outline-color: Highlight; }
+  .progress { appearance: auto; }
+}

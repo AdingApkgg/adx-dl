@@ -7,15 +7,17 @@ import { getLocale, localizeHref } from "@/paraglide/runtime.js";
 import type { ApiClient } from "@/shared/api-client";
 import type { PublicChartsPageDto } from "@/shared/charts";
 import type { FeaturedState, NoticePage, PublicNotice } from "@/shared/community-site";
+import type { StatsRanking } from "@/shared/community-stats";
 import type { DiscoveryPage } from "@/shared/discovery-search";
 import type { PublicListSummary } from "@/shared/library";
 import { apiContext } from "@/shared/router-context";
 
+import { statNumber } from "../components/community-stats";
 import { DiscoverySearch } from "../components/discovery-search";
 import { DailyDiscovery, DiscoverySections, PublicCommandLink, RandomDiscovery } from "../components/discovery-ui";
 import { PublicListCard } from "../components/library-ui";
 import { MotionGroup } from "../components/motion-ui";
-import { PageTitle } from "../components/page-title";
+import { PageTitle, textLinkClass } from "../components/page-title";
 import { PUBLIC_CHART_GRID_CLASS, PublicChartCard } from "../components/public-chart-card";
 import { SiteNoticeList } from "../components/site-notice-list";
 import { Skeleton } from "../components/ui/skeleton";
@@ -24,6 +26,7 @@ import { CompassIcon, Grid2X2Icon, PlusIcon } from "../components/ui/icons";
 import { getBrowserApi } from "../lib/browser";
 import { canonicalLink, localeAlternates, openGraph, originFrom } from "../lib/seo";
 import { siteApi } from "../queries/community-site";
+import { statsApi } from "../queries/community-stats";
 import { discoveryApi } from "../queries/discovery";
 import { libraryApi } from "../queries/library";
 import { publicChartsApi } from "../queries/public-charts";
@@ -55,6 +58,7 @@ function loadHome(api: ApiClient, navigationSignal: AbortSignal) {
     daily: discovery.then(page => page?.daily ?? null),
     featured: site.featured(signal).catch(() => null),
     notices: site.notices(undefined, signal).catch(() => null),
+    playHeat: statsApi(api).leaderboard({ days: "7", sort: "plays" }, signal).then(page => page.items).catch(() => null),
   };
 }
 
@@ -91,7 +95,34 @@ function NoticeContent({ value }: { value: NoticePage<PublicNotice> | null }) {
   return <section aria-label={m.site_notices()}><SiteNoticeList items={value.items.slice(0, 1)} /></section>;
 }
 
+function PlayHeatEntries({ items }: { items: StatsRanking[] | null }) {
+  if (items === null) return <p role="status" className="community-public-unavailable">{m.home_play_heat_unavailable()}</p>;
+  if (!items.length) return <p role="status" className="text-base text-muted-foreground">{m.home_play_heat_empty()}</p>;
+  return (
+    // biome-ignore lint/a11y/noRedundantRoles: Safari drops list semantics when list-style is none.
+    <ol role="list" className="m-0 list-none divide-y divide-border border-y border-border p-0">
+      {items.slice(0, 5).map((item, index) => (
+        <li key={item.publicId} className="grid grid-cols-[2ch_minmax(0,1fr)_auto] items-center gap-x-3 text-base">
+          <span className="community-ranking-position text-end"><span className="sr-only">{m.leaderboard_rank()} </span>{index + 1}</span>
+          <Link className={`${textLinkClass} flex min-h-11 min-w-0 items-center [overflow-wrap:anywhere]`} to={localizeHref(`/charts/${item.publicId}`)}>{item.title}</Link>
+          <span className="text-end font-medium tabular-nums">{m.home_play_heat_count({ count: statNumber(item.plays ?? 0) })}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
 
+function PlayHeat({ ranking }: { ranking: Promise<StatsRanking[] | null> }) {
+  return <section className="community-catalog-section" aria-labelledby="home-play-heat-title">
+    <header className="community-section-heading community-catalog-section-heading">
+      <h2 id="home-play-heat-title" className="community-section-title">{m.home_play_heat_title()}</h2>
+      <Link className="community-inline-action" to={localizeHref("/leaderboard?days=7&sort=plays")}>{m.discovery_more()}</Link>
+    </header>
+    <Suspense fallback={<div aria-busy="true"><Skeleton aria-hidden="true" className="h-12 w-full" /></div>}>
+      <Await resolve={ranking} errorElement={<PlayHeatEntries items={null} />}>{items => <PlayHeatEntries items={items} />}</Await>
+    </Suspense>
+  </section>;
+}
 
 function ChartSection({ title, charts, unavailable }: {
   title: string; charts: PublicChartsPageDto["items"]; unavailable?: boolean;
@@ -172,6 +203,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       <Suspense fallback={null}>
         <Await resolve={loaderData.notices} errorElement={<NoticeContent value={null} />}>{value => <NoticeContent value={value} />}</Await>
       </Suspense>
+      <PlayHeat ranking={loaderData.playHeat} />
       <Suspense fallback={<CatalogPlaceholder />}>
         <Await resolve={loaderData.catalog} errorElement={<CatalogContent value={unavailableCatalog} />}>{value => <CatalogContent value={value} />}</Await>
       </Suspense>

@@ -7,6 +7,8 @@ import {communitySiteRoutes} from "./community-site";
 import {discussionRoutes} from "./discussions";
 import { dashFeedbackRoutes, feedbackRoutes } from "./feedback";
 import { statsRoutes } from "./community-stats";
+import { playScoreRoutes } from "./play-scores";
+import { playSettingsBackupRoutes } from "./play-settings-backup";
 import { Hono } from "hono";
 
 import type { AppEnv } from "../app-env";
@@ -37,6 +39,7 @@ export const apiV1 = new Hono<AppEnv>()
   .route("/discussions", discussionRoutes)
   .route("/feedback", feedbackRoutes)
   .route("/stats", statsRoutes)
+  .route("/play-scores", playScoreRoutes)
   .route("/presence", presenceRoutes)
   .route("/dash/feedback", dashFeedbackRoutes)
   .route("/dash/chat", dashChatRoutes)
@@ -51,6 +54,7 @@ export const apiV1 = new Hono<AppEnv>()
   .route("/room", roomRoutes)
   .route("/me/favorites", favoriteRoutes)
   .route("/me/reports", myReportRoutes)
+  .route("/me/play-settings-backup", playSettingsBackupRoutes)
   .route("/charts", publicChartRoutes)
   .route("/me", meRoutes)
   // 个人主页的公开资料（spec 第 10.5 节），不要求登录。

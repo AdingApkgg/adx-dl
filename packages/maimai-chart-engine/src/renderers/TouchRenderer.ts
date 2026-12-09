@@ -73,7 +73,8 @@ export class TouchRenderer extends BaseRenderer {
     i: number,
   ): HTMLCanvasElement {
     const backingScale = this.getBackingScale();
-    const basis = `${this.context.radius}|${backingScale}`;
+    const touchColor = this.getAppearanceColor("touch");
+    const basis = `${this.context.radius}|${backingScale}|${touchColor ?? ""}`;
     if (this.touchSpriteBasis !== basis) {
       this.touchPetalSprites.clear();
       this.touchSpriteBasis = basis;
@@ -164,8 +165,8 @@ export class TouchRenderer extends BaseRenderer {
         } else {
           const gradient = sctx.createLinearGradient(0, 0, tipX, tipY);
           const isEach = kind === "s";
-          gradient.addColorStop(0, isEach ? COLORS.TOUCH_SIMULTANEOUS_YELLOW : COLORS.TOUCH_CYAN);
-          gradient.addColorStop(1, isEach ? COLORS.SIMULTANEOUS_GOLD : COLORS.TOUCH_BLUE);
+          gradient.addColorStop(0, isEach ? COLORS.TOUCH_SIMULTANEOUS_YELLOW : (touchColor ?? COLORS.TOUCH_CYAN));
+          gradient.addColorStop(1, isEach ? COLORS.SIMULTANEOUS_GOLD : (touchColor ? mixHexColor(touchColor, COLORS.BLACK, 0.22) : COLORS.TOUCH_BLUE));
           fillStyle = gradient;
         }
         sctx.beginPath();
@@ -346,6 +347,7 @@ export class TouchRenderer extends BaseRenderer {
     }
 
     const position = this.getTouchPosition(note.position);
+    const appearanceScale = this.getAppearanceScale("touch");
     const isHoldActive = isHold && timeDiff < 0;
     const ctx = this.context.ctx;
 
@@ -410,6 +412,11 @@ export class TouchRenderer extends BaseRenderer {
 
     const drawPart = (part: TouchPart) => {
       ctx.save();
+      if (appearanceScale !== 1) {
+        ctx.translate(position.x, position.y);
+        ctx.scale(appearanceScale, appearanceScale);
+        ctx.translate(-position.x, -position.y);
+      }
       ctx.globalAlpha = alpha;
 
       if (
@@ -578,7 +585,8 @@ export class TouchRenderer extends BaseRenderer {
         ctx.beginPath();
         ctx.arc(position.x, position.y, centerSize, 0, Math.PI * 2);
         this.stroke(COLORS.BLACK, strokeWidth * 3);
-        ctx.fillStyle = isSimultaneous ? "#FFFF00" : "#00BFFF";
+        const touchColor = !isHold && !ddrColor ? this.getAppearanceColor("touch") : undefined;
+        ctx.fillStyle = isSimultaneous ? "#FFFF00" : (touchColor ?? "#00BFFF");
         ctx.fill();
         this.stroke(COLORS.WHITE, strokeWidth);
       }
@@ -602,16 +610,19 @@ export class TouchRenderer extends BaseRenderer {
       return;
     }
 
-    const boxSize = this.scaleByRadius(1 / 4.46) * 1.1 * 1.2;
-    const cornerRadius = this.scaleByRadius(NOTE_SIZE_RATIO);
-    const color = isSimultaneous ? COLORS.SIMULTANEOUS_GOLD : COLORS.TOUCH_CYAN;
+    const appearanceScale = this.getAppearanceScale("touch");
+    const boxSize = this.scaleByRadius(1 / 4.46) * 1.1 * 1.2 * appearanceScale;
+    const cornerRadius = this.scaleByRadius(NOTE_SIZE_RATIO) * appearanceScale;
+    const touchColor = this.context.config.ddrColorMode ? undefined : this.getAppearanceColor("touch");
+    const color = isSimultaneous ? COLORS.SIMULTANEOUS_GOLD : (touchColor ?? COLORS.TOUCH_CYAN);
+    const lineWidth = 3 * appearanceScale;
 
     if (visibleTouchCount >= 3) {
       const largerSize = boxSize * 1.2;
-      this.drawTouchBorderBox(position.x, position.y, largerSize, cornerRadius, color, 3);
+      this.drawTouchBorderBox(position.x, position.y, largerSize, cornerRadius, color, lineWidth);
     }
 
-    this.drawTouchBorderBox(position.x, position.y, boxSize, cornerRadius, color, 3);
+    this.drawTouchBorderBox(position.x, position.y, boxSize, cornerRadius, color, lineWidth);
   }
 
   /** 绘制单层带缺口的圆角矩形框。 */

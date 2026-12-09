@@ -7,6 +7,7 @@ import { MemoryRouter, RouterContextProvider } from "react-router";
 import { m } from "@/paraglide/messages.js";
 import type { ApiClient } from "@/shared/api-client";
 import type { PublicChartDto } from "@/shared/charts";
+import type { StatsRanking } from "@/shared/community-stats";
 import type { DiscoveryPage, SearchGroup } from "@/shared/discovery-search";
 import { makeQueryClient } from "@/shared/query-client";
 import { apiContext } from "@/shared/router-context";
@@ -29,9 +30,10 @@ type Fixture = {
   getDiscovery?: () => Promise<Response>;
   getCharts?: (args: unknown, options: { init: RequestInit }) => Promise<Response>;
   getLists?: () => Promise<Response>;
+  getLeaderboard?: (args: unknown, options: { init: RequestInit }) => Response | Promise<Response>;
 };
 
-function contextFor({ getDiscovery, getCharts, getLists }: Fixture = {}) {
+function contextFor({ getDiscovery, getCharts, getLists, getLeaderboard }: Fixture = {}) {
   const requests: string[] = [];
   const track = <Args extends unknown[]>(name: string, run: (...args: Args) => Response | Promise<Response>) =>
     async (...args: Args) => { requests.push(name); return run(...args); };
@@ -45,6 +47,7 @@ function contextFor({ getDiscovery, getCharts, getLists }: Fixture = {}) {
         featured: { $get: track("featured", () => Response.json({ revision: 0, ids: [], items: [] })) },
         notices: { $get: track("notices", emptyPage) },
       },
+      stats: { leaderboard: { $get: track("leaderboard", getLeaderboard ?? (() => Response.json({ items: [] }))) } },
     } },
   } as unknown as ApiClient;
   const context = new RouterContextProvider();
@@ -86,9 +89,10 @@ function expectHomeControls(html: string) {
 }
 
 describe("homepage loading", () => {
-  test("streams the search and commands before discovery, then fills the daily chart without fetching fallbacks", async () => {
+  test("streams the search and commands while discovery and heat load, then fills the daily chart without fetching fallbacks", async () => {
     const deferred = Promise.withResolvers<Response>();
-    const { context, requests } = contextFor({ getDiscovery: () => deferred.promise });
+    const heat = Promise.withResolvers<Response>();
+    const { context, requests } = contextFor({ getDiscovery: () => deferred.promise, getLeaderboard: () => heat.promise });
     const data = visit(context);
     const reader = (await render(data)).getReader();
     const decoder = new TextDecoder();
@@ -97,16 +101,18 @@ describe("homepage loading", () => {
       const first = await reader.read();
       expect(first.done).toBe(false);
       shell = decoder.decode(first.value, { stream: true });
-      while (!shell.includes('href="/me/charts/new"')) {
+      while (!shell.includes(m.home_play_heat_title())) {
         const chunk = await reader.read();
         if (chunk.done) break;
         shell += decoder.decode(chunk.value, { stream: true });
       }
       expectHomeControls(shell);
+      expect(shell).toContain(m.home_play_heat_title());
       expect(shell).not.toContain(chart.title);
-      expect(requests).toEqual(["discovery", "featured", "notices"]);
+      expect(requests).toEqual(["discovery", "featured", "notices", "leaderboard"]);
     } finally {
       deferred.resolve(Response.json(discovery));
+      heat.resolve(Response.json({ items: [] }));
     }
     let html = shell;
     for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
@@ -116,7 +122,34 @@ describe("homepage loading", () => {
     expect(html).toContain(chart.title);
     expect(html).toContain('href="/charts/42"');
     expect(await data.catalog).toEqual({ discovery });
-    expect(requests).toEqual(["discovery", "featured", "notices"]);
+    expect(requests).toEqual(["discovery", "featured", "notices", "leaderboard"]);
+  });
+
+  test("fetches the seven-day play ranking without waiting for discovery", async () => {
+    const deferred = Promise.withResolvers<Response>();
+    const ranking = { publicId: "91", title: "Popular song", views: 96, downloads: 3, likes: 2, favorites: 1, plays: 54 } satisfies StatsRanking;
+    const queries: unknown[] = [];
+    const { context } = contextFor({
+      getDiscovery: () => deferred.promise,
+      getLeaderboard: args => {
+        queries.push(args);
+        return Response.json({ items: [ranking] });
+      },
+    });
+    try {
+      const data = visit(context);
+      expect(queries).toEqual([{ query: { days: "7", sort: "plays" } }]);
+      expect(await data.playHeat).toEqual([ranking]);
+    } finally {
+      deferred.resolve(Response.json(discovery));
+    }
+  });
+
+  test("keeps the discovery catalog when the play ranking API fails", async () => {
+    const { context } = contextFor({ getLeaderboard: () => new Response(null, { status: 503 }) });
+    const data = visit(context);
+    expect(await data.catalog).toEqual({ discovery });
+    expect(await data.playHeat).toBeNull();
   });
 
   test("reads eight fresh public charts and public lists only when discovery is unavailable", async () => {
@@ -137,7 +170,7 @@ describe("homepage loading", () => {
     expectHomeControls(html);
     expect(html).toContain(chart.title);
     expect(html).not.toContain(chart.summary.title);
-    expect(requests).toEqual(["discovery", "featured", "notices", "charts", "lists"]);
+    expect(requests).toEqual(["discovery", "featured", "notices", "leaderboard", "charts", "lists"]);
 
     items.length = 0;
     const current = visit(context);
@@ -162,6 +195,20 @@ describe("homepage loading", () => {
     navigation.abort();
     deferred.resolve(new Response(null, { status: 503 }));
     expect(await data.catalog).toEqual({ discovery: null, publicCharts: null, lists: null });
-    expect(requests).toEqual(["discovery", "featured", "notices"]);
+    expect(requests).toEqual(["discovery", "featured", "notices", "leaderboard"]);
+  });
+
+  test("cancels the play ranking request when the visitor leaves", async () => {
+    const navigation = new AbortController();
+    let playSignal: AbortSignal | null | undefined;
+    const { context } = contextFor({
+      getLeaderboard: (_args, { init }) => {
+        playSignal = init.signal;
+        return Response.json({ items: [] });
+      },
+    });
+    visit(context, navigation.signal);
+    navigation.abort();
+    expect(playSignal?.aborted).toBe(true);
   });
 });

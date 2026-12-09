@@ -281,6 +281,27 @@
       "when": 1796205610007,
       "tag": "0039_discussion_body_formats",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796205610008,
+      "tag": "0040_player_scores",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796205610009,
+      "tag": "0041_chart_play_stats",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1796205610010,
+      "tag": "0042_play_settings_backup",
+      "breakpoints": true
     }
   ]
 }

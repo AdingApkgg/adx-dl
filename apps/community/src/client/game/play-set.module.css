@@ -1,0 +1,36 @@
+.section {
+  display: grid;
+  gap: 0.875rem;
+  min-inline-size: 0;
+  padding: clamp(0.875rem, 3vw, 1.375rem);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg, 0.75rem);
+  background: var(--color-card);
+  color: var(--color-card-foreground);
+}
+
+.section :is(h2, h3, p) { margin: 0; }
+.section :is(h2, h3) { overflow-wrap: anywhere; font-weight: 650; }
+.section h2 { font-size: 1.15rem; }
+.description { color: var(--color-muted-foreground); }
+
+.form, .actions, .row, .status, .pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.form { align-items: end; }
+.field { display: grid; gap: 0.25rem; min-inline-size: 0; }
+.search { flex: 1 1 14rem; }
+.catalogList, .queue { display: grid; gap: 0.625rem; margin: 0; padding-inline-start: 0; }
+.catalogList { list-style: none; }
+.queue { padding-inline-start: 1.5rem; }
+.row { justify-content: space-between; padding-block: 0.5rem; border-block-start: 1px solid var(--color-border); }
+.rowText { flex: 1 1 12rem; overflow-wrap: anywhere; }
+.rowText p { color: var(--color-muted-foreground); }
+.row :is(button, a), .actions :is(button, a), .pager :is(button, a) { min-block-size: 2.5rem; }
+.slot { max-inline-size: min(100%, 16rem); }
+.pending { font-weight: 650; }
+.score { font-variant-numeric: tabular-nums; }

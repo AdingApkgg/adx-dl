@@ -4,7 +4,7 @@ import { data, Form, Link } from "react-router";
 import { m } from "@/paraglide/messages.js";
 import { localizeHref } from "@/paraglide/runtime.js";
 import { ApiError } from "@/shared/api-client";
-import { leaderboardFilters, statMetrics } from "@/shared/community-stats";
+import { leaderboardApiFilters, leaderboardMetrics } from "@/shared/community-stats";
 import { apiContext } from "@/shared/router-context";
 import { metricName, StatsRankingTable } from "../components/community-stats";
 import { ErrorCard } from "../components/error-card";
@@ -17,7 +17,7 @@ export const headers = () => publicHeaders;
 export function meta() { return [{ title: `${m.leaderboard_title()} · ${m.site_name()}` }]; }
 
 export async function loader({ context, url }: Route.LoaderArgs) {
-  const filters = leaderboardFilters.safeParse(Object.fromEntries(url.searchParams));
+  const filters = leaderboardApiFilters.safeParse(Object.fromEntries(url.searchParams));
   if (!filters.success) throw data(null, { status: 400, headers: publicHeaders });
   const days = filters.data.days ?? "7", sort = filters.data.sort ?? "downloads";
   try {
@@ -43,7 +43,7 @@ export default function Leaderboard({ loaderData: { items, days, sort } }: Route
       </label>
       <label className="grid gap-1 text-base">{m.stats_rank_by()}
         <Select name="sort" defaultValue={sort} className="min-h-11 rounded-md border bg-background px-3">
-          {statMetrics.map(metric => <option key={metric} value={metric}>{metricName(metric)}</option>)}
+          {leaderboardMetrics.map(metric => <option key={metric} value={metric}>{metricName(metric)}</option>)}
         </Select>
       </label>
       <Button>{m.discussion_apply()}</Button>
