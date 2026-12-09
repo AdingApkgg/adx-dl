@@ -38,7 +38,7 @@ export type AuthDeps = {
   rateLimitStore: RateLimitStore;
   /** Better Auth 自带的限流默认只在 NODE_ENV=production 时开；测试要测它就显式传 true。 */
   rateLimitEnabled: boolean;
-  /** QQ 发码、只用通行密钥注册之前的人机验证。 */
+  /** QQ 发码、密码等登录流程的人机验证。 */
   verifyTurnstile: TurnstileVerifier;
   emailLogin?: LocalLoginDeps["email"];
   qq: { codes: QqCodeStore; sender: QqSender; hasher: QqHasher };
@@ -102,7 +102,7 @@ export function createAuth(deps: AuthDeps) {
         write("better_auth", { level, message, ...detail });
       },
     },
-    // transaction：Google 新用户的"建用户 + 建绑定"、通行密钥注册的"建号 + 存密钥 + 建会话"都要原子。
+    // transaction：Google 新用户的"建用户 + 建绑定"要原子。
     database: drizzleAdapter(db, { provider: "pg", schema, transaction: true }),
     // 不配 secondaryStorage：会话和 verification 只存 PG（见本计划"与 spec 的偏离"第 2 条）。
     emailAndPassword: { enabled: false },
@@ -195,7 +195,7 @@ export function createAuth(deps: AuthDeps) {
       user: {
         create: {
           // 钩子里拿不到 Better Auth 生成的 id（调研实测），所以在这里自己生成，同时写占位邮箱。
-          // 不先查 id 有没有被占用：这个钩子跑在建号的事务里（通行密钥注册、Google 新用户），查重要从连接池
+          // 不先查 id 有没有被占用：这个钩子跑在建号的事务里（例如 Google 新用户），查重要从连接池
           // 另占一个连接；同时进来"池大小 + 1"个新用户时，事务全都占着一个连接在等第二个，互相等死。
           // 31^10 ≈ 8.2×10^14 个 id 里撞上已有 id 的概率约为"用户数 ÷ 8.2×10^14"，真撞上了，主键约束
           // 让这一次建号失败（500），用户重试即可。spec 写的"插入冲突时重试"做不到：失败时 Better Auth 的
@@ -310,7 +310,6 @@ export function createAuth(deps: AuthDeps) {
       passkeyPlugin({
         publicOrigin: deps.publicOrigin,
         rpName: "INOTE Community",
-        verifyTurnstile: deps.verifyTurnstile,
       }),
       accountRules({ db }),
       qqLogin({ ...deps.qq, verifyTurnstile: deps.verifyTurnstile, log }),

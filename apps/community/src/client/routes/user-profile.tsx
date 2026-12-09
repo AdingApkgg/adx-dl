@@ -153,21 +153,20 @@ function UserContent({ id, works, worksFilters, hasLiveProfile }: {
     return (
       <main className="space-y-4">
         <PageTitle description={m.user_page_pending_body()}>{m.user_page_pending_title()}</PageTitle>
-        <p className="text-sm text-muted-foreground">{m.user_page_id({ id: profile.publicId })}</p>
+        <p className="text-base text-muted-foreground">{m.user_page_id({ id: profile.publicId })}</p>
       </main>
     );
   }
-  // 资料头部（spec 第 7.5 节）：大头像、昵称、用户 ID、注册日期，下面是简介。
+  // 资料头部：昵称、用户 ID、注册日期，下面是简介与账号操作。
   return (
-    <main className="space-y-6">
-      {returnHref && returnHref !== location.pathname + location.search ? <Link to={returnHref} state={returnState ? publicListBackState(returnState) : undefined} className="text-sm underline">{m.public_chart_back_results()}</Link> : null}
+    <main className="community-catalog-page community-catalog-workspace community-profile-page">
+      {returnHref && returnHref !== location.pathname + location.search ? <Link to={returnHref} state={returnState ? publicListBackState(returnState) : undefined} className="text-base underline">{m.public_chart_back_results()}</Link> : null}
       <section id="author-profile" aria-label={m.ui_social_profile()} className="community-profile-panel community-panel">
         <div className="community-profile-identity">
-          <Avatar image={profile.image} id={profile.id} name={profile.name} size={80} priority />
+          <Avatar image={profile.image} id={profile.id} name={profile.name} size={64} priority />
           <div className="min-w-0 space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{m.ui_social_profile()}</p>
-            <h1 className="break-words text-2xl font-bold tracking-tight sm:text-3xl">{profile.name}</h1>
-            <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+            <PageTitle>{profile.name}</PageTitle>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-base text-muted-foreground">
               <span>{m.user_page_id({ id: profile.publicId })}</span>
               <LocalTime value={profile.createdAt} dateOnly label={date => m.user_page_joined({ date })} />
             </div>
@@ -175,7 +174,7 @@ function UserContent({ id, works, worksFilters, hasLiveProfile }: {
               ownerActorId={me?.status === "active" && me.id === profile.id ? me.id : null} /> : null}
           </div>
         </div>
-        <p className="community-profile-bio break-words text-sm leading-7" style={{ whiteSpace: "pre-line" }}>{profile.bio || m.user_page_no_bio()}</p>
+        <p className="community-profile-bio break-words text-base leading-7" style={{ whiteSpace: "pre-line" }}>{profile.bio || m.user_page_no_bio()}</p>
         <div className="community-profile-actions">
           {block?.blocked ? null : <FollowAuthor publicId={profile.publicId} />}
           {me?.status === "active" && me.id === profile.id ? <Button asChild variant="outline" className="min-h-11"><Link to={localizeHref("/me/followers")}>{m.followers_title()}</Link></Button> : null}
@@ -196,13 +195,13 @@ function UserContent({ id, works, worksFilters, hasLiveProfile }: {
       <nav className="community-content-nav" aria-label={m.ui_content_navigation()}><a href="#author-profile">{m.ui_social_profile()}</a><a href="#author-public-charts">{m.user_public_charts()}</a></nav>
       <section aria-labelledby="author-public-charts" className="space-y-4">
         <div className="community-section-heading"><h2 id="author-public-charts" className="community-section-title">{m.user_public_charts()}</h2></div>
-        <p className="text-sm leading-6 text-muted-foreground">{m.ui_social_public_works_hint()}</p>
+        <p className="text-base leading-6 text-muted-foreground">{m.ui_social_public_works_hint()}</p>
         {worksFilters ? <PublicChartSearchForm lockedAuthor filters={worksFilters} base={localizeHref(`/u/${profile.publicId}`)} /> : null}
         <Suspense fallback={<LoadingState label={m.ui_route_loading()} />}>
           <Await resolve={works}>
             {(page: PublicChartsPageDto | null) => page && worksFilters
               ? <PublicChartBrowser page={page} filters={worksFilters} base={localizeHref(`/u/${profile.publicId}`)} headingLevel={3} />
-              : <p role="status" className="text-sm text-muted-foreground">{m.public_charts_unavailable()}</p>}
+              : <p role="status" className="community-public-unavailable">{m.public_charts_unavailable()}</p>}
           </Await>
         </Suspense>
       </section>
@@ -215,7 +214,7 @@ function PublicProfileObservation({ publicId, ownerActorId }: { publicId: string
   if (!observation) return null;
   const location = formatLiveLocation(observation, getLocale());
   if (!location && !observation.os && !observation.browser) return null;
-  return <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+  return <div className="flex flex-wrap gap-x-4 gap-y-1 text-base text-muted-foreground">
     {location ? <span className="min-w-0 break-words">{m.user_page_live_location({ location })}</span> : null}
     {observation.os ? <span className="min-w-0 break-words">{m.user_page_live_os({ name: observation.os })}</span> : null}
     {observation.browser ? <span className="min-w-0 break-words">{m.user_page_live_browser({ name: observation.browser })}</span> : null}

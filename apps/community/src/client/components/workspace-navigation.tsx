@@ -1,4 +1,3 @@
-import { Nav, NavSectionHeader } from "@fluentui/react-components";
 import { BookOpenIcon,ChevronDownIcon,FileMusicIcon,FolderInputIcon,HeartIcon,LayoutDashboardIcon,LibraryIcon,MessageSquareIcon,SettingsIcon,ShieldCheckIcon,UserIcon,UsersIcon,BellIcon,RadioIcon,FlagIcon,type CommunityIcon } from "@/client/components/ui/icons";
 import {SheetClose} from "@/client/components/ui/sheet";
 import { currentNavHref, NavigationItem } from "@/client/components/ui/navigation-link";
@@ -19,12 +18,12 @@ function workspaceGroups(){
 export function WorkspaceLinks({closeOnSelect=false}:{closeOnSelect?:boolean}){
  const path = deLocalizeHref(useLocation().pathname);
  return <>{workspaceGroups().map(group => (
-   <Nav key={group.key} role="navigation" aria-label={group.title} className="community-nav-group" density="small" selectedValue={currentNavHref(path, group.items)}>
-     <NavSectionHeader className="community-nav-label">{group.title}</NavSectionHeader>
+   <nav key={group.key} aria-label={group.title} className="community-nav-group">
+     <p className="community-nav-label">{group.title}</p>
      {group.items.map(({ href, label, icon: Icon }) => {
        const link = <NavigationItem
          key={href}
-         value={href}
+         aria-current={currentNavHref(path, group.items) === href ? "page" : undefined}
          to={localizeHref(href)}
          aria-label={`${label} · ${group.title}`}
          icon={<Icon aria-hidden="true" />}
@@ -33,11 +32,11 @@ export function WorkspaceLinks({closeOnSelect=false}:{closeOnSelect?:boolean}){
        </NavigationItem>;
        return closeOnSelect ? <SheetClose key={href} asChild>{link}</SheetClose> : link;
      })}
-   </Nav>
+   </nav>
  ))}</>;
 }
 export function WorkspaceNavigation(){
  const path=deLocalizeHref(useLocation().pathname),section=workspaceSection(path),groups=workspaceGroups();
  const content=<WorkspaceLinks/>;
- return <aside className="community-workspace-nav"><div className="hidden lg:block"><p className="community-workspace-title">{m.ui_workspace()}</p>{content}</div><details key={path} className="community-mobile-sections lg:hidden"><summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 px-4 py-3 text-sm font-medium">{groups.find(g=>g.key===section)?.title??m.ui_workspace()}<ChevronDownIcon className="size-4" aria-hidden="true"/></summary><div className="grid gap-3 border-t p-3 sm:grid-cols-2">{content}</div></details></aside>;
+ return <aside className="community-workspace-nav"><div className="hidden lg:block"><p className="community-workspace-title">{m.ui_workspace()}</p>{content}</div><details key={path} className="community-mobile-sections lg:hidden"><summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 px-4 py-3 text-base font-medium">{groups.find(g=>g.key===section)?.title??m.ui_workspace()}<ChevronDownIcon className="size-4" aria-hidden="true"/></summary><div className="grid gap-3 border-t p-3 sm:grid-cols-2">{content}</div></details></aside>;
 }

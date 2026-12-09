@@ -6,10 +6,10 @@ import { avatarColor, compactAvatarUrl } from "@/shared/avatar";
 import { Avatar } from "./avatar";
 
 describe("Avatar", () => {
-  test("Fluent 头像保留按用户区分的背景和本地化首字", () => {
+  test("Kumo 头像保留按用户区分的背景和本地化首字", () => {
     const html = renderToStaticMarkup(<Avatar id="abc2345678" name="阿丁" size={64} />);
 
-    expect(html).toContain("fui-Avatar");
+    expect(html).toContain("community-kumo-avatar");
     expect(html).toContain('aria-hidden="true"');
     expect(html).toContain(`background-color:${avatarColor("abc2345678")}`);
     expect(html).toContain(">阿</span>");

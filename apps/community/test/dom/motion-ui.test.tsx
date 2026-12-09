@@ -1,4 +1,4 @@
-import { motionTokens } from "@fluentui/react-motion";
+import { motionTiming } from "@/client/lib/motion-timing";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { renderToString } from "react-dom/server";
@@ -74,8 +74,8 @@ test("query/hash changes keep the input, focus and route instance; only pathname
   await act(async () => { await router.navigate("/another-draft?sort=new"); });
   expect(animate).toHaveBeenCalledTimes(1);
   const [frames, timing] = animate.mock.calls[0]!;
-  expect(frames).toEqual([{ opacity: 0.92 }, { opacity: 1 }]);
-  expect(timing).toMatchObject({ duration: motionTokens.durationNormal, easing: motionTokens.curveDecelerateMin });
+  expect(frames).toEqual({ opacity: [0.92, 1] });
+  expect(timing).toMatchObject({ duration: motionTiming.normal, easing: "cubic-bezier(0.2, 0, 0, 1)" });
   expect(document.querySelector('[data-community-motion="route"]')).toBe(route);
   expect(screen.getByRole("textbox", { name: "Private draft" })).toBe(input);
   expect(input.value).toBe("Unsaved edits"); expect(document.activeElement).toBe(input);
@@ -143,11 +143,22 @@ test("interrupting an entry and navigating to an anchored page show the latest c
   expect(animate).toHaveBeenCalledTimes(1);
 });
 
-test("a completed Fluent entry allows the next path to enter", async () => {
+test("navigating to an anchor on the active route settles its entry", async () => {
+  localStorage.setItem("adx-reduce-motion", "on");
+  const router = editorRouter();
+  await act(async () => { await router.navigate("/second"); });
+  const entry = animate.mock.results[0]!.value;
+  await act(async () => { await router.navigate("/second#notes"); });
+  expect(entry.cancel).toHaveBeenCalledTimes(1);
+  expect(animate).toHaveBeenCalledTimes(1);
+});
+
+test("a completed route entry allows the next path to enter", async () => {
   localStorage.setItem("adx-reduce-motion", "on");
   const router = editorRouter();
   await act(async () => { await router.navigate("/second"); });
   await act(async () => { animate.mock.results[0]!.value.finish(); });
+  expect(document.querySelector<HTMLElement>('[data-community-motion="route"]')?.style.opacity).toBe("");
   await act(async () => { await router.navigate("/third"); });
   expect(animate).toHaveBeenCalledTimes(2);
 });

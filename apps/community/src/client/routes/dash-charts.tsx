@@ -95,23 +95,23 @@ export function ChartRow({ chart, instanceId }: { chart: DashChart; instanceId?:
     <div className="dash-record-header"><div className="space-y-1">
       <h3 className="dash-record-title">{chart.status === "public" ? <Link to={localizeHref(`/charts/${chart.publicId}`)} className={textLinkClass}>{chart.title}</Link> : chart.title} <span className="text-muted-foreground">#{chart.publicId}</span></h3>
       {chart.artist ? <p className="dash-record-meta">{chart.artist}</p> : null}
-      <p className="text-sm">{chart.author ? <Link to={localizeHref(`/u/${chart.author.publicId}`)} className={textLinkClass}>{chart.author.name} · #{chart.author.publicId}</Link> : m.public_chart_anonymous()}</p>
+      <p className="text-base">{chart.author ? <Link to={localizeHref(`/u/${chart.author.publicId}`)} className={textLinkClass}>{chart.author.name} · #{chart.author.publicId}</Link> : m.public_chart_anonymous()}</p>
     </div><DashTag tone={chart.pending ? "warning" : chart.status === "moderated" ? "danger" : "success"}>
       {chart.pending ? m.dash_pending() : chart.status === "moderated" ? m.dash_chart_moderated() : m.dash_chart_public()}
     </DashTag></div>
     <p className="dash-record-meta">{m.dash_published_at({ date: formatDate(chart.publishedAt) })}</p>
-    {chart.moderation ? <div className="dash-note space-y-1 text-sm">
+    {chart.moderation ? <div className="dash-note space-y-1 text-base">
       <p className="whitespace-pre-wrap break-words">{chart.moderation.reason}</p>
-      <p className="text-xs text-muted-foreground">{m.dash_moderated_by({ id: chart.moderation.actorPublicId, date: formatDate(chart.moderation.createdAt) })}</p>
+      <p className="text-base text-muted-foreground">{m.dash_moderated_by({ id: chart.moderation.actorPublicId, date: formatDate(chart.moderation.createdAt) })}</p>
     </div> : null}
     {chart.status === "public" && !open ? <div className="dash-inline-actions"><Button variant="outline" onClick={() => setOpen(true)}>{m.dash_take_down()}</Button></div> : null}
     {open && chart.status === "public" ? <form onSubmit={submit} className="dash-moderation space-y-3 border border-destructive/30 p-4">
-      <p className="text-sm">{m.dash_take_down_hint()}</p>
-      <label className="grid gap-2 text-sm font-medium" htmlFor={`moderation-${fieldId}`}>{m.dash_reason()}
+      <p className="text-base">{m.dash_take_down_hint()}</p>
+      <label className="grid gap-2 text-base font-medium" htmlFor={`moderation-${fieldId}`}>{m.dash_reason()}
         <Textarea id={`moderation-${fieldId}`} name="reason" value={reason} onChange={event => setReason(event.target.value)} maxLength={1000} rows={3} required disabled={pending} aria-describedby={`reason-count-${fieldId}`} />
       </label>
-      <p id={`reason-count-${fieldId}`} className="text-xs text-muted-foreground">{count}/500</p>
-      <label className="flex items-start gap-2 text-sm"><Checkbox checked={confirmed} onChange={event => setConfirmed(event.target.checked)} disabled={pending} className="mt-1 accent-destructive" />{m.dash_confirm_take_down({ id: chart.publicId })}</label>
+      <p id={`reason-count-${fieldId}`} className="text-base text-muted-foreground">{count}/500</p>
+      <label className="flex items-start gap-2 text-base"><Checkbox checked={confirmed} onChange={event => setConfirmed(event.target.checked)} disabled={pending} className="mt-1 accent-destructive" />{m.dash_confirm_take_down({ id: chart.publicId })}</label>
       <div className="dash-inline-actions"><Button type="submit" variant="destructive" disabled={pending || !confirmed || count < 1 || count > 500}>{pending ? m.dash_submitting() : m.dash_confirm()}</Button><Button type="button" variant="outline" disabled={pending} onClick={() => { setOpen(false); setReason(""); setConfirmed(false); setFailure(null); }}>{m.dash_cancel()}</Button></div>
     </form> : null}
     {failure ? <Alert variant="destructive"><p>{failure} {reauth ? <a href={loginHref(here, { reauth: "1" })} className={textLinkClass}>{m.settings_reauth()}</a> : null}</p></Alert> : null}

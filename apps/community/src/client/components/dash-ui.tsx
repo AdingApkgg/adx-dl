@@ -1,3 +1,4 @@
+import { Badge, Text } from "@cloudflare/kumo";
 import { EmptyState } from "./ui-states";
 import type { ReactNode } from "react";
 import { Button } from "@/client/components/ui/button";
@@ -11,7 +12,9 @@ import { ErrorCard } from "./error-card";
 type DashTone = "neutral" | "info" | "success" | "warning" | "danger";
 
 export function DashTag({ children, tone = "neutral" }: { children: ReactNode; tone?: DashTone }) {
-  return <span className="dash-tag" data-tone={tone}>{children}</span>;
+  return <span className="dash-tag" data-tone={tone}>
+    {tone === "neutral" ? children : <Badge className="dash-status-badge" variant={tone === "danger" ? "error" : tone}>{children}</Badge>}
+  </span>;
 }
 
 export function DashViewHeading({ title, description, count, id, actions }: {
@@ -19,7 +22,7 @@ export function DashViewHeading({ title, description, count, id, actions }: {
 }) {
   return <header className="dash-view-heading">
     <div className="dash-view-heading-copy">
-      <h2 id={id} className="dash-view-title">{title}</h2>
+      <Text as="h2" variant="heading" size="lg" id={id} DANGEROUS_className="dash-view-title">{title}</Text>
       {description ? <p className="dash-view-description">{description}</p> : null}
     </div>
     {count !== undefined || actions ? <div className="dash-heading-actions">
@@ -31,7 +34,7 @@ export function DashViewHeading({ title, description, count, id, actions }: {
 export function DashEmpty({ children }: { children?: ReactNode }) { return <EmptyState title={typeof children === "string" ? children : m.dash_empty()}>{typeof children === "string" ? null : children}</EmptyState>; }
 export function DashSection({ title, children, id, className }: { title: string; children: ReactNode; id?: string; className?: string }) {
   return <section id={id} aria-label={title} className={className ? `dash-section ${className}` : "dash-section"}>
-    <h3 className="dash-section-title">{title}</h3>
+    <Text as="h3" variant="heading" DANGEROUS_className="dash-section-title">{title}</Text>
     {children}
   </section>;
 }

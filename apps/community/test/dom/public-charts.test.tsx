@@ -58,13 +58,26 @@ test("catalog opens with cards and search fields while filter counts are still l
   expect(screen.getByRole("link", { name: /Published title/ })).toBeTruthy();
   const search = within(screen.getByRole("search")).getByRole("searchbox");
   fireEvent.change(search, { target: { value: "Keep this text" } });
-  const hints = { tags: [{ key: "late", label: "New hint", count: 2 }], levels: [], designers: [] };
+  const hints = { tags: [{ key: "late", label: "New hint", count: 2 }], levels: [{ value: "12+", count: 3 }], designers: [] };
   await act(async () => {
     facets.resolve(Response.json(hints));
     expect(await result.data.facets).toEqual(hints);
   });
-  const hint = screen.getByText(/New hint/);
-  expect(hint.closest("button")).toBeTruthy();
+  const form = screen.getByRole("search");
+  const remove = within(form).getByRole("link", { name: m.ui_remove_filter({ filter: "early" }) });
+  expect(remove.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+  expect(remove.getAttribute("href")).toBe("/charts");
+  remove.focus();
+  expect(document.activeElement).toBe(remove);
+
+  for (const [name, field, value] of [["New hint (2)", "tagLines", "early\nlate"], ["12+ (3)", "levelLines", "12+"]]) {
+    const add = within(form).getByText(name).closest("button")!;
+    expect(add.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    add.focus();
+    fireEvent.click(add);
+    expect(document.activeElement).toBe(add);
+    expect(form.querySelector<HTMLTextAreaElement>(`textarea[name="${field}"]`)?.value).toBe(value);
+  }
   expect(within(screen.getByRole("search")).getByRole("searchbox")).toBe(search);
   expect((search as HTMLInputElement).value).toBe("Keep this text");
 });

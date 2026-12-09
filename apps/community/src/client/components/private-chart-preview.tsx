@@ -4,7 +4,7 @@ import {previewShareParams} from "@/shared/discovery-search";
 import { Alert } from "@/client/components/ui/alert";
 import { Button } from "@/client/components/ui/button";
 import { ChevronLeftIcon, ChevronRightIcon, MaximizeIcon, MinimizeIcon, PauseIcon, PlayIcon, RotateCcwIcon, SkipBackIcon, SkipForwardIcon, Volume2Icon, VolumeXIcon } from "@/client/components/ui/icons";
-import { ProgressBar } from "@fluentui/react-components";
+import { ProgressBar } from "@/client/components/ui/progress";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { m } from "@/paraglide/messages.js";
 import type { MirrorMode, Note } from "@lxns-network/maimai-chart-engine";
@@ -386,16 +386,16 @@ function ChartPreview({ id, versionId, summary, assetUrl = chartAssetUrl, localA
           onClick={() => updateRange(range ?? initialPreviewRange(player.current?.position() ?? position, duration), !loopEnabled)}>{m.chart_preview_loop()}</Button>
         <Button type="button" variant="ghost" className="min-h-11" disabled={!range || exporting} onClick={() => updateRange(null, false)}>{m.chart_preview_clear_range()}</Button>
       </div>
-      {loopEnabled ? <p role="status" className="text-sm">{m.chart_preview_loop_active()}</p> : null}
+      {loopEnabled ? <p role="status" className="text-base">{m.chart_preview_loop_active()}</p> : null}
       {!isLocal ? <div className="community-preview-export">
         <p className="community-preview-note">{m.chart_preview_export_hint()}</p>
         <Button type="button" variant="outline" className="min-h-11" disabled={!ready || exporting || !gifAllowed} onClick={() => void startExport()}>{m.chart_preview_export()}</Button>
-        {range && !gifAllowed ? <p role="status" className="text-sm">{m.chart_preview_export_range_hint()}</p> : null}
-        {!range ? <p className="text-xs text-muted-foreground">{m.chart_preview_export_select()}</p> : null}
+        {range && !gifAllowed ? <p role="status" className="text-base">{m.chart_preview_export_range_hint()}</p> : null}
+        {!range ? <p className="text-base text-muted-foreground">{m.chart_preview_export_select()}</p> : null}
         {exporting ? <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-2 text-sm">
+          <div className="flex items-center gap-2 text-base">
             <span>{m.chart_preview_export_progress()}</span>
-            <ProgressBar aria-label={m.chart_preview_export_progress()} max={1} value={exportProgress} thickness="large" className="min-w-20 max-w-28" />
+            <ProgressBar aria-label={m.chart_preview_export_progress()} max={1} value={exportProgress} className="min-w-20 max-w-28" />
             <span className="tabular-nums">{Math.round(exportProgress * 100)}%</span>
           </div>
           <Button type="button" variant="outline" className="min-h-11" onClick={cancelExport}>{m.chart_preview_export_cancel()}</Button>
@@ -408,7 +408,7 @@ function ChartPreview({ id, versionId, summary, assetUrl = chartAssetUrl, localA
       </details>
       </div> : null}
     </div>
-    {fullscreenFailed ? <p role="status" className="text-sm text-muted-foreground">{m.chart_preview_fullscreen_failed()}</p> : null}
+    {fullscreenFailed ? <p role="status" className="text-base text-muted-foreground">{m.chart_preview_fullscreen_failed()}</p> : null}
     {error ? <Alert role="alert" variant="destructive">{isLocal ? m.ui_author_draft_preview_failed() : isPublic ? m.public_chart_unavailable() : chartErrorMessage(error)}</Alert> : null}
   </section>);
 }

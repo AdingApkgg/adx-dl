@@ -133,7 +133,7 @@ describe("登录页 loader：当前用户取不到", () => {
 
       expect(data.dehydratedState.queries.map((query) => String(query.queryKey[0]))).toEqual(["login-options"]);
       expect(html).toContain(m.login_google());
-      expect(html).toContain(m.login_passkey_signup_heading());
+      expect(html).toContain(m.login_passkey_sign_in());
       expect(html).toMatch(/autocomplete="current-password"/i);
     });
   }
@@ -166,13 +166,16 @@ function expectQQTabAvailable(html: string) {
 }
 
 describe("登录页渲染", () => {
-  test("未登录：默认渲染密码表单，其他登录和注册入口可见", async () => {
+  test("未登录：默认渲染密码表单；保留折叠区里的其他登录方式，不显示注册入口", async () => {
     const html = await renderLogin(false);
 
-    expect(html).toContain(m.login_google());
+    const alternatives = html.match(/<details\b([^>]*\bid="login-social"[^>]*)>([\s\S]*?)<\/details>/);
+    expect(alternatives?.[1]).not.toMatch(/\sopen(?:\s|=|$)/);
+    expect(alternatives?.[2]).toContain(m.ui_login_quick_methods());
+    expect(alternatives?.[2]).toContain(m.login_google());
     expectQQTabAvailable(html);
     expect(html).toContain(m.login_passkey_sign_in());
-    expect(html).toContain(m.login_passkey_signup_heading());
+    expect(html).not.toMatch(/<div\b[^>]*\bid="login-passkey"[^>]*>(?:(?!<\/div>)[\s\S])*<summary\b/);
     expect(html).toContain('id="login-password"');
     expect(html).toMatch(/autocomplete="current-password"/i);
     expect(html).not.toContain('id="login-qq"');
@@ -180,16 +183,12 @@ describe("登录页渲染", () => {
     expect(html).not.toContain(m.login_reauth_notice());
   });
 
-  // 已登录时（重新登录模式）插件会用当前会话的用户、跳过注册的校验：这个表单会把通行密钥加到
-  // 当前账号上再跳去欢迎页，所以不能显示；通行密钥登录的按钮保留，它能建一个新会话。
-  test("已登录（重新登录）：不显示只用通行密钥注册，通行密钥登录的按钮保留", async () => {
+  test("已登录（重新登录）：通行密钥登录的按钮保留", async () => {
     const html = await renderLogin(true, "?reauth=1&next=%2Fsettings%2Faccount");
 
     expect(html).toContain(m.login_reauth_notice());
     expect(html).toContain('id="login-passkey"');
     expect(html).toContain(m.login_passkey_sign_in());
-    expect(html).not.toContain(m.login_passkey_signup_heading());
-    expect(html).not.toContain(m.login_passkey_signup());
     expect(html).not.toContain('name="nickname"');
     // 其他登录方式不受影响。
     expect(html).toContain(m.login_google());

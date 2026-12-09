@@ -81,9 +81,14 @@ describe("注销提示页渲染", () => {
       )
     );
 
+    const buttons: string[] = [];
+    new HTMLRewriter().on("button", {
+      element() { buttons.push(""); },
+      text(chunk) { buttons[buttons.length - 1] += chunk.text; },
+    }).transform(html);
+
     expect(html).toContain(m.account_deletion_title());
-    expect(html).toContain(`>${m.account_deletion_cancel()}</button>`);
-    expect(html).toContain(`>${m.settings_sign_out()}</button>`);
+    expect(buttons.map(text => text.trim())).toEqual([m.account_deletion_cancel(), m.settings_sign_out()]);
     expect(html).not.toContain(m.account_deletion_cancel_hint());
     expect(html).not.toContain(m.account_deletion_due());
   });

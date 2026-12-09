@@ -56,7 +56,7 @@ function FeedbackQueue({ page, userId }: { page: Route.ComponentProps["loaderDat
     <PageTitle description={m.chart_feedback_hint()}>{m.chart_feedback_title()}</PageTitle>
     <Form key={`${chart ?? ""}/${status ?? ""}`} method="get" action={base} className="community-filter flex flex-wrap items-end gap-3">
       {chart ? <input type="hidden" name="chart" value={chart} /> : null}
-      <label className="grid gap-1 text-sm font-medium">{m.chart_feedback_state()}
+      <label className="grid gap-1 text-base font-medium">{m.chart_feedback_state()}
         <Select name="status" defaultValue={status ?? ""} className="min-h-11 rounded border bg-background px-2">
           <option value="">{m.discussion_all()}</option>
           {chartFeedbackStatuses.map(value => <option key={value} value={value}>{chartFeedbackStatusLabel(value)}</option>)}
@@ -65,7 +65,7 @@ function FeedbackQueue({ page, userId }: { page: Route.ComponentProps["loaderDat
       <Button type="submit" variant="outline" className="min-h-11">{m.discussion_apply()}</Button>
       {chart || status ? <Button asChild variant="ghost" className="min-h-11"><Link to={base}>{m.ui_clear_filters()}</Link></Button> : null}
     </Form>
-    {savedAt === key ? <p role="status" className="text-sm">{m.chart_feedback_saved()}</p> : null}
+    {savedAt === key ? <p role="status" className="text-base">{m.chart_feedback_saved()}</p> : null}
     {page.items.length ? <div className="space-y-4">
       {page.items.map(item => <FeedbackRow key={item.id} item={item} userId={userId} onSaved={() => setSavedAt(key)} />)}
     </div> : <SocialEmpty title={m.chart_feedback_empty()} />}
@@ -96,13 +96,13 @@ function FeedbackRow({ item, userId, onSaved }: { item: ChartFeedbackItem; userI
   return <article className="community-panel space-y-3">
     <h2 className="break-words font-semibold"><Link className={textLinkClass} to={href}>{item.chartTitle}</Link></h2>
     <ChartFeedbackBadge feedback={feedback} />
-    <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+    <div className="flex flex-wrap items-center gap-2 text-base text-muted-foreground">
       <span>{m.chart_feedback_source_version({ version: String(item.sourceVersionNumber) })}</span>
       {message.difficulty ? <span>{discussionDifficultyName(message.difficulty)}</span> : null}
       {message.timestampMs !== null ? <span>{formatTimestamp(message.timestampMs)}</span> : null}
     </div>
     <DiscussionIdentity author={message.author} />
-    <p className="whitespace-pre-wrap break-words text-sm leading-6">{message.body}</p>
+    <p className="whitespace-pre-wrap break-words text-base leading-6">{message.body}</p>
     {feedback.status !== "fixed" ? <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
         {feedback.status === "open" ? <Button type="button" variant="outline" disabled={task.pending} onClick={() => {
@@ -112,7 +112,7 @@ function FeedbackRow({ item, userId, onSaved }: { item: ChartFeedbackItem; userI
           void update({ status: "fixed", expectedRevision: feedback.revision, fixVersionId: item.currentVersionId });
         }}>{m.chart_feedback_mark_fixed()}</Button>
       </div>
-      <p className="text-xs text-muted-foreground">{canFix
+      <p className="text-base text-muted-foreground">{canFix
         ? m.chart_feedback_fix_using({ version: String(item.currentVersionNumber) })
         : m.chart_feedback_no_fix_version()}</p>
     </div> : null}

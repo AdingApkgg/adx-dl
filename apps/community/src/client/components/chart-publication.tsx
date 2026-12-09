@@ -122,19 +122,19 @@ export function ChartPublication({ chart, busy, metadataUnsaved = false, setBusy
         {uncertain ? m.chart_publication_status_pending() : chart.publication ? m.chart_publication_status_public() : m.chart_publication_status_private()}
       </span>
     </header>
-    {metadataUnsaved ? <p role="status" className="text-sm">{m.chart_publication_save_metadata()}</p> : null}
-    {chart.publication && !uncertain ? <div className="space-y-1 text-sm">
+    {metadataUnsaved ? <p role="status" className="text-base">{m.chart_publication_save_metadata()}</p> : null}
+    {chart.publication && !uncertain ? <div className="space-y-1 text-base">
       <p className="break-words font-medium">
         {chart.publication.title}{chart.publication.artist ? ` · ${chart.publication.artist}` : ""}
       </p>
       {publishedVersion ? <p>{m.chart_publication_published_version({ number: String(publishedVersion.ordinal) })}</p> : null}
     </div> : null}
-    {privateChanges ? <p className="community-publication-notice px-3 py-2 text-sm">{m.chart_publication_private_changes()}</p> : null}
+    {privateChanges ? <p className="community-publication-notice px-3 py-2 text-base">{m.chart_publication_private_changes()}</p> : null}
     {showReview ? <div className="space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 flex-1 basis-36">
-          <p className="break-words text-xl font-semibold leading-snug">{chart.title}</p>
-          {chart.artist ? <p className="break-words text-sm text-muted-foreground">{chart.artist}</p> : null}
+          <p className="break-words text-base font-medium">{chart.title}</p>
+          {chart.artist ? <p className="break-words text-base text-muted-foreground">{chart.artist}</p> : null}
         </div>
       </div>
       {selected ? <>
@@ -146,7 +146,7 @@ export function ChartPublication({ chart, busy, metadataUnsaved = false, setBusy
           ))}
         </ul>
         {warning ? (
-          <div className="community-publication-notice flex flex-wrap items-baseline gap-x-3 gap-y-1 px-3 py-2 text-sm">
+          <div className="community-publication-notice flex flex-wrap items-baseline gap-x-3 gap-y-1 px-3 py-2 text-base">
             <p>{chartWarningMessage(warning.code)}</p>
             {reviewHref && selected.summary.warnings.length > 1 ? (
               <Link className="underline underline-offset-2" to={reviewHref}>
@@ -159,8 +159,8 @@ export function ChartPublication({ chart, busy, metadataUnsaved = false, setBusy
     </div> : null}
     {showReview ? (
       <div className="community-publication-actions space-y-3 border-t pt-3">
-        <p className="text-sm">{m.chart_publication_package()}</p>
-        {reviewChanged ? <p role="status" className="text-sm">{m.chart_publication_changed()}</p> : null}
+        <p className="text-base">{m.chart_publication_package()}</p>
+        {reviewChanged ? <p role="status" className="text-base">{m.chart_publication_changed()}</p> : null}
         <div className="flex flex-wrap items-center gap-2">
           {reviewChanged ? (
             <Button type="button" className="min-h-11" disabled={busy || !selected} onClick={startReview}>{m.chart_publication_review_again()}</Button>
@@ -188,7 +188,7 @@ export function ChartPublication({ chart, busy, metadataUnsaved = false, setBusy
             <Link to={localizeHref(`/charts/${publicId}`)}>{m.chart_publication_view()}</Link>
           </Button>
           <ShareChartButton title={chart.publication?.title ?? chart.title} publicId={publicId} label={m.chart_publication_copy()} copyOnly />
-        </> : <p className="basis-full text-sm text-muted-foreground">{m.chart_publication_draft_summary()}</p>}
+        </> : <p className="basis-full text-base text-muted-foreground">{m.chart_publication_draft_summary()}</p>}
         <Button type="button" variant={publicId ? "outline" : "default"} className="min-h-11" disabled={!interactive || busy || !selected} onClick={startReview}>
           {publicId ? m.chart_publication_update_review() : m.chart_publication_review()}
         </Button>
@@ -213,7 +213,7 @@ export function ChartPublication({ chart, busy, metadataUnsaved = false, setBusy
         <Link className="community-inline-action" to={localizeHref(`/me/charts/${chart.id}/compare?right=${selected.id}${chart.publication ? `&left=${chart.publication.versionId}` : ""}`)}>{m.author_compare()}</Link>
       </details>
     ) : null}
-    <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+    <div className="flex flex-wrap gap-x-4 gap-y-1 text-base">
       {showReview && reviewHref ? <Link className="community-inline-action" to={reviewHref}>{m.author_review()}</Link> : null}
       <Link className="community-inline-action" to={localizeHref("/help/publication")}>{m.site_help_publication_title()}</Link>
     </div>
@@ -221,5 +221,5 @@ export function ChartPublication({ chart, busy, metadataUnsaved = false, setBusy
 }
 
 function SnapshotMetadata({ value }: { value: { description: string; credits: string; tags: ChartDto["tags"]; aliases?:string[]; releaseNote: string } }) {
-  return <dl className="space-y-2 break-words text-sm"><div><dt>{m.discovery_aliases()}</dt><dd>{(value.aliases??[]).join(" · ")||"—"}</dd></div><div><dt>{m.chart_metadata_description()}</dt><dd className="whitespace-pre-wrap">{value.description || "—"}</dd></div><div><dt>{m.chart_metadata_credits()}</dt><dd className="whitespace-pre-wrap">{value.credits || "—"}</dd></div><div><dt>{m.chart_metadata_tags()}</dt><dd>{value.tags.map(tag => tag.label).join(" · ") || "—"}</dd></div><div><dt>{m.chart_metadata_release_note()}</dt><dd className="whitespace-pre-wrap">{value.releaseNote || "—"}</dd></div></dl>;
+  return <dl className="space-y-2 break-words text-base"><div><dt>{m.discovery_aliases()}</dt><dd>{(value.aliases??[]).join(" · ")||"—"}</dd></div><div><dt>{m.chart_metadata_description()}</dt><dd className="whitespace-pre-wrap">{value.description || "—"}</dd></div><div><dt>{m.chart_metadata_credits()}</dt><dd className="whitespace-pre-wrap">{value.credits || "—"}</dd></div><div><dt>{m.chart_metadata_tags()}</dt><dd>{value.tags.map(tag => tag.label).join(" · ") || "—"}</dd></div><div><dt>{m.chart_metadata_release_note()}</dt><dd className="whitespace-pre-wrap">{value.releaseNote || "—"}</dd></div></dl>;
 }

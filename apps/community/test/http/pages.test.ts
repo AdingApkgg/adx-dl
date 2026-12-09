@@ -1,4 +1,4 @@
-import { themeBootScript } from "@astrodx/ui/theme";
+import { THEME_STORAGE_KEY } from "@astrodx/ui/theme";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { PRESENCE_HEARTBEAT_PATH } from "../../src/shared/presence";
@@ -111,7 +111,30 @@ describe("页面", () => {
     expect(nonce).toBeTruthy();
     // 没有 </head> 的话 head 是整页去掉最后一个字符，下面几条会白白通过。
     expect(headEnd).toBeGreaterThan(0);
-    expect(head).toContain(`<script id="theme-init" nonce="${nonce}">${themeBootScript()}</script>`);
+    const themeScript = /<script\b(?=[^>]*\bid="theme-init")([^>]*)>([\s\S]*?)<\/script>/.exec(head);
+    expect(themeScript).toBeTruthy();
+    expect(themeScript?.[1]).toContain(`nonce="${nonce}"`);
+    // 执行生产响应里的脚本，而不是把共享脚本的原始文本当作最终输出。
+    for (const mode of ["light", "dark"]) {
+      const classes = new Set<string>();
+      const dataset: Record<string, string> = {};
+      const documentElement = {
+        classList: {
+          add: (name: string) => classes.add(name),
+          contains: (name: string) => classes.has(name),
+          toggle: (name: string, force: boolean) => force ? classes.add(name) : classes.delete(name),
+        },
+        style: {}, dataset, toggleAttribute() {},
+      };
+      new Function("document", "localStorage", "window", themeScript?.[2] ?? "")(
+        { documentElement },
+        { getItem: (key: string) => key === THEME_STORAGE_KEY ? mode : null },
+        { matchMedia: () => ({ matches: false }) },
+      );
+      expect(dataset.theme).toBe("kumo");
+      expect(dataset.mode).toBe(mode);
+      expect(classes.has("dark")).toBe(mode === "dark");
+    }
     // 在样式表之前：样式表还没加载完，主题就已经定好了。
     expect(head.indexOf('rel="stylesheet"')).toBeGreaterThan(head.indexOf('id="theme-init"'));
   });

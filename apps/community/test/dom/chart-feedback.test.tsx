@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider, useLoaderData } from "react-router";
 import { expect, test, vi } from "vitest";
 
@@ -22,7 +22,9 @@ test("chart feedback carries category and version-specific anchor; a later comme
   expect(screen.getByText(m.chart_feedback_public_hint())).toBeTruthy();
   fireEvent.change(screen.getByRole("combobox", { name: m.chart_difficulties() }), { target: { value: "4" } });
   fireEvent.change(screen.getByRole("spinbutton", { name: m.discussion_timestamp() }), { target: { value: "2500" } });
-  const message = await screen.findByRole("textbox", { name: m.discussion_reply() });
+  // 使用真实 lazy Markdown 编辑器；整套 DOM 并行冷启动时模块转换可能超过默认的 1 秒，
+  // 这里只放宽首次加载等待，不 mock 编辑器，也不放宽后续交互断言。
+  const message = await screen.findByRole("textbox", { name: m.discussion_reply() }, { timeout: 4_000 });
   fireEvent.change(message, { target: { value: "**A note is missing here**" } });
   fireEvent.click(screen.getByRole("button", { name: m.discussion_preview() }));
   await screen.findByText("A note is missing here", { selector: "strong" });
@@ -31,7 +33,7 @@ test("chart feedback carries category and version-specific anchor; a later comme
   await waitFor(() => expect(type.value).toBe(""));
   expect(submit).toHaveBeenNthCalledWith(1, "**A note is missing here**", expect.any(String), { difficulty: 4, timestampMs: 2500 }, false, "issue", undefined);
   fireEvent.change(screen.getByRole("textbox", { name: m.discussion_reply() }), { target: { value: "Great work" } });
-  fireEvent.click(post);
+  await act(async () => { fireEvent.click(post); });
   expect(submit).toHaveBeenNthCalledWith(2, "Great work", expect.any(String), { difficulty: 4 }, false, undefined, undefined);
 });
 

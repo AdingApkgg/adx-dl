@@ -10,7 +10,7 @@ export function DownloadFormat({ value, disabled, onChange, hideLabel }: {
   hideLabel?: boolean;
 }) {
   const id = useId();
-  return <label htmlFor={id} className="inline-flex flex-wrap items-center gap-2 text-sm">
+  return <label htmlFor={id} className="inline-flex flex-wrap items-center gap-2 text-base">
     <span className={hideLabel ? "sr-only" : undefined}>{m.ui_download_format()}</span>
     <Select
       id={id}

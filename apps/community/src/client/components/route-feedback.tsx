@@ -1,5 +1,5 @@
-import { ProgressBar } from "@fluentui/react-components";
-import { motionTokens } from "@fluentui/react-motion";
+import { ProgressBar } from "@/client/components/ui/progress";
+import { motionTiming } from "@/client/lib/motion-timing";
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { type Path, useLocation, useNavigation, useResolvedPath } from "react-router";
 import { m } from "@/paraglide/messages.js";
@@ -25,7 +25,7 @@ export function RouteFeedback({ children }: { children?: ReactNode }) {
   const motionEnabled = useMotionEnabled();
   useEffect(() => {
     if (!pending) { setVisible(false); return; }
-    const timer = setTimeout(() => setVisible(true), motionTokens.durationNormal);
+    const timer = setTimeout(() => setVisible(true), motionTiming.normal);
     return () => clearTimeout(timer);
   }, [pending]);
   useEffect(() => {
@@ -56,8 +56,7 @@ export function RouteFeedback({ children }: { children?: ReactNode }) {
       aria-label={m.ui_route_loading()}
       className="community-route-progress"
       data-motion-active={String(motionEnabled)}
-      indeterminateMotion={motionEnabled ? undefined : null}
-      shape="square"
+      indeterminateMotion={motionEnabled}
     /> : null}
     {children}
   </PendingRoute>;

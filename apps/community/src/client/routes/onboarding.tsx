@@ -1,6 +1,5 @@
 import { Alert } from "@/client/components/ui/alert";
 import { Button } from "@/client/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/client/components/ui/card";
 import { toast } from "@/client/components/ui/sonner";
 import { dehydrate, HydrationBoundary, useQuery } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
@@ -32,11 +31,15 @@ import type { Route } from "./+types/onboarding";
 export async function loader({ context, url }: Route.LoaderArgs) {
   const user = await requireUser(context, url);
   const queryClient = context.get(queryClientContext);
-  const profile = await queryClient.query(profileQuery(context.get(apiContext), user.id));
+  const api = context.get(apiContext);
+  const profile = await queryClient.query(profileQuery(api, user.id));
   if (profile.onboardedAt) {
     throw redirect(safeNextPath(url.searchParams.get("next"), localizeHref("/")));
   }
-  return { userId: user.id, dehydratedState: dehydrate(queryClient) };
+  // 这只是建议；读取失败时也能完成引导，不把登录列表带进页面数据。
+  const logins = await api.api.v1.me.logins.$get().then(okJson).catch(() => null);
+  const hasBackup = logins !== null && logins.accounts.length + logins.passkeys.length > 1;
+  return { userId: user.id, hasBackup, dehydratedState: dehydrate(queryClient) };
 }
 
 export function meta() {
@@ -46,14 +49,14 @@ export function meta() {
 export default function Onboarding({ loaderData }: Route.ComponentProps) {
   return (
     <HydrationBoundary state={loaderData.dehydratedState}>
-      <OnboardingContent key={loaderData.userId} userId={loaderData.userId} />
+      <OnboardingContent key={loaderData.userId} userId={loaderData.userId} hasBackup={loaderData.hasBackup} />
     </HydrationBoundary>
   );
 }
 
 type Failure = { message: string; reauthHref: string | null };
 
-function OnboardingContent({ userId }: { userId: string }) {
+function OnboardingContent({ userId, hasBackup }: { userId: string; hasBackup: boolean }) {
   const api = getRenderApi();
   const { data: me } = useQuery(meQuery(api));
   const { data: profile } = useQuery({ ...profileQuery(api, userId), enabled: me?.id === userId && me.status === "active" });
@@ -125,52 +128,51 @@ function OnboardingContent({ userId }: { userId: string }) {
   if (!profile || !me || me.id !== userId || me.status !== "active") {
     return null;
   }
-  // 表单卡片（spec 第 7.5 节）：昵称和简介，再加一种登录方式，最后是"完成"和"以后再说"。
+  // 先完成个人资料，再提供可选的备用登录方式；只保留一个主要提交动作。
   return (
-    <main className="space-y-6">
+    <main className="w-full max-w-2xl space-y-6">
       <PageTitle description={m.onboarding_intro()}>{m.onboarding_title()}</PageTitle>
-      <form onSubmit={done}>
-        <Card>
-          <CardContent>
-            <ProfileFields name={name} bio={bio} onNameChange={setName} onBioChange={setBio} />
-          </CardContent>
-          <CardHeader className="border-t pt-(--card-spacing)">
-            <CardTitle asChild>
-              <h2>{m.onboarding_backup_heading()}</h2>
-            </CardTitle>
-            <CardDescription>{m.onboarding_backup_hint()}</CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <Button type="button" variant="outline" disabled={pending} onClick={addPasskey}>
-              {m.onboarding_add_passkey()}
-            </Button>
-            <a href={localizeHref("/settings/account")} className={textLinkClass}>
-              {m.onboarding_link_accounts()}
-            </a>
-          </CardContent>
-          {failure ? (
-            <CardContent>
-              <Alert variant="destructive">
-                <p>
-                  {failure.message}{" "}
-                  {failure.reauthHref ? (
-                    <a href={failure.reauthHref} className={textLinkClass}>
-                      {m.settings_reauth()}
-                    </a>
-                  ) : null}
-                </p>
-              </Alert>
-            </CardContent>
-          ) : null}
-          <CardFooter className="gap-2">
-            <Button type="submit" disabled={pending}>
-              {m.onboarding_done()}
-            </Button>
-            <Button type="button" variant="ghost" disabled={pending} onClick={() => void finish({})}>
-              {m.onboarding_skip()}
-            </Button>
-          </CardFooter>
-        </Card>
+      <form onSubmit={done} aria-label={m.onboarding_title()} className="space-y-6">
+        <section aria-labelledby="onboarding-profile-title" className="space-y-4">
+          <h2 id="onboarding-profile-title" className="community-section-title">{m.ui_account_details()}</h2>
+          <ProfileFields name={name} bio={bio} onNameChange={setName} onBioChange={setBio} />
+        </section>
+        {hasBackup ? null : (
+          <section aria-labelledby="onboarding-backup-title" aria-describedby="onboarding-backup-hint" className="space-y-4 rounded-md bg-kumo-recessed px-5 py-4">
+            <header className="space-y-2">
+              <h2 id="onboarding-backup-title" className="community-section-title">{m.onboarding_backup_heading()}</h2>
+              <p id="onboarding-backup-hint" className="text-base text-muted-foreground">{m.onboarding_backup_hint()}</p>
+            </header>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="secondary" asChild>
+                <a href={`${localizeHref("/settings/account")}#account-logins`}>{m.onboarding_link_accounts()}</a>
+              </Button>
+              <Button type="button" variant="outline" disabled={pending} onClick={addPasskey}>
+                {m.onboarding_add_passkey()}
+              </Button>
+            </div>
+          </section>
+        )}
+        {failure ? (
+          <Alert variant="destructive">
+            <p>
+              {failure.message}{" "}
+              {failure.reauthHref ? (
+                <a href={failure.reauthHref} className={textLinkClass}>
+                  {m.settings_reauth()}
+                </a>
+              ) : null}
+            </p>
+          </Alert>
+        ) : null}
+        <div className="flex flex-wrap gap-2 border-t pt-4">
+          <Button type="submit" disabled={pending}>
+            {m.onboarding_done()}
+          </Button>
+          <Button type="button" variant="ghost" disabled={pending} onClick={() => void finish({})}>
+            {m.onboarding_skip()}
+          </Button>
+        </div>
       </form>
     </main>
   );

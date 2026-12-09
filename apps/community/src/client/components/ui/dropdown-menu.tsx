@@ -1,78 +1,73 @@
-import {
-  Button,
-  Menu,
-  MenuDivider,
-  MenuGroupHeader,
-  MenuItem,
-  MenuItemLink,
-  MenuList,
-  MenuPopover,
-  MenuTrigger,
-} from "@fluentui/react-components";
-import { type ComponentProps, isValidElement, type ReactElement, type ReactNode } from "react";
-import { type LinkProps, useHref, useLinkClickHandler } from "react-router";
+import { Button } from "@cloudflare/kumo/components/button";
+import { DropdownMenu as KumoMenu } from "@cloudflare/kumo/components/dropdown";
+import { cloneElement, type ComponentProps, isValidElement, type MouseEventHandler, type ReactNode } from "react";
 
-type ContentProps = ComponentProps<typeof MenuPopover> & {
+type ContentProps = ComponentProps<typeof KumoMenu.Popup> & {
   align?: "start" | "center" | "end";
   sideOffset?: number;
   instant?: boolean;
 };
 
 export function DropdownMenu({ children, onOpenChange, ...props }: {
-  children: [ReactElement, ReactElement<ContentProps>];
+  children: ReactNode;
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
-  const { align = "end", sideOffset = 4, instant } = children[1].props;
+  return <KumoMenu {...props} onOpenChange={open => onOpenChange?.(open)}>{children}</KumoMenu>;
+}
+
+type TriggerProps = Omit<ComponentProps<"button">, "onClick"> & {
+  asChild?: boolean;
+  onClick?: MouseEventHandler<HTMLElement>;
+};
+
+export function DropdownMenuTrigger({ children, asChild, onClick, onMouseDown, onPointerDown, ...props }: TriggerProps) {
+  const child = asChild && isValidElement<{ onClick?: MouseEventHandler<HTMLElement> }>(children) ? children : null;
   return (
-    <Menu
+    <KumoMenu.Trigger
       {...props}
-      positioning={{ position: "below", align, offset: sideOffset }}
-      surfaceMotion={instant ? null : undefined}
-      onOpenChange={(_, data) => onOpenChange?.(data.open)}
-    >
-      {children}
-    </Menu>
+      data-slot="dropdown-menu-trigger"
+      nativeButton={child?.type !== "a"}
+      // Defer pointer press handling until click so a child's onClick can
+      // cancel opening before the primitive changes state.
+      onPointerDown={event => { onPointerDown?.(event); event.preventBaseUIHandler(); }}
+      onMouseDown={event => { onMouseDown?.(event); event.preventBaseUIHandler(); }}
+      render={child ? cloneElement(child, {
+        onClick: event => {
+          child.props.onClick?.(event);
+          onClick?.(event);
+          if (event.defaultPrevented && "preventBaseUIHandler" in event && typeof event.preventBaseUIHandler === "function") {
+            event.preventBaseUIHandler();
+          }
+        },
+      }) : <Button type="button" variant="secondary">{children}</Button>}
+      onClick={child ? undefined : event => {
+        onClick?.(event);
+        if (event.defaultPrevented) event.preventBaseUIHandler();
+      }}
+    />
   );
 }
 
-export function DropdownMenuTrigger({ children, asChild }: { children: ReactNode; asChild?: boolean }) {
+export function DropdownMenuContent({ children, align = "end", sideOffset = 4, instant, ...props }: ContentProps) {
   return (
-    <MenuTrigger disableButtonEnhancement={asChild}>
-      {asChild && isValidElement(children) ? children : <Button type="button">{children}</Button>}
-    </MenuTrigger>
+    <KumoMenu.Portal>
+      <KumoMenu.Positioner align={align} sideOffset={sideOffset} className="community-menu-positioner">
+        <KumoMenu.Popup {...props} data-slot="dropdown-menu-content" data-instant={instant ? "" : undefined}>
+          <KumoMenu.Group>{children}</KumoMenu.Group>
+        </KumoMenu.Popup>
+      </KumoMenu.Positioner>
+    </KumoMenu.Portal>
   );
 }
 
-export function DropdownMenuContent({ children, align: _align, sideOffset: _sideOffset, instant: _instant, ...props }: ContentProps) {
-  return (
-    <MenuPopover {...props} data-slot="dropdown-menu-content">
-      <MenuList>{children}</MenuList>
-    </MenuPopover>
-  );
+export function DropdownMenuLabel(props: ComponentProps<typeof KumoMenu.Label>) {
+  return <KumoMenu.Label {...props} data-slot="dropdown-menu-label" />;
 }
 
-export function DropdownMenuLabel(props: ComponentProps<typeof MenuGroupHeader>) {
-  return <MenuGroupHeader {...props} data-slot="dropdown-menu-label" />;
-}
-
-export function DropdownMenuSeparator(props: ComponentProps<typeof MenuDivider>) {
-  return <MenuDivider {...props} data-slot="dropdown-menu-separator" />;
-}
-
-function RouterMenuItem({
-  to, relative, replace, state, target, reloadDocument, preventScrollReset, viewTransition,
-  discover: _discover, prefetch: _prefetch, onClick, ...props
-}: LinkProps & { disabled?: boolean }) {
-  const href = useHref(to, { relative });
-  const followLink = useLinkClickHandler(to, { relative, replace, state, target, preventScrollReset, viewTransition });
-  return (
-    <MenuItemLink {...props} href={href} target={target} data-slot="dropdown-menu-item" onClick={event => {
-      onClick?.(event);
-      if (!event.defaultPrevented && !reloadDocument) followLink(event);
-    }} />
-  );
+export function DropdownMenuSeparator(props: ComponentProps<typeof KumoMenu.Separator>) {
+  return <KumoMenu.Separator {...props} data-slot="dropdown-menu-separator" />;
 }
 
 export function DropdownMenuItem({ children, asChild, disabled, className, onSelect }: {
@@ -82,15 +77,27 @@ export function DropdownMenuItem({ children, asChild, disabled, className, onSel
   className?: string;
   onSelect?: () => void;
 }) {
-  if (asChild && isValidElement<LinkProps | (ComponentProps<"a"> & { href: string })>(children)) {
-    const classNames = [className, children.props.className].filter(Boolean).join(" ");
-    const linkProps = { ...children.props, disabled, className: classNames || undefined };
-    if ("to" in linkProps) return <RouterMenuItem {...linkProps} />;
-    return <MenuItemLink {...linkProps} data-slot="dropdown-menu-item" />;
+  if (asChild && isValidElement<{ href?: string; to?: unknown }>(children)) {
+    if (!disabled && ("to" in children.props || "href" in children.props)) {
+      return <KumoMenu.LinkItem closeOnClick className={className} render={children}
+        data-slot="dropdown-menu-item" onClick={event => {
+          if (event.defaultPrevented) event.preventBaseUIHandler();
+          else onSelect?.();
+        }} />;
+    }
+    return <KumoMenu.Item nativeButton={children.type === "button"} disabled={disabled} className={className} render={children}
+      data-slot="dropdown-menu-item" onClick={event => {
+        if (event.defaultPrevented) event.preventBaseUIHandler();
+        else onSelect?.();
+      }} />;
   }
   return (
-    <MenuItem disabled={disabled} className={className} data-slot="dropdown-menu-item" onClick={onSelect}>
+    <KumoMenu.Item disabled={disabled} className={className} data-slot="dropdown-menu-item" onClick={onSelect}>
       {children}
-    </MenuItem>
+    </KumoMenu.Item>
   );
+}
+
+export function DropdownMenuCheckboxItem(props: ComponentProps<typeof KumoMenu.CheckboxItem>) {
+  return <KumoMenu.CheckboxItem {...props} data-slot="dropdown-menu-checkbox-item" />;
 }

@@ -1,6 +1,6 @@
 import { Select } from "@/client/components/ui/form-controls";
 import { Button } from "@/client/components/ui/button";
-import { Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@fluentui/react-components";
+import { Table } from "@cloudflare/kumo";
 import { useSearchParams } from "react-router";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { m } from "@/paraglide/messages.js";
@@ -24,7 +24,7 @@ export default function DashStatsPage({ loaderData: dashboard }: Route.Component
   const axisNumber = new Intl.NumberFormat(getLocale(), { notation: "compact", maximumFractionDigits: 1 });
   return <section className="dash-view">
     <DashViewHeading title={m.stats_title()} description={m.stats_dash_hint()} />
-    <DashFilter key={params.toString()} action={localizeHref("/dash/stats")}>
+    <DashFilter key={params.toString()} action={localizeHref("/dash/stats")} label={m.stats_title()}>
       <DashFilterField id="dash-stats-days" label={m.stats_period()}>
         <Select id="dash-stats-days" name="days" defaultValue={params.get("days") ?? "30"}>
           {["7", "30", "90"].map(days => <option key={days} value={days}>{m.stats_days({ count: days })}</option>)}
@@ -50,9 +50,9 @@ export default function DashStatsPage({ loaderData: dashboard }: Route.Component
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={dashboard.series} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
             <CartesianGrid vertical={false} stroke="var(--border)" />
-            <XAxis dataKey="day" tickFormatter={dayLabel} minTickGap={20} tick={{ fill: "var(--muted-foreground)", fontSize: 12 }} />
-            <YAxis width={44} allowDecimals={false} tickFormatter={(value: number) => axisNumber.format(value)}
-              tick={{ fill: "var(--muted-foreground)", fontSize: 12 }} />
+            <XAxis dataKey="day" tickFormatter={dayLabel} minTickGap={20} tick={{ fill: "var(--muted-foreground)", fontSize: 14 }} />
+            <YAxis width={48} allowDecimals={false} tickFormatter={(value: number) => axisNumber.format(value)}
+              tick={{ fill: "var(--muted-foreground)", fontSize: 14 }} />
             <Tooltip contentStyle={{ background: "var(--popover)", borderColor: "var(--border)", color: "var(--popover-foreground)" }}
               formatter={(value, name) => [typeof value === "number" ? statNumber(value) : String(value), metricName(name as StatMetric)]} />
             {statMetrics.map(metric => <Line key={metric} type="monotone" dataKey={metric} stroke={colors[metric]}
@@ -60,26 +60,26 @@ export default function DashStatsPage({ loaderData: dashboard }: Route.Component
           </LineChart>
         </ResponsiveContainer>
       </div>
-      <p className="text-sm text-muted-foreground">{m.stats_trend_hint()}</p>
+      <p className="text-base text-muted-foreground">{m.stats_trend_hint()}</p>
       <details className="dash-disclosure border-t">
         <summary>{m.stats_daily_table()}</summary>
         {/* biome-ignore lint/a11y/noNoninteractiveTabindex: A scrollable data table must be reachable by keyboard. */}
         <div className="dash-data-scroll max-h-80" role="region" aria-label={m.stats_daily_table()} tabIndex={0}>
           <Table className="dash-data-table" aria-label={m.stats_daily_table()}>
-            <TableHeader>
-              <TableRow>
-                <TableHeaderCell scope="col">{m.stats_date()}</TableHeaderCell>
-                {statMetrics.map(metric => <TableHeaderCell key={metric} scope="col" button={{ className: "justify-end" }}>
+            <Table.Header>
+              <Table.Row>
+                <Table.Head {...{ scope: "col" }}>{m.stats_date()}</Table.Head>
+                {statMetrics.map(metric => <Table.Head key={metric} {...{ scope: "col" }} className="text-end">
                   {metricName(metric)}
-                </TableHeaderCell>)}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {[...dashboard.series].reverse().map(day => <TableRow key={day.day}>
-                <TableHeaderCell scope="row" role="rowheader" className="font-medium">{day.day}</TableHeaderCell>
-                {statMetrics.map(metric => <TableCell className="text-end" key={metric}>{statNumber(day[metric])}</TableCell>)}
-              </TableRow>)}
-            </TableBody>
+                </Table.Head>)}
+              </Table.Row>
+            </Table.Header>
+            <Table.Body>
+              {[...dashboard.series].reverse().map(day => <Table.Row key={day.day}>
+                <th scope="row" className="p-3 font-medium">{day.day}</th>
+                {statMetrics.map(metric => <Table.Cell className="text-end" key={metric}>{statNumber(day[metric])}</Table.Cell>)}
+              </Table.Row>)}
+            </Table.Body>
           </Table>
         </div>
       </details>
@@ -89,7 +89,7 @@ export default function DashStatsPage({ loaderData: dashboard }: Route.Component
     </DashSection>
     <DashSection title={m.stats_public_totals()}>
       <StatTiles stats={dashboard.totals} charts={dashboard.totals.charts} />
-      <p className="text-sm text-muted-foreground">{m.stats_scope_hint()}</p>
+      <p className="text-base text-muted-foreground">{m.stats_scope_hint()}</p>
     </DashSection>
   </section>;
 }

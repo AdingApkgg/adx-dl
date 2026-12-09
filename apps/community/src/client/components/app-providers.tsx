@@ -1,32 +1,23 @@
-import { FluentProvider } from "@fluentui/react-components";
+import { ThemeProvider, useTheme } from "@astrodx/ui/theme";
+import { KumoLocaleProvider } from "@cloudflare/kumo";
+import { type ReactNode, useEffect } from "react";
 import { Toaster } from "@/client/components/ui/sonner";
-import { MotionBehaviourProvider } from "@fluentui/react-motion";
-import { ThemeProvider } from "@astrodx/ui/theme";
-import type { ReactNode } from "react";
-
-import { htmlLang } from "@/shared/i18n/locale";
 import { m } from "@/paraglide/messages.js";
-import { getLocale } from "@/paraglide/runtime.js";
-import { fluentTheme } from "../lib/fluent-theme";
-import { useMotionEnabled } from "./motion-preference";
 import { MotionPreferenceProvider } from "./motion-preference-provider";
 
-// 主题、强调色和减少动画（spec 第 7.1 节），嵌套方式和 web 一样。设置存在 localStorage，键名和 web 相同。
-// 全局提示（toast，spec 第 7.3 节）在这里挂一次，跟着 ThemeProvider 解析出的深浅色。
+// Keep the shared persisted preferences; Kumo's semantic colors also need data-mode.
 export function AppProviders({ children }: { children: ReactNode }) {
-  return (
-    <ThemeProvider>
-      <MotionPreferenceProvider><FluentMotion>{children}</FluentMotion></MotionPreferenceProvider>
-    </ThemeProvider>
-  );
+  return <ThemeProvider><KumoTheme>
+    <MotionPreferenceProvider>{children}<Toaster containerAriaLabel={m.toast_region()} /></MotionPreferenceProvider>
+  </KumoTheme></ThemeProvider>;
 }
 
-function FluentMotion({ children }: { children: ReactNode }) {
-  const enabled = useMotionEnabled();
-  return <FluentProvider lang={htmlLang(getLocale())} className="community-fluent-provider" theme={fluentTheme}>
-    <MotionBehaviourProvider value={enabled ? "default" : "skip"}>
-      {children}
-      <Toaster containerAriaLabel={m.toast_region()} />
-    </MotionBehaviourProvider>
-  </FluentProvider>;
+function KumoTheme({ children }: { children: ReactNode }) {
+  const { resolvedTheme } = useTheme();
+  useEffect(() => {
+    document.documentElement.dataset.theme = "kumo";
+    document.documentElement.dataset.mode = resolvedTheme;
+  }, [resolvedTheme]);
+  // Portals inherit the same document-level tokens as the page.
+  return <KumoLocaleProvider><div className="community-kumo-provider">{children}</div></KumoLocaleProvider>;
 }

@@ -1,8 +1,8 @@
-import { Accordion, AccordionHeader, AccordionItem, AccordionPanel } from "@fluentui/react-components";
+import { Accordion } from "@cloudflare/kumo/primitives/accordion";
 import { type DragEvent, useId, useRef, useState } from "react";
 import { Alert } from "@/client/components/ui/alert";
 import { Button } from "@/client/components/ui/button";
-import { FileIcon, FolderInputIcon } from "@/client/components/ui/icons";
+import { ChevronDownIcon, FileIcon, FolderInputIcon } from "@/client/components/ui/icons";
 import { m } from "@/paraglide/messages.js";
 import { formatDownloadBytes } from "../downloads/presentation";
 import type { ImportSelection } from "../imports/model";
@@ -129,7 +129,7 @@ function ArchivePicker({ id, disabled, describedBy, onPick }: {
         describedBy={describedBy ? `${hintId} ${describedBy}` : hintId}
         onFiles={([file]) => { if (file) pick(file); }}
       />
-      <p id={hintId} className="text-sm text-muted-foreground">
+      <p id={hintId} className="text-base text-muted-foreground">
         {m.ui_author_archive_limit()}{" "}
         <span className="[@media(pointer:coarse)]:hidden">{m.ui_author_archive_drop_hint()}</span>
       </p>
@@ -143,9 +143,9 @@ function SelectedFileRow({ file, onRemove, slot }: { file: File; onRemove?: () =
     <div data-slot={slot} className="flex w-full min-w-0 flex-wrap items-center justify-between gap-2 rounded-md border p-2.5">
       <div className="flex min-w-0 flex-1 basis-36 items-start gap-2">
         <FileIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-        <p className="min-w-0 text-sm [overflow-wrap:anywhere]">
+        <p className="min-w-0 text-base [overflow-wrap:anywhere]">
           <span className="block">{file.name}</span>
-          <span className="block text-xs tabular-nums text-muted-foreground">{formatDownloadBytes(file.size)}</span>
+          <span className="block text-base tabular-nums text-muted-foreground">{formatDownloadBytes(file.size)}</span>
         </p>
       </div>
       {onRemove ? (
@@ -161,8 +161,8 @@ function DraftParts({ id, multiple, onSelect }: { id: string; multiple: boolean;
   const [parts, setParts] = useState<ChartParts>({});
   return (
     <fieldset className={multiple ? "min-w-0 space-y-3 rounded-lg border p-3" : "min-w-0 space-y-3"}>
-      <legend className={multiple ? "px-1 text-sm font-medium" : "text-sm font-medium"}>{m.chart_parts_title()}</legend>
-      <p className="text-sm text-muted-foreground">{m.chart_parts_hint()}</p>
+      <legend className={multiple ? "px-1 text-base font-medium" : "text-base font-medium"}>{m.chart_parts_title()}</legend>
+      <p className="text-base text-muted-foreground">{m.chart_parts_hint()}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         {([
           ["maidata", m.chart_part_maidata(), ".txt"],
@@ -178,13 +178,13 @@ function DraftParts({ id, multiple, onSelect }: { id: string; multiple: boolean;
           };
           return <div key={role} className={multiple ? "min-w-0" : "grid min-w-0 justify-items-start gap-1"}>
             {multiple ? <>
-              <label htmlFor={`${id}-${role}`} className="block text-sm">{label}</label>
+              <label htmlFor={`${id}-${role}`} className="block text-base">{label}</label>
               <input id={`${id}-${role}`} type="file" accept={accept} className="max-w-full"
                 onChange={event => choose(takeFiles(event.currentTarget))} />
             </> : <FilePickerButton id={`${id}-${role}`} label={label} accept={accept} onFiles={choose} />}
             {file && (multiple ? (
               <div className="mt-1 flex items-start gap-2">
-                <p className="min-w-0 flex-1 break-all text-sm text-muted-foreground">{file.name}</p>
+                <p className="min-w-0 flex-1 break-all text-base text-muted-foreground">{file.name}</p>
                 <Button type="button" variant="outline" aria-label={`${m.chart_part_remove()} ${label}`} onClick={remove}>
                   {m.chart_part_remove()}
                 </Button>
@@ -222,14 +222,14 @@ export function LocalDraftFiles({ disabled, multiple = false, onSelect, selected
       {multiple ? <>
         <div className="community-upload-options">
           <div>
-            <label htmlFor={zipId} className="block text-sm">{m.author_add_archives()}</label>
+            <label htmlFor={zipId} className="block text-base">{m.author_add_archives()}</label>
             <input id={zipId} type="file" accept={archiveTypes} multiple onChange={event => {
               const files = takeFiles(event.currentTarget);
               if (files.length) onSelect(files.map(file => ({ file })));
             }} />
           </div>
           <div>
-            <label htmlFor={folderId} className="block text-sm">{m.chart_choose_folder()}</label>
+            <label htmlFor={folderId} className="block text-base">{m.chart_choose_folder()}</label>
             <input id={folderId} type="file" {...directoryAttributes} multiple
               onChange={event => chooseFolder(takeFiles(event.currentTarget))} />
           </div>
@@ -238,19 +238,21 @@ export function LocalDraftFiles({ disabled, multiple = false, onSelect, selected
       </> : <>
         <ArchivePicker id={zipId} disabled={disabled} describedBy={describedBy} onPick={file => onSelect([{ file }])} />
         {selectedFile ? <SelectedFileRow file={selectedFile} onRemove={removeArchive} slot="draft-selected-file" /> : null}
-        <Accordion collapsible>
-          <AccordionItem value="other-sources">
-            <AccordionHeader size="small" expandIconPosition="end" button={{ style: { minBlockSize: 44 } }}>
-              {m.ui_author_archive_other_sources()}
-            </AccordionHeader>
-            <AccordionPanel>
+        <Accordion.Root className="community-kumo-accordion">
+          <Accordion.Item value="other-sources">
+            <Accordion.Header>
+              <Accordion.Trigger className="community-kumo-accordion-trigger flex min-h-11 w-full items-center justify-between gap-3 text-start text-base">
+                {m.ui_author_archive_other_sources()}<ChevronDownIcon aria-hidden="true" className="size-4 shrink-0" />
+              </Accordion.Trigger>
+            </Accordion.Header>
+            <Accordion.Panel className="community-kumo-accordion-panel">
               <div className="min-w-0 space-y-4 p-1">
                 <FilePickerButton id={folderId} label={m.chart_choose_folder()} directory onFiles={chooseFolder} />
                 <DraftParts id={id} multiple={false} onSelect={onSelect} />
               </div>
-            </AccordionPanel>
-          </AccordionItem>
-        </Accordion>
+            </Accordion.Panel>
+          </Accordion.Item>
+        </Accordion.Root>
       </>}
     </fieldset>
   );

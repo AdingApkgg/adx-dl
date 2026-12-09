@@ -202,6 +202,16 @@ function listItems(html: string): string[] {
   return [...html.matchAll(/<li\b[^>]*>(.*?)<\/li>/gs)].map((match) => match[1] ?? "");
 }
 
+// 只读取元素的文字内容，不依赖组件内部的 span 或属性顺序。
+function textContents(html: string, selector: string): string[] {
+  const contents: string[] = [];
+  new HTMLRewriter().on(selector, {
+    element() { contents.push(""); },
+    text(chunk) { contents[contents.length - 1] += chunk.text; },
+  }).transform(html);
+  return contents.map(text => text.trim());
+}
+
 describe("账号设置页渲染：登录方式", () => {
   // Bot 查不到昵称时（很常见）nickname 是 null。拿它拼 settings_login_qq 会显示成"QQ：（12****89）"。
   test("QQ 绑定没有昵称：显示 QQ 和打码的号码，不留空昵称的括号", async () => {
@@ -304,7 +314,7 @@ describe("账号设置页渲染：登录设备", () => {
 
     expect(current).toContain(m.settings_device_current());
     expect(current).not.toContain("<button");
-    expect(other).toContain(`>${m.settings_revoke()}</button>`);
+    expect(textContents(other ?? "", "button")).toEqual([m.settings_revoke()]);
     expect(other).not.toContain(m.settings_device_current());
   });
 
@@ -369,6 +379,6 @@ describe("账号设置页渲染：注销账号", () => {
     expect(scheduled).toContain(m.settings_delete_done());
     expect(scheduled).not.toContain(m.settings_delete_done_immediate());
     expect(immediate).toContain(m.settings_delete_done_immediate());
-    expect(immediate).toMatch(new RegExp(`<a[^>]*href="/"[^>]*>${m.settings_delete_home()}</a>`));
+    expect(textContents(immediate, 'a[href="/"]')).toEqual([m.settings_delete_home()]);
   });
 });

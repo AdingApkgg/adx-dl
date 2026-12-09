@@ -30,7 +30,7 @@ export default function CommunityStatsPage({ loaderData }: Route.ComponentProps)
       </header>
       <StatsRankingTable items={loaderData.top} />
     </section>
-    <p className="text-sm text-muted-foreground">{m.stats_scope_hint()}</p>
+    <p className="text-base text-muted-foreground">{m.stats_scope_hint()}</p>
   </main>;
 }
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) { return <ErrorCard error={error} />; }

@@ -1,5 +1,5 @@
 import { m } from "@/paraglide/messages.js";
-import { DashError, DashFacts, DashSection, DashViewHeading } from "../components/dash-ui";
+import { DashError, DashFacts, DashSection, DashTag, DashViewHeading } from "../components/dash-ui";
 import { dashBytes, loadDash } from "../lib/dash";
 import { useViewerDateFormatter } from "../lib/local-time";
 import type { Route } from "./+types/dash-status";
@@ -32,7 +32,7 @@ export default function DashStatus({ loaderData: state }: Route.ComponentProps) 
         { label: m.dash_maintenance(), value: state.maintenance.active ? m.dash_maintenance_active() : m.dash_maintenance_idle() },
       ]} /></DashSection>
     </div><div id="status-content" className="grid gap-4 xl:grid-cols-2">
-      <DashSection title={m.discovery_status()}><p>{state.discovery?.ready?m.discovery_status_ready():m.discovery_status_unavailable()}</p><p className="text-sm">{state.discovery?.performance.status==="passed"&&state.discovery.performance.checkedAt&&state.discovery.performance.p95Ms!==null?m.discovery_perf_receipt({date:formatDate(state.discovery.performance.checkedAt),ms:String(state.discovery.performance.p95Ms)}):m.discovery_perf_not_run()}</p></DashSection>
+      <DashSection title={m.discovery_status()}><p>{state.discovery?.ready?m.discovery_status_ready():m.discovery_status_unavailable()}</p><p className="text-base">{state.discovery?.performance.status==="passed"&&state.discovery.performance.checkedAt&&state.discovery.performance.p95Ms!==null?m.discovery_perf_receipt({date:formatDate(state.discovery.performance.checkedAt),ms:String(state.discovery.performance.p95Ms)}):m.discovery_perf_not_run()}</p></DashSection>
       <DashSection title={m.library_dash_title()}><p>{m.library_status_counts({lists:String(state.library?.lists??0),publications:String(state.library?.publications??0),pending:String(state.library?.pendingControls??0)})} · {state.library?.ready?m.dash_ok():m.dash_unavailable()}</p></DashSection>
       <DashSection title={m.following_status_title()}><DashFacts rows={[
         {label:m.following_status_ready(),value:state.following?.ready?m.dash_ok():m.dash_unavailable()},
@@ -48,11 +48,11 @@ export default function DashStatus({ loaderData: state }: Route.ComponentProps) 
         { label: m.dash_exported_sequence(), value: state.journal.exportedSequence }, { label: m.dash_journal_pending(), value: state.journal.pending },
         { label: m.dash_exported_at(), value: formatDate(state.journal.exportedAt) },
       ]} /></DashSection>
-    <DashSection title={m.dash_backup()}><div className="space-y-4"><p className="text-sm text-muted-foreground">{m.dash_backup_hint()}</p><DashFacts rows={[
-      { label: m.dash_backup_state(), value: <span className={`community-status ${backup.status === "succeeded" ? "is-accent" : backup.status === "failed" ? "is-warning" : ""}`}>{backupLabel}</span> }, { label: m.dash_backup_started(), value: formatDate(backup.startedAt) },
+    <DashSection title={m.dash_backup()}><div className="space-y-4"><p className="text-base text-muted-foreground">{m.dash_backup_hint()}</p><DashFacts rows={[
+      { label: m.dash_backup_state(), value: <DashTag tone={backup.status === "succeeded" ? "success" : backup.status === "failed" ? "danger" : backup.status === "running" ? "info" : "neutral"}>{backupLabel}</DashTag> }, { label: m.dash_backup_started(), value: formatDate(backup.startedAt) },
       { label: m.dash_backup_finished(), value: formatDate(backup.finishedAt) }, { label: m.dash_backup_last_success(), value: formatDate(backup.lastSuccessAt) },
       { label: m.dash_backup_original_count(), value: backup.originalCount ?? m.dash_unknown() }, { label: m.dash_backup_bytes(), value: dashBytes(backup.bytes) },
-      { label: m.dash_backup_manifest(), value: backup.manifestSha256 ? <code className="break-all text-xs">{backup.manifestSha256}</code> : m.dash_unknown() },
+      { label: m.dash_backup_manifest(), value: backup.manifestSha256 ? <code className="break-all text-base">{backup.manifestSha256}</code> : m.dash_unknown() },
     ]} /></div></DashSection></div>
   </section>;
 }

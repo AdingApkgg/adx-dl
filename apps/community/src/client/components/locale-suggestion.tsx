@@ -29,7 +29,7 @@ export function LocaleSuggestion() {
   const href = localeHref(`${location.pathname}${location.search}`, target);
   return (
     <div role="status" lang={lang} className="border-b bg-muted/60">
-      <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 text-sm">
+      <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 text-base">
         <p className="mr-auto">{m.locale_suggestion({}, { locale: target })}</p>
         <Button asChild size="sm">
           <a href={href} hrefLang={lang} onClick={dismissLocalePrompt}>

@@ -90,7 +90,7 @@ export default function Search({ loaderData: result }: Route.ComponentProps) {
 
     {result.type === "all" ? (
       <div className="community-search-results">
-        {typesWithResults.some(type => result.groups[type].status === "unavailable") ? <p role="status">{m.discovery_partial()}</p> : null}
+        {typesWithResults.some(type => result.groups[type].status === "unavailable") ? <p role="status" className="community-public-unavailable">{m.discovery_partial()}</p> : null}
         {typesWithResults.length ? typesWithResults.map(type => {
           const group = result.groups[type];
           const next = new URLSearchParams(share);
@@ -104,7 +104,7 @@ export default function Search({ loaderData: result }: Route.ComponentProps) {
     ) : result.type === "charts" && charts ? (
       <>
         <PublicChartSearchForm filtersOnly filters={input.filters} base={base} facets={result.facets} />
-        {group?.status === "unavailable" ? <p role="status">{m.discovery_unavailable()}</p> :
+        {group?.status === "unavailable" ? <p role="status" className="community-public-unavailable">{m.discovery_unavailable()}</p> :
           <PublicChartBrowser base={base} filters={input.filters} page={charts.page} matches={charts.matches} />}
       </>
     ) : group ? (

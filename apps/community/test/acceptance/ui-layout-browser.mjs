@@ -1,5 +1,6 @@
 import {exerciseUxCompletion} from "./ux-completion-browser.mjs";
 import {exerciseMotion} from "./motion-browser.mjs";
+import {exerciseLoginLayout} from "./login-layout-browser.mjs";
 import assert from "node:assert/strict";
 import {join} from "node:path";
 export async function exerciseUiLayout({owner,anonymous,origin,step,evidenceDirectory}){
@@ -22,6 +23,7 @@ export async function exerciseUiLayout({owner,anonymous,origin,step,evidenceDire
   await visit(visitor,"/");assert.equal(await visitor.getByRole("search").count(),1,"homepage has one search");assert.equal(await visitor.locator("main h1").count(),1);
   if(evidenceDirectory)await visitor.screenshot({path:join(evidenceDirectory,"ui-home-desktop.png"),fullPage:true});
  });
+ await step("ui_login_narrow_landscape",()=>exerciseLoginLayout({page:visitor,origin}));
  await step("ui_mobile_languages_settings_and_focus",async()=>{
   await visitor.setViewportSize({width:320,height:900});await visit(visitor,"/en/charts?sort=title");const more=visitor.getByRole("button",{name:"More navigation",exact:true});await more.click();
   const current=visitor.getByRole("dialog",{name:"INOTE Community",exact:true});await current.waitFor();

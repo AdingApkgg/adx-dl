@@ -42,9 +42,9 @@ export default function SocialSettings({ loaderData }: Route.ComponentProps) {
     <NotificationPreferencesForm key={userId} userId={userId} initial={page.preferences} />
     <section aria-labelledby="blocked-heading" className="space-y-4">
       <h2 id="blocked-heading" className="community-section-title">{m.social_settings_blocks()}</h2>
-      {page.blocks.items.length ? <ul className="space-y-3">
-        {page.blocks.items.map(item => <li key={item.id} className="community-panel flex flex-wrap items-center justify-between gap-3">
-          <Link className={`${textLinkClass} flex min-h-11 min-w-0 items-center gap-3`} to={localizeHref(`/u/${item.account.publicId}`)}>
+      {page.blocks.items.length ? <ul className="divide-y border-y">
+        {page.blocks.items.map(item => <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-base">
+          <Link className={`${textLinkClass} flex min-h-9 min-w-0 items-center gap-3`} to={localizeHref(`/u/${item.account.publicId}`)}>
             <Avatar id={item.account.publicId} name={item.account.name} image={item.account.image} size={40} />
             <span className="break-words">{item.account.name}</span>
           </Link>
@@ -77,19 +77,19 @@ function NotificationPreferencesForm({ userId, initial }: { userId: string; init
     })) setSaved(true);
   }
 
-  return <form onSubmit={event => void submit(event)} aria-labelledby="social-notification-preferences" className="community-panel space-y-3">
+  return <form onSubmit={event => void submit(event)} aria-labelledby="social-notification-preferences" className="space-y-4 border-b pb-6">
     <h2 id="social-notification-preferences" className="community-section-title">{m.social_settings_notices()}</h2>
     <div className="grid gap-1">
-      {fields.map(([key, label]) => <label key={key} className="flex min-h-11 items-center gap-2 text-sm">
+      {fields.map(([key, label]) => <label key={key} className="flex min-h-9 items-center gap-2 text-base">
         <Checkbox disabled={task.pending} checked={value[key]} onChange={event => {
           setValue({ ...value, [key]: event.target.checked });
           setSaved(false);
         }} />{label}
       </label>)}
     </div>
-    <Button type="submit" className="min-h-11" disabled={task.pending}>{m.site_save()}</Button>
+    <Button type="submit" disabled={task.pending}>{m.site_save()}</Button>
     {task.feedback}
-    {saved ? <p role="status" className="text-sm">{m.social_settings_saved()}</p> : null}
+    {saved ? <p role="status" className="text-base">{m.social_settings_saved()}</p> : null}
   </form>;
 }
 

@@ -45,6 +45,7 @@ function page(kind: "login" | "account", enabled: boolean) {
 test("AWMC login sends the selected provider and preserves destination and reauthentication after failure", async () => {
   actions.social.mockResolvedValue({ error: { code: "invalid_code" } });
   const user = page("login", true);
+  screen.getByText(m.ui_login_quick_methods()).closest("details")!.open = true;
   const button = screen.getByRole("button", { name: m.login_awmc() });
   await user.click(button);
   expect(actions.social).toHaveBeenCalledWith({ provider: "awmc", callbackURL: "/charts/1#login=awmc", newUserCallbackURL: "/onboarding?next=%2Fcharts%2F1#login=awmc", errorCallbackURL: "/login?next=%2Fcharts%2F1&reauth=1" });
@@ -64,6 +65,7 @@ test("AWMC binding is explicit and old-session rejection offers reauthentication
 for (const kind of ["login", "account"] as const) {
   test(`AWMC ${kind} action stays hidden when credentials are disabled`, () => {
     page(kind, false);
+    if (kind === "login") screen.getByText(m.ui_login_quick_methods()).closest("details")!.open = true;
     expect(screen.queryByRole("button", { name: kind === "login" ? m.login_awmc() : m.settings_link_awmc() })).toBeNull();
   });
 }

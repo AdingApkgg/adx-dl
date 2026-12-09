@@ -10,6 +10,7 @@ import { localizeHref } from "@/paraglide/runtime.js";
 import { apiContext, queryClientContext } from "@/shared/router-context";
 import { PageTitle, textLinkClass } from "../components/page-title";
 import { LoadingState } from "../components/ui-states";
+import { DashFilterField } from "../components/dash-ui";
 import { dashBytes } from "../lib/dash";
 import { getRenderApi } from "../lib/browser";
 import { chartErrorMessage } from "../lib/chart-errors";
@@ -41,32 +42,39 @@ function ChartList() {
     const target = accountErrorRedirect(error, `${location.pathname}${location.search}`);
     if (target) window.location.assign(target);
   }, [error, location.pathname, location.search]);
-  return <main className="space-y-6">
-    <PageTitle description={m.charts_private_hint()}>{m.charts_title()}</PageTitle>
-    <Button asChild><Link to={localizeHref("/me/charts/new")}>{m.chart_new()}</Link></Button>
-    <form role="search" className="flex flex-wrap gap-2" onSubmit={event => {
+  return <main className="community-author-workspace space-y-6">
+    <header className="community-page-heading">
+      <PageTitle description={m.charts_private_hint()}>{m.charts_title()}</PageTitle>
+      <Button asChild><Link to={localizeHref("/me/charts/new")}>{m.chart_new()}</Link></Button>
+    </header>
+    <form role="search" aria-label={m.public_charts_search()} className="dash-filter" onSubmit={event => {
       event.preventDefault(); const values = new FormData(event.currentTarget);
       setCursors([undefined]); setParams({ q: String(values.get("q") ?? ""), status: String(values.get("status") ?? "all") });
     }}>
-      <input key={filters.q} name="q" type="search" defaultValue={filters.q} maxLength={240} aria-label={m.public_charts_search()} className="min-h-11 flex-1 rounded border p-2" />
-      <Select key={filters.status} name="status" defaultValue={filters.status} aria-label={m.chart_metadata_status()} className="rounded border p-2">
-        <option value="all">{m.chart_metadata_all()}</option><option value="draft">{m.chart_publication_status_private()}</option><option value="published">{m.chart_publication_status_public()}</option>
-      </Select><Button type="submit">{m.public_charts_search()}</Button>
+      <DashFilterField id="private-charts-query" label={m.public_charts_search()} search>
+        <input id="private-charts-query" key={filters.q} name="q" type="search" defaultValue={filters.q} maxLength={240} className="rounded border bg-background p-2" />
+      </DashFilterField>
+      <DashFilterField id="private-charts-status" label={m.chart_metadata_status()}>
+        <Select id="private-charts-status" key={filters.status} name="status" defaultValue={filters.status}>
+          <option value="all">{m.chart_metadata_all()}</option><option value="draft">{m.chart_publication_status_private()}</option><option value="published">{m.chart_publication_status_public()}</option>
+        </Select>
+      </DashFilterField>
+      <div className="dash-filter-actions"><Button type="submit">{m.public_charts_search()}</Button></div>
     </form>
     {error ? <Alert variant="destructive">{chartErrorMessage(error)}</Alert> : null}
     {isPending ? <LoadingState label={m.ui_route_loading()} /> : null}
     {data ? <>
-      <div className="space-y-1 text-sm text-muted-foreground">
+      <div className="space-y-1 text-base text-muted-foreground">
         <p>{m.chart_usage({ used: dashBytes(data.usage.usedBytes), quota: dashBytes(data.usage.quotaBytes) })}</p>
         {data.usage.reservedBytes ? <p>{m.chart_usage_reserved({ reserved: (data.usage.reservedBytes / (1024 * 1024)).toFixed(2) })}</p> : null}
       </div>
-      {!data.items.length ? <p>{m.charts_empty()}</p> : <ul className="space-y-3">{data.items.map((chart) => <li key={chart.id} className="rounded-lg border p-4">
-        <Link to={localizeHref(`/me/charts/${chart.id}`)} className={`${textLinkClass} font-semibold break-words`}>{chart.title}</Link>
-        <p className="text-sm text-muted-foreground break-words">{chart.artist}</p>
-        <p className="text-sm">{m.chart_difficulties()}: {chart.summary.difficulties.map((row) => `${row.difficulty} (${row.level ?? "—"})`).join(" · ")}</p>
-        <LocalTime className="text-xs text-muted-foreground" value={chart.updatedAt} dateOnly />
+      {!data.items.length ? <p>{m.charts_empty()}</p> : <ul className="dash-record-list">{data.items.map((chart) => <li key={chart.id} className="dash-record">
+        <Link to={localizeHref(`/me/charts/${chart.id}`)} className={`${textLinkClass} dash-record-title`}>{chart.title}</Link>
+        <p className="text-base text-muted-foreground break-words">{chart.artist}</p>
+        <p className="text-base">{m.chart_difficulties()}: {chart.summary.difficulties.map((row) => `${row.difficulty} (${row.level ?? "—"})`).join(" · ")}</p>
+        <LocalTime className="text-base text-muted-foreground" value={chart.updatedAt} dateOnly />
       </li>)}</ul>}
-      <div className="flex gap-2">
+      <div className="dash-pagination">
         {cursors.length > 1 ? <Button variant="outline" disabled={isFetching} onClick={() => setCursors((rows) => rows.slice(0, -1))}>{m.chart_previous()}</Button> : null}
         {data.nextCursor ? <Button variant="outline" disabled={isFetching} onClick={() => setCursors((rows) => [...rows, data.nextCursor!])}>{m.chart_next()}</Button> : null}
       </div>

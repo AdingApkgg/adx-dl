@@ -11,7 +11,7 @@ import { ChevronRightIcon, MessageSquareIcon, PlayCircleIcon } from "@/client/co
 import { ChartEngagement } from "../components/community-stats";
 import { ChartCommunityActions } from "../components/chart-community-actions";
 import { ShareChartButton } from "../components/share-chart-button";
-import { Toolbar, ToolbarButton } from "@fluentui/react-components";
+import { Toolbar } from "@cloudflare/kumo";
 import { Suspense, type ReactNode } from "react";
 import { Await, data, Link, redirect, useLocation } from "react-router";
 import { publicListBackState, publicListReturnState } from "../lib/public-chart-navigation";
@@ -155,15 +155,15 @@ export default function PublicChartDetail({ loaderData: chart }: Route.Component
         </section>
 
         <Toolbar aria-label={m.public_chart_actions()} className="community-public-commands community-chart-detail-secondary-actions">
-          {canPreview ? <ToolbarButton as="a" href="#chart-preview" icon={<PlayCircleIcon aria-hidden="true" />}>{m.public_chart_preview_action()}</ToolbarButton> : null}
+          {canPreview ? <Toolbar.Link href="#chart-preview" icon={<PlayCircleIcon aria-hidden="true" />}>{m.public_chart_preview_action()}</Toolbar.Link> : null}
           <ShareChartButton key={chart.id} title={chart.title} publicId={chart.publicId} searchParams={sharedPreview} quiet />
-          <ToolbarButton as="a" href="#chart-discussion" icon={<MessageSquareIcon aria-hidden="true" />}>{m.discussion_comments()}</ToolbarButton>
+          <Toolbar.Link href="#chart-discussion" icon={<MessageSquareIcon aria-hidden="true" />}>{m.discussion_comments()}</Toolbar.Link>
         </Toolbar>
       </header>
 
       <div className="community-chart-detail-workspace">
         {canPreview || chart.shareInvalid ? <div className="community-chart-detail-primary">
-          {chart.shareInvalid ? <p role="status" className="text-sm text-muted-foreground">{m.discovery_share_invalid()}</p> : null}
+          {chart.shareInvalid ? <p role="status" className="text-base text-muted-foreground">{m.discovery_share_invalid()}</p> : null}
           {canPreview ? (
             <PrivateChartPreview
               enableShare
@@ -181,7 +181,7 @@ export default function PublicChartDetail({ loaderData: chart }: Route.Component
         <div className="community-chart-detail-sidebar">
           <section id="chart-difficulties" className="community-chart-detail-difficulties community-chart-detail-card">
             <h2 className="community-section-title">{m.chart_difficulties()}</h2>
-            {!canPreview ? <p className="text-sm text-muted-foreground">{m.public_chart_preview_unavailable()}</p> : null}
+            {!canPreview ? <p className="text-base text-muted-foreground">{m.public_chart_preview_unavailable()}</p> : null}
             <ChartSummary summary={chart.summary} />
           </section>
           <section className="community-chart-detail-community community-chart-detail-card" aria-label={m.public_chart_actions()}>
@@ -190,7 +190,7 @@ export default function PublicChartDetail({ loaderData: chart }: Route.Component
             {chart.author?.publicId ? (
               <Toolbar aria-label={m.chat_contact_publisher()} className="community-public-commands community-chart-author-actions">
                 <FollowAuthor publicId={chart.author.publicId} quiet />
-                {chart.author.id !== me?.id ? <ToolbarButton as="a" href={`${localizeHref("/me/messages")}?${new URLSearchParams({ contact: chart.author.publicId, chart: chart.publicId })}`}>{m.chat_contact_publisher()}</ToolbarButton> : null}
+                {chart.author.id !== me?.id ? <Toolbar.Link href={`${localizeHref("/me/messages")}?${new URLSearchParams({ contact: chart.author.publicId, chart: chart.publicId })}`}>{m.chat_contact_publisher()}</Toolbar.Link> : null}
               </Toolbar>
             ) : null}
           </section>
@@ -198,12 +198,12 @@ export default function PublicChartDetail({ loaderData: chart }: Route.Component
         <section id="chart-information" aria-label={m.chart_metadata_heading()} className="community-chart-detail-information community-chart-detail-card">
           <h2 className="community-section-title">{m.ui_chart_overview()}</h2>
           {chart.tags.length ? <PublicChartTags tags={chart.tags} /> : null}
-          {chart.aliases?.length ? <p className="text-sm">{m.discovery_aliases()}: {chart.aliases.join(" · ")}</p> : null}
+          {chart.aliases?.length ? <p className="text-base">{m.discovery_aliases()}: {chart.aliases.join(" · ")}</p> : null}
           {chart.description ? <div><h3 className="font-semibold">{m.chart_metadata_description()}</h3><p className="whitespace-pre-wrap">{chart.description}</p></div> : null}
           {chart.credits ? <div><h3 className="font-semibold">{m.chart_metadata_credits()}</h3><p className="whitespace-pre-wrap">{chart.credits}</p></div> : null}
           {chart.releaseNote ? <div><h3 className="font-semibold">{m.chart_metadata_release_note()}</h3><p className="whitespace-pre-wrap">{chart.releaseNote}</p></div> : null}
           <div className="community-chart-detail-version">
-            <LocalTime className="text-sm text-muted-foreground" value={chart.updatedAt} dateOnly label={date => m.public_chart_updated({ date })} />
+            <LocalTime className="text-base text-muted-foreground" value={chart.updatedAt} dateOnly label={date => m.public_chart_updated({ date })} />
             <details className="community-chart-download-source">
               <summary>{chart.casDownload ? m.chart_publication_version() : m.ui_source_details()}</summary>
               <p>{m.chart_publication_version_id({ id: chart.versionId })}</p>
@@ -223,14 +223,14 @@ export default function PublicChartDetail({ loaderData: chart }: Route.Component
             <MotionGroup as="ul" className={PUBLIC_CHART_GRID_CLASS}>
               {related.map(item => <li key={item.id}><PublicChartCard chart={item} headingLevel={3} /></li>)}
             </MotionGroup>
-          ) : related === null ? <p role="status">{m.chart_metadata_related_unavailable()}</p>
+          ) : related === null ? <p role="status" className="community-public-unavailable">{m.chart_metadata_related_unavailable()}</p>
             : authorHref ? <Link className={textLinkClass} to={authorHref}>{m.public_chart_back_author()}</Link> : null}
         </section>
       ) : null}</DeferredRecommendation>
       <DeferredRecommendation items={chart.other} title={m.discovery_other_works()}>{other => other === null || other?.length ? (
         <section className="community-catalog-section">
           <h2 className="community-section-title">{m.discovery_other_works()}</h2>
-          {other === null ? <p role="status">{m.discovery_unavailable()}</p> : (
+          {other === null ? <p role="status" className="community-public-unavailable">{m.discovery_unavailable()}</p> : (
             <MotionGroup as="ul" className={PUBLIC_CHART_GRID_CLASS}>
               {other.map(item => <li key={item.publicId}><PublicChartCard chart={item} headingLevel={3} /></li>)}
             </MotionGroup>
@@ -240,9 +240,9 @@ export default function PublicChartDetail({ loaderData: chart }: Route.Component
       <DeferredRecommendation items={chart.lists} title={m.discovery_containing_lists()}>{lists => lists === null || lists?.length ? (
         <section className="community-catalog-section">
           <h2 className="community-section-title">{m.discovery_containing_lists()}</h2>
-          {lists === null ? <p role="status">{m.discovery_unavailable()}</p> : (
+          {lists === null ? <p role="status" className="community-public-unavailable">{m.discovery_unavailable()}</p> : (
             <ul className="grid gap-3 sm:grid-cols-2">
-              {lists.map(list => <li key={list.publicId}><PublicListCard list={list} /></li>)}
+              {lists.map(list => <li key={list.publicId}><PublicListCard list={list} headingLevel={3} /></li>)}
             </ul>
           )}
         </section>

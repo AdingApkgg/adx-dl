@@ -19,12 +19,12 @@ export async function exerciseMotion({page,origin,authenticated=false}){
  await page.setViewportSize({width:1280,height:900});await visit("/en/charts");
  const stored=await page.evaluate(()=>localStorage.getItem("adx-reduce-motion"));
  const originalMode=stored==="on"?"on":stored==="off"||stored==="1"?"off":"system";
- const labels={on:/^Motion on/,off:/^Reduce motion/,system:/^Follow system/};
+ const labels={on:"Motion on",off:"Reduce motion",system:"Follow system"};
  async function observeEntry(){
   await page.evaluate(()=>{
    window.__motionObserver?.disconnect();window.__motionObserved=false;
    const root=document.querySelector('[data-community-motion="route"]');let frame;
-   // 观察 Fluent 在浏览器实际提交的样式。
+   // 观察 Kumo 在浏览器实际提交的样式。
    const sample=()=>{const style=getComputedStyle(root),matrix=new DOMMatrixReadOnly(style.transform);if(Number(style.opacity)<0.999||Math.abs(matrix.m42)>0.01)window.__motionObserved=true;else frame=requestAnimationFrame(sample);};
    window.__motionObserver={disconnect:()=>cancelAnimationFrame(frame)};frame=requestAnimationFrame(sample);
   });
@@ -37,8 +37,7 @@ export async function exerciseMotion({page,origin,authenticated=false}){
  async function choose(mode){
   await page.getByRole("button",{name:"Open settings",exact:true}).filter({visible:true}).click();
   const settings=page.getByRole("dialog",{name:"Settings",exact:true});await settings.waitFor();
-  // “Follow system”也出现在主题设置里，用动画组选项的独有说明限定。
-  const button=mode==="system"?settings.getByRole("button",{name:/^Follow system Follow your device/}):settings.getByRole("button",{name:labels[mode]});
+  const button=settings.getByRole("group",{name:"Motion",exact:true}).getByRole("button",{name:labels[mode],exact:true});
   await button.click();await waitForMotion(`MODE_${mode.toUpperCase()}`,value=>document.documentElement.dataset.motion===value,mode);
   assert.equal(await button.getAttribute("aria-pressed"),"true");
   await settings.getByRole("button",{name:"Close settings",exact:true}).click();await settings.waitFor({state:"hidden"});
@@ -61,16 +60,16 @@ export async function exerciseMotion({page,origin,authenticated=false}){
   await cover.hover();
   await assertStaticGeometry(card,"SYSTEM_REDUCED_CARD_STATIC");
   await choose("on");await cover.hover();
-  await assertStaticGeometry(card,"FLUENT_CARD_HOVER_STAYS_STATIC");
-  await assertStaticGeometry(cover,"FLUENT_COVER_HOVER_STAYS_STATIC");
+  await assertStaticGeometry(card,"KUMO_CARD_HOVER_STAYS_STATIC");
+  await assertStaticGeometry(cover,"KUMO_COVER_HOVER_STAYS_STATIC");
   assert.equal(await cover.evaluate(el=>{const img=el.querySelector("img");return !img||getComputedStyle(img).objectFit==="contain";}),true,"COVER_RETAINS_ORIGINAL_PROPORTIONS");
   const settingsTrigger=page.getByRole("button",{name:"Open settings",exact:true}).filter({visible:true});
   await settingsTrigger.hover();await page.mouse.down();
-  try{await assertStaticGeometry(settingsTrigger,"FLUENT_PRESS_STAYS_STATIC");}
+  try{await assertStaticGeometry(settingsTrigger,"KUMO_PRESS_STAYS_STATIC");}
   finally{await page.mouse.move(1,1);await page.mouse.up();}
   await page.emulateMedia({reducedMotion:"no-preference"});await choose("system");
   await page.evaluate(()=>{window.__motionRoute=document.querySelector('[data-community-motion="route"]');});await observeEntry();
-  await page.locator('.community-primary-link[href="/en/forum"]').click();await page.waitForURL(url=>url.pathname==="/en/forum");
+  await page.locator('a[href="/en/forum"]:visible').click();await page.waitForURL(url=>url.pathname==="/en/forum");
   await page.locator(".community-forum-page").waitFor();
   await waitForMotion("ROUTE_ENTRY_OBSERVED",()=>window.__motionObserved===true);await page.emulateMedia({reducedMotion:"reduce"});
   await assertSettled("SYSTEM_CHANGE_SETTLES_REAL_ROUTE_FRAMES");
@@ -117,11 +116,11 @@ export async function exerciseMotion({page,origin,authenticated=false}){
 export async function exerciseMotionPlayer({page,preview,playing=false}){
  const stored=await page.evaluate(()=>localStorage.getItem('adx-reduce-motion'));
  const original=stored==='on'?'on':stored==='off'||stored==='1'?'off':'system';
- const names={on:/^开启动画/,off:/^减少动画/,system:/^跟随系统 遵循设备/};
+ const names={on:"开启动画",off:"减少动画",system:"跟随系统"};
  const canvas=preview.locator('canvas'),seek=preview.getByRole('slider',{name:'拖动预览时间轴',exact:true}),difficultySelect=preview.getByRole('combobox',{name:'难度',exact:true}),difficulty=await difficultySelect.inputValue();
  await canvas.evaluate(el=>{window.__motionCanvas=el;});await seek.evaluate(el=>{window.__motionSeek=el;});
  async function choose(mode){
-  await page.getByRole('button',{name:'打开设置',exact:true}).filter({visible:true}).click();const sheet=page.getByRole('dialog',{name:'设置',exact:true});await sheet.waitFor();await sheet.getByRole('button',{name:names[mode]}).click();
+  await page.getByRole('button',{name:'打开设置',exact:true}).filter({visible:true}).click();const sheet=page.getByRole('dialog',{name:'设置',exact:true});await sheet.waitFor();await sheet.getByRole('group',{name:'动画',exact:true}).getByRole('button',{name:names[mode],exact:true}).click();
   await page.waitForFunction(mode=>document.documentElement.dataset.motion===mode,mode);await sheet.getByRole('button',{name:'关闭设置',exact:true}).click();await sheet.waitFor({state:'hidden'});
  }
  try{

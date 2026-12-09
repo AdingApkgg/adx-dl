@@ -1,6 +1,7 @@
 import { Button } from "@/client/components/ui/button";
-import { DownloadIcon, PauseIcon, PlayIcon } from "@/client/components/ui/icons";
-import { Accordion, AccordionHeader, AccordionItem, AccordionPanel, ProgressBar } from "@fluentui/react-components";
+import { ChevronDownIcon, DownloadIcon, PauseIcon, PlayIcon } from "@/client/components/ui/icons";
+import { Accordion } from "@cloudflare/kumo/primitives/accordion";
+import { ProgressBar } from "@/client/components/ui/progress";
 import { useRef, useState } from "react";
 import { Link } from "react-router";
 import { m } from "@/paraglide/messages.js";
@@ -113,37 +114,37 @@ export function ChartDownloadAction({ publicId, versionId, size, title, directDo
         </Button>
       )}
       {payloadBytes > 0 && view?.stage !== "fetching" ? (
-        <span className="text-sm tabular-nums text-muted-foreground">{formatDownloadBytes(payloadBytes)}</span>
+        <span className="text-base tabular-nums text-muted-foreground">{formatDownloadBytes(payloadBytes)}</span>
       ) : null}
     </div>
-    {view?.active ? <ProgressBar thickness="large" aria-label={m.download_progress()} max={view.total || 1} value={view.received} /> : null}
-    <div className={status || showQueue ? "flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm" : "sr-only"}>
+    {view?.active ? <ProgressBar aria-label={m.download_progress()} max={view.total || 1} value={view.received} /> : null}
+    <div className={status || showQueue ? "flex flex-wrap items-baseline gap-x-3 gap-y-1 text-base" : "sr-only"}>
       <span role="status" className="text-muted-foreground empty:sr-only">{status}</span>
       {showQueue ? <Link className="underline underline-offset-2" to={localizeHref("/downloads")}>{m.download_view_queue()}</Link> : null}
     </div>
-    {current?.status === "error" ? <p role="alert" className="text-sm">{current.message}</p> : null}
+    {current?.status === "error" ? <p role="alert" className="text-base">{current.message}</p> : null}
     <div className="community-chart-download-tools">
       {canChooseFormat || canDownloadOriginal ? (
-        <Accordion collapsible className="community-chart-download-options min-w-0">
-          <AccordionItem value="format">
-            <AccordionHeader size="small" expandIconPosition="end" button={{
-              "aria-label": `${m.ui_download_format()} · ${formatLabel}`,
-              style: { minBlockSize: 44 },
-            }}>
-              <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
-                <span>{m.ui_download_format()}</span><span className="text-sm text-muted-foreground">{formatLabel}</span>
-              </span>
-            </AccordionHeader>
-            <AccordionPanel>
+        <Accordion.Root className="community-kumo-accordion community-chart-download-options min-w-0">
+          <Accordion.Item value="format">
+            <Accordion.Header>
+              <Accordion.Trigger aria-label={`${m.ui_download_format()} · ${formatLabel}`} className="community-kumo-accordion-trigger flex min-h-11 w-full items-center justify-between gap-3 text-start text-base">
+                <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+                  <span>{m.ui_download_format()}</span><span className="text-base text-muted-foreground">{formatLabel}</span>
+                </span>
+                <ChevronDownIcon aria-hidden="true" className="size-4 shrink-0" />
+              </Accordion.Trigger>
+            </Accordion.Header>
+            <Accordion.Panel className="community-kumo-accordion-panel">
               <div className="flex flex-wrap items-center gap-2 pb-2">
                 {canChooseFormat ? <DownloadFormat value={archiveFormat} disabled={pending} onChange={setFormat} hideLabel /> : null}
                 {canDownloadOriginal ? <Button asChild variant="ghost" className="min-h-11">
                   <a href={publicChartDownloadUrl(publicId)} onClick={originalDownload} download>{m.public_chart_download()}</a>
                 </Button> : null}
               </div>
-            </AccordionPanel>
-          </AccordionItem>
-        </Accordion>
+            </Accordion.Panel>
+          </Accordion.Item>
+        </Accordion.Root>
       ) : null}
       <DownloadImportGuideLink />
     </div>

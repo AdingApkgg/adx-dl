@@ -1,27 +1,24 @@
-import {
-  Button,
-  DrawerHeader,
-  DrawerHeaderTitle,
-  OverlayDrawer,
-  useRestoreFocusSource,
-  useRestoreFocusTarget,
-} from "@fluentui/react-components";
-import { DismissRegular } from "@fluentui/react-icons";
+import { Button } from "@cloudflare/kumo/components/button";
+import { Dialog } from "@cloudflare/kumo/primitives/dialog";
+import { XIcon } from "@phosphor-icons/react";
 import {
   cloneElement,
   type ComponentProps,
   createContext,
   isValidElement,
+  type MouseEvent,
   type MouseEventHandler,
   type ReactNode,
   useContext,
   useId,
+  useRef,
   useState,
 } from "react";
 
+import { useOverlayMotion } from "./use-overlay-motion";
+
 type SheetState = {
   open: boolean;
-  setOpen: (open: boolean) => void;
   contentId: string;
   titleId: string;
   descriptionId: string;
@@ -43,19 +40,20 @@ export function Sheet({ open, defaultOpen = false, onOpenChange, children }: {
 }) {
   const [localOpen, setLocalOpen] = useState(defaultOpen);
   const id = useId();
-  function setOpen(openNext: boolean) {
-    if (open === undefined) setLocalOpen(openNext);
-    onOpenChange?.(openNext);
-  }
+  const isOpen = open ?? localOpen;
   return (
     <SheetContext.Provider value={{
-      open: open ?? localOpen,
-      setOpen,
+      open: isOpen,
       contentId: id,
       titleId: `${id}-title`,
       descriptionId: `${id}-description`,
     }}>
-      {children}
+      <Dialog.Root open={isOpen} onOpenChange={next => {
+        if (open === undefined) setLocalOpen(next);
+        onOpenChange?.(next);
+      }}>
+        {children}
+      </Dialog.Root>
     </SheetContext.Provider>
   );
 }
@@ -65,119 +63,124 @@ type TriggerProps = Omit<ComponentProps<"button">, "onClick"> & {
   onClick?: MouseEventHandler<HTMLElement>;
 };
 
-export function SheetTrigger({ asChild, children, onClick, ...rest }: TriggerProps) {
-  const { open, setOpen, contentId } = useSheet();
-  const restoreFocus = useRestoreFocusTarget();
-  const props = {
-    ...rest,
-    ...restoreFocus,
-    "aria-haspopup": "dialog" as const,
-    "aria-expanded": open,
-    "aria-controls": open ? contentId : undefined,
-    "data-slot": "sheet-trigger",
-  };
-  if (asChild && isValidElement<{ onClick?: MouseEventHandler<HTMLElement> }>(children)) {
-    return cloneElement(children, {
-      ...props,
-      onClick: event => {
-        children.props.onClick?.(event);
-        onClick?.(event);
-        if (!event.defaultPrevented) setOpen(true);
-      },
-    });
-  }
+type ChildProps = { onClick?: MouseEventHandler<HTMLElement>; role?: string; href?: string; to?: unknown };
+type PreventableClick = MouseEvent<HTMLElement> & { preventBaseUIHandler?: () => void };
+
+// Base UI separates browser default prevention from primitive handlers. Preserve
+// the wrappers' existing preventDefault contract before forwarding to the primitive.
+function preventPrimitive(event: PreventableClick) {
+  event.preventBaseUIHandler?.();
+}
+
+export function SheetTrigger({ asChild, children, onClick, ...props }: TriggerProps) {
+  useSheet();
+  const child = asChild && isValidElement<ChildProps>(children) ? children : null;
   return (
-    <Button {...props} type="button" onClick={event => {
-      onClick?.(event);
-      if (!event.defaultPrevented) setOpen(true);
-    }}>
-      {children}
-    </Button>
+    <Dialog.Trigger
+      {...props}
+      data-slot="sheet-trigger"
+      nativeButton={!(child && (child.type === "a" || "href" in child.props || "to" in child.props))}
+      role={child?.props.role ?? (child && ("href" in child.props || "to" in child.props) ? "link" : undefined)}
+      render={child ? cloneElement(child, {
+        onClick: event => {
+          child.props.onClick?.(event);
+          onClick?.(event);
+          if (event.defaultPrevented) preventPrimitive(event);
+        },
+      }) : <Button type="button" variant="secondary">{children}</Button>}
+      onClick={child ? undefined : event => {
+        onClick?.(event);
+        if (event.defaultPrevented) preventPrimitive(event);
+      }}
+    />
   );
 }
 
 export function SheetClose({ asChild, children, onClick, ...props }: TriggerProps) {
-  const { setOpen } = useSheet();
-  if (asChild && isValidElement<{ onClick?: MouseEventHandler<HTMLElement> }>(children)) {
-    const closeProps = {
-      ...props,
-      "data-slot": "sheet-close",
-    };
-    return cloneElement(children, {
-      ...closeProps,
-      onClick: event => {
-        children.props.onClick?.(event);
-        onClick?.(event);
-        if (!event.defaultPrevented && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
-          setOpen(false);
-        }
-      },
-    });
-  }
+  useSheet();
+  const child = asChild && isValidElement<ChildProps>(children) ? children : null;
   return (
-    <Button {...props} appearance="subtle" data-slot="sheet-close" type="button" onClick={event => {
-      onClick?.(event);
-      if (!event.defaultPrevented) setOpen(false);
-    }}>
-      {children}
-    </Button>
+    <Dialog.Close
+      {...props}
+      data-slot="sheet-close"
+      nativeButton={!(child && (child.type === "a" || "href" in child.props || "to" in child.props))}
+      role={child?.props.role ?? (child && ("href" in child.props || "to" in child.props) ? "link" : undefined)}
+      render={child ? cloneElement(child, {
+        onClick: event => {
+          child.props.onClick?.(event);
+          onClick?.(event);
+          if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+            preventPrimitive(event);
+          }
+        },
+      }) : <Button type="button" variant="ghost">{children}</Button>}
+      onClick={child ? undefined : event => {
+        onClick?.(event);
+        if (event.defaultPrevented) preventPrimitive(event);
+      }}
+    />
   );
 }
 
-export function SheetContent({ children, closeLabel, className, side = "right" }: {
+const sheetOffset = {
+  right: "translateX(100%)",
+  left: "translateX(-100%)",
+  bottom: "translateY(100%)",
+};
+
+type SheetContentProps = {
   children: ReactNode;
   closeLabel: string;
   className?: string;
-  side?: "right" | "left" | "bottom";
-}) {
-  const { open, setOpen, contentId, titleId, descriptionId } = useSheet();
-  const restoreFocus = useRestoreFocusSource();
+  side?: keyof typeof sheetOffset;
+};
+
+export function SheetContent(props: SheetContentProps) {
+  return <Dialog.Portal><SheetSurface {...props} /></Dialog.Portal>;
+}
+
+function SheetSurface({ children, closeLabel, className, side = "right" }: SheetContentProps) {
+  const { open, contentId } = useSheet();
+  const backdrop = useRef<HTMLDivElement>(null);
+  const popup = useRef<HTMLDivElement>(null);
+  useOverlayMotion(backdrop, open);
+  useOverlayMotion(popup, open, { property: "transform", shown: "none", hidden: sheetOffset[side], duration: 0.18 });
   return (
-    <OverlayDrawer
-      id={contentId}
-      open={open}
-      onOpenChange={(_, data) => setOpen(data.open)}
-      position={side === "bottom" ? "bottom" : side === "left" ? "start" : "end"}
-      size="medium"
-      className={className}
-      aria-labelledby={titleId}
-      aria-describedby={descriptionId}
-      aria-hidden={open ? undefined : true}
-      inert={!open}
-      data-state={open ? "open" : "closed"}
-      data-slot="sheet-content"
-    >
-      <div {...restoreFocus} className="community-drawer-layout">
-        <Button
-          type="button"
-          appearance="subtle"
-          className="community-drawer-close"
-          data-slot="sheet-close"
-          icon={<DismissRegular />}
-          aria-label={closeLabel}
-          title={closeLabel}
-          onClick={() => setOpen(false)}
-        />
-        {children}
-      </div>
-    </OverlayDrawer>
+    <>
+      <Dialog.Backdrop ref={backdrop} className="community-overlay-backdrop" data-slot="sheet-backdrop" />
+      <Dialog.Popup
+        ref={popup}
+        id={contentId}
+        aria-hidden={open ? undefined : true}
+        inert={!open}
+        className={["community-sheet", className].filter(Boolean).join(" ")}
+        data-side={side}
+        data-state={open ? "open" : "closed"}
+        data-slot="sheet-content"
+      >
+        <div className="community-drawer-layout">
+          <Dialog.Close
+            data-slot="sheet-close"
+            render={<Button type="button" variant="ghost" shape="square" className="community-drawer-close"
+              aria-label={closeLabel}><XIcon aria-hidden="true" /></Button>}
+          />
+          {children}
+        </div>
+      </Dialog.Popup>
+    </>
   );
 }
 
-export function SheetHeader(props: ComponentProps<typeof DrawerHeader>) {
-  return <DrawerHeader {...props} data-slot="sheet-header" />;
+export function SheetHeader(props: ComponentProps<"div">) {
+  return <div {...props} data-slot="sheet-header" />;
 }
 
-export function SheetTitle({ children, ...props }: ComponentProps<"h2">) {
+export function SheetTitle(props: ComponentProps<"h2">) {
   const { titleId } = useSheet();
-  return (
-    <DrawerHeaderTitle heading={{ ...props, id: titleId }} data-slot="sheet-title">
-      {children}
-    </DrawerHeaderTitle>
-  );
+  return <Dialog.Title {...props} id={titleId} data-slot="sheet-title" />;
 }
 
 export function SheetDescription(props: ComponentProps<"p">) {
   const { descriptionId } = useSheet();
-  return <p {...props} id={descriptionId} data-slot="sheet-description" />;
+  return <Dialog.Description {...props} id={descriptionId} data-slot="sheet-description" />;
 }

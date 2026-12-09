@@ -1,19 +1,14 @@
-import { MotionSurface } from "../components/motion-ui";
 import { Alert } from "@/client/components/ui/alert";
 import { Button } from "@/client/components/ui/button";
-import { CardContent } from "@/client/components/ui/card";
-import { Input } from "@/client/components/ui/input";
-import { Label } from "@/client/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/client/components/ui/tabs";
+import { GoogleLogoIcon } from "@phosphor-icons/react";
 import { dehydrate, HydrationBoundary, useQuery } from "@tanstack/react-query";
-import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, redirect, useLocation, useSearchParams } from "react-router";
 
 import { m } from "@/paraglide/messages.js";
 import { localizeHref } from "@/paraglide/runtime.js";
-import { NICKNAME_MAX, normalizeNickname } from "@/shared/nickname";
 import { apiContext, queryClientContext } from "@/shared/router-context";
-import { TURNSTILE_ACTIONS } from "@/shared/turnstile-actions";
 
 import { PageTitle } from "../components/page-title";
 import { EmailLoginForm, PasswordLoginForm, TotpLoginForm } from "../components/local-login-form";
@@ -24,13 +19,12 @@ import { getRenderApi } from "../lib/browser";
 import { safeNextPath } from "../lib/next-path";
 import { googleRedirects, signedInHref } from "../lib/require-user";
 import { canonicalLink, localeAlternates, originFrom } from "../lib/seo";
-import { useTurnstile } from "../lib/turnstile";
 import { loginOptionsQuery } from "../queries/login-options";
 import { meQuery } from "../queries/me";
 import type { Route } from "./+types/login";
 
-// 当前用户（me）取不到不算出错，和首页一样：429 限流、5xx 时页面照常显示成未登录，没进 dehydrate 的 me，
-// 浏览器里的 useQuery 会在 hydrate 之后重试。登录方式取不到照旧抛错，页面显示 :lang? 布局的错误边界（页头照样在）。
+// 当前用户（me）取不到不算出错，和首页一样：429 限流、5xx 时页面照常显示成未登录。
+// 登录方式取不到照旧抛错，页面显示 :lang? 布局的错误边界（页头照样在）。
 export async function loader({ context, url }: Route.LoaderArgs) {
   const queryClient = context.get(queryClientContext);
   const api = context.get(apiContext);
@@ -71,12 +65,10 @@ type FormLoginMethod = typeof loginMethods[number];
 
 function LoginContent() {
   const { data: options, refetch: refreshOptions, isFetching: refreshingOptions, isRefetchError } = useQuery(loginOptionsQuery(getRenderApi()));
-  // loader 已经取过当前用户并 dehydrate。已登录只会出现在"重新登录"（reauth=1）或登录出错回来（带 error）时，
-  // 这时不显示"只用通行密钥注册"。
-  const { data: me } = useQuery(meQuery(getRenderApi()));
   const [params] = useSearchParams();
   const { hash } = useLocation();
   const [preferredMethod, setPreferredMethod] = useState<FormLoginMethod>("password");
+  const [passkeyError, setPasskeyError] = useState<string | null>(null);
   useEffect(() => {
     setPreferredMethod(loginMethods.find(method => hash === `#login-${method}`) ?? "password");
   }, [hash]);
@@ -109,69 +101,73 @@ function LoginContent() {
 
   return (
     <main className="community-auth-page community-auth-layout">
-      <PageTitle description={reauth ? m.login_reauth_notice() : m.ui_auth_intro()}>{m.login_title()}</PageTitle>
+      <PageTitle description={reauth ? m.login_reauth_notice() : undefined}>{m.login_title()}</PageTitle>
       {callbackMessage ? <Alert role="alert" variant="destructive">{callbackMessage}</Alert> : null}
 
-      <MotionSurface as="card">
-        <CardContent>
-          <Tabs value={method} onValueChange={value => {
-            const selected = loginMethods.find(item => item === value);
-            if (selected) setPreferredMethod(selected);
-          }} activationMode="manual" className="gap-4">
-            <TabsList aria-label={m.ui_auth_navigation()} className="w-full flex-wrap gap-1 group-data-horizontal/tabs:h-auto">
-              {methods.map(item => <TabsTrigger key={item.id} value={item.id}
-                className="h-auto min-h-11 min-w-0 basis-2/5 whitespace-normal sm:basis-0">{item.label}</TabsTrigger>)}
-            </TabsList>
-            <TabsContent value="password">
-              <div id="login-password" className="space-y-4">
-                <p className="text-muted-foreground">{m.login_password_hint()}</p>
-                <PasswordLoginForm siteKey={options.turnstileSiteKey}
-                  onVerified={() => window.location.assign(signedInHref(next, "password", false))} />
-              </div>
-            </TabsContent>
-            <TabsContent value="qq">
-              <div id="login-qq" className="space-y-4">
-                <p className="text-muted-foreground">{options.qq.available
-                  ? options.qq.botQq ? m.login_qq_add_bot({ bot: options.qq.botQq }) : m.login_qq_console_hint()
-                  : m.login_qq_unavailable()}</p>
-                {options.qq.available ? (
-                  <QqCodeForm siteKey={options.turnstileSiteKey} intent="login" webauthnAutofill onVerified={goAfterQq} />
-                ) : <div className="space-y-2">
-                  <Button type="button" variant="outline" disabled={refreshingOptions} onClick={() => void refreshOptions()}>
-                    {refreshingOptions ? m.dash_refreshing() : m.login_qq_retry()}
-                  </Button>
-                  {isRefetchError ? <p role="status" className="text-muted-foreground">{m.login_qq_retry_failed()}</p> : null}
-                </div>}
-              </div>
-            </TabsContent>
-            {options.email?.available ? <TabsContent value="email">
-              <div id="login-email" className="space-y-4">
-                <p className="text-muted-foreground">{m.login_email_hint()}</p>
-                <EmailLoginForm siteKey={options.turnstileSiteKey}
-                  onVerified={isNew => window.location.assign(signedInHref(next, "email", isNew))} />
-              </div>
-            </TabsContent> : null}
-            {options.totp?.available ? <TabsContent value="totp">
-              <div id="login-totp" className="space-y-4">
-                <p className="text-muted-foreground">{m.login_totp_hint()}</p>
-                <TotpLoginForm siteKey={options.turnstileSiteKey}
-                  onVerified={() => window.location.assign(signedInHref(next, "totp", false))} />
-              </div>
-            </TabsContent> : null}
-          </Tabs>
-
-          <section id="login-social" aria-labelledby="login-shortcuts" className="mt-6 space-y-3 border-t pt-4">
-            <h2 id="login-shortcuts" className="text-sm font-medium text-muted-foreground">{m.ui_login_quick_methods()}</h2>
-            <div className={`grid gap-2 ${options.awmc?.available ? "grid-cols-2" : ""}`}>
-              <SocialSignIn next={next} reauth={reauth} />
-              {options.awmc?.available ? <SocialSignIn next={next} reauth={reauth} provider="awmc" /> : null}
-            </div>
-            <PasskeySection siteKey={options.turnstileSiteKey} signedIn={Boolean(me)}
-              autofill={method === "qq" && options.qq.available} onSignedIn={goAfterPasskey} />
-          </section>
-        </CardContent>
-      </MotionSurface>
-      <Link to={localizeHref("/privacy")} className="community-inline-action justify-self-center text-sm">{m.privacy_link()}</Link>
+      <Tabs value={method} onValueChange={value => {
+        const selected = loginMethods.find(item => item === value);
+        if (selected) setPreferredMethod(selected);
+      }} activationMode="manual" className="community-login-methods">
+        <TabsList variant="line" aria-label={m.ui_auth_navigation()} className="community-login-tabs">
+          {methods.map(item => (
+            <TabsTrigger key={item.id} value={item.id}>
+              {item.id === "qq" ? <img src="/login-icons/qq.png" alt="" width={16} height={16} className="shrink-0" /> : null}
+              {item.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        <TabsContent value="password">
+          <div id="login-password" className="community-login-panel">
+            <PasswordLoginForm siteKey={options.turnstileSiteKey}
+              onVerified={() => window.location.assign(signedInHref(next, "password", false))} />
+          </div>
+        </TabsContent>
+        <TabsContent value="qq">
+          <div id="login-qq" className="community-login-panel">
+            <p className="text-muted-foreground">{options.qq.available
+              ? options.qq.botQq ? m.login_qq_add_bot({ bot: options.qq.botQq }) : m.login_qq_console_hint()
+              : m.login_qq_unavailable()}</p>
+            {options.qq.available ? (
+              <QqCodeForm siteKey={options.turnstileSiteKey} intent="login" webauthnAutofill onVerified={goAfterQq} />
+            ) : <div className="space-y-2">
+              <Button type="button" variant="outline" disabled={refreshingOptions} onClick={() => void refreshOptions()}>
+                {refreshingOptions ? m.dash_refreshing() : m.login_qq_retry()}
+              </Button>
+              {isRefetchError ? <p role="status" className="text-muted-foreground">{m.login_qq_retry_failed()}</p> : null}
+            </div>}
+          </div>
+        </TabsContent>
+        {options.email?.available ? <TabsContent value="email">
+          <div id="login-email" className="community-login-panel">
+            <p className="text-muted-foreground">{m.login_email_hint()}</p>
+            <EmailLoginForm siteKey={options.turnstileSiteKey}
+              onVerified={isNew => window.location.assign(signedInHref(next, "email", isNew))} />
+          </div>
+        </TabsContent> : null}
+        {options.totp?.available ? <TabsContent value="totp">
+          <div id="login-totp" className="community-login-panel">
+            <p className="text-muted-foreground">{m.login_totp_hint()}</p>
+            <TotpLoginForm siteKey={options.turnstileSiteKey}
+              onVerified={() => window.location.assign(signedInHref(next, "totp", false))} />
+          </div>
+        </TabsContent> : null}
+      </Tabs>
+      {passkeyError ? <Alert role="alert" variant="destructive">{passkeyError}</Alert> : null}
+      <div className="community-login-secondary">
+        <details id="login-social" className="community-login-alternatives">
+          <summary className="community-login-disclosure">{m.ui_login_quick_methods()}</summary>
+          <div className="grid gap-2">
+            <SocialSignIn next={next} reauth={reauth} />
+            {options.awmc?.available ? <SocialSignIn next={next} reauth={reauth} provider="awmc" /> : null}
+            <PasskeySection autofill={method === "qq" && options.qq.available} onSignedIn={goAfterPasskey} setError={setPasskeyError} />
+          </div>
+        </details>
+        {method === "password" ? <p className="text-muted-foreground">{m.login_password_hint()}</p> : null}
+      </div>
+      <footer className="community-login-footer">
+        <Link to={localizeHref("/help")}>{m.site_help()}</Link>
+        <Link to={localizeHref("/privacy")}>{m.privacy_link()}</Link>
+      </footer>
     </main>
   );
 }
@@ -193,7 +189,10 @@ function SocialSignIn({ next, reauth, provider = "google" }: { next: string; rea
 
   return (
     <div className="min-w-0 space-y-3">
-        <Button type="button" variant="outline" size="lg" className="min-h-11 w-full" disabled={pending} onClick={signIn}>
+        <Button type="button" variant="outline" className="w-full" disabled={pending} onClick={signIn}>
+          {provider === "awmc"
+            ? <img src="/login-icons/awmc.png" alt="" width={16} height={16} className="shrink-0" />
+            : <GoogleLogoIcon size={16} aria-hidden="true" />}
           {pending ? m.login_working() : provider === "awmc" ? m.login_awmc() : m.login_google()}
         </Button>
         {error ? <Alert variant="destructive">{error}</Alert> : null}
@@ -225,7 +224,7 @@ type ConditionalPasskeyOptions = {
 };
 
 // 浏览器自动填充（Conditional UI）：页面加载后挂起一个请求，用户点 QQ 号输入框时浏览器列出本站的通行密钥。
-// 返回 rearm()：点按钮登录、通行密钥注册都会中止这个挂起的请求，它们没有成功结束（出错或用户取消）后调用它，
+// 返回 rearm()：点按钮登录会中止这个挂起的请求，登录没有成功结束（出错或用户取消）后调用它，
 // 让自动填充恢复；否则自动填充要等到刷新页面才回来。
 function useConditionalPasskey({ enabled, onSignedIn, onError }: ConditionalPasskeyOptions): () => void {
   // 当前这一轮 effect 里的 arm。rearm() 借它再挂起一个请求，而不是重新执行 effect：重新执行会把这一轮标成
@@ -254,7 +253,7 @@ function useConditionalPasskey({ enabled, onSignedIn, onError }: ConditionalPass
         onSignedIn(false);
         return;
       }
-      // 用户取消、被按钮登录或注册中止时（errorMessage 返回 null）不提示；其余的和按钮登录一样提示。
+      // 用户取消、被按钮登录中止时（errorMessage 返回 null）不提示；其余的和按钮登录一样提示。
       const message = errorMessage(res.error);
       if (message !== null) {
         onError(message);
@@ -279,19 +278,15 @@ function useConditionalPasskey({ enabled, onSignedIn, onError }: ConditionalPass
 }
 
 type PasskeySectionProps = {
-  siteKey: string;
-  /** 已登录（"重新登录"模式）：不显示"只用通行密钥注册"。 */
-  signedIn: boolean;
   /** 页面上有带 webauthn 的 QQ 号输入框，可以挂起浏览器自动填充。 */
   autofill: boolean;
   onSignedIn(isNewUser: boolean): void;
+  setError(message: string | null): void;
 };
 
-function PasskeySection({ siteKey, signedIn, autofill, onSignedIn }: PasskeySectionProps) {
+function PasskeySection({ autofill, onSignedIn, setError }: PasskeySectionProps) {
   const [pending, setPending] = useState(false);
-  const [signupOpen, setSignupOpen] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  // setError 是 useState 的 setter，引用不变：作为 onError 传进去不会让 effect 每次渲染都重新执行。
+  // 错误提示放在折叠区之外，让 QQ 输入框里的通行密钥自动填充失败时也能看见。
   const rearm = useConditionalPasskey({ enabled: autofill, onSignedIn, onError: setError });
 
   async function signIn() {
@@ -310,85 +305,9 @@ function PasskeySection({ siteKey, signedIn, autofill, onSignedIn }: PasskeySect
 
   return (
     <div id="login-passkey" className="space-y-3">
-      <Button type="button" variant="outline" size="lg" className="w-full" disabled={pending} onClick={signIn}>
+      <Button type="button" variant="outline" className="w-full" disabled={pending} onClick={signIn}>
         {m.login_passkey_sign_in()}
       </Button>
-      {signedIn ? null : (
-        <details onToggle={event => setSignupOpen(event.currentTarget.open)}>
-          <summary className="min-h-11 cursor-pointer content-center text-sm font-medium">
-            {m.login_passkey_signup_heading()}
-          </summary>
-          {signupOpen ? <PasskeySignUp siteKey={siteKey} pending={pending} setPending={setPending}
-            setError={setError} onSignedIn={onSignedIn} rearm={rearm} /> : null}
-        </details>
-      )}
-      {error ? <Alert role="alert" variant="destructive">{error}</Alert> : null}
-    </div>
-  );
-}
-
-type PasskeySignUpProps = {
-  siteKey: string;
-  pending: boolean;
-  setPending(pending: boolean): void;
-  setError(message: string | null): void;
-  onSignedIn(isNewUser: boolean): void;
-  rearm(): void;
-};
-
-// 单独成一个组件，只在没登录时挂载：useTurnstile 只在挂载时渲染 widget，它要和放 widget 的容器一起出现。
-function PasskeySignUp({ siteKey, pending, setPending, setError, onSignedIn, rearm }: PasskeySignUpProps) {
-  const turnstile = useTurnstile(siteKey, TURNSTILE_ACTIONS.passkeySignUp);
-  const [nickname, setNickname] = useState("");
-  const nicknameId = useId();
-
-  async function signUp(event: FormEvent) {
-    event.preventDefault();
-    if (pending) return;
-    const name = normalizeNickname(nickname);
-    if (!name) {
-      setError(m.error_nickname_invalid());
-      return;
-    }
-    if (!turnstile.token) {
-      return;
-    }
-    setPending(true);
-    setError(null);
-    // context 原样交给服务端的 resolveUser（昵称和人机验证在浏览器创建凭据之前校验）；
-    // createSession 让注册完直接登录，并让建号走事务。不传 name：它会变成系统密码管理器里显示的账号名。
-    try {
-      const res = await authClient.passkey.addPasskey({
-        context: JSON.stringify({ nickname: name, turnstileToken: turnstile.token }), createSession: true,
-      });
-      if (res?.error) { setError(errorMessage(res.error)); rearm(); return; }
-      onSignedIn(true);
-    } catch (failure) { setError(errorMessage(failure)); rearm(); }
-    finally { setPending(false); turnstile.reset(); }
-  }
-
-  return (
-    <div className="space-y-3 pt-1">
-      <p className="text-sm text-muted-foreground">{m.login_passkey_signup_hint()}</p>
-      <form onSubmit={signUp} className="space-y-3">
-        <div className="space-y-2">
-          <Label htmlFor={nicknameId}>{m.login_nickname()}</Label>
-          <Input
-            id={nicknameId}
-            name="nickname"
-            value={nickname}
-            onChange={(event) => setNickname(event.target.value)}
-            maxLength={NICKNAME_MAX}
-            required
-            autoComplete="nickname"
-          />
-        </div>
-        <div ref={turnstile.ref} />
-        {turnstile.failed ? <Alert variant="destructive">{m.login_turnstile_failed()}</Alert> : null}
-        <Button type="submit" disabled={pending || !turnstile.token}>
-          {pending ? m.login_working() : m.login_passkey_signup()}
-        </Button>
-      </form>
     </div>
   );
 }

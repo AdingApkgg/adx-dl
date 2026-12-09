@@ -75,17 +75,17 @@ function ImportPlan({ actor }: { actor: string }) {
       if (!operation.signal.aborted) setBusy(false);
     }
   }
-  return <main className="community-author-page space-y-6">
+  return <main className="community-author-page community-author-workspace space-y-6">
     <PageTitle description={m.local_chart_draft_hint()}>{m.author_imports()}</PageTitle>
     <nav className="flex flex-wrap gap-3"><Link className={textLinkClass} to={localizeHref("/me/workbench")}>{m.author_workbench()}</Link><Link className={textLinkClass} to={localizeHref("/me/charts/new")}>{m.chart_new()}</Link></nav>
-    <section className="community-panel space-y-4" aria-label={m.author_imports()}>
+    <section className="dash-task" aria-label={m.author_imports()}>
       <LocalDraftFiles disabled={!hydrated || busy} multiple onSelect={selections => void add(selections)} />
       {error ? <Alert variant="destructive" role="alert">{error instanceof Error && error.message === "BATCH_LIMIT" ? m.local_chart_draft_batch_limit() : error instanceof DOMException ? m.local_chart_draft_storage_error() : chartErrorMessage(error)}</Alert> : null}
       {saved ? <p role="status">{m.local_chart_draft_saved()}</p> : null}
-      {drafts.length ? <ul className="space-y-2">{drafts.map(draft => <li className="flex items-center justify-between gap-2" key={draft.id}>
-        <span className="break-all text-sm">{draft.file?.name}</span><Button type="button" variant="outline" disabled={busy} onClick={() => setDrafts(current => current.filter(row => row.id !== draft.id))}>{m.author_remove()}</Button>
+      {drafts.length ? <ul className="workspace-file-list">{drafts.map(draft => <li className="flex items-center justify-between gap-2" key={draft.id}>
+        <span className="break-all text-base">{draft.file?.name}</span><Button type="button" variant="outline" disabled={busy} onClick={() => setDrafts(current => current.filter(row => row.id !== draft.id))}>{m.author_remove()}</Button>
       </li>)}</ul> : null}
-      <p className="text-xs text-muted-foreground">{m.author_total()}: {drafts.length} · {(drafts.reduce((sum, draft) => sum + (draft.file?.size ?? 0), 0) / 1048576).toFixed(2)} / 256 MiB</p>
+      <p className="text-base text-muted-foreground">{m.author_total()}: {drafts.length} · {(drafts.reduce((sum, draft) => sum + (draft.file?.size ?? 0), 0) / 1048576).toFixed(2)} / 256 MiB</p>
       <Button type="button" disabled={busy || !drafts.length} onClick={() => void save()}>{m.local_chart_draft_save()}</Button>
     </section>
     <LocalDraftList actor={actor} />

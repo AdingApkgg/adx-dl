@@ -25,14 +25,19 @@ type LoaderArgs = Parameters<typeof loader>[0];
 type LoaderData = Awaited<ReturnType<typeof loader>>;
 type Visit = { redirect: string | null } | { data: LoaderData };
 
-// 只实现引导页 loader 会调用的两个接口（/api/v1/me 和 /api/v1/me/profile）。
-function contextFor(signedIn: boolean, onboardedAt: string | null) {
+function contextFor(signedIn: boolean, onboardedAt: string | null, hasBackup: boolean, loginsUnavailable: boolean) {
   const api = {
     api: {
       v1: {
         me: {
           $get: async () => (signedIn ? Response.json(USER) : new Response(null, { status: 401 })),
           profile: { $get: async () => Response.json({ name: USER.name, bio: "", onboardedAt }) },
+          logins: {
+            $get: async () => loginsUnavailable ? new Response(null, { status: 503 }) : Response.json({
+              accounts: [{ id: "qq-1", provider: "qq", maskedQq: "12****89", nickname: null }],
+              passkeys: hasBackup ? [{ id: "passkey-1", name: "Security key", createdAt: USER.createdAt, lastUsedAt: null }] : [],
+            }),
+          },
         },
       },
     },
@@ -43,9 +48,11 @@ function contextFor(signedIn: boolean, onboardedAt: string | null) {
   return context;
 }
 
-async function visit(search: string, { signedIn = true, onboardedAt = null as string | null } = {}): Promise<Visit> {
+async function visit(search: string, {
+  signedIn = true, onboardedAt = null as string | null, hasBackup = false, loginsUnavailable = false,
+} = {}): Promise<Visit> {
   const args = {
-    context: contextFor(signedIn, onboardedAt),
+    context: contextFor(signedIn, onboardedAt, hasBackup, loginsUnavailable),
     url: new URL(`https://x.test/onboarding${search}`),
   } as unknown as LoaderArgs;
   try {
@@ -75,6 +82,15 @@ function render(result: Visit, search: string): string {
   );
 }
 
+function textContents(html: string, selector: string): string[] {
+  const contents: string[] = [];
+  new HTMLRewriter().on(selector, {
+    element() { contents.push(""); },
+    text(chunk) { contents[contents.length - 1] += chunk.text; },
+  }).transform(html);
+  return contents.map(text => text.trim());
+}
+
 describe("首次登录引导页 loader", () => {
   test("未登录：跳到登录页，登录后回到引导页", async () => {
     expect(await visit("?next=%2Fsettings%2Faccount", { signedIn: false })).toEqual({
@@ -100,10 +116,23 @@ describe("首次登录引导页渲染", () => {
     expect(html).toContain('value="QQ 12****89"');
     expect(html).toContain('name="bio"');
     expect(html).toContain(m.onboarding_add_passkey());
-    // 链接带着样式（class 写在 href 后面）。
-    expect(html).toMatch(new RegExp(`href="/settings/account"[^>]*>${m.onboarding_link_accounts()}</a>`));
-    expect(html).toContain(`>${m.onboarding_done()}</button>`);
-    expect(html).toContain(`>${m.onboarding_skip()}</button>`);
+    expect(textContents(html, 'a[href="/settings/account#account-logins"]')).toEqual([m.onboarding_link_accounts()]);
+    const buttons = textContents(html, "button");
+    expect(buttons).toContain(m.onboarding_done());
+    expect(buttons).toContain(m.onboarding_skip());
+  });
+
+  test("已经有备用登录方式时不再提示，但仍然能完成引导", async () => {
+    const html = render(await visit("", { hasBackup: true }), "");
+    expect(textContents(html, 'a[href="/settings/account#account-logins"]')).toEqual([]);
+    expect(textContents(html, "button")).not.toContain(m.onboarding_add_passkey());
+    expect(textContents(html, "button")).toContain(m.onboarding_done());
+  });
+
+  test("暂时查不到登录方式时，仍可打开账号设置或跳过引导", async () => {
+    const html = render(await visit("", { loginsUnavailable: true }), "");
+    expect(textContents(html, 'a[href="/settings/account#account-logins"]')).toEqual([m.onboarding_link_accounts()]);
+    expect(textContents(html, "button")).toContain(m.onboarding_skip());
   });
 
   test("不收录", () => {

@@ -16,13 +16,15 @@ function renderPage(path: string, languages: readonly string[] | undefined, chil
   return { ...result, user: userEvent.setup() };
 }
 
-// 点链接时 happy-dom 会真的去加载那个地址：只拦下跳转本身，页面上的点击处理照常执行。
-const stopNavigation = (event: MouseEvent) => event.preventDefault();
+// 在 React 处理点击之后只取消链接的原生跳转，不能提前取消菜单按钮的默认操作。
+const stopNavigation = (event: MouseEvent) => {
+  if (event.target instanceof Element && event.target.closest("a[href]")) event.preventDefault();
+};
 beforeEach(() => {
-  window.addEventListener("click", stopNavigation, { capture: true });
+  window.addEventListener("click", stopNavigation);
 });
 afterEach(() => {
-  window.removeEventListener("click", stopNavigation, { capture: true });
+  window.removeEventListener("click", stopNavigation);
   vi.restoreAllMocks();
 });
 

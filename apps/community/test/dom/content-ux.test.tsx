@@ -31,6 +31,9 @@ test("forum shows its main section while board statistics load, then preserves f
  const boards = Promise.withResolvers<import("@/shared/discussions").DiscussionBoard[]>();
  const router=createMemoryRouter([{path:"*",element:<Forum loaderData={{userId:null,page:{boards:boards.promise,topics:{items:[],pinned:[],nextCursor:null}}}} params={{}} matches={[] as never}/>}],{initialEntries:["/forum?q=星&sort=published&chart=1&unanswered=true&cursor=old"]});render(<RouterProvider router={router}/>);
  expect(screen.getByRole("heading", { name: m.ui_forum_topics() })).toBeTruthy();
+ const summary = screen.getByText(m.ui_forum_advanced(), { selector: "summary" });
+ expect(summary.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+ expect(summary.closest("details")?.open).toBe(true);
  expect(screen.queryByRole("link", { name: /Second board/ })).toBeNull();
  boards.resolve([{id:"second",name:"Second board",description:"Readonly",order:2,readOnly:true,revision:1,topicCount:0,replyCount:0}]);
  const link=await screen.findByRole("link",{name:/Second board/}),at=new URL(link.getAttribute("href")!,"https://community.test");

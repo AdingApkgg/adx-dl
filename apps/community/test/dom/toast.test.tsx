@@ -29,15 +29,14 @@ describe("全局提示（toast）", () => {
 
   test("提示挂在弹层里也继承当前深色主题", async () => {
     localStorage.setItem("theme", "dark");
-    const { container } = render(<AppProviders>{null}</AppProviders>);
+    render(<AppProviders>{null}</AppProviders>);
     act(() => {
       toast.error(m.error_unknown());
     });
     const notifications = await screen.findByRole("list", { name: m.toast_region() });
-    const portal = notifications.closest("[data-portal-node]");
-    const provider = container.querySelector(".community-fluent-provider");
     expect(document.documentElement.classList.contains("dark")).toBe(true);
-    expect(portal && [...portal.classList].some(className => provider?.classList.contains(className))).toBe(true);
+    expect(notifications.closest('[data-theme="kumo"]')).toBe(document.documentElement);
+    expect(notifications.closest('[data-mode="dark"]')).toBe(document.documentElement);
     expect(within(notifications).getAllByText(m.error_unknown())).toHaveLength(1);
   });
 });

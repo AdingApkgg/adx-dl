@@ -1,7 +1,5 @@
-import { MotionSurface } from "../components/motion-ui";
 import { Alert } from "@/client/components/ui/alert";
 import { Button } from "@/client/components/ui/button";
-import { CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from "@/client/components/ui/card";
 import { Checkbox, Select } from "@/client/components/ui/form-controls";
 import { toast } from "@/client/components/ui/sonner";
 import { dehydrate, HydrationBoundary, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -71,10 +69,10 @@ function ProfileContent({ userId }: { userId: string }) {
   }
   return (
     <main className="community-settings-page space-y-6">
-      <div className="community-page-heading"><PageTitle description={m.ui_account_profile_hint()}>{m.settings_profile_title()}</PageTitle><Button asChild variant="outline" className="min-h-11"><Link to={localizeHref(`/u/${me.publicId ?? me.id}`)}>{m.profile_view_page()}</Link></Button></div>
+      <div className="community-page-heading"><PageTitle description={m.ui_account_profile_hint()}>{m.settings_profile_title()}</PageTitle><Button asChild variant="outline"><Link to={localizeHref(`/u/${me.publicId ?? me.id}`)}>{m.profile_view_page()}</Link></Button></div>
       <SettingsNavigation view="profile" />
-      <div className="community-panel flex min-w-0 items-center gap-4"><Avatar image={profile.image} id={me.id} name={profile.name} size={64} /><div className="min-w-0 space-y-1"><p className="break-words font-semibold">{profile.name}</p><p className="text-sm text-muted-foreground">{m.user_page_id({ id: me.publicId ?? me.id })}</p></div></div>
-      <section id="settings-avatar" aria-labelledby="settings-avatar-title" className="space-y-3"><h2 id="settings-avatar-title" className="community-section-title">{m.ui_account_avatar()}</h2><AvatarUpload userId={me.id} image={profile.image} revision={profile.avatarRevision} compact={profile.compactAvatar} /></section>
+      <div className="flex min-w-0 items-center gap-4 border-b pb-6"><Avatar image={profile.image} id={me.id} name={profile.name} size={48} /><div className="min-w-0 space-y-1"><p className="break-words text-base font-medium">{profile.name}</p><p className="text-base text-muted-foreground">{m.user_page_id({ id: me.publicId ?? me.id })}</p></div></div>
+      <div id="settings-avatar"><AvatarUpload userId={me.id} image={profile.image} revision={profile.avatarRevision} compact={profile.compactAvatar} /></div>
       <ProfileForm key={me.id} userId={me.id} initialName={profile.name} initialBio={profile.bio}
         initialLiveProfile={profile.liveProfile ?? DEFAULT_LIVE_PROFILE_SETTINGS} />
     </main>
@@ -96,7 +94,7 @@ function CurrentDeviceSummary() {
 
   const fallback = names ? m.profile_device_unknown() : "—";
   return (
-    <dl aria-label={m.settings_device_current()} className="grid gap-x-6 gap-y-1 border-t pt-2 text-sm sm:grid-cols-2">
+    <dl aria-label={m.settings_device_current()} className="grid gap-x-6 gap-y-1 border-t pt-2 text-base sm:grid-cols-2">
       <div className="flex flex-wrap gap-x-2">
         <dt className="text-muted-foreground">{m.profile_device_os()}</dt>
         <dd className="font-medium">{names?.os ?? fallback}</dd>
@@ -237,18 +235,20 @@ function ProfileForm({ userId, initialName, initialBio, initialLiveProfile }: {
     ["browser", m.profile_live_show_browser()],
   ] as const;
 
-  // 表单卡片（spec 第 7.5 节）。
   return (
-    <form onSubmit={save} aria-labelledby="settings-details-title">
-      <MotionSurface as="card"><CardHeader><CardTitle asChild><h2 id="settings-details-title">{m.ui_account_details()}</h2></CardTitle><CardDescription>{m.ui_account_details_hint()}</CardDescription></CardHeader>
-        <CardContent className="space-y-5">
+    <form onSubmit={save} aria-labelledby="settings-details-title" className="space-y-6 border-t pt-6">
+      <header className="space-y-2">
+        <h2 id="settings-details-title" className="community-section-title">{m.ui_account_details()}</h2>
+        <p className="text-base text-muted-foreground">{m.ui_account_details_hint()}</p>
+      </header>
+        <div className="space-y-6">
           <ProfileFields name={name} bio={bio} onNameChange={setName} onBioChange={setBio} />
-          <fieldset className="space-y-3">
-            <legend className="font-semibold">{m.profile_live_heading()}</legend>
-            <p className="text-sm text-muted-foreground">{m.profile_live_hint()}</p>
+          <fieldset className="space-y-4 border-t pt-4" aria-describedby={`${precisionInput}-visibility-help`}>
+            <legend className="pr-2"><h3 className="text-[1rem] font-semibold">{m.profile_live_heading()}</h3></legend>
+            <p id={`${precisionInput}-visibility-help`} className="text-base text-muted-foreground">{m.profile_live_hint()}</p>
             <div className="grid gap-x-4 sm:grid-cols-2">
               {visibilityControls.map(([field, text]) => (
-                <label key={field} className="flex min-h-11 items-center gap-2 text-sm">
+                <label key={field} className="flex min-h-9 items-center gap-2 text-base">
                   <Checkbox name={field} checked={liveProfile[field]} disabled={pending}
                     onChange={({ currentTarget: { checked } }) => {
                       if (field === "country" && !checked) cancelLocation();
@@ -258,9 +258,9 @@ function ProfileForm({ userId, initialName, initialBio, initialLiveProfile }: {
                 </label>
               ))}
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <label htmlFor={precisionInput} className="text-sm">{m.profile_live_precision()}</label>
-              <Select id={precisionInput} name="precision" className="min-h-11" value={liveProfile.precision} disabled={pending}
+            <div className="grid max-w-sm gap-2">
+              <label htmlFor={precisionInput} className="text-base font-medium">{m.profile_live_precision()}</label>
+              <Select id={precisionInput} name="precision" aria-describedby={`${precisionInput}-help`} value={liveProfile.precision} disabled={pending}
                 onChange={({ currentTarget: { value } }) => {
                   const precision = PROFILE_LOCATION_PRECISIONS.find(item => item === value);
                   if (precision) setLiveProfile(current => ({ ...current, precision }));
@@ -269,36 +269,35 @@ function ProfileForm({ userId, initialName, initialBio, initialLiveProfile }: {
                   <option key={precision} value={precision}>{precisionLabels[precision]()}</option>
                 ))}
               </Select>
+              <p id={`${precisionInput}-help`} className="text-base text-muted-foreground">{m.profile_live_precision_hint()}</p>
             </div>
-            <p className="text-xs text-muted-foreground">{m.profile_live_precision_hint()}</p>
             <div className="flex flex-wrap gap-2">
-              <Button type="button" variant="outline" className="min-h-11"
+              <Button type="button" variant="outline" aria-describedby={`${precisionInput}-location-help`}
                 aria-busy={locating === "gps"} disabled={pending || locating === "gps"} onClick={() => void locate("gps")}>
                 {m.profile_location_gps()}
               </Button>
-              <Button type="button" variant="outline" className="min-h-11"
+              <Button type="button" variant="outline" aria-describedby={`${precisionInput}-location-help`}
                 aria-busy={locating === "ip"} disabled={pending || locating === "ip"} onClick={() => void locate("ip")}>
                 {m.profile_location_ip()}
               </Button>
-              <Button type="button" variant="outline" className="min-h-11" aria-expanded={showDevice}
+              <Button type="button" variant="outline" aria-expanded={showDevice}
                 aria-controls={devicePreview} onClick={() => setShowDevice(value => !value)}>
                 {showDevice ? m.profile_device_preview_hide() : m.profile_device_preview()}
               </Button>
             </div>
-            <p className="text-xs text-muted-foreground">{m.profile_location_hint()}</p>
-            <p role="status" aria-atomic="true" className="text-sm text-muted-foreground">
+            <p id={`${precisionInput}-location-help`} className="text-base text-muted-foreground">{m.profile_location_hint()}</p>
+            <p role="status" aria-atomic="true" className="text-base text-muted-foreground">
               {place ? m.profile_location_preview({ place }) : locationStatus}
             </p>
             <div id={devicePreview}>{showDevice ? <CurrentDeviceSummary /> : null}</div>
           </fieldset>
           {error ? <Alert variant="destructive">{error}</Alert> : null}
-        </CardContent>
-        <CardFooter>
+        </div>
+        <div className="border-t pt-4">
           <Button type="submit" disabled={pending}>
             {pending ? m.login_working() : m.profile_save()}
           </Button>
-        </CardFooter>
-      </MotionSurface>
+        </div>
     </form>
   );
 }

@@ -4,7 +4,7 @@ import { EmptyState } from "./ui-states";
 import { MotionGroup } from "./motion-ui";
 import { Button } from "@/client/components/ui/button";
 import { Input } from "@/client/components/ui/input";
-import { Textarea, Toolbar, ToolbarButton } from "@fluentui/react-components";
+import { Textarea, Toolbar } from "@cloudflare/kumo";
 import { Suspense, useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import { localizeHref } from "@/paraglide/runtime.js";
 import { Await, Link, useLocation, useNavigate } from "react-router";
@@ -12,7 +12,7 @@ import { m } from "@/paraglide/messages.js";
 import type { PublicChartsPageDto } from "@/shared/charts";
 import { publicChartFiltersFromParams, publicChartSearchParams, type PublicChartFilters } from "@/shared/public-chart-search";
 import { publicListReturnState, samePublicListScope } from "../lib/public-chart-navigation";
-import { ChevronDownIcon, Grid2X2Icon, ListIcon, SearchIcon } from "@/client/components/ui/icons";
+import { ChevronDownIcon, Grid2X2Icon, ListIcon, PlusIcon, SearchIcon, XIcon } from "@/client/components/ui/icons";
 import { useSearchFocus } from "../lib/search-focus";
 import { PUBLIC_CHART_GRID_CLASS, PublicChartCard, type PublicChartMatch, publicDifficultyName } from "./public-chart-card";
 
@@ -42,7 +42,7 @@ export function PublicChartSearchForm({ filters, base, facets, lockedAuthor = fa
   const [tagLines,setTagLines]=useState(initialTags),[levelLines,setLevelLines]=useState(initialLevels);
   useEffect(()=>{setTagLines(initialTags);setLevelLines(initialLevels);},[initialTags,initialLevels]);
   const append=(old:string,value:string,max:number)=>{const rows=old.split("\n").map(v=>v.trim()).filter(Boolean);return rows.includes(value)||rows.length>=max?old:[...rows,value].join("\n");};
-  const chip=(label:string,next:PublicChartFilters)=><Link key={label} className="community-catalog-filter-chip" aria-label={m.ui_remove_filter({filter:label})} title={m.ui_remove_filter({filter:label})} to={href(next)}>{label} <span aria-hidden="true">×</span></Link>;
+  const chip=(label:string,next:PublicChartFilters)=><Link key={label} className="community-catalog-filter-chip" aria-label={m.ui_remove_filter({filter:label})} title={m.ui_remove_filter({filter:label})} to={href(next)}>{label} <XIcon aria-hidden="true" size={14} className="shrink-0" /></Link>;
   return <form key={query} method="get" action={base} onSubmit={submit} role={filtersOnly ? undefined : "search"}
     aria-label={filtersOnly ? m.discovery_advanced() : m.public_charts_search()}
     className={`community-filter community-catalog-filter${filtersOnly ? " community-catalog-filter-only" : ""}`}>
@@ -72,16 +72,16 @@ export function PublicChartSearchForm({ filters, base, facets, lockedAuthor = fa
     <details className="community-catalog-advanced" open={!!(tags.length||levels.length||filters.designer||filters.minSeconds!==undefined||filters.maxSeconds!==undefined||filters.preview)}>
       <summary>{m.discovery_advanced()}<ChevronDownIcon aria-hidden="true" /></summary>
       <div className="grid gap-4 pt-2 sm:grid-cols-2">
-      <label className="space-y-1 text-sm">{m.chart_metadata_tags()}<Textarea name="tagLines" rows={3} maxLength={2048} value={tagLines} onChange={(_, data) => setTagLines(data.value)}/><span className="block text-xs text-muted-foreground">{m.discovery_tag_hint()}</span>{facetHints(facets, value => value.tags.length ? <span className="flex flex-wrap gap-1">{value.tags.map(t => <Button type="button" variant="outline" size="sm" key={t.key} onClick={() => setTagLines(v => append(v, t.key, 5))}>＋ {t.label} ({t.count})</Button>)}</span> : null)}</label>
-      <label className="space-y-1 text-sm">{m.discovery_levels()}<Textarea name="levelLines" rows={3} maxLength={2048} value={levelLines} onChange={(_, data) => setLevelLines(data.value)}/><span className="block text-xs text-muted-foreground">{m.discovery_levels_hint()}</span>{facetHints(facets, value => value.levels.length ? <span className="flex flex-wrap gap-1">{value.levels.map(t => <Button type="button" variant="outline" size="sm" key={t.value} onClick={() => setLevelLines(v => append(v, t.value, 8))}>＋ {t.value} ({t.count})</Button>)}</span> : null)}</label>
-      {!lockedAuthor?<label className="space-y-1 text-sm">{m.discovery_reason_publisher()}<Input name="author" inputMode="numeric" pattern="[1-9][0-9]*" maxLength={19} defaultValue={filters.author??""}/></label>:null}
-      <label className="space-y-1 text-sm">{m.discovery_reason_designer()}<Input name="designer" maxLength={240} defaultValue={filters.designer??""} list={id}/><datalist id={id}>{facetHints(facets, value => value.designers.map(t => <option key={t.value} value={t.value}>{t.count}</option>))}</datalist></label>
-      <div className="grid grid-cols-2 gap-2"><label className="space-y-1 text-sm">{m.discovery_min_seconds()}<Input name="minSeconds" type="number" min={0} max={3600} step={1} defaultValue={filters.minSeconds??""}/></label><label className="space-y-1 text-sm">{m.discovery_max_seconds()}<Input name="maxSeconds" type="number" min={0} max={3600} step={1} defaultValue={filters.maxSeconds??""}/></label></div>
-      <label className="flex min-h-11 items-center gap-2 text-sm"><Checkbox name="preview" value="1" defaultChecked={filters.preview}/>{m.discovery_preview_only()}</label>
-    </div><p className="pt-3 text-sm text-muted-foreground">{m.discovery_same_slot()}</p></details>
+      <label className="space-y-1 text-base">{m.chart_metadata_tags()}<Textarea name="tagLines" rows={3} maxLength={2048} value={tagLines} onChange={event => setTagLines(event.currentTarget.value)}/><span className="block text-base text-muted-foreground">{m.discovery_tag_hint()}</span>{facetHints(facets, value => value.tags.length ? <span className="flex flex-wrap gap-1">{value.tags.map(t => <Button type="button" variant="outline" size="sm" key={t.key} onClick={() => setTagLines(v => append(v, t.key, 5))}><PlusIcon aria-hidden="true" size={14} />{t.label} ({t.count})</Button>)}</span> : null)}</label>
+      <label className="space-y-1 text-base">{m.discovery_levels()}<Textarea name="levelLines" rows={3} maxLength={2048} value={levelLines} onChange={event => setLevelLines(event.currentTarget.value)}/><span className="block text-base text-muted-foreground">{m.discovery_levels_hint()}</span>{facetHints(facets, value => value.levels.length ? <span className="flex flex-wrap gap-1">{value.levels.map(t => <Button type="button" variant="outline" size="sm" key={t.value} onClick={() => setLevelLines(v => append(v, t.value, 8))}><PlusIcon aria-hidden="true" size={14} />{t.value} ({t.count})</Button>)}</span> : null)}</label>
+      {!lockedAuthor?<label className="space-y-1 text-base">{m.discovery_reason_publisher()}<Input name="author" inputMode="numeric" pattern="[1-9][0-9]*" maxLength={19} defaultValue={filters.author??""}/></label>:null}
+      <label className="space-y-1 text-base">{m.discovery_reason_designer()}<Input name="designer" maxLength={240} defaultValue={filters.designer??""} list={id}/><datalist id={id}>{facetHints(facets, value => value.designers.map(t => <option key={t.value} value={t.value}>{t.count}</option>))}</datalist></label>
+      <div className="grid grid-cols-2 gap-2"><label className="space-y-1 text-base">{m.discovery_min_seconds()}<Input name="minSeconds" type="number" min={0} max={3600} step={1} defaultValue={filters.minSeconds??""}/></label><label className="space-y-1 text-base">{m.discovery_max_seconds()}<Input name="maxSeconds" type="number" min={0} max={3600} step={1} defaultValue={filters.maxSeconds??""}/></label></div>
+      <label className="flex min-h-11 items-center gap-2 text-base"><Checkbox name="preview" value="1" defaultChecked={filters.preview}/>{m.discovery_preview_only()}</label>
+    </div><p className="pt-3 text-base text-muted-foreground">{m.discovery_same_slot()}</p></details>
     {filtersOnly ? <Button type="submit" variant="outline" className="community-catalog-refine">{m.dash_users_apply()}</Button> : null}
     <div className="community-catalog-filter-actions">{tags.map(t=>chip(t,{...filters,tag:undefined,tags:tags.filter(v=>v!==t)}))}{levels.map(t=>chip(t,{...filters,levels:levels.filter(v=>v!==t)}))}{filters.designer?chip(filters.designer,{...filters,designer:undefined}):null}{filters.difficulty?chip(publicDifficultyName(filters.difficulty),{...filters,difficulty:undefined}):null}{!lockedAuthor&&filters.author?chip(`${m.discovery_reason_publisher()} #${filters.author}`,{...filters,author:undefined}):null}{filters.minSeconds!==undefined?chip(`${m.discovery_min_seconds()} ${filters.minSeconds}`,{...filters,minSeconds:undefined}):null}{filters.maxSeconds!==undefined?chip(`${m.discovery_max_seconds()} ${filters.maxSeconds}`,{...filters,maxSeconds:undefined}):null}{filters.preview?chip(m.discovery_preview_only(),{...filters,preview:undefined}):null}{query!==publicChartSearchParams(defaultFilters).toString()?<Button asChild variant="ghost"><Link to={href(defaultFilters)}>{m.public_charts_clear()}</Link></Button>:null}</div>
-    {error?<p role="alert" className="text-sm text-destructive">{m.discovery_filters_invalid()}</p>:null}
+    {error?<p role="alert" className="text-base text-destructive">{m.discovery_filters_invalid()}</p>:null}
   </form>;
 }
 
@@ -112,10 +112,10 @@ export function PublicChartBrowser({ page, filters, base, headingLevel = 2, matc
   const filtered = Boolean(filters.q || filters.author || filters.tag || filters.tags?.length || filters.levels?.length || filters.difficulty || filters.designer || filters.minSeconds !== undefined || filters.maxSeconds !== undefined || filters.preview || filters.sort !== "updated");
   return <div className="community-catalog-results">
     <div className="community-catalog-results-bar">
-      {page.total!==undefined&&page.total!==null?<p className="text-sm font-medium text-muted-foreground">{m.discovery_count({count:String(page.total)})}</p>:null}
+      {page.total!==undefined&&page.total!==null?<p className="text-base font-medium text-muted-foreground">{m.discovery_count({count:String(page.total)})}</p>:null}
       <Toolbar aria-label={m.ui_view_mode()} className="community-catalog-view-switch">
-        <ToolbarButton aria-pressed={view==="grid"} icon={<Grid2X2Icon aria-hidden="true" />} onClick={()=>changeView("grid")}>{m.discovery_view_grid()}</ToolbarButton>
-        <ToolbarButton aria-pressed={view==="list"} icon={<ListIcon aria-hidden="true" />} onClick={()=>changeView("list")}>{m.discovery_view_list()}</ToolbarButton>
+        <Toolbar.Button aria-pressed={view==="grid"} icon={<Grid2X2Icon aria-hidden="true" />} onClick={()=>changeView("grid")}>{m.discovery_view_grid()}</Toolbar.Button>
+        <Toolbar.Button aria-pressed={view==="list"} icon={<ListIcon aria-hidden="true" />} onClick={()=>changeView("list")}>{m.discovery_view_list()}</Toolbar.Button>
       </Toolbar>
     </div>
     {page.items.length ? <MotionGroup as="ul" className={view==="list"?"community-chart-list":PUBLIC_CHART_GRID_CLASS}>

@@ -34,7 +34,7 @@ export function LocalDraftPreview({ draftId, file }: { draftId: string; file: Fi
 
   return <section id={localDraftPreviewId} className="community-draft-panel scroll-mt-24" aria-labelledby="local-draft-preview-title">
     <h2 id="local-draft-preview-title" className="community-section-title">{m.ui_author_draft_preview_title()}</h2>
-    <p className="text-sm text-muted-foreground" role="status">
+    <p className="text-base text-muted-foreground" role="status">
       {preview === "failed" ? m.ui_author_draft_preview_failed()
         : preview === "unavailable" ? m.ui_author_draft_preview_unavailable()
           : m.ui_author_draft_preview_loading()}

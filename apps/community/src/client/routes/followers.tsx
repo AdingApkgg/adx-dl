@@ -52,15 +52,15 @@ export default function Followers({ loaderData }: Route.ComponentProps) {
   return <PrivateDiscussionGuard userId={userId}><main className="community-social-page space-y-6">
     <PageTitle description={m.followers_hint()}>{m.followers_title()}</PageTitle>
     <SocialNavigation view="followers" />
-    <div className="community-panel flex flex-wrap justify-between gap-3 text-sm">
+    <div className="community-panel flex flex-wrap justify-between gap-3 text-base">
       <p>{m.followers_total({ count: String(page.totals.followers) })}</p>
       <p className="text-muted-foreground">{m.followers_mutual_total({ count: String(page.totals.mutual) })}</p>
     </div>
     <Form key={JSON.stringify([q, filter])} action={base} method="get" role="search" className="community-filter flex flex-wrap items-end gap-3">
-      <label className="grid min-w-0 flex-1 basis-48 gap-1 text-sm font-medium">
+      <label className="grid min-w-0 flex-1 basis-48 gap-1 text-base font-medium">
         {m.followers_search()}<Input name="q" type="search" defaultValue={q} maxLength={FOLLOWER_SEARCH_MAX} className="min-h-11" />
       </label>
-      <label className="grid gap-1 text-sm font-medium">
+      <label className="grid gap-1 text-base font-medium">
         {m.followers_filter()}
         <Select name="filter" defaultValue={filter ?? ""} className="min-h-11 rounded border bg-background px-2">
           <option value="">{m.followers_filter_all()}</option>
@@ -117,13 +117,13 @@ function FollowerCard({ item, userId }: { item: FollowerItem; userId: string }) 
       <Avatar id={follower.publicId} name={follower.name} image={follower.image} size={48} />
       <div className="min-w-0 space-y-1">
         <h2 className="break-words font-semibold">{follower.name}</h2>
-        <p className="text-xs text-muted-foreground">{m.user_page_id({ id: follower.publicId })}</p>
+        <p className="text-base text-muted-foreground">{m.user_page_id({ id: follower.publicId })}</p>
       </div>
     </Link>
-    <p className="text-xs text-muted-foreground"><LocalTime value={followedAt} dateOnly label={date => m.ui_social_followed_since({ date })} /></p>
+    <p className="text-base text-muted-foreground"><LocalTime value={followedAt} dateOnly label={date => m.ui_social_followed_since({ date })} /></p>
     <div className="flex flex-wrap items-center gap-2">
       {relationship.following
-      ? <span className="w-fit rounded bg-muted px-2 py-1 text-sm">{m.followers_mutual()}</span>
+      ? <span className="w-fit rounded bg-muted px-2 py-1 text-base">{m.followers_mutual()}</span>
       : <Button type="button" size="sm" className="w-fit" disabled={task.pending} onClick={() => { void followBack(); }}>{m.followers_follow_back()}</Button>}
       <Button type="button" size="sm" variant="ghost" disabled={task.pending} onClick={() => setConfirmRemove(true)}>{m.followers_remove()}</Button>
     </div>

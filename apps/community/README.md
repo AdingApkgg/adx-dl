@@ -86,9 +86,11 @@ bun run test:http    # 启动构建产物，做页面和接口的 HTTP 级测试
 
 ## 界面
 
-- 社区使用 [Fluent 2](https://fluent2.microsoft.design/) 和官方 Fluent UI React v9。页面和弹层由 FluentProvider 提供主题，Tailwind 4 负责布局。界面入口是 `src/client/app.css`，扫描范围为 `src/client`。
-- 业务表单和弹层可复用 `src/client/components/ui/` 下的 Fluent 适配组件，保留浏览器的原生表单语义和 React Router 链接。文案通过 Paraglide 提供。
-- 深浅色、强调色和减少动效沿用原有的浏览器设置。服务端把 Griffel 首屏样式输出到 `<head>`。切页和成功反馈使用官方 Fluent Motion，减少动效设置也传给官方弹层。
+- 社区使用 Cloudflare 官方 [Kumo](https://github.com/cloudflare/kumo) 组件与语义主题，Tailwind 4 负责布局。界面入口是 `src/client/app.css`，扫描范围为 `src/client` 和 Kumo 的组件源码。
+- 业务表单和弹层复用 `src/client/components/ui/` 下的 Kumo 适配组件，保留浏览器的原生表单语义和 React Router 链接。Kumo 尚未封装的控件使用其导出的 Base UI primitives；操作和状态图标统一用 `@phosphor-icons/react`，品牌标志和业务图形不替换。文案通过 Paraglide 提供。
+- 深浅色、强调色和减少动效沿用原有的浏览器设置。防闪烁脚本在首绘前同步 Kumo 的 `data-theme`、`data-mode`；主题挂在 `<html>` 上，弹层和通知也继承同一套语义色。切页、反馈、进度和自有弹层使用 `motion/mini`，Kumo 控件保留自带动效。减少动效同时覆盖两者；动画不替代业务状态、焦点或可访问性语义。
+- 页面按官方 [Kumo 设计规则](https://github.com/cloudflare/kumo/blob/main/skills/kumo-design/SKILL.md) 收敛：正文、操作和数据为 14px，标题采用 24/20/16px 的语义层级；不增加字距，不用粗体堆层级，不对悬停颜色做过渡。手机输入框保留 16px，避免 iOS 聚焦自动放大。
+- 信息按任务分组，说明紧跟对应标题或字段。表格筛选、结果和行操作保持在同一区域，不叠放 `LayerCard`；空结果、加载、服务不可用和权限状态分别表达，不把错误伪装成空列表。
 - 桌面左栏独立滚动，手机保留底部导航与更多菜单。菜单关闭后将键盘焦点交还入口。
 - 运行时外置依赖由 `dependencies` 提供，构建产物依赖由 `test/http/build-output.test.ts` 检查。
 
@@ -107,9 +109,10 @@ bun run test:http    # 启动构建产物，做页面和接口的 HTTP 级测试
   前端引导用户重新登录一次。
 - Cookie 前缀 `adxc`、通行密钥的 rpID（站点域名，线上是 `adxc.saop.cc`）上线后都不能改：改了所有人要重新登录，
   已有的通行密钥全部失效。以后要是换域名，所有人都得重新添加通行密钥。
+- 新账号只能通过已启用的 OAuth、邮箱验证码或 QQ 验证码创建。密码、验证器和通行密钥用于已有账号登录，
+  新增这些登录方式需要先登录；匿名请求不能申请或核验通行密钥注册挑战。
 - Turnstile 用真实密钥时，服务端核对 siteverify 带回的 `hostname`（必须是 `PUBLIC_ORIGIN` 的主机名）和 `action`
-  （发 QQ 验证码是 `qq-send-code`，通行密钥注册是 `passkey-sign-up`，见 `src/shared/turnstile-actions.ts`）；
-  Cloudflare 的测试密钥回的是 `example.com`、没有 action，不核对。
+  （见 `src/shared/turnstile-actions.ts`）；Cloudflare 的测试密钥回的是 `example.com`、没有 action，不核对。
 - 换 Google 令牌这一步最多等 10 秒（`src/server/auth/google-timeout.ts`）：Better Auth 自己不设超时，g510 的代理出问题时
   回调会一直挂着。超时后跳回登录页，地址带 `error=invalid_code`。
 
@@ -118,7 +121,8 @@ bun run test:http    # 启动构建产物，做页面和接口的 HTTP 级测试
 - 昵称在 `user.name`，简介和"引导页看过没有"在 `profiles` 表（第一次写入时才建行）。规则在 `src/shared/nickname.ts`、
   `src/shared/bio.ts`，前后端共用。个人主页 `/u/<数字公开编号>` 公开、允许收录，旁边总显示数字公开编号（昵称可以重名）；
   注销中的账号例外：只显示"该用户正在注销"的占位页和用户 id，不公开昵称和简介，页面 `noindex`。
-- 新用户登录后先到 `/onboarding`：确认昵称、选填简介、建议再加一种登录方式。点"完成"或"以后再说"后不再显示。
+- 新用户登录后先到 `/onboarding`：确认昵称、选填简介。还没有备用登录方式时，可添加通行密钥或前往账号设置的登录方式区。
+  不强制绑定，点"完成"或"以后再说"后不再显示。
 - 注销（`POST /api/v1/me/deletion`）要求 10 分钟内刚登录过，还要照着输入自己的用户 id。发起后账号立即进入
   "注销中"、所有会话失效，并投递一个 `user.purge` 任务：没有内容的账号立即清除，有内容的保留 7 天，期间重新登录
   可以撤销（`/account-deletion`）。冷静期里除了注销提示页和隐私说明，页面都跳到注销提示页；`/api/v1/*` 只放行

@@ -3,12 +3,11 @@ import { MotionSurface } from "../components/motion-ui";
 import {clearDeviceImports} from "../imports/provider";
 import { Alert } from "@/client/components/ui/alert";
 import { Button } from "@/client/components/ui/button";
-import { CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/client/components/ui/card";
 import { Input } from "@/client/components/ui/input";
 import { toast } from "@/client/components/ui/sonner";
 import { dehydrate, HydrationBoundary, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useState } from "react";
-import { Link, useLocation, useSearchParams } from "react-router";
+import { type FormEvent, useId, useState } from "react";
+import { useLocation, useSearchParams } from "react-router";
 
 import { m } from "@/paraglide/messages.js";
 import { getLocale, localizeHref } from "@/paraglide/runtime.js";
@@ -74,7 +73,7 @@ export function returnPath(pathname: string, search: string): string {
 }
 
 // 登录方式、登录设备的列表：一行一项，按钮靠右。
-const listClass = "divide-y rounded-lg border";
+const listClass = "divide-y border-y";
 const rowClass = "community-account-row";
 
 // 设备名来自 User-Agent，构造出来的可以有上千个字符：每个名字最多显示 64 个字符，超出的换成省略号。
@@ -182,12 +181,12 @@ function SettingsContent({ userId }: { userId: string }) {
     return null;
   }
   const passwordLogin = logins.accounts.find(item => item.provider === "password");
-  // 登录方式、登录设备、注销账号各一张卡片，注销那一张用警示色（spec 第 7.5 节）。
+  // 常规设置按任务分组，危险操作单独收在页尾。
   return (
     <main className="community-settings-page space-y-6">
       <PageTitle description={m.ui_account_security_hint()}>{m.settings_account_title()}</PageTitle>
       <SettingsNavigation view="account" />
-      <div className="community-panel space-y-4"><div className="flex flex-wrap justify-between gap-3"><p className="break-words font-semibold">{me.name}</p><span className="text-sm text-muted-foreground">{m.user_page_id({ id: me.publicId ?? me.id })}</span></div><div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground"><p>{m.ui_account_method_count({ count: String(logins.accounts.length + logins.passkeys.length) })}</p><p>{m.ui_account_session_count({ count: String(sessions.sessions.length) })}</p></div></div>
+      <div className="space-y-2 border-b pb-4 text-base"><div className="flex flex-wrap justify-between gap-3"><p className="break-words font-medium">{me.name}</p><span className="text-muted-foreground">{m.user_page_id({ id: me.publicId ?? me.id })}</span></div><div className="flex flex-wrap gap-x-6 gap-y-2 text-muted-foreground"><p>{m.ui_account_method_count({ count: String(logins.accounts.length + logins.passkeys.length) })}</p><p>{m.ui_account_session_count({ count: String(sessions.sessions.length) })}</p></div></div>
       <nav className="community-content-nav" aria-label={m.ui_content_navigation()}><a href="#account-logins">{m.settings_logins_heading()}</a><a href="#account-devices">{m.settings_devices_heading()}</a><a href="#account-danger">{m.settings_delete_heading()}</a></nav>
       {callbackMessage ? <Alert variant="destructive">{callbackMessage}</Alert> : null}
       {failure ? (
@@ -203,9 +202,12 @@ function SettingsContent({ userId }: { userId: string }) {
         </Alert>
       ) : null}
 
-      <MotionSurface as="card" id="account-logins">
-        <CardHeader><CardTitle asChild><h2>{m.settings_logins_heading()}</h2></CardTitle><CardDescription>{m.ui_account_methods_hint()}</CardDescription></CardHeader>
-        <CardContent className="space-y-4">
+      <section id="account-logins" aria-labelledby="account-logins-title" className="space-y-4">
+        <header className="space-y-2">
+          <h2 id="account-logins-title" className="community-section-title">{m.settings_logins_heading()}</h2>
+          <p className="text-base text-muted-foreground">{m.ui_account_methods_hint()}</p>
+        </header>
+        <div className="space-y-4">
           <ul className={listClass}>
             {logins.accounts.map((item) => (
               <li key={item.id} className={rowClass}>
@@ -285,8 +287,8 @@ function SettingsContent({ userId }: { userId: string }) {
               {m.settings_add_passkey()}
             </Button>
           </div>
-          <details className="rounded-lg border px-3 py-2">
-            <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">{m.settings_link_qq()}</summary>
+          <details className="border-t pt-4">
+            <summary className="min-h-9 cursor-pointer content-center text-base font-medium">{m.settings_link_qq()}</summary>
             <div className="pt-3">
               {options.qq.available ? (
                 <QqCodeForm
@@ -299,12 +301,12 @@ function SettingsContent({ userId }: { userId: string }) {
                   }}
                 />
               ) : (
-                <p className="text-sm text-muted-foreground">{m.login_qq_unavailable()}</p>
+                <p className="text-base text-muted-foreground">{m.login_qq_unavailable()}</p>
               )}
             </div>
           </details>
-          <details className="rounded-lg border px-3 py-2">
-            <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">
+          <details className="border-t pt-4">
+            <summary className="min-h-9 cursor-pointer content-center text-base font-medium">
               {passwordLogin ? m.settings_password_change() : m.settings_password_bind()}
             </summary>
             <div className="pt-3">
@@ -315,34 +317,37 @@ function SettingsContent({ userId }: { userId: string }) {
                 }} />
             </div>
           </details>
-          {options.email?.available ? <details className="rounded-lg border px-3 py-2">
-            <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">{m.settings_link_email()}</summary>
+          {options.email?.available ? <details className="border-t pt-4">
+            <summary className="min-h-9 cursor-pointer content-center text-base font-medium">{m.settings_link_email()}</summary>
             <EmailLoginForm siteKey={options.turnstileSiteKey} intent="link" reauthHref={loginHref(here, { reauth: "1" })}
               onVerified={() => {
                 toast.success(m.settings_email_linked());
                 void queryClient.invalidateQueries({ queryKey: ["me"] });
               }} />
           </details> : null}
-          {options.totp?.available && !logins.accounts.some(item => item.provider === "totp") ? <details className="rounded-lg border px-3 py-2">
-            <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">{m.settings_totp_begin()}</summary>
+          {options.totp?.available && !logins.accounts.some(item => item.provider === "totp") ? <details className="border-t pt-4">
+            <summary className="min-h-9 cursor-pointer content-center text-base font-medium">{m.settings_totp_begin()}</summary>
             <TotpEnrollment reauthHref={loginHref(here, { reauth: "1" })} onEnabled={() => {
               toast.success(m.settings_totp_enabled());
               void queryClient.invalidateQueries({ queryKey: ["me"] });
             }} />
           </details> : null}
-        </CardContent>
-      </MotionSurface>
+        </div>
+      </section>
 
-      <MotionSurface as="card" id="account-devices">
-        <CardHeader><CardTitle asChild><h2>{m.settings_devices_heading()}</h2></CardTitle><CardDescription>{m.ui_account_devices_hint()}</CardDescription></CardHeader>
-        <CardContent>
+      <section id="account-devices" aria-labelledby="account-devices-title" className="space-y-4 border-t pt-6">
+        <header className="space-y-2">
+          <h2 id="account-devices-title" className="community-section-title">{m.settings_devices_heading()}</h2>
+          <p className="text-base text-muted-foreground">{m.ui_account_devices_hint()}</p>
+        </header>
+        <div>
           <ul className={listClass}>
             {sessions.sessions.map((item) => (
               <li key={item.id} className={rowClass}>
-                <div className="min-w-0 flex-1 break-words text-sm">{[clipDeviceName(item.browser), clipDeviceName(item.os)].filter(Boolean).join(" · ") || m.settings_device_unknown()} ·{" "}
+                <div className="min-w-0 flex-1 break-words text-base">{[clipDeviceName(item.browser), clipDeviceName(item.os)].filter(Boolean).join(" · ") || m.settings_device_unknown()} ·{" "}
                 {placeName(item.country)} · {m.settings_device_last_active({ date: formatDate(item.lastActiveAt) })}</div>
                 {item.current ? (
-                  <strong className="text-xs font-medium text-primary">{m.settings_device_current()}</strong>
+                  <strong className="text-base font-medium text-primary">{m.settings_device_current()}</strong>
                 ) : (
                   <Button
                     type="button"
@@ -363,13 +368,13 @@ function SettingsContent({ userId }: { userId: string }) {
               </li>
             ))}
           </ul>
-        </CardContent>
-        <CardFooter>
+        </div>
+        <div>
           <Button type="button" variant="outline" disabled={pending} onClick={() => run(revokeOthers)}>
             {m.settings_revoke_others()}
           </Button>
-        </CardFooter>
-      </MotionSurface>
+        </div>
+      </section>
 
       <div>
         <Button type="button" variant="outline" disabled={pending} onClick={signOut}>
@@ -377,7 +382,7 @@ function SettingsContent({ userId }: { userId: string }) {
         </Button>
       </div>
 
-      <section id="account-danger" className="space-y-3" aria-label={m.settings_delete_heading()}><DeleteAccountSection userId={me.id} publicId={me.publicId} here={here} onDeleted={setDeletedAt} /></section>
+      <div id="account-danger" className="border-t pt-6"><DeleteAccountSection userId={me.id} publicId={me.publicId} here={here} onDeleted={setDeletedAt} /></div>
     </main>
   );
 }
@@ -398,6 +403,7 @@ export function DeleteAccountSection({ userId, publicId, here, onDeleted }: Dele
   const [confirmId, setConfirmId] = useState("");
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
+  const deletionId = useId();
   const displayId = publicId ?? userId;
   const confirmed = confirmId.trim() === displayId;
 
@@ -432,29 +438,29 @@ export function DeleteAccountSection({ userId, publicId, here, onDeleted }: Dele
 
   // 警示色的卡片（spec 第 7.5 节）：边框和标题用 destructive，提交按钮是 destructive 样式。
   return (
-    <MotionSurface as="card" className="ring-destructive/40">
-      <CardHeader>
-        <CardTitle asChild>
-          <h2 className="text-destructive">{m.settings_delete_heading()}</h2>
-        </CardTitle>
-        <CardDescription className="space-y-2">
+    <MotionSurface as="section" aria-labelledby={`${deletionId}-title`} className="space-y-4 rounded-md border border-destructive/40 px-6 py-4">
+      <header className="space-y-2">
+        <h2 id={`${deletionId}-title`} className="community-section-title text-destructive">{m.settings_delete_heading()}</h2>
+        <div id={`${deletionId}-help`} className="space-y-2 text-base text-muted-foreground">
           <p>{m.settings_delete_explain()}</p>
-          <p>{m.settings_delete_content_default()}</p>
-        </CardDescription>
-      </CardHeader>
-      <form onSubmit={submit}>
-        <CardContent className="space-y-4">
-          <label className="flex items-center gap-2 text-sm accent-destructive">
+          <p id={`${deletionId}-content-help`}>{m.settings_delete_content_default()}</p>
+        </div>
+      </header>
+      <form onSubmit={submit} aria-labelledby={`${deletionId}-title`} aria-describedby={`${deletionId}-help`}>
+        <div className="space-y-4">
+          <label className="flex items-center gap-2 text-base accent-destructive">
             <Checkbox
               name="deleteContent"
+              aria-describedby={`${deletionId}-content-help`}
               checked={deleteContent}
               onChange={(event) => setDeleteContent(event.target.checked)}
             />
             {m.settings_delete_content()}
           </label>
-          <label className="grid gap-2 text-sm font-medium">
-            {m.settings_delete_confirm({ id: displayId })}
+          <label className="grid gap-2 text-base font-medium">
+            <span id={`${deletionId}-confirm-label`}>{m.settings_delete_confirm({ id: displayId })}</span>
             <Input
+              aria-labelledby={`${deletionId}-confirm-label`}
               name="confirmId"
               value={confirmId}
               onChange={(event) => setConfirmId(event.target.value)}
@@ -474,12 +480,12 @@ export function DeleteAccountSection({ userId, publicId, here, onDeleted }: Dele
               </p>
             </Alert>
           ) : null}
-        </CardContent>
-        <CardFooter className="mt-(--card-spacing)">
+        </div>
+        <div className="mt-4 border-t pt-4">
           <Button type="submit" variant="destructive" disabled={pending || !confirmed}>
             {pending ? m.login_working() : m.settings_delete_submit()}
           </Button>
-        </CardFooter>
+        </div>
       </form>
     </MotionSurface>
   );
@@ -493,22 +499,20 @@ export function DeletionStarted({ purgeAt }: { purgeAt: string }) {
   const scheduled = at.getTime() - Date.now() > 60_000;
   const date = new Intl.DateTimeFormat(htmlLang(getLocale()), { dateStyle: "medium", timeStyle: "short", timeZone }).format(at);
   return (
-    <main className="community-reading space-y-6">
+    <main className="w-full max-w-2xl space-y-6">
       <PageTitle>{m.settings_delete_heading()}</PageTitle>
-      <MotionSurface as="card">
-        <CardHeader>
-          <CardTitle asChild>
-            <p role="status">{m.settings_delete_done()}</p>
-          </CardTitle>
-          <CardDescription>
+      <MotionSurface as="section" aria-label={m.settings_delete_done()} className="space-y-4 rounded-md border bg-card px-6 py-4">
+        <header className="space-y-2 text-base">
+          <p role="status" className="font-medium">{m.settings_delete_done()}</p>
+          <p className="text-muted-foreground">
             {scheduled ? m.settings_delete_done_scheduled({ date }) : m.settings_delete_done_immediate()}
-          </CardDescription>
-        </CardHeader>
-        <CardFooter>
+          </p>
+        </header>
+        <div className="border-t pt-4">
           <Button asChild>
             <a href={localizeHref("/")}>{m.settings_delete_home()}</a>
           </Button>
-        </CardFooter>
+        </div>
       </MotionSurface>
     </main>
   );

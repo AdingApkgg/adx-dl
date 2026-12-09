@@ -96,7 +96,7 @@ function Detail({ actor, id, chart, queryError, isOwner }: { actor: string; id: 
     </nav>
     {current ? <><ChartSummary summary={current.summary} /><PrivateChartPreview key={current.id} id={id} versionId={current.id} summary={current.summary} /></> : null}
     <ChartPublication chart={chart} busy={pending} setBusy={setPending} refresh={refresh} isCurrent={isCurrent} />
-    <section className="community-danger-panel space-y-3" aria-label={m.ui_author_danger()}><h2 className="community-section-title">{m.ui_author_danger()}</h2><p className="text-sm leading-7 text-muted-foreground">{m.chart_delete_hint()}</p><Button type="button" variant="destructive" disabled={pending} onClick={() => setDeleting(true)}>{m.chart_delete()}</Button></section>
+    <section className="community-danger-panel space-y-3" aria-label={m.ui_author_danger()}><h2 className="community-section-title">{m.ui_author_danger()}</h2><p className="text-base leading-7 text-muted-foreground">{m.chart_delete_hint()}</p><Button type="button" variant="destructive" disabled={pending} onClick={() => setDeleting(true)}>{m.chart_delete()}</Button></section>
     <ConfirmationDialog open={deleting} onOpenChange={setDeleting} title={m.chart_delete_confirm()} description={m.chart_delete_hint()} confirmLabel={m.chart_delete()} cancelLabel={m.dash_cancel()} pending={pending} onConfirm={() => void remove()}>
       {error || queryError ? <Alert role="alert" variant="destructive">{chartErrorMessage(error ?? queryError)}</Alert> : null}
     </ConfirmationDialog>

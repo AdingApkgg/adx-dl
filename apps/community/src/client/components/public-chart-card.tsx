@@ -1,4 +1,4 @@
-import { Card } from "@fluentui/react-components";
+import { Surface } from "@cloudflare/kumo";
 import { Music2Icon } from "@/client/components/ui/icons";
 import {SearchText} from "./search-text";
 import {ChartSelection} from "./library-selection";
@@ -39,7 +39,7 @@ export function hardestDifficulties(rows: readonly ChartDifficultySummary[]) {
 
 export function PublicDifficultyPill({ row, compact = false }: { row: ChartDifficultySummary; compact?: boolean }) {
   const style = difficultyStyles[row.difficulty];
-  return <span className={cn("community-catalog-difficulty inline-flex max-w-full flex-wrap items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-semibold tabular-nums", compact && "is-compact", style.tone)}>
+  return <span className={cn("community-catalog-difficulty inline-flex max-w-full flex-wrap items-center gap-1 rounded-md border px-2 py-0.5 text-base font-semibold tabular-nums", compact && "is-compact", style.tone)}>
     <span>{style.name || m.chart_difficulty({ difficulty: String(row.difficulty) })}</span>
     <span className="break-all">{row.level || "—"}</span>
     {!row.previewSupported ? <span className="community-catalog-difficulty-support font-normal">· {m.chart_unsupported()}</span> : null}
@@ -83,7 +83,7 @@ export function PublicChartCard({ chart, headingLevel = 2, query = "", match, ma
   const omitted = maxDifficulties ? rows.filter(row => !difficulties.includes(row)) : [];
   const omittedLabel = omitted.map(row => [publicDifficultyName(row.difficulty), row.level].filter(Boolean).join(" ")).join(" · ");
   return <article className="community-chart-asset">
-    <Card appearance={layout === "list" ? "outline" : "filled"} focusMode="off" className="community-chart-card" data-chart-card-layout={layout}>
+    <Surface className="community-chart-card" data-chart-card-layout={layout}>
       <Link to={localizeHref(`/charts/${chart.publicId}`)} prefetch="intent" state={{ publicListHref: href, publicListCursors: history }}
         className="community-chart-card-link group min-w-0">
         <div className="community-chart-card-cover">
@@ -112,7 +112,7 @@ export function PublicChartCard({ chart, headingLevel = 2, query = "", match, ma
         {layout === "grid" ? <PublicChartTags tags={chart.tags} /> : null}
         {selectable ? <ChartSelection publicId={chart.publicId} /> : null}
       </div> : null}
-    </Card>
+    </Surface>
   </article>;
 }
 

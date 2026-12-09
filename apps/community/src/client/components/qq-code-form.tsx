@@ -102,7 +102,7 @@ export function QqCodeForm({ siteKey, intent, webauthnAutofill = false, reauthHr
       </form>
       {sent ? (
         <form onSubmit={verify} className="space-y-3">
-          <p className="text-sm text-muted-foreground">{m.login_qq_sent()}</p>
+          <p className="text-base text-muted-foreground">{m.login_qq_sent()}</p>
           <div className="space-y-2">
             <Label htmlFor={codeId}>{m.login_qq_code()}</Label>
             <Input

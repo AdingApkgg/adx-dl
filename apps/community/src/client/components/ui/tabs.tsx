@@ -1,5 +1,6 @@
-import { mergeClasses, Tab, TabList, useArrowNavigationGroup } from "@fluentui/react-components";
-import { type ComponentProps, createContext, useContext, useId, useState } from "react";
+import { DirectionProvider } from "@cloudflare/kumo/primitives/direction-provider";
+import { Tabs as KumoTabs } from "@cloudflare/kumo/primitives/tabs";
+import { type ComponentProps, createContext, useContext, useState } from "react";
 
 type Orientation = "horizontal" | "vertical";
 type TabsProps = ComponentProps<"div"> & {
@@ -11,150 +12,61 @@ type TabsProps = ComponentProps<"div"> & {
   onValueChange?: (value: string) => void;
 };
 
-type TabsState = {
-  id: string;
-  value: string;
-  orientation: Orientation;
-  automatic: boolean;
-  select: (value: string) => void;
-};
-
-const TabsContext = createContext<TabsState>({
-  id: "",
-  value: "",
-  orientation: "horizontal",
+const TabsContext = createContext<{ automatic: boolean; value: string | undefined }>({
   automatic: true,
-  select: () => {},
+  value: undefined,
 });
 
-function Tabs({
-  activationMode = "automatic",
-  orientation = "horizontal",
-  className,
-  value,
-  defaultValue,
-  onValueChange,
-  ...props
-}: TabsProps) {
-  const id = useId();
-  const [uncontrolledValue, setUncontrolledValue] = useState(defaultValue ?? "");
-  const activeValue = value ?? uncontrolledValue;
-  const state: TabsState = {
-    id,
-    value: activeValue,
-    orientation,
-    automatic: activationMode === "automatic",
-    select(nextValue) {
-      if (nextValue === activeValue) return;
-      if (value === undefined) setUncontrolledValue(nextValue);
-      onValueChange?.(nextValue);
-    },
-  };
-  return (
-    <TabsContext.Provider value={state}>
-      <div
-        data-slot="tabs"
-        data-orientation={orientation}
-        className={mergeClasses("group/tabs", className)}
-        {...props}
-      />
-    </TabsContext.Provider>
-  );
+function Tabs({ activationMode = "automatic", orientation = "horizontal", dir,
+  className, value, defaultValue, onValueChange, ...props }: TabsProps) {
+  // Kumo owns selection and keyboard behavior. Mirror its selected value only
+  // to preserve this wrapper's synchronous inactive-child unmount contract.
+  const [uncontrolledValue, setUncontrolledValue] = useState(defaultValue);
+  const root = <TabsContext.Provider value={{ automatic: activationMode === "automatic", value: value ?? uncontrolledValue }}>
+    <KumoTabs.Root data-slot="tabs" orientation={orientation} dir={dir}
+      value={value} defaultValue={defaultValue}
+      className={["group/tabs", className].filter(Boolean).join(" ")}
+      onValueChange={next => {
+        if (value === undefined) setUncontrolledValue(typeof next === "string" ? next : undefined);
+        if (typeof next === "string") onValueChange?.(next);
+      }} {...props} />
+  </TabsContext.Provider>;
+  return dir ? <DirectionProvider direction={dir}>{root}</DirectionProvider> : root;
 }
 
 type TabsListOptions = { variant?: "default" | "line" | null };
 
-function tabsListVariants({
-  variant,
-  className,
-  class: extraClass,
-}: TabsListOptions & { className?: string; class?: string } = {}) {
-  return mergeClasses(
-    "community-fluent-tabs-list",
-    variant === "line" && "community-fluent-tabs-list--line",
-    className,
-    extraClass,
-  );
+function tabsListVariants({ variant, className, class: extraClass }:
+  TabsListOptions & { className?: string; class?: string } = {}) {
+  return ["community-tabs-list", variant === "line" && "community-tabs-list--line", className, extraClass].filter(Boolean).join(" ");
 }
 
-const tabsTriggerClassName = "community-fluent-tabs-trigger";
+const tabsTriggerClassName = "community-tabs-trigger";
 
-function TabsList({
-  className,
-  variant = "default",
-  loop = true,
-  ...props
-}: ComponentProps<"div"> & TabsListOptions & { loop?: boolean }) {
-  const { value, orientation, automatic, select } = useContext(TabsContext);
-  const navigation = useArrowNavigationGroup({
-    circular: loop,
-    axis: orientation,
-    memorizeCurrent: false,
-    unstable_hasDefault: true,
-  });
-  return (
-    <TabList
-      {...props}
-      {...navigation}
-      data-slot="tabs-list"
-      data-variant={variant}
-      data-orientation={orientation}
-      className={tabsListVariants({ variant, className })}
-      appearance={variant === "line" ? "transparent" : "subtle"}
-      vertical={orientation === "vertical"}
-      selectTabOnFocus={automatic}
-      selectedValue={value}
-      onTabSelect={(_, data) => { if (typeof data.value === "string") select(data.value); }}
-    />
-  );
+function TabsList({ className, variant = "default", loop = true, ...props }:
+  ComponentProps<"div"> & TabsListOptions & { loop?: boolean }) {
+  const { automatic } = useContext(TabsContext);
+  return <KumoTabs.List data-slot="tabs-list" data-variant={variant} activateOnFocus={automatic}
+    loopFocus={loop} className={tabsListVariants({ variant, className })} {...props} />;
 }
 
-function TabsTrigger({
-  className,
-  value,
-  type = "button",
-  ...props
-}: ComponentProps<"button"> & { value: string }) {
-  const { id, value: activeValue, orientation } = useContext(TabsContext);
-  return (
-    <Tab
-      id={`${id}-tab-${value}`}
-      aria-controls={`${id}-panel-${value}`}
-      className={mergeClasses(tabsTriggerClassName, className)}
-      {...props}
-      data-slot="tabs-trigger"
-      data-state={value === activeValue ? "active" : "inactive"}
-      data-orientation={orientation}
-      value={value}
-      type={type}
-    />
-  );
+function TabsTrigger({ className, value, type = "button", ...props }:
+  ComponentProps<"button"> & { value: string }) {
+  return <KumoTabs.Tab data-slot="tabs-trigger" value={value} type={type}
+    className={[tabsTriggerClassName, className].filter(Boolean).join(" ")}
+    render={(tabProps, state) => <button {...tabProps} data-state={state.active ? "active" : "inactive"} />}
+    {...props} />;
 }
 
-function TabsContent({
-  children,
-  forceMount,
-  value,
-  ...props
-}: ComponentProps<"div"> & { forceMount?: true; value: string }) {
-  const { id, value: activeValue, orientation } = useContext(TabsContext);
+function TabsContent({ forceMount, value, ...props }:
+  ComponentProps<"div"> & { forceMount?: true; value: string }) {
+  const { value: activeValue } = useContext(TabsContext);
   const active = value === activeValue;
-  return (
-    <div
-      data-slot="tabs-content"
-      data-state={active ? "active" : "inactive"}
-      data-orientation={orientation}
-      id={`${id}-panel-${value}`}
-      aria-labelledby={`${id}-tab-${value}`}
-      role="tabpanel"
-      // biome-ignore lint/a11y/noNoninteractiveTabindex: A panel can begin with content that cannot receive focus.
-      tabIndex={0}
-      hidden={!active && !forceMount}
-      {...props}
-    >
-      {active || forceMount ? children : null}
-    </div>
-  );
+  return <KumoTabs.Panel data-slot="tabs-content" value={value} keepMounted={forceMount}
+    render={panelProps => <div {...panelProps} hidden={!active} data-state={active ? "active" : "inactive"}>
+      {active || forceMount ? panelProps.children : null}
+    </div>}
+    {...props} />;
 }
 
 export { Tabs, TabsContent, TabsList, TabsTrigger, tabsListVariants, tabsTriggerClassName };

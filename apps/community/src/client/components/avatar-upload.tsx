@@ -1,7 +1,6 @@
 import { Alert } from "@/client/components/ui/alert";
 import { Button } from "@/client/components/ui/button";
-import { Card, CardContent } from "@/client/components/ui/card";
-import { ProgressBar } from "@fluentui/react-components";
+import { ProgressBar } from "@/client/components/ui/progress";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { useLocation } from "react-router";
@@ -228,11 +227,11 @@ export function AvatarUpload({
             ? m.avatar_ready()
             : null;
   return (
-    <section aria-label={m.avatar_title()}>
-      <Card>
-        <CardContent className="space-y-4">
-          <h2 className="font-semibold">{m.avatar_title()}</h2>
-          <p className="text-sm text-muted-foreground">{m.avatar_hint()}</p>
+    <section aria-labelledby={`${inputId}-title`} className="space-y-4">
+          <header className="space-y-2">
+            <h2 id={`${inputId}-title`} className="community-section-title">{m.avatar_title()}</h2>
+            <p id={`${inputId}-help`} className="text-base text-muted-foreground">{m.avatar_hint()}</p>
+          </header>
           {preview && state.phase !== "error" ? (
             <img
               src={state.file?.previewUrl ?? preview}
@@ -243,15 +242,17 @@ export function AvatarUpload({
             />
           ) : null}
           <div className="space-y-2">
-            <label htmlFor={inputId} className="text-sm font-medium">
+            <label htmlFor={inputId} className="text-base font-medium">
               {resume ? m.avatar_resume({ name: resume.name }) : m.avatar_choose()}
             </label>
             <input
               id={inputId}
+              aria-describedby={`${inputId}-help${failure || state.error ? ` ${inputId}-error` : ""}`}
+              aria-invalid={failure || state.error ? true : undefined}
               type="file"
               accept="image/jpeg,image/png,image/webp,image/avif"
               disabled={busy || pending}
-              className="block w-full text-sm file:mr-3 file:rounded-md file:border file:px-3 file:py-2"
+              className="block w-full text-base file:mr-3 file:rounded-md file:border file:px-3 file:py-2"
               onChange={(event) => {
                 const file = event.target.files?.[0];
                 event.target.value = "";
@@ -269,15 +270,15 @@ export function AvatarUpload({
             </div>
           ) : null}
           {status ? (
-            <p role="status" className="text-sm">
+            <p role="status" className="text-base">
               {status}
             </p>
           ) : null}
           {state.phase === "hashing" || state.phase === "uploading" ? (
-            <ProgressBar aria-label={status ?? m.avatar_uploading()} value={state.progress} max={1} thickness="large" />
+            <ProgressBar aria-label={status ?? m.avatar_uploading()} value={state.progress} max={1} />
           ) : null}
           {failure || state.error ? (
-            <Alert role="alert" variant="destructive">
+            <Alert id={`${inputId}-error`} role="alert" variant="destructive">
               {failure ?? storageErrorMessage(state.error)}
             </Alert>
           ) : null}
@@ -298,8 +299,6 @@ export function AvatarUpload({
               </Button>
             ) : null}
           </div>
-        </CardContent>
-      </Card>
     </section>
   );
 }

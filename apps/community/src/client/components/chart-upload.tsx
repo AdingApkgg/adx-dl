@@ -1,6 +1,6 @@
 import { Alert } from "@/client/components/ui/alert";
 import { Button } from "@/client/components/ui/button";
-import { ProgressBar } from "@fluentui/react-components";
+import { ProgressBar } from "@/client/components/ui/progress";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { useLocation } from "react-router";
 import { m } from "@/paraglide/messages.js";
@@ -68,20 +68,20 @@ export function ChartUpload({ userId, target = {kind:"new"}, onSaved }: { userId
     state.phase === "ready" ? m.chart_ready() : null;
   return <section aria-label={m.chart_upload_title()} className="community-panel community-upload-panel space-y-5">
     <h2 className="community-section-title">{m.chart_upload_title()}</h2>
-    <p className="text-sm text-muted-foreground">{m.chart_upload_hint()}</p>
+    <p className="text-base text-muted-foreground">{m.chart_upload_hint()}</p>
     <div className="community-upload-options">
-      <div><label htmlFor={`${id}-zip`} className="block text-sm">{resume ? m.avatar_resume({ name: resume.name }) : m.chart_choose_zip()}</label>
+      <div><label htmlFor={`${id}-zip`} className="block text-base">{resume ? m.avatar_resume({ name: resume.name }) : m.chart_choose_zip()}</label>
         <input id={`${id}-zip`} type="file" accept=".adx,.zip,application/zip" disabled={busy} onChange={(event) => {
           const files = Array.from(event.target.files ?? []); event.target.value = ""; if (files[0]) void choose({ file: files[0] });
         }} /></div>
-      <div><label htmlFor={`${id}-folder`} className="block text-sm">{m.chart_choose_folder()}</label>
+      <div><label htmlFor={`${id}-folder`} className="block text-base">{m.chart_choose_folder()}</label>
         <input id={`${id}-folder`} type="file" {...{ webkitdirectory: "", directory: "" }} multiple disabled={busy} onChange={(event) => {
           const files = Array.from(event.target.files ?? []); event.target.value = ""; if (files.length) void choose({ folder: files });
         }} /></div>
     </div>
     <fieldset disabled={busy} className="min-w-0 space-y-3 rounded-lg border p-3">
-      <legend className="px-1 text-sm font-medium">{m.chart_parts_title()}</legend>
-      <p className="text-sm text-muted-foreground">{m.chart_parts_hint()}</p>
+      <legend className="px-1 text-base font-medium">{m.chart_parts_title()}</legend>
+      <p className="text-base text-muted-foreground">{m.chart_parts_hint()}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         {([
           ["maidata", m.chart_part_maidata(), ".txt"],
@@ -89,13 +89,13 @@ export function ChartUpload({ userId, target = {kind:"new"}, onSaved }: { userId
           ["cover", m.chart_part_cover(), ".jpg,.jpeg,.png,.webp"],
           ["video", m.chart_part_video(), ".mp4,.webm"],
         ] as const).map(([role, label, accept]) => <div key={role} className="min-w-0">
-          <label htmlFor={`${id}-${role}`} className="block text-sm">{label}</label>
+          <label htmlFor={`${id}-${role}`} className="block text-base">{label}</label>
           <input id={`${id}-${role}`} type="file" accept={accept} className="max-w-full" onChange={(event) => {
             const file = event.target.files?.[0]; event.target.value = "";
             if (file) { setParts((current) => ({ ...current, [role]: file })); setError(undefined); }
           }} />
           {parts[role] ? <div className="mt-1 flex items-start gap-2">
-            <p className="min-w-0 flex-1 break-all text-sm text-muted-foreground">{parts[role].name}</p>
+            <p className="min-w-0 flex-1 break-all text-base text-muted-foreground">{parts[role].name}</p>
             <Button variant="outline" aria-label={`${m.chart_part_remove()} ${label}`} onClick={() => {
               setParts((current) => { const next = { ...current }; delete next[role]; return next; }); setError(undefined);
             }}>{m.chart_part_remove()}</Button>
@@ -111,7 +111,7 @@ export function ChartUpload({ userId, target = {kind:"new"}, onSaved }: { userId
       {m.avatar_resume({ name: record.name })}
     </Button>)}</div> : null}
     {status ? <p role="status">{status}</p> : null}
-    {["hashing", "uploading"].includes(state.phase) ? <ProgressBar max={1} value={state.progress} thickness="large" aria-label={status ?? m.avatar_uploading()} /> : null}
+    {["hashing", "uploading"].includes(state.phase) ? <ProgressBar max={1} value={state.progress} aria-label={status ?? m.avatar_uploading()} /> : null}
     {state.file?.chart ? <ChartSummary summary={state.file.chart} /> : null}
     {error || state.error ? <Alert role="alert" variant="destructive">{chartErrorMessage(error ?? state.error)}</Alert> : null}
     {snapshot.single?.target?.kind==="append"?<p>r{snapshot.single.target.expectedRevision}</p>:null}

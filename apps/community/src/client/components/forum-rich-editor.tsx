@@ -74,7 +74,7 @@ export default function ForumRichEditor({ body, mode, label, disabled, onChange 
       link: editor.isActive("link"),
     } : null,
   });
-  if (!editor) return <p className="rounded-lg border p-3 text-sm text-muted-foreground" role="status">{m.forum_editor_loading()}</p>;
+  if (!editor) return <p className="rounded-lg border p-3 text-base text-muted-foreground" role="status">{m.forum_editor_loading()}</p>;
 
   const href = link === null ? undefined : safeMarkdownHref(link);
   function applyLink() {
@@ -96,7 +96,7 @@ export default function ForumRichEditor({ body, mode, label, disabled, onChange 
       <Button type="button" variant="ghost" size="sm" disabled={disabled || !selections?.redo} onClick={() => editor.chain().focus().redo().run()}>{m.forum_editor_redo()}</Button>
     </div>
     {link !== null ? <div className="flex flex-wrap items-end gap-2 border-b p-2">
-      <label className="grid min-w-0 flex-1 gap-1 text-sm">{m.forum_editor_link_url()}<Input type="text" value={link}
+      <label className="grid min-w-0 flex-1 gap-1 text-base">{m.forum_editor_link_url()}<Input type="text" value={link}
         disabled={disabled} onChange={event => setLink(event.target.value)} onKeyDown={event => {
           if (event.key === "Enter") { event.preventDefault(); applyLink(); }
           if (event.key === "Escape") { event.preventDefault(); setLink(null); editor.commands.focus(); }

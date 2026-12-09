@@ -39,9 +39,9 @@ export function ShareChartButton({ title, publicId, resource="charts",searchPara
     <Button ref={button} type="button" variant={quiet ? "ghost" : "outline"} className="min-h-11" disabled={busy} onClick={() => void share()}>
       {copyOnly ? <LinkIcon aria-hidden="true" /> : <Share2Icon aria-hidden="true" />}{label??m.public_chart_share()}
     </Button>
-    {copied ? <p role="status" className="basis-full text-sm text-muted-foreground">{m.public_chart_link_copied()}</p> : null}
+    {copied ? <p role="status" className="basis-full text-base text-muted-foreground">{m.public_chart_link_copied()}</p> : null}
     {manualUrl ? <div className="w-full basis-full space-y-2 rounded-lg border p-3">
-      <p className="text-sm">{m.public_chart_copy_manually()}</p>
+      <p className="text-base">{m.public_chart_copy_manually()}</p>
       <Input ref={input} aria-label={m.public_chart_link()} readOnly value={manualUrl} onFocus={event => event.currentTarget.select()} />
       <Button type="button" size="sm" variant="outline" onClick={() => { setManualUrl(null); button.current?.focus(); }}>{m.public_chart_link_close()}</Button>
     </div> : null}

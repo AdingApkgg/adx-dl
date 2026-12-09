@@ -45,8 +45,8 @@ function MediaNoteForm({ objectKey, initialNote }: { objectKey: string; initialN
   }
 
   return (
-    <form onSubmit={submit} className="dash-section">
-      <label className="grid gap-2 text-sm font-medium">
+    <form onSubmit={submit} className="dash-section dash-detail-rail">
+      <label className="grid gap-2 text-base font-medium">
         {m.dash_media_note()}
         <Textarea value={note} maxLength={DASH_MEDIA_NOTE_LIMIT} rows={4} disabled={pending}
           onChange={event => { setNote(event.target.value); setState("idle"); }} />
@@ -115,7 +115,7 @@ export default function DashMediaDetail({ loaderData }: Route.ComponentProps) {
                   <ChevronLeftIcon aria-hidden="true" />{m.chart_previous()}
                 </Link>
               </Button> : null}
-              <span className="text-sm text-muted-foreground">{m.dash_media_page({ page: String(page) })}</span>
+              <span className="text-base text-muted-foreground">{m.dash_media_page({ page: String(page) })}</span>
               {item.hasNext ? <Button asChild variant="outline" size="sm">
                 <Link to={`${base}?page=${page + 1}`} state={location.state}>
                   {m.chart_next()}<ChevronRightIcon aria-hidden="true" />

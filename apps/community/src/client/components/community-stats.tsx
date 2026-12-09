@@ -45,7 +45,7 @@ export function ChartEngagement({ publicId }: { publicId: string }) {
     });
   }
   return <section aria-label={m.stats_chart_activity()} className="min-w-0 space-y-2">
-    <dl className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
+    <dl className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-base">
       {statMetrics.map(metric => {
         const Icon = icons[metric];
         return <div className="flex items-center gap-1.5" key={metric}>
@@ -67,14 +67,14 @@ export function ChartEngagement({ publicId }: { publicId: string }) {
 export function StatTiles({ stats, charts }: { stats: Engagement; charts?: number }) {
   return <div className="community-stat-tiles"><dl className="community-stat-values">
     {charts !== undefined ? <div className="community-stat-tile">
-      <dt className="text-sm text-muted-foreground">{m.stats_public_charts()}</dt>
-      <dd className="mt-1 text-2xl font-semibold tabular-nums">{statNumber(charts)}</dd>
+      <dt className="text-base text-muted-foreground">{m.stats_public_charts()}</dt>
+      <dd className="mt-1 text-base font-semibold tabular-nums">{statNumber(charts)}</dd>
     </div> : null}
     {statMetrics.map(metric => {
       const Icon = icons[metric];
       return <div key={metric} className="community-stat-tile">
-        <dt className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground"><Icon aria-hidden="true" className="size-4" />{metricName(metric)}</dt>
-        <dd className="mt-1 break-words text-2xl font-semibold tabular-nums">{statNumber(stats[metric])}</dd>
+        <dt className="flex flex-wrap items-center gap-1.5 text-base text-muted-foreground"><Icon aria-hidden="true" className="size-4" />{metricName(metric)}</dt>
+        <dd className="mt-1 break-words text-base font-semibold tabular-nums">{statNumber(stats[metric])}</dd>
       </div>;
     })}
   </dl></div>;
@@ -91,10 +91,10 @@ export function StatsRankingTable({ items, rankedBy }: { items: StatsRanking[]; 
     <Entries role="list">
       {items.map((item, index) => <li className="community-ranking-row" key={item.publicId}>
         <div className="flex min-w-0 items-baseline gap-2.5">
-          {rankedBy ? <span className="community-ranking-position shrink-0 text-sm">
+          {rankedBy ? <span className="community-ranking-position shrink-0 text-base">
             <span className="sr-only">{m.leaderboard_rank()} </span>{index + 1}
           </span> : null}
-          <Link className={`${textLinkClass} min-w-0 break-words text-sm`} to={localizeHref(`/charts/${item.publicId}`)}>{item.title}</Link>
+          <Link className={`${textLinkClass} min-w-0 break-words text-base`} to={localizeHref(`/charts/${item.publicId}`)}>{item.title}</Link>
         </div>
         <dl>
           {statMetrics.map(metric => <div key={metric} data-ranked={metric === rankedBy}>

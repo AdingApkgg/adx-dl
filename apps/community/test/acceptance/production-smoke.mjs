@@ -239,11 +239,11 @@ try {
       assert.equal(await sheet.getByRole('link',{name:'日本語',exact:true}).getAttribute('href'),'/ja/charts?sort=title');
       await sheet.getByRole('button',{name:'Open settings',exact:true}).click();
       const settings=page.getByRole('dialog',{name:'Settings',exact:true});await settings.waitFor();await settings.getByRole('button',{name:'Close settings',exact:true}).click();await settings.waitFor({state:'hidden'});
-      await page.keyboard.press('Escape');await sheet.waitFor({state:'hidden'});assert.equal(await more.evaluate(e=>e===document.activeElement),true,'MORE_FOCUS_RESTORED');
+      await page.keyboard.press('Escape');await sheet.waitFor({state:'hidden'});await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='More navigation');assert.equal(await more.evaluate(e=>e===document.activeElement),true,'MORE_FOCUS_RESTORED');
       for(const path of ['/me/workbench','/me/library',...(role==='admin'?['/dash']:[])]){await visit(path);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'PRIVATE_UI_HORIZONTAL_OVERFLOW');}
       await page.setViewportSize({width:1280,height:900});await visit('/search?type=charts&q=1');await page.getByRole('checkbox',{name:'选择谱面 #1',exact:true}).check();
       const bar=page.locator('.community-selection-bar');await bar.waitFor();await page.evaluate(()=>scrollTo(0,400));
-      const box=await bar.boundingBox(),header=await page.locator('.community-header').boundingBox();assert.ok(box.x>=header.x+header.width&&box.y>=0,'SELECTION_BAR_BESIDE_DESKTOP_SIDEBAR');await bar.getByRole('button',{name:'加入下载队列',exact:true}).click({trial:true});await bar.getByRole('button',{name:'清空选择',exact:true}).click();
+      const box=await bar.boundingBox(),rail=await page.locator('.community-site-navigation').boundingBox();assert.ok(box&&rail&&box.x>=rail.x+rail.width&&box.y>=0,'SELECTION_BAR_BESIDE_DESKTOP_SIDEBAR');await bar.getByRole('button',{name:'加入下载队列',exact:true}).click({trial:true});await bar.getByRole('button',{name:'清空选择',exact:true}).click();
       // Read-only content UX acceptance stays inside the required UI group.
       await visit('/charts/1');
       const summary=await json('/api/v1/charts/1'),slot=summary.summary.difficulties.find(d=>d.difficulty===6&&d.previewSupported);assert.ok(slot,'REQUIRED_DIFFICULTY_CARD');
@@ -717,12 +717,12 @@ async function exerciseMotion({page,origin,authenticated=false}){
  await page.setViewportSize({width:1280,height:900});await visit("/en/charts");
  const stored=await page.evaluate(()=>localStorage.getItem("adx-reduce-motion"));
  const originalMode=stored==="on"?"on":stored==="off"||stored==="1"?"off":"system";
- const labels={on:/^Motion on/,off:/^Reduce motion/,system:/^Follow system/};
+ const labels={on:"Motion on",off:"Reduce motion",system:"Follow system"};
  async function observeEntry(){
   await page.evaluate(()=>{
    window.__motionObserver?.disconnect();window.__motionObserved=false;
    const root=document.querySelector('[data-community-motion="route"]');let frame;
-   // 观察 Fluent 在浏览器实际提交的样式。
+   // 观察 Kumo 页面在浏览器实际提交的样式。
    const sample=()=>{const style=getComputedStyle(root),matrix=new DOMMatrixReadOnly(style.transform);if(Number(style.opacity)<0.999||Math.abs(matrix.m42)>0.01)window.__motionObserved=true;else frame=requestAnimationFrame(sample);};
    window.__motionObserver={disconnect:()=>cancelAnimationFrame(frame)};frame=requestAnimationFrame(sample);
   });
@@ -735,8 +735,7 @@ async function exerciseMotion({page,origin,authenticated=false}){
  async function choose(mode){
   await page.getByRole("button",{name:"Open settings",exact:true}).filter({visible:true}).click();
   const settings=page.getByRole("dialog",{name:"Settings",exact:true});await settings.waitFor();
-  // “Follow system”也出现在主题设置里，用动画组选项的独有说明限定。
-  const button=mode==="system"?settings.getByRole("button",{name:/^Follow system Follow your device/}):settings.getByRole("button",{name:labels[mode]});
+  const button=settings.getByRole("group",{name:"Motion",exact:true}).getByRole("button",{name:labels[mode],exact:true});
   await button.click();await waitForMotion(`MODE_${mode.toUpperCase()}`,value=>document.documentElement.dataset.motion===value,mode);
   assert.equal(await button.getAttribute("aria-pressed"),"true");
   await settings.getByRole("button",{name:"Close settings",exact:true}).click();await settings.waitFor({state:"hidden"});
@@ -759,16 +758,16 @@ async function exerciseMotion({page,origin,authenticated=false}){
   await cover.hover();
   await assertStaticGeometry(card,"SYSTEM_REDUCED_CARD_STATIC");
   await choose("on");await cover.hover();
-  await assertStaticGeometry(card,"FLUENT_CARD_HOVER_STAYS_STATIC");
-  await assertStaticGeometry(cover,"FLUENT_COVER_HOVER_STAYS_STATIC");
+  await assertStaticGeometry(card,"KUMO_CARD_HOVER_STAYS_STATIC");
+  await assertStaticGeometry(cover,"KUMO_COVER_HOVER_STAYS_STATIC");
   assert.equal(await cover.evaluate(el=>{const img=el.querySelector("img");return !img||getComputedStyle(img).objectFit==="contain";}),true,"COVER_RETAINS_ORIGINAL_PROPORTIONS");
   const settingsTrigger=page.getByRole("button",{name:"Open settings",exact:true}).filter({visible:true});
   await settingsTrigger.hover();await page.mouse.down();
-  try{await assertStaticGeometry(settingsTrigger,"FLUENT_PRESS_STAYS_STATIC");}
+  try{await assertStaticGeometry(settingsTrigger,"KUMO_PRESS_STAYS_STATIC");}
   finally{await page.mouse.move(1,1);await page.mouse.up();}
   await page.emulateMedia({reducedMotion:"no-preference"});await choose("system");
   await page.evaluate(()=>{window.__motionRoute=document.querySelector('[data-community-motion="route"]');});await observeEntry();
-  await page.locator('.community-primary-link[href="/en/forum"]').click();await page.waitForURL(url=>url.pathname==="/en/forum");
+  await page.locator('a[href="/en/forum"]:visible').click();await page.waitForURL(url=>url.pathname==="/en/forum");
   await page.locator(".community-forum-page").waitFor();
   await waitForMotion("ROUTE_ENTRY_OBSERVED",()=>window.__motionObserved===true);await page.emulateMedia({reducedMotion:"reduce"});
   await assertSettled("SYSTEM_CHANGE_SETTLES_REAL_ROUTE_FRAMES");
@@ -815,11 +814,11 @@ async function exerciseMotion({page,origin,authenticated=false}){
 async function exerciseMotionPlayer({page,preview,playing=false}){
  const stored=await page.evaluate(()=>localStorage.getItem('adx-reduce-motion'));
  const original=stored==='on'?'on':stored==='off'||stored==='1'?'off':'system';
- const names={on:/^开启动画/,off:/^减少动画/,system:/^跟随系统 遵循设备/};
+ const names={on:"开启动画",off:"减少动画",system:"跟随系统"};
  const canvas=preview.locator('canvas'),seek=preview.getByRole('slider',{name:'拖动预览时间轴',exact:true}),difficultySelect=preview.getByRole('combobox',{name:'难度',exact:true}),difficulty=await difficultySelect.inputValue();
  await canvas.evaluate(el=>{window.__motionCanvas=el;});await seek.evaluate(el=>{window.__motionSeek=el;});
  async function choose(mode){
-  await page.getByRole('button',{name:'打开设置',exact:true}).filter({visible:true}).click();const sheet=page.getByRole('dialog',{name:'设置',exact:true});await sheet.waitFor();await sheet.getByRole('button',{name:names[mode]}).click();
+  await page.getByRole('button',{name:'打开设置',exact:true}).filter({visible:true}).click();const sheet=page.getByRole('dialog',{name:'设置',exact:true});await sheet.waitFor();await sheet.getByRole('group',{name:'动画',exact:true}).getByRole('button',{name:names[mode],exact:true}).click();
   await page.waitForFunction(mode=>document.documentElement.dataset.motion===mode,mode);await sheet.getByRole('button',{name:'关闭设置',exact:true}).click();await sheet.waitFor({state:'hidden'});
  }
  try{
@@ -848,7 +847,7 @@ async function exerciseUxCompletion({page,origin,authenticated=false,onVisit=()=
  try{
   await page.locator('[data-community-motion="route"]').evaluate(el=>{window.__uxCompletionRoute=el;});
   const requested=page.waitForRequest(r=>new URL(r.url()).pathname==="/en/forum.data",{timeout:15000});
-  onVisit("/en/forum");clicked=page.locator('.community-primary-link[href="/en/forum"]').click();
+  onVisit("/en/forum");clicked=page.locator('.community-site-navigation').getByRole('link', { name: 'Forum', exact: true }).click();
   // Attach a handler immediately; a failed click still fails below after releasing the held request.
   void clicked.catch(()=>{});
   await requested;

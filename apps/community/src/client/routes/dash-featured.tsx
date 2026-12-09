@@ -21,11 +21,11 @@ function FeaturedContent({page}:{page:Route.ComponentProps["loaderData"]["page"]
  async function submit(event:FormEvent){event.preventDefault();if(!confirmed||pending)return;setPending(true);setError(undefined);try{
   const selected=ids.split(/[\s,，]+/).filter(Boolean);await siteApi(getBrowserApi()).saveFeatured({expectedRevision:page.revision,ids:selected,confirm:true});setConfirmed(false);await revalidator.revalidate();
  }catch(failure){setConfirmed(false);setError(failure);await revalidator.revalidate();}finally{setPending(false);}}
- return <section className="space-y-4"><DashViewHeading title={m.site_featured()} description={m.site_featured_hint()} /><form className="space-y-3" onSubmit={submit}>
+ return <section className="dash-view"><DashViewHeading title={m.site_featured()} description={m.site_featured_hint()} /><form className="dash-task" onSubmit={submit}>
  <label className="block">{m.site_featured_ids()}<textarea className="mt-1 block min-h-36 w-full rounded border bg-background p-2" value={ids} onChange={e=>{setIds(e.target.value);setConfirmed(false);}} disabled={pending} maxLength={150}/></label>
  <label className="flex items-center gap-2"><Checkbox checked={confirmed} onChange={e=>setConfirmed(e.target.checked)} disabled={pending}/>{m.site_confirm()}</label>
  <Button disabled={!confirmed||pending} type="submit">{m.site_save()}</Button></form>
- <ul>{page.ids.map(id=><li key={id} className="py-2">#{id} · {page.items.find(row=>row.publicId===id)?.title??m.site_unavailable()}</li>)}</ul>{!page.ids.length?<DashEmpty/>:null}
+ <ul className="dash-record-list">{page.ids.map(id=><li key={id} className="dash-record">#{id} · {page.items.find(row=>row.publicId===id)?.title??m.site_unavailable()}</li>)}</ul>{!page.ids.length?<DashEmpty/>:null}
  {error?<div role="alert"><p>{error instanceof ApiError&&error.code==="SITE_CHANGED"?m.site_changed():m.site_error()}</p>{error instanceof ApiError&&error.code==="REAUTH_REQUIRED"?<Link className="underline" to={loginHref(location.pathname+location.search,{reauth:"1"})}>{m.site_reauth()}</Link>:null}</div>:null}</section>;
 }
 export const ErrorBoundary=DashError;

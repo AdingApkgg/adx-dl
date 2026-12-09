@@ -1,4 +1,3 @@
-import { Nav } from "@fluentui/react-components";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createMemoryRouter, Outlet, RouterProvider } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
@@ -18,7 +17,7 @@ function fixture(dialog = false) {
       <NavigationLink to="/next" trackCurrent end>Next</NavigationLink>
       <NavigationLink to="/next?sort=asc">Other query</NavigationLink>
     </nav>
-    <Nav selectedValue=""><NavigationItem to="/next" value="next" icon={<span />}>Next in rail</NavigationItem></Nav>
+    <nav aria-label="Rail"><NavigationItem to="/next" icon={<span />}>Next in rail</NavigationItem></nav>
     <button type="button">Global action</button>
     {dialog ? <section role="dialog" aria-modal="true"><input aria-label="Dialog input" /></section> : null}
     <div id="main-content" tabIndex={-1}><Outlet /></div>
@@ -70,13 +69,13 @@ test("a clicked destination is marked immediately and measured when its content 
   expect(entry.duration).toBeGreaterThanOrEqual(0);
   performance.clearMeasures("community.navigation");
 });
-test("reduced motion keeps the Fluent progress bar indeterminate without animating its indicator", async () => {
+test("reduced motion keeps the Kumo progress bar indeterminate without animating its indicator", async () => {
   document.documentElement.dataset.motion = "off";
   const animate = vi.spyOn(Element.prototype, "animate");
   const { resolve } = fixture();
   fireEvent.click(screen.getByRole("link", { name: "Next" }));
   const progress = await screen.findByRole("progressbar");
-  expect(progress.classList.contains("fui-ProgressBar")).toBe(true);
+  expect(progress.querySelector(".community-kumo-progress-indicator")).not.toBeNull();
   expect(progress.getAttribute("data-motion-active")).toBe("false");
   expect(progress.hasAttribute("aria-valuenow")).toBe(false);
   expect(animate).not.toHaveBeenCalled();

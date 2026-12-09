@@ -25,5 +25,5 @@ export function LimitedMarkdown({ body }: { body: string }) {
     const paragraph = [line]; while (i + 1 < lines.length && lines[i + 1]!.trim() && !/^(?:```|#{1,6} |>|[-*+] |\d+\. )/.test(lines[i + 1]!)) paragraph.push(lines[++i]!);
     blocks.push(<p key={i} className="whitespace-pre-wrap break-words">{inline(paragraph.join("\n"))}</p>);
   }
-  return <div className="space-y-3 text-sm">{blocks.map((block, i) => <Fragment key={i}>{block}</Fragment>)}</div>;
+  return <div className="space-y-3 text-base">{blocks.map((block, i) => <Fragment key={i}>{block}</Fragment>)}</div>;
 }

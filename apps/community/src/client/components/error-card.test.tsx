@@ -19,7 +19,7 @@ const USER = { id: "abc2345678", name: "阿丁", image: null, status: "active", 
 
 // 和真实页面一样的两层路由：根（loader 给出请求 ID）和 :lang? 布局（loader 给出当前用户），错误挂在布局上。
 // 错误边界用 React Router 框架模式的包装（它把 error 作为 props 传进去）。
-async function renderLayoutError(path: string, error: unknown): Promise<string> {
+async function renderLayoutError(path: string, error: unknown, requestPath = path): Promise<string> {
   const queryClient = makeQueryClient();
   queryClient.setQueryData(["me"], USER);
   const router = createMemoryRouter(
@@ -41,7 +41,7 @@ async function renderLayoutError(path: string, error: unknown): Promise<string> 
       initialEntries: [path],
       hydrationData: {
         loaderData: {
-          root: { requestId: "req-for-test", origin: "https://x.test" },
+          root: { requestId: "req-for-test", requestPath, origin: "https://x.test" },
           "routes/locale": { locale: "zh", dehydratedState: dehydrate(queryClient) },
         },
         errors: { "routes/locale": error },
@@ -60,6 +60,15 @@ async function renderLayoutError(path: string, error: unknown): Promise<string> 
   return html;
 }
 
+function textContents(html: string, selector: string): string[] {
+  const contents: string[] = [];
+  new HTMLRewriter().on(selector, {
+    element() { contents.push(""); },
+    text(chunk) { contents[contents.length - 1] += chunk.text; },
+  }).transform(html);
+  return contents.map(text => text.trim());
+}
+
 const notFound = new UNSAFE_ErrorResponseImpl(404, "Not Found", null);
 
 describe(":lang? 布局的错误边界", () => {
@@ -70,7 +79,7 @@ describe(":lang? 布局的错误边界", () => {
     expect(html).toContain(`aria-label="${m.nav_account_menu({ name: USER.name })}"`);
     expect(html).toContain(m.error_not_found_title());
     expect(html).toContain(m.error_not_found_body());
-    expect(html).toMatch(new RegExp(`<a[^>]*href="/"[^>]*>${m.error_home()}</a>`));
+    expect(textContents(html, 'a[href="/"]')).toContain(m.error_home());
     expect(html).not.toContain(m.error_retry());
     expect(html).not.toContain("req-for-test");
   });
@@ -80,10 +89,10 @@ describe(":lang? 布局的错误边界", () => {
 
     expect(html).toContain("<header");
     expect(html).toContain(m.error_server_title());
-    expect(html).toContain(`${m.error_request_id()}: <code`);
-    expect(html).toContain(">req-for-test</code>");
-    expect(html).toMatch(new RegExp(`<button[^>]*>${m.error_retry()}</button>`));
-    expect(html).toContain(`>${m.error_home()}</a>`);
+    expect(textContents(html, "p")).toContain(`${m.error_request_id()}: req-for-test`);
+    expect(textContents(html, "code")).toEqual(["req-for-test"]);
+    expect(textContents(html, 'button[type="button"]')).toContain(m.error_retry());
+    expect(textContents(html, 'a[href="/"]')).toContain(m.error_home());
     expect(html).not.toContain("boom");
   });
 
@@ -91,7 +100,17 @@ describe(":lang? 布局的错误边界", () => {
     const html = await renderLayoutError("/en/u/missing", notFound);
 
     expect(html).toContain(m.error_not_found_title({}, { locale: "en" }));
-    expect(html).toMatch(new RegExp(`<a[^>]*href="/en/"[^>]*>${m.error_home({}, { locale: "en" })}</a>`));
+    expect(textContents(html, 'a[href="/en/"]')).toContain(m.error_home({}, { locale: "en" }));
+  });
+
+  test("其他地址或查询串的旧请求 ID 不出现在当前错误页", async () => {
+    for (const requestPath of ["/charts", "/settings/account?previous=1"]) {
+      const html = await renderLayoutError("/settings/account", new Error("boom"), requestPath);
+      expect(html).toContain(m.error_server_title());
+      expect(html).not.toContain("req-for-test");
+      expect(html).not.toContain(m.error_request_id());
+      expect(textContents(html, 'button[type="button"]')).toContain(m.error_retry());
+    }
   });
 });
 
@@ -99,12 +118,12 @@ describe(":lang? 布局的错误边界", () => {
 describe("出错卡片本身", () => {
   test("不含页头", async () => {
     const router = createMemoryRouter([{ id: "root", path: "/", element: <ErrorCard error={new Error("boom")} /> }], {
-      hydrationData: { loaderData: { root: { requestId: "req-for-test", origin: "" } } },
+      hydrationData: { loaderData: { root: { requestId: "req-for-test", requestPath: "/", origin: "" } } },
     });
     const html = renderToStaticMarkup(<RouterProvider router={router} />);
 
     expect(html).not.toContain("<header");
     expect(html).toContain(m.error_server_title());
-    expect(html).toContain(">req-for-test</code>");
+    expect(textContents(html, "code")).toEqual(["req-for-test"]);
   });
 });

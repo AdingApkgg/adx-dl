@@ -1,4 +1,4 @@
-import { Link as FluentLink, NavItem, type SlotRenderFunction } from "@fluentui/react-components";
+import { Link as KumoLink } from "@cloudflare/kumo";
 import type { ComponentProps, ReactNode } from "react";
 import { Link as RouterLink, matchPath, NavLink as RouterNavLink, type LinkProps } from "react-router";
 import { useRoutePending } from "../route-feedback";
@@ -13,46 +13,28 @@ type NavigationLinkProps = Omit<AnchorProps, "href"> & {
 
 export function NavigationLink({ to, prefetch, trackCurrent, end, children, ...props }: NavigationLinkProps) {
   const pending = useRoutePending(to);
-  // Render Fluent's anchor slot through the router so navigation, prefetch,
-  // modified clicks and NavLink's aria-current continue to work.
-  const renderRoute: SlotRenderFunction<AnchorProps> = (_, { href: _href, ...anchor }) =>
-    trackCurrent
-      ? <RouterNavLink {...anchor} end={end} to={to} prefetch={prefetch} data-route-pending={pending || undefined}>{children}</RouterNavLink>
-      : <RouterLink {...anchor} to={to} prefetch={prefetch} data-route-pending={pending || undefined}>{children}</RouterLink>;
-
+  // Kumo 的 render 组合保留 Router 的预取、修饰键点击和 aria-current。
   return (
-    <FluentLink {...props} as="a" href={to} appearance="subtle">
-      {renderRoute as unknown as ReactNode}
-    </FluentLink>
+    <KumoLink {...props} variant="plain" data-route-pending={pending || undefined}
+      render={trackCurrent
+        ? <RouterNavLink end={end} to={to} prefetch={prefetch} />
+        : <RouterLink to={to} prefetch={prefetch} />}
+    >
+      {children}
+    </KumoLink>
   );
 }
 
-type NavigationItemProps = Omit<AnchorProps, "href" | "type"> & {
-  to: string;
-  prefetch?: LinkProps["prefetch"];
-  value: string;
+type NavigationItemProps = Omit<NavigationLinkProps, "trackCurrent" | "end"> & {
   icon: ReactNode;
 };
 
-export function NavigationItem({ to, prefetch, value, icon, children, ...props }: NavigationItemProps) {
-  const pending = useRoutePending(to);
-  const renderRoute: SlotRenderFunction<AnchorProps> = (_, {
-    href: _href,
-    type: _type,
-    onKeyDown: _onKeyDown,
-    onKeyUp: _onKeyUp,
-    children: iconSlot,
-    ...anchor
-  }) => (
-    <RouterLink {...anchor} to={to} prefetch={prefetch} data-route-pending={pending || undefined} onKeyDown={props.onKeyDown} onKeyUp={props.onKeyUp}>
-      {iconSlot}
-      {children ? <span className="community-rail-label">{children}</span> : null}
-    </RouterLink>
-  );
+export function NavigationItem({ icon, children, className, ...props }: NavigationItemProps) {
   return (
-    <NavItem {...props} as="a" href={to} value={value} icon={{ children: icon }}>
-      {renderRoute as unknown as ReactNode}
-    </NavItem>
+    <NavigationLink {...props} className={["community-kumo-nav-item", className].filter(Boolean).join(" ")}>
+      {icon}
+      {children ? <span className="community-rail-label">{children}</span> : null}
+    </NavigationLink>
   );
 }
 

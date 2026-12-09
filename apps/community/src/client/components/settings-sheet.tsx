@@ -77,7 +77,7 @@ function SettingsGroup({ label, children }: { label: string; children: ReactNode
   const id = useId();
   return (
     <div role="group" aria-labelledby={id} className="space-y-2">
-      <h3 id={id} className="text-sm font-medium">
+      <h3 id={id} className="text-base font-medium">
         {label}
       </h3>
       {children}

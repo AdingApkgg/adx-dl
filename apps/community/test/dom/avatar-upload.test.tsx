@@ -215,26 +215,29 @@ for (const locale of ["zh", "en", "ja"] as const) {
     await waitFor(() => expect(document.querySelector('img[src="/media/current.jpg"]')).toBeTruthy());
   });
 }
-test("a failed decorative image reveals the localized initial and a new URL can load", () => {
+test("a failed decorative image reveals the localized initial and a new URL can load", async () => {
   const { container, rerender } = render(<Avatar id="u" name="A" image="/old.jpg" />);
   const image = container.querySelector("img")!;
   expect(image.getAttribute("alt")).toBe("");
-  expect(image.getAttribute("aria-hidden")).toBe("true");
+  expect(image.closest('[aria-hidden="true"]')).not.toBeNull();
   fireEvent.error(image);
-  expect(image.hidden).toBe(true);
-  expect(container.querySelector(".fui-Avatar__initials")?.textContent).toBe("A");
-  expect(container.querySelector(".fui-Avatar")?.getAttribute("aria-hidden")).toBe("true");
+  expect(image.style.opacity).toBe("0");
+  expect(container.querySelector(".community-kumo-avatar-fallback")?.textContent).toBe("A");
+  expect(container.querySelector(".community-kumo-avatar")?.getAttribute("aria-hidden")).toBe("true");
   rerender(<Avatar id="u" name="A" image="/new.jpg" />);
   const replacement = container.querySelector("img");
   expect(replacement?.getAttribute("src")).toBe("/new.jpg");
-  expect(replacement?.hidden).toBe(false);
+  expect(replacement?.style.opacity).toBe("0");
+  fireEvent.load(replacement!);
+  await waitFor(() => expect(replacement?.style.opacity).toBe("1"));
+  expect(container.querySelector(".community-kumo-avatar-fallback")).toBeNull();
 });
 
 test("remove success restores the decorative avatar initials", async () => {
   const f = setup("zh");
   await f.user.click(screen.getByRole("button", { name: f.w.remove }));
   await waitFor(() => expect(document.querySelector('img[src="/media/old.jpg"]')).toBeNull());
-  expect(document.querySelector('.fui-Avatar[aria-hidden="true"] .fui-Avatar__initials')).toBeTruthy();
+  expect(document.querySelector('.community-kumo-avatar[aria-hidden="true"] .community-kumo-avatar-fallback')).toBeTruthy();
   expect(f.requests.find((r) => r.path.endsWith("/avatar"))?.body).toEqual({
     expectedRevision: 4,
   });

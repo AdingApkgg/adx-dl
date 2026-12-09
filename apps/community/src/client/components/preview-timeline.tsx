@@ -76,11 +76,11 @@ export function PreviewTimeline({ notes = EMPTY_NOTES, duration, position, range
       {KINDS.map(kind => <li key={kind} className="flex items-center gap-1"><span aria-hidden="true" className="size-2 rounded-full" style={{ backgroundColor: DENSITY_COLORS[kind] }} />{labels[kind]}</li>)}
     </ul>
     {range ? <div className="grid gap-2 sm:grid-cols-2">
-      <label className="text-sm">{m.chart_preview_range_a()} · <span className="tabular-nums">{range.start.toFixed(2)}s</span>
+      <label className="text-base">{m.chart_preview_range_a()} · <span className="tabular-nums">{range.start.toFixed(2)}s</span>
         <input type="range" min={0} max={Math.max(0, range.end - Math.min(0.5, duration))} step={0.01} value={range.start} disabled={disabled}
           className="block min-h-11 w-full" onChange={event => onRange({ ...range, start: Number(event.target.value) })} />
       </label>
-      <label className="text-sm">{m.chart_preview_range_b()} · <span className="tabular-nums">{range.end.toFixed(2)}s</span>
+      <label className="text-base">{m.chart_preview_range_b()} · <span className="tabular-nums">{range.end.toFixed(2)}s</span>
         <input type="range" min={Math.min(duration, range.start + Math.min(0.5, duration))} max={duration} step={0.01} value={range.end} disabled={disabled}
           className="block min-h-11 w-full" onChange={event => onRange({ ...range, end: Number(event.target.value) })} />
       </label>

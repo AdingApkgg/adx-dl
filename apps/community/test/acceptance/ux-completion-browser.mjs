@@ -11,7 +11,7 @@ export async function exerciseUxCompletion({page,origin,authenticated=false,onVi
  try{
   await page.locator('[data-community-motion="route"]').evaluate(el=>{window.__uxCompletionRoute=el;});
   const requested=page.waitForRequest(r=>new URL(r.url()).pathname==="/en/forum.data",{timeout:15000});
-  onVisit("/en/forum");clicked=page.locator('.community-primary-link[href="/en/forum"]').click();
+  onVisit("/en/forum");clicked=page.locator('.community-site-navigation').getByRole('link', { name: 'Forum', exact: true }).click();
   // Attach a handler immediately; a failed click still fails below after releasing the held request.
   void clicked.catch(()=>{});
   await requested;

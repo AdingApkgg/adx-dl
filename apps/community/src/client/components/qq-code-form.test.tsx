@@ -13,7 +13,11 @@ describe("QqCodeForm", () => {
 
     // React 服务端渲染把属性写成 autoComplete；HTML 属性名不分大小写，浏览器解析后是同一个属性。
     expect(html).toMatch(/autocomplete="username webauthn"/i);
-    expect(html).toMatch(/<button[^>]*type="submit"[^>]*disabled/);
+    const submitDisabled: boolean[] = [];
+    new HTMLRewriter().on('button[type="submit"]', {
+      element(button) { submitDisabled.push(button.hasAttribute("disabled")); },
+    }).transform(html);
+    expect(submitDisabled).toEqual([true]);
   });
 
   test("绑定 QQ 时不接管通行密钥的自动填充", () => {

@@ -84,9 +84,28 @@ test.each(["profile", "account"] as const)("settings navigation marks only %s cu
   const nav = screen.getByRole("navigation", { name: m.ui_account_navigation() });
   expect(nav.querySelectorAll('[aria-current="page"]')).toHaveLength(1); expect(nav.querySelector('[aria-current="page"]')?.getAttribute("href")).toBe(`/settings/${view}`);
 });
+function openAlternativeSignIn() {
+  const details = screen.getByText(m.ui_login_quick_methods()).closest("details")!;
+  details.open = true;
+  return details;
+}
+
+test.each([
+  ["QQ", "tab", () => "QQ"],
+  ["Google", "button", m.login_google],
+  ["AWMC", "button", m.login_awmc],
+] as const)("%s has a decorative icon without changing its accessible name", (_provider, role, label) => {
+  view("login", "/login", null);
+  openAlternativeSignIn();
+  const control = screen.getByRole(role, { name: label() });
+  expect(control.querySelector('img[alt=""], svg[aria-hidden="true"]')).not.toBeNull();
+  expect(within(control).queryByRole("img")).toBeNull();
+});
+
 test("external login transport failure recovers its button and preserves a safe reauthentication return", async () => {
   actions.social.mockRejectedValueOnce(new Error("network"));
   view("login", "/login?reauth=1&next=%2Fcharts%2F1&error=state_mismatch");
+  openAlternativeSignIn();
   fireEvent.click(screen.getByRole("button", { name: m.login_google() }));
   await waitFor(() => expect((screen.getByRole("button", { name: m.login_google() }) as HTMLButtonElement).disabled).toBe(false));
   expect(actions.social).toHaveBeenCalledWith({ provider: "google", callbackURL: "/charts/1#login=google", newUserCallbackURL: "/onboarding?next=%2Fcharts%2F1#login=google", errorCallbackURL: "/login?next=%2Fcharts%2F1&reauth=1" });
@@ -94,6 +113,7 @@ test("external login transport failure recovers its button and preserves a safe 
 });
 test("unsafe login destination is never sent to the authorization provider", async () => {
   actions.social.mockResolvedValue({ error: { code: "invalid_code" } }); view("login", "/login?next=https%3A%2F%2Fevil.test%2Fsecret", null);
+  openAlternativeSignIn();
   fireEvent.click(screen.getByRole("button", { name: m.login_awmc() })); await waitFor(() => expect(actions.social).toHaveBeenCalled());
   const payload = actions.social.mock.calls[0]![0]; expect(payload.callbackURL).toBe("/#login=awmc"); expect(JSON.stringify(payload)).not.toContain("evil.test");
 });
@@ -111,19 +131,23 @@ test("login mounts only the chosen form and honors existing method links", async
   expect(screen.queryByText(m.login_qq_unavailable())).toBeNull();
 });
 
-test("explicit passkey rejection recovers the sign-in control", async () => {
-  actions.passkey.mockRejectedValue(new Error("transport")); view("login"); fireEvent.click(screen.getByRole("button", { name: m.login_passkey_sign_in() }));
-  await screen.findByText(m.error_unknown()); expect((screen.getByRole("button", { name: m.login_passkey_sign_in() }) as HTMLButtonElement).disabled).toBe(false);
+test("passkey rejection remains visible after closing other methods and recovers the sign-in control", async () => {
+  actions.passkey.mockRejectedValue(new Error("transport"));
+  view("login");
+  const alternatives = openAlternativeSignIn();
+  fireEvent.click(screen.getByRole("button", { name: m.login_passkey_sign_in() }));
+  alternatives.open = false;
+  const feedback = await screen.findByText(m.error_unknown());
+  expect(alternatives.contains(feedback)).toBe(false);
+  alternatives.open = true;
+  expect((screen.getByRole("button", { name: m.login_passkey_sign_in() }) as HTMLButtonElement).disabled).toBe(false);
 });
-test("passkey registration transport rejection resets verification and never leaves signup busy", async () => {
-  actions.add.mockRejectedValue(new Error("transport")); view("login", "/login", null);
-  expect(screen.queryByRole("textbox", { name: m.login_nickname() })).toBeNull();
-  const details = screen.getByText(m.login_passkey_signup_heading()).closest("details")!;
-  details.open = true;
-  fireEvent(details, new Event("toggle"));
-  await screen.findByRole("textbox", { name: m.login_nickname() });
-  fireEvent.change(screen.getByRole("textbox", { name: m.login_nickname() }), { target: { value: "New creator" } }); fireEvent.click(screen.getByRole("button", { name: m.login_passkey_signup() }));
-  await screen.findByText(m.error_unknown()); expect((screen.getByRole("button", { name: m.login_passkey_signup() }) as HTMLButtonElement).disabled).toBe(false); expect(actions.reset).toHaveBeenCalledTimes(1);
+test("anonymous login offers passkey sign-in but no enrollment controls", () => {
+  view("login", "/login", null);
+  const alternatives = openAlternativeSignIn();
+  expect(within(alternatives).getByRole("button", { name: m.login_passkey_sign_in() })).toBeTruthy();
+  expect(alternatives.querySelector("#login-passkey summary")).toBeNull();
+  expect(alternatives.querySelector('input[name="nickname"]')).toBeNull();
 });
 test.each(["account", "profile"] as const)("retained %s content is hidden after an account switch", async kind => {
   const { client } = view(kind);

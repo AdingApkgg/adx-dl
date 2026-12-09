@@ -91,7 +91,7 @@ export default function DashUsers({ loaderData: page }: Route.ComponentProps) {
     {page.items.length ? <ul className="dash-record-list">
       {page.items.map(user => <li key={user.publicId}><article className="dash-record">
         <div className="dash-record-header">
-          <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex min-w-0 items-center gap-3">
             <Avatar id={user.publicId} name={user.name} image={user.image} size={36} />
             {user.status === "active" ? <Link to={localizeHref(`/u/${user.publicId}`)} className={`${textLinkClass} dash-record-title`}>
               {user.name} · #{user.publicId}
@@ -146,9 +146,9 @@ function UserQuota({ user, onSaved }: { user: DashUser; onSaved: (user: DashUser
     if (valid) void save(bytes);
   }
 
-  return <div className="grid gap-1.5">
+  return <div className="grid gap-2">
     <div className="flex flex-wrap items-center gap-2">
-      <p className="text-sm tabular-nums">{usage}</p>
+      <p className="text-base tabular-nums">{usage}</p>
       <DashTag tone={override === null ? "neutral" : "info"}>{quotaLabel(override === null ? "default" : "custom")}</DashTag>
       {usageStatus ? <DashTag tone={usageStatus === "at_limit" ? "danger" : "warning"}>{quotaLabel(usageStatus)}</DashTag> : null}
     </div>
@@ -158,7 +158,7 @@ function UserQuota({ user, onSaved }: { user: DashUser; onSaved: (user: DashUser
       <summary>{m.dash_users_change_quota()}</summary>
       <form onSubmit={submit} className="dash-disclosure-content">
         <div className="flex flex-wrap items-end gap-2">
-          <label className="grid min-w-0 flex-1 gap-1 text-sm">
+          <label className="grid min-w-0 flex-1 gap-1 text-base">
             {m.dash_chart_quota_label()}
             <Input type="number" min={0} step="any" value={input} placeholder={String(DEFAULT_CHART_QUOTA_BYTES / CHART_GIB)}
               disabled={status === "pending"} onChange={event => { setDraft(event.target.value); setStatus("idle"); }} />
@@ -169,9 +169,9 @@ function UserQuota({ user, onSaved }: { user: DashUser; onSaved: (user: DashUser
           {override !== null ? <Button size="sm" type="button" variant="outline" disabled={status === "pending"}
             onClick={() => void save(null)}>{m.dash_users_quota_reset()}</Button> : null}
         </div>
-        <p className="text-xs text-muted-foreground">{m.dash_chart_quota_hint({ quota: dashBytes(DEFAULT_CHART_QUOTA_BYTES) })}</p>
-        {status === "saved" ? <p className="text-sm"><DashTag tone="success">{m.dash_chart_quota_saved()}</DashTag></p> : null}
-        {status === "error" ? <p role="alert" className="text-sm text-destructive">{m.dash_chart_quota_error()}</p> : null}
+        <p className="text-base text-muted-foreground">{m.dash_chart_quota_hint({ quota: dashBytes(DEFAULT_CHART_QUOTA_BYTES) })}</p>
+        {status === "saved" ? <p className="text-base"><DashTag tone="success">{m.dash_chart_quota_saved()}</DashTag></p> : null}
+        {status === "error" ? <p role="alert" className="text-base text-destructive">{m.dash_chart_quota_error()}</p> : null}
       </form>
     </details>
   </div>;

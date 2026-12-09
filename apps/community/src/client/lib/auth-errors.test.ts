@@ -17,7 +17,7 @@ describe("错误文案", () => {
     expect(errorMessage({ code: "REAUTH_REQUIRED" })).toBe(m.error_reauth_required());
     expect(errorMessage({ code: "SESSION_NOT_FRESH" })).toBe(m.error_reauth_required());
     expect(errorMessage({ code: "SESSION_REQUIRED" })).toBe(m.error_reauth_required());
-    expect(errorMessage({ code: "SIGNUP_CAPTCHA_FAILED" })).toBe(m.error_captcha_failed());
+    expect(errorMessage({ code: "QQ_CAPTCHA_FAILED" })).toBe(m.error_captcha_failed());
     expect(errorMessage(new ApiError(400, "LAST_LOGIN_METHOD", "x"))).toBe(m.error_last_login_method());
     expect(errorMessage("account_already_linked_to_different_user")).toBe(m.error_social_already_linked());
   });

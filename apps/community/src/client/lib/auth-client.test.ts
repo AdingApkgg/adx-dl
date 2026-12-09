@@ -15,7 +15,7 @@ const CALLS = {
   "qq.verify": () => client.qq.verify({ qq: "10001", code: "123456", intent: "login" }),
   "signIn.social": () => client.signIn.social({ provider: "google", callbackURL: "/" }),
   "signIn.passkey": () => client.signIn.passkey(),
-  "passkey.addPasskey": () => client.passkey.addPasskey({ context: "{}", createSession: true }),
+  "passkey.addPasskey": () => client.passkey.addPasskey(),
 };
 
 // 网络出错（断网、服务器没响应）时 authClient 的方法必须照常 resolve 成 { error }，而不是 reject：

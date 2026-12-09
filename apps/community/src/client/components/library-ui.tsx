@@ -19,22 +19,23 @@ export function LibraryNavigation({ view }: { view: "lists" | "favorites" | "rep
   </nav>;
 }
 
-export function PublicListCard({ list }: { list: PublicListSummary }) {
+export function PublicListCard({ list, headingLevel = 2 }: { list: PublicListSummary; headingLevel?: 2 | 3 }) {
+  const Heading = headingLevel === 3 ? "h3" : "h2";
   return <MotionSurface as="article" hover className="community-list-card">
     <div className="community-section-heading">
       <span className="community-list-icon community-motion-list-icon"><LibraryIcon aria-hidden="true" className="size-5" /></span>
       <span className="community-status">#{list.publicId}</span>
     </div>
     <div className="min-w-0 space-y-2">
-      <h2 className="break-words text-lg font-semibold leading-snug"><Link to={localizeHref(`/lists/${list.publicId}`)} className={`${textLinkClass} block min-h-11 py-1`}>{list.name}</Link></h2>
-      <p className="line-clamp-3 whitespace-pre-wrap break-words text-sm leading-6 text-muted-foreground">{list.description || m.ui_library_no_description()}</p>
+      <Heading className="community-list-card-title break-words font-semibold leading-snug"><Link to={localizeHref(`/lists/${list.publicId}`)} className={`${textLinkClass} block min-h-11 py-1`}>{list.name}</Link></Heading>
+      <p className="line-clamp-3 whitespace-pre-wrap break-words text-base leading-6 text-muted-foreground">{list.description || m.ui_library_no_description()}</p>
     </div>
     <div className="mt-auto space-y-3 border-t pt-3">
-      <div className="community-section-heading text-sm">
+      <div className="community-section-heading text-base">
         <Link className={`${textLinkClass} inline-flex min-h-11 min-w-0 items-center break-words`} to={localizeHref(`/u/${list.author.publicId}`)}>{list.author.name}</Link>
         <span className="community-status">{m.library_count({ count: String(list.total) })}</span>
       </div>
-      <LocalTime value={list.publishedAt} className="block text-xs text-muted-foreground" dateOnly label={date => m.ui_library_published_at({ date })} />
+      <LocalTime value={list.publishedAt} className="block text-base text-muted-foreground" dateOnly label={date => m.ui_library_published_at({ date })} />
     </div>
   </MotionSurface>;
 }
@@ -44,5 +45,5 @@ export function LibraryPager({ nextCursor }: { nextCursor: string | null }) {
   if (!nextCursor) return null;
   const params = new URLSearchParams(location.search);
   params.set("cursor", nextCursor);
-  return <nav aria-label={m.library_more()} className="flex justify-center border-t pt-5"><Button asChild variant="outline" className="min-h-11"><Link to={`${location.pathname}?${params}`}>{m.library_more()}</Link></Button></nav>;
+  return <nav aria-label={m.library_more()} className="flex justify-center border-t pt-4"><Button asChild variant="outline" className="min-h-11"><Link to={`${location.pathname}?${params}`}>{m.library_more()}</Link></Button></nav>;
 }

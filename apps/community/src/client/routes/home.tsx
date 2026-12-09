@@ -1,5 +1,4 @@
-import { Toolbar } from "@fluentui/react-components";
-import { AddRegular, GridRegular } from "@fluentui/react-icons";
+import { Toolbar } from "@cloudflare/kumo";
 import { Suspense } from "react";
 import { Await, Link } from "react-router";
 
@@ -20,7 +19,8 @@ import { PageTitle } from "../components/page-title";
 import { PUBLIC_CHART_GRID_CLASS, PublicChartCard } from "../components/public-chart-card";
 import { SiteNoticeList } from "../components/site-notice-list";
 import { Skeleton } from "../components/ui/skeleton";
-import { CompassIcon } from "../components/ui/icons";
+import { EmptyState } from "../components/ui-states";
+import { CompassIcon, Grid2X2Icon, PlusIcon } from "../components/ui/icons";
 import { getBrowserApi } from "../lib/browser";
 import { canonicalLink, localeAlternates, openGraph, originFrom } from "../lib/seo";
 import { siteApi } from "../queries/community-site";
@@ -86,10 +86,12 @@ export function meta({ matches, location }: Route.MetaArgs) {
 }
 
 function NoticeContent({ value }: { value: NoticePage<PublicNotice> | null }) {
-  if (value === null) return <p role="status" className="text-sm text-muted-foreground">{m.site_notices_unavailable()}</p>;
+  if (value === null) return <p role="status" className="community-public-unavailable">{m.site_notices_unavailable()}</p>;
   if (!value.items.length) return null;
   return <section aria-label={m.site_notices()}><SiteNoticeList items={value.items.slice(0, 1)} /></section>;
 }
+
+
 
 function ChartSection({ title, charts, unavailable }: {
   title: string; charts: PublicChartsPageDto["items"]; unavailable?: boolean;
@@ -104,7 +106,7 @@ function ChartSection({ title, charts, unavailable }: {
         <MotionGroup as="ul" className={PUBLIC_CHART_GRID_CLASS}>
           {charts.map(chart => <li key={chart.id}><PublicChartCard chart={chart} headingLevel={3} selectable={false} maxDifficulties={2} /></li>)}
         </MotionGroup>
-      ) : <p className="community-empty">{unavailable ? m.public_charts_unavailable() : m.public_charts_empty()}</p>}
+      ) : unavailable ? <p role="status" className="community-public-unavailable">{m.public_charts_unavailable()}</p> : <EmptyState title={m.public_charts_empty()} />}
     </section>
   );
 }
@@ -116,18 +118,18 @@ function CatalogContent({ value }: { value: HomeCatalogData }) {
       <ChartSection title={m.ui_latest_charts()} charts={value.publicCharts?.items ?? []} unavailable={value.publicCharts === null} />
       {value.lists?.length ? (
         <section className="space-y-4">
-          <h2 className="text-xl font-semibold">{m.library_public_title()}</h2>
+          <h2 className="community-section-title">{m.library_public_title()}</h2>
           <MotionGroup as="ul" className="grid gap-4 sm:grid-cols-2">
-            {value.lists.slice(0, 4).map(list => <li key={list.publicId}><PublicListCard list={list} /></li>)}
+            {value.lists.slice(0, 4).map(list => <li key={list.publicId}><PublicListCard list={list} headingLevel={3} /></li>)}
           </MotionGroup>
         </section>
-      ) : null}
+      ) : value.lists === null ? <p role="status" className="community-public-unavailable">{m.library_unavailable()}</p> : null}
     </>
   );
 }
 
 function FeaturedContent({ value }: { value: FeaturedState | null }) {
-  if (value === null) return <p role="status" className="text-sm text-muted-foreground">{m.site_featured_unavailable()}</p>;
+  if (value === null) return <p role="status" className="community-public-unavailable">{m.site_featured_unavailable()}</p>;
   if (!value.items.length) return null;
   return <ChartSection title={m.site_featured()} charts={value.items} />;
 }
@@ -157,10 +159,10 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           </div>
           <DiscoverySearch compact />
           <Toolbar aria-label={m.ui_group_explore()} className="community-public-commands community-discovery-commands">
-            <PublicCommandLink to={localizeHref("/charts")} icon={<GridRegular />}>{m.public_charts_browse()}</PublicCommandLink>
+            <PublicCommandLink to={localizeHref("/charts")} icon={<Grid2X2Icon aria-hidden="true" />}>{m.public_charts_browse()}</PublicCommandLink>
             <PublicCommandLink to={localizeHref("/discover")} icon={<CompassIcon />}>{m.discovery_title()}</PublicCommandLink>
             <RandomDiscovery command />
-            <PublicCommandLink to={localizeHref("/me/charts/new")} icon={<AddRegular />}>{m.chart_new()}</PublicCommandLink>
+            <PublicCommandLink to={localizeHref("/me/charts/new")} icon={<PlusIcon aria-hidden="true" />}>{m.chart_new()}</PublicCommandLink>
           </Toolbar>
         </div>
         <Suspense fallback={<div className="community-discovery-daily" aria-hidden="true"><Skeleton className="h-24 w-full" /></div>}>

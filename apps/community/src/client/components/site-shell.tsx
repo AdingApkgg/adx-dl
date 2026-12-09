@@ -12,7 +12,7 @@ import { LibrarySelectionBar } from "./library-actions";
 import { LocaleSuggestion } from "./locale-suggestion";
 import { RouteMotion } from "./motion-ui";
 import { SiteFooter } from "./site-footer";
-import { MobileNavigation, SiteHeader } from "./site-header";
+import { LoginHeader, MobileNavigation, SiteHeader } from "./site-header";
 import { SiteNoticeBanner } from "./site-notice-status";
 import { WorkspaceNavigation } from "./workspace-navigation";
 
@@ -24,12 +24,13 @@ export function SiteShell({ children }: { children: ReactNode }) {
   const liveAccount = !accountUnavailable && me?.status === "active" ? me : null;
   const observationActor = liveAccount?.id ?? (me === null || me?.status === "pending_deletion" ? null : undefined);
   const isDashboard = path === "/dash" || path.startsWith("/dash/");
+  const isLogin = path === "/login" || path === "/login/";
   const workspace = Boolean(workspaceSection(path) && me?.status === "active");
   const wide = workspace || path === "/" || wideSections.some(root => path === root || path.startsWith(`${root}/`));
   return (
-    <div className={isDashboard ? "community-shell is-dashboard" : "community-shell"}>
+    <div className={isDashboard ? "community-shell is-dashboard" : isLogin ? "community-shell is-login" : "community-shell"}>
       <ProfileObservationCapture actorId={observationActor} settings={liveAccount?.liveProfile} />
-      <SiteHeader compactRail={isDashboard} />
+      {isLogin ? <LoginHeader /> : <SiteHeader compactRail={isDashboard} />}
       <div className="community-app-canvas">
         <LocaleSuggestion />
         <SiteNoticeBanner />
@@ -41,10 +42,9 @@ export function SiteShell({ children }: { children: ReactNode }) {
           </div>
         </div>
         <DownloadDock />
-        <SiteFooter />
+        {isLogin ? null : <SiteFooter />}
       </div>
-      <MobileNavigation />
-      <BackToTop />
+      {isLogin ? null : <><MobileNavigation /><BackToTop /></>}
     </div>
   );
 }

@@ -196,17 +196,14 @@ describe("待注销的用户改账号设置（Better Auth 的接口）", () => {
     expect((await testDbHandle().db.select().from(user).where(eq(user.id, userId)))[0]?.status).toBe("pending_deletion");
   });
 
-  test("没登录时只用通行密钥注册、正常用户绑定 Google：不受影响", async () => {
+  test("正常用户绑定 Google 不受影响", async () => {
     const { app } = setup();
-    const context = encodeURIComponent(JSON.stringify({ nickname: "新来的", turnstileToken: "pass" }));
-    const signUp = await new Browser(app).request("GET", `/api/auth/passkey/generate-register-options?context=${context}`);
     const active = new Browser(app);
     await signInWithGoogle(active, googleProfile());
     const link = await active.request("POST", "/api/auth/link-social", {
       body: { provider: "google", callbackURL: "/settings/account" },
     });
 
-    expect(signUp.status).toBe(200);
     expect(link.status).toBe(200);
   });
 });

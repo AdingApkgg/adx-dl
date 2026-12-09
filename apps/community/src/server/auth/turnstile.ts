@@ -34,7 +34,7 @@ export type TurnstileOptions = {
   fetch?: FetchLike;
 };
 
-// QQ 发码和"只用通行密钥注册"共用（本计划"与 spec 的偏离"第 3 条）。
+// 登录和发码共用人机验证；令牌按用途区分。
 // 令牌 5 分钟有效、只能验证一次：前端每次提交前都要拿一个新令牌。
 export function createTurnstileVerifier(options: TurnstileOptions): TurnstileVerifier {
   const url = options.siteverifyUrl ?? SITEVERIFY_URL;

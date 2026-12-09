@@ -35,7 +35,7 @@ function ReviewContent({chart,actor}:{chart:ChartDto;actor:string}){
  {supported?<PrivateChartPreview key={`${version.id}/${difficulty}`} id={chart.id} versionId={version.id} summary={version.summary} controlledDifficulty={difficulty} externalSeek={seek} onPosition={setPosition}/>:<p>{m.author_analysis_failed()}</p>}
  <AuthorReport version={version} analysis={analysis.data?.result.analyses[0]} onSeek={onSeek} onLocate={line=>setFocusLine({line,token:Date.now()+Math.random()})}/>
  {analysis.error?<Alert variant="destructive">{chartErrorMessage(analysis.error)}<Button variant="outline" onClick={analysis.retry}>{m.author_retry()}</Button></Alert>:!analysis.data?<LoadingState label={m.author_analysis_loading()}/>:null}
- {analysis.data?<><details className="community-source-details"><summary>{m.author_package()}</summary><p className="break-all font-mono text-xs">SHA256 {analysis.data.fingerprints[0].source.sha256} · {analysis.data.fingerprints[0].source.size} B</p></details><SimaiSource key={`${version.id}/${difficulty}`} source={analysis.data.sources[0]} analysis={analysis.data.result.analyses[0]} position={position} onSeek={onSeek} seekLimit={duration} focusLine={focusLine}/></>:null}
+ {analysis.data?<><details className="community-source-details"><summary>{m.author_package()}</summary><p className="break-all font-mono text-base">SHA256 {analysis.data.fingerprints[0].source.sha256} · {analysis.data.fingerprints[0].source.size} B</p></details><SimaiSource key={`${version.id}/${difficulty}`} source={analysis.data.sources[0]} analysis={analysis.data.result.analyses[0]} position={position} onSeek={onSeek} seekLimit={duration} focusLine={focusLine}/></>:null}
 
  </main>;
 }

@@ -1,55 +1,54 @@
-import { mergeClasses } from "@fluentui/react-components";
-import { Checkmark16Regular } from "@fluentui/react-icons";
-import { createPresenceComponent, motionTokens } from "@fluentui/react-motion";
-import { createElement, useEffect, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
+import { cn } from "@cloudflare/kumo";
+import { CheckIcon } from "@phosphor-icons/react";
+import { animate } from "motion/mini";
+import { createElement, useEffect, useRef, type HTMLAttributes, type ReactNode } from "react";
 import { useLocation } from "react-router";
 import { Card } from "@/client/components/ui/card";
+import { motionTiming } from "@/client/lib/motion-timing";
 import { useMotionEnabled } from "./motion-preference";
 
-const RouteFade = createPresenceComponent<{ play: boolean }>(({ play }) => {
-  // The site preference has already resolved the OS setting and the user's override.
-  const fade = play ? [{
-    keyframes: [{ opacity: 0.92 }, { opacity: 1 }],
-    duration: motionTokens.durationNormal,
-    easing: motionTokens.curveDecelerateMin,
-    reducedMotion: {},
-  }] : [];
-  return { enter: fade, exit: fade };
-});
+function fadeIn(element: HTMLElement, from: number, durationMs: number, onComplete?: () => void) {
+  return animate([element], { opacity: [from, 1] }, {
+    duration: durationMs / 1000,
+    ease: motionTiming.decelerate,
+    onComplete: () => {
+      // Motion commits the final value; let the stylesheet own opacity again.
+      element.style.removeProperty("opacity");
+      onComplete?.();
+    },
+  });
+}
 
-const SuccessFade = createPresenceComponent({
-  enter: {
-    keyframes: [{ opacity: 0.65 }, { opacity: 1 }],
-    duration: motionTokens.durationFast,
-    easing: motionTokens.curveDecelerateMin,
-    reducedMotion: {},
-  },
-  exit: [],
-});
-
-/** Keep the live route mounted; a short opacity transition leaves scroll and controls in place. */
+/** Animate the live node: no snapshots, stale private content or remounted forms. */
 export function RouteMotion({ children }: { children: ReactNode }) {
   const { pathname, hash } = useLocation();
   const enabled = useMotionEnabled();
   const previous = useRef(pathname);
-  const running = useRef(false);
-  const [transition, setTransition] = useState({ phase: false, play: false });
+  const node = useRef<HTMLDivElement>(null);
+  const animation = useRef<ReturnType<typeof fadeIn> | null>(null);
   useEffect(() => {
     const changed = previous.current !== pathname;
     previous.current = pathname;
-    if (!changed && enabled) return;
-
-    const play = changed && enabled && !hash && !running.current;
-    if (!play && !running.current) return;
-    running.current = play;
-    // Fluent cancels the previous phase. An interruption settles without a new fade.
-    setTransition(current => ({ phase: !current.phase, play }));
+    if (!changed && enabled && !hash) return;
+    const interrupted = animation.current !== null;
+    animation.current?.cancel();
+    animation.current = null;
+    if (!changed || !enabled || hash || interrupted || document.visibilityState === "hidden" || !node.current?.animate) return;
+    const entry = fadeIn(node.current, 0.92, motionTiming.normal, () => {
+      if (animation.current === entry) animation.current = null;
+    });
+    animation.current = entry;
   }, [enabled, hash, pathname]);
-
-  // Both phases keep the same visible DOM. They only trigger or clear its animation.
-  return <RouteFade visible={transition.phase} play={transition.play} onMotionFinish={() => { running.current = false; }}>
-    <div className="min-w-0" data-community-motion="route">{children}</div>
-  </RouteFade>;
+  useEffect(() => {
+    const settle = () => {
+      if (document.visibilityState !== "hidden") return;
+      animation.current?.cancel();
+      animation.current = null;
+    };
+    document.addEventListener("visibilitychange", settle);
+    return () => { document.removeEventListener("visibilitychange", settle); animation.current?.cancel(); };
+  }, []);
+  return <div ref={node} className="min-w-0" data-community-motion="route">{children}</div>;
 }
 
 type SurfaceProps = HTMLAttributes<HTMLDivElement> & {
@@ -58,31 +57,33 @@ type SurfaceProps = HTMLAttributes<HTMLDivElement> & {
   tone?: "content" | "title" | "feature" | "dock";
 };
 
-/** Surface state is CSS-owned. Filtering or scrolling never schedules a new entry. */
+/** Filtering or scrolling never schedules a new entry. */
 export function MotionSurface({ as = "div", hover = false, tone = "content", className, children, ...props }: SurfaceProps) {
   const attributes = {
     ...props,
-    className: mergeClasses(className, hover && "community-motion-hover"),
+    className: cn(className, hover && "community-motion-hover"),
     "data-community-motion": "surface",
     "data-motion-tone": tone,
   };
   return createElement(as === "card" ? Card : as, attributes, children);
 }
 
-/** The list stays semantic and leaves item identity to React's existing keys. */
 export function MotionGroup({ as = "div", children, ...props }: HTMLAttributes<HTMLElement> & { as?: "div" | "ul" | "ol" }) {
   return createElement(as, props, children);
 }
 
 export function MotionSuccess() {
   const enabled = useMotionEnabled();
-  const [animateOnMount, setAnimateOnMount] = useState(enabled);
+  const node = useRef<HTMLSpanElement>(null);
+  const played = useRef(false);
+  const animation = useRef<ReturnType<typeof fadeIn> | null>(null);
   useEffect(() => {
-    if (!enabled) setAnimateOnMount(false);
+    if (!played.current && enabled && node.current?.animate) {
+      animation.current = fadeIn(node.current, 0.65, motionTiming.fast, () => { animation.current = null; });
+    }
+    played.current = true;
+    if (!enabled) { animation.current?.cancel(); animation.current = null; }
   }, [enabled]);
-  return <SuccessFade appear visible={enabled && animateOnMount}>
-    <span className="inline-flex shrink-0 text-primary" aria-hidden="true">
-      <Checkmark16Regular data-slot="success-icon" />
-    </span>
-  </SuccessFade>;
+  useEffect(() => () => animation.current?.cancel(), []);
+  return <span ref={node} className="inline-flex shrink-0 text-primary" aria-hidden="true"><CheckIcon size={16} data-slot="success-icon" /></span>;
 }

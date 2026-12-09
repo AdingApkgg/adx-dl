@@ -5,6 +5,7 @@ import { data, Form, Link, redirect, useLocation } from "react-router";
 import { Alert } from "@/client/components/ui/alert";
 import { Button } from "@/client/components/ui/button";
 import { ConfirmationDialog } from "@/client/components/ui/confirmation-dialog";
+import { ChevronRightIcon, XIcon } from "@/client/components/ui/icons";
 import { Input } from "@/client/components/ui/input";
 import { Textarea } from "@/client/components/ui/textarea";
 import { m } from "@/paraglide/messages.js";
@@ -257,14 +258,14 @@ function RoomContent({ accountId, page, view, missingAnchor }: {
     </Alert> : null}
     {!denied ? <section className="community-room-panel">
       <details className="community-room-search" open={Boolean(view?.q) || undefined}>
-        <summary>{m.room_search()}</summary>
+        <summary><ChevronRightIcon className="community-disclosure-chevron" size={12} aria-hidden="true" />{m.room_search()}</summary>
         <Form className="community-room-search-form" action={localizeHref("/room")} method="get">
           <Input type="search" name="q" aria-label={m.room_search()} defaultValue={view?.q ?? ""} maxLength={80} className="min-h-11" />
           <Button type="submit" variant="outline" className="min-h-11">{m.room_search_action()}</Button>
         </Form>
       </details>
       {view?.q || view?.around ? <Button asChild variant="outline" className="community-room-return"><Link to={localizeHref("/room")}>{m.room_latest()}</Link></Button> : null}
-      {missingAnchor || anchorMissing ? <p role="status" className="text-sm text-muted-foreground">{m.room_quote_unavailable()}</p> : null}
+      {missingAnchor || anchorMissing ? <p role="status" className="text-base text-muted-foreground">{m.room_quote_unavailable()}</p> : null}
       <div className="community-room-stream">
         {/* biome-ignore lint/a11y/noNoninteractiveTabindex: The message viewport is scrollable. */}
         <div ref={history} role="region" aria-label={m.room_messages()} tabIndex={0}
@@ -291,7 +292,7 @@ function RoomContent({ accountId, page, view, missingAnchor }: {
               onEdit={async (body, revision) => { await roomApi(api, accountId).edit(message.sequence, revision, body); refresh(); }}
               onReaction={async (emoji, enabled) => { await roomApi(api, accountId).react(message.sequence, emoji, enabled); refresh(); }}
               error={roomError} onDelete={message.authoredByMe || me?.isAdmin ? () => setDeleteSequence(message.sequence) : undefined} />)}
-          </ol> : !query.isError ? <p role="status" className="py-8 text-center text-sm text-muted-foreground">{view?.q ? m.room_search_empty() : m.room_empty()}</p> : null}
+          </ol> : !query.isError ? <p role="status" className="py-8 text-center text-base text-muted-foreground">{view?.q ? m.room_search_empty() : m.room_empty()}</p> : null}
         </div>
         {awayFromLatest ? <Button type="button" variant="secondary" className="community-room-jump" onClick={() => {
           followingLatest.current = true;
@@ -306,7 +307,7 @@ function RoomContent({ accountId, page, view, missingAnchor }: {
         </div> : null}
         {mentions.length ? <div className="flex flex-wrap gap-1">{mentions.map(person => <Button key={person.publicId} type="button" variant="outline" size="sm"
           onClick={() => { clientId.current = null; setMentions(mentions.filter(item => item.publicId !== person.publicId)); }}
-          aria-label={m.room_remove_mention({ name: person.name })}>@{person.name} ×</Button>)}</div> : null}
+          aria-label={m.room_remove_mention({ name: person.name })}>@{person.name} <XIcon aria-hidden="true" size={14} /></Button>)}</div> : null}
         {pickingMention ? <RoomMentionPicker accountId={accountId} onPick={addMention}
           onClose={() => { setPickingMention(false); composer.current?.focus(); }} /> : null}
         <div className="community-room-send-row">
@@ -335,7 +336,7 @@ function RoomContent({ accountId, page, view, missingAnchor }: {
               if (pickingMention) composer.current?.focus();
               setPickingMention(!pickingMention);
             }}>{m.room_mention_person()}</Button>
-          <span className="text-xs tabular-nums text-muted-foreground" title={m.discussion_markdown_hint()}>{length}/{ROOM_MESSAGE_MAX} <span aria-hidden="true">·</span> Markdown</span>
+          <span className="text-base tabular-nums text-muted-foreground" title={m.discussion_markdown_hint()}>{length}/{ROOM_MESSAGE_MAX} <span aria-hidden="true">·</span> Markdown</span>
         </div>
         {sendTask.feedback}
       </form>
@@ -360,7 +361,7 @@ function RoomMentionPicker({ accountId, onPick, onClose }: {
     queryFn: ({ signal }) => roomApi(getRenderApi(), accountId).people(search, signal),
   });
   return <section className="community-room-mention-picker space-y-2 rounded-lg border p-3" aria-labelledby={id}>
-    <div className="flex flex-wrap items-center justify-between gap-2"><label id={id} className="text-sm font-semibold" htmlFor={`${id}-search`}>{m.room_mention_search()}</label>
+    <div className="flex flex-wrap items-center justify-between gap-2"><label id={id} className="text-base font-semibold" htmlFor={`${id}-search`}>{m.room_mention_search()}</label>
       <Button type="button" variant="ghost" size="sm" onClick={onClose}>{m.dash_cancel()}</Button></div>
     <Input id={`${id}-search`} ref={input} type="search" maxLength={80} value={q} onChange={event => setQ(event.target.value)}
       onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); onClose(); } }} />
@@ -368,7 +369,7 @@ function RoomMentionPicker({ accountId, onPick, onClose }: {
     {search && search === q.trim() && people.data ? people.data.people.length ? <ul className="flex flex-wrap gap-2">
       {people.data.people.map(person => <li key={person.publicId}><Button type="button" variant="outline" size="sm"
         onClick={() => onPick(person)}>{person.name} · #{person.publicId}</Button></li>)}
-    </ul> : <p role="status" className="text-sm text-muted-foreground">{m.room_mention_empty()}</p> : null}
+    </ul> : <p role="status" className="text-base text-muted-foreground">{m.room_mention_empty()}</p> : null}
   </section>;
 }
 

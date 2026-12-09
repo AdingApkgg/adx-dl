@@ -1,16 +1,17 @@
-.community-motion-hover {
-  transition: border-color var(--inote-durationFaster) var(--inote-curveEasyEase),
-    box-shadow var(--inote-durationFaster) var(--inote-curveEasyEase);
+/* Hover colors change immediately; only task progress and entry motion animate. */
+.community-kumo-progress { min-inline-size: 0; inline-size: 100%; }
+.community-kumo-progress-track {
+  block-size: .25rem;
+  overflow: hidden;
+  border-radius: .25rem;
+  background: var(--color-kumo-fill);
 }
-
-.community-primary-link,
-.community-side-link,
-.community-bottom-link,
-.community-content-nav a,
-.community-library-tab {
-  transition: background-color var(--inote-durationFaster) var(--inote-curveEasyEase),
-    color var(--inote-durationFaster) var(--inote-curveEasyEase);
+.community-kumo-progress-indicator {
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--color-kumo-brand);
 }
+.community-kumo-progress[data-indeterminate] .community-kumo-progress-indicator { inline-size: 33%; }
 
 .community-route-progress {
   position: fixed;
@@ -18,24 +19,39 @@
   z-index: 80;
   pointer-events: none;
 }
+.community-route-progress .community-kumo-progress-track { border-radius: 0; }
 
-.community-route-progress[data-motion-active="false"] .fui-ProgressBar__bar {
-  width: 33%;
+.community-kumo a[data-route-pending="true"] { box-shadow: inset 0 0 0 1px var(--primary); }
+
+/* Flat loading placeholders: no decorative shimmer gradients. */
+html[data-theme="kumo"] :is(.skeleton, .skeleton-line) {
+  background: var(--color-kumo-fill);
   background-image: none;
-  transform: none;
+  animation: none;
 }
-
-.community-fluent a[data-route-pending="true"] {
-  box-shadow: inset 0 0 0 1px var(--primary);
-}
+html[data-theme="kumo"] .skeleton-line::after { background-image: none; animation: none; }
 
 @media (forced-colors: active) {
-  .community-fluent a[data-route-pending="true"]:not(:focus-visible) {
-    outline: 1px dashed Highlight;
-    outline-offset: -3px;
-  }
+  .community-kumo a[data-route-pending="true"]:not(:focus-visible) { outline: 1px dashed Highlight; outline-offset: -3px; }
+  .community-kumo-progress-track { background: Canvas; outline: 1px solid CanvasText; }
+  .community-kumo-progress-indicator { background: Highlight; }
 }
 
-html[data-reduced-motion] :is(.community-motion-hover, .community-primary-link, .community-side-link, .community-bottom-link, .community-content-nav a, .community-library-tab, .community-chart-card, .community-list-card, .fui-ProgressBar__bar) {
-  transition: none;
+/* Include portalled overlays, Kumo spinners and pseudo-element animations. */
+html[data-theme="kumo"][data-reduced-motion]:not([data-motion="on"]) *,
+html[data-theme="kumo"][data-reduced-motion]:not([data-motion="on"]) *::before,
+html[data-theme="kumo"][data-reduced-motion]:not([data-motion="on"]) *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme="kumo"]:not([data-motion="on"]) *,
+  html[data-theme="kumo"]:not([data-motion="on"]) *::before,
+  html[data-theme="kumo"]:not([data-motion="on"]) *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
 }

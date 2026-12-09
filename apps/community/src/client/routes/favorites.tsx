@@ -27,7 +27,7 @@ export default function Favorites({ loaderData }: Route.ComponentProps) {
   if (me === null || me && (me.id !== loaderData.userId || me.status !== "active")) return null;
   return <main className="space-y-6"><header className="community-page-heading"><PageTitle description={m.favorites_private()}>{m.my_favorites()}</PageTitle><Button asChild variant="outline" className="min-h-11"><Link to={localizeHref("/charts")}>{m.public_charts_title()}</Link></Button></header>
     <LibraryNavigation view="favorites" />
-    <section aria-label={m.my_favorites()} className="space-y-4"><div className="community-section-heading"><h2 className="community-section-title">{m.my_favorites()}</h2><p className="text-xs text-muted-foreground">{m.ui_library_page_count({ count: String(loaderData.page.items.length) })}</p></div>
+    <section aria-label={m.my_favorites()} className="space-y-4"><div className="community-section-heading"><h2 className="community-section-title">{m.my_favorites()}</h2><p className="text-base text-muted-foreground">{m.ui_library_page_count({ count: String(loaderData.page.items.length) })}</p></div>
     {loaderData.page.items.length ? <MotionGroup as="ul" className="grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">{loaderData.page.items.map(item => <li key={`${loaderData.userId}/${item.publicId}`} className="min-w-0"><FavoriteRow item={item} /></li>)}</MotionGroup> : <EmptyState title={m.favorites_empty()} description={m.ui_library_favorites_empty_hint()}><Button asChild variant="outline" className="min-h-11"><Link to={localizeHref("/charts")}>{m.public_charts_title()}</Link></Button></EmptyState>}
     </section>
     <SocialPager base="/me/favorites" nextCursor={loaderData.page.nextCursor} />
@@ -46,7 +46,7 @@ function FavoriteRow({ item }: { item: FavoriteItem }) {
     finally { if (alive.current) setPending(false); }
   }
   return <MotionSurface as="article" hover className="flex h-full flex-col gap-3 rounded-xl border p-3">
-    {item.chart ? <PublicChartCard chart={item.chart} /> : <div className="space-y-2 rounded-lg bg-muted p-4"><h2 className="font-semibold">{m.social_chart_number({ id: item.publicId })}</h2><p className="text-sm text-muted-foreground">{m.favorite_unavailable()}</p></div>}
+    {item.chart ? <PublicChartCard chart={item.chart} /> : <div className="space-y-2 rounded-lg bg-muted p-4"><h2 className="font-semibold">{m.social_chart_number({ id: item.publicId })}</h2><p className="text-base text-muted-foreground">{m.favorite_unavailable()}</p></div>}
     <Button type="button" variant="outline" className="mt-auto min-h-11" disabled={pending} onClick={() => void remove()}>{pending ? m.dash_submitting() : m.favorite_remove()}</Button>
     {failure ? <Alert variant="destructive">{failure}</Alert> : null}
   </MotionSurface>;

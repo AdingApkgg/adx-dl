@@ -25,7 +25,7 @@
   gap: .875rem;
   padding: clamp(.875rem, 2vw, 1.25rem);
   border: 1px solid var(--border);
-  border-radius: var(--inote-borderRadiusLarge);
+  border-radius: .5rem;
   background: var(--card);
 }
 
@@ -63,7 +63,7 @@
   padding-block: .5rem;
   color: var(--foreground);
   font-size: .875rem;
-  font-weight: var(--inote-fontWeightSemibold);
+  font-weight: 600;
   cursor: pointer;
 }
 

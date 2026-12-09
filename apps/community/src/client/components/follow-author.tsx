@@ -34,5 +34,5 @@ export function FollowControls({ publicId, state, onChanged, quiet = false }: { 
  }
  const variant = quiet ? "ghost" : state.following ? "outline" : "default";
  return <div className="space-y-2"><div className="flex flex-wrap items-center gap-3"><Button size="sm" variant={variant} disabled={task.pending} onClick={()=>{void save(!state.following,false);}}>{state.following?m.following_unfollow():m.following_follow()}</Button>
-  {state.following?<label className="inline-flex min-h-11 items-center gap-2 text-sm"><Checkbox checked={state.notify} disabled={task.pending} onChange={event=>{void save(true,event.target.checked);}}/>{m.following_notify()}</label>:null}</div>{task.feedback}</div>;
+  {state.following?<label className="inline-flex min-h-11 items-center gap-2 text-base"><Checkbox checked={state.notify} disabled={task.pending} onChange={event=>{void save(true,event.target.checked);}}/>{m.following_notify()}</label>:null}</div>{task.feedback}</div>;
 }

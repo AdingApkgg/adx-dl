@@ -123,6 +123,28 @@ describe("需要登录的新页面", () => {
       expect(html, path).toContain('<meta name="robots" content="noindex"/>');
     }
   });
+
+  test("新用户可以前往当前语言的登录方式区，也可以跳过后继续原页面", async () => {
+    const { cookie } = await seedUser("首次登录测试");
+    const headers = { cookie };
+    for (const prefix of ["", "/en", "/ja"]) {
+      const onboarding = await fetch(server.url(`${prefix}/onboarding`), { headers });
+      expect(onboarding.status, prefix).toBe(200);
+      expect(await onboarding.text(), prefix).toContain(`href="${prefix}/settings/account#account-logins"`);
+      const settings = await fetch(server.url(`${prefix}/settings/account`), { headers });
+      expect(settings.status, prefix).toBe(200);
+      expect(await settings.text(), prefix).toContain('id="account-logins"');
+    }
+    const update = await fetch(server.url("/api/v1/me/profile"), {
+      method: "PATCH",
+      headers: { ...headers, origin: server.origin, "content-type": "application/json" },
+      body: JSON.stringify({ onboarded: true }),
+    });
+    expect(update.status).toBe(200);
+    const again = await fetch(server.url("/en/onboarding?next=%2Fen%2Fsettings%2Fprofile"), { headers, redirect: "manual" });
+    expect(again.status).toBe(302);
+    expect(again.headers.get("location")).toBe("/en/settings/profile");
+  });
 });
 
 describe("注销冷静期里的用户", () => {

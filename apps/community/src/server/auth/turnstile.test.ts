@@ -22,7 +22,7 @@ const server = Bun.serve({
     // 真正的 siteverify 在成功时带回令牌出自哪个域名（hostname）、前端渲染 widget 时给的用途（action）。
     const passes: Record<string, unknown> = {
       pass: { success: true, hostname: "community.test", action: "qq-send-code" },
-      "pass-signup": { success: true, hostname: "community.test", action: "passkey-sign-up" },
+      "pass-email": { success: true, hostname: "community.test", action: "email-send-code" },
       "pass-elsewhere": { success: true, hostname: "evil.example", action: "qq-send-code" },
       // Cloudflare 的测试密钥：hostname 总是 example.com，没有 action（2026-10-06 实测）。
       "pass-testing-key": { success: true, hostname: "example.com", metadata: { result_with_testing_key: true } },
@@ -78,16 +78,16 @@ describe("createTurnstileVerifier", () => {
     expect(received).toEqual([]);
   });
 
-  // 令牌出自别的网站（同一个站点密钥挂在别处），或者是给另一种用途拿的（通行密钥注册的令牌拿来发 QQ 验证码），都不认。
+  // 令牌出自别的网站，或者把邮箱发码的令牌拿来发 QQ 验证码，都不认。
   test("hostname 不是本站、action 不是这次的用途：failed，记 turnstile_mismatch，不记令牌", async () => {
     expect(await verifier()("pass-elsewhere", null, "qq-send-code")).toBe("failed");
-    expect(await verifier()("pass-signup", null, "qq-send-code")).toBe("failed");
-    expect(await verifier()("pass-signup", null, "passkey-sign-up")).toBe("ok");
+    expect(await verifier()("pass-email", null, "qq-send-code")).toBe("failed");
+    expect(await verifier()("pass-email", null, "email-send-code")).toBe("ok");
 
     const mismatches = lines.map((line) => JSON.parse(line)).filter((entry) => entry.event === "turnstile_mismatch");
     expect(mismatches.map(({ hostname, action, expectedAction }) => ({ hostname, action, expectedAction }))).toEqual([
       { hostname: "evil.example", action: "qq-send-code", expectedAction: "qq-send-code" },
-      { hostname: "community.test", action: "passkey-sign-up", expectedAction: "qq-send-code" },
+      { hostname: "community.test", action: "email-send-code", expectedAction: "qq-send-code" },
     ]);
     expect(lines.some((line) => line.includes("pass-"))).toBe(false);
   });

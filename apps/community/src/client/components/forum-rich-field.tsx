@@ -13,7 +13,7 @@ export type ForumRichFieldProps = {
 };
 
 export function ForumRichField(props: ForumRichFieldProps) {
-  return <Suspense fallback={<p className="rounded-lg border p-3 text-sm text-muted-foreground" role="status">{m.forum_editor_loading()}</p>}>
+  return <Suspense fallback={<p className="rounded-lg border p-3 text-base text-muted-foreground" role="status">{m.forum_editor_loading()}</p>}>
     <ForumEditor {...props} />
   </Suspense>;
 }

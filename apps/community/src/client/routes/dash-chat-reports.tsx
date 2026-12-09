@@ -100,7 +100,7 @@ function ReportEvidence({ accountId, reportId, onResolved }: { accountId: string
       {report.status === "pending" ? <div className="flex flex-wrap gap-2">
         <Button type="button" onClick={() => void resolve("handled")} disabled={task.pending}>{m.chat_admin_mark_handled()}</Button>
         <Button type="button" variant="outline" onClick={() => void resolve("dismissed")} disabled={task.pending}>{m.chat_admin_dismiss()}</Button>
-      </div> : <p className="text-sm">{report.resolution === "handled" ? m.chat_admin_handled() : m.chat_admin_dismissed()}</p>}
+      </div> : <p className="text-base">{report.resolution === "handled" ? m.chat_admin_handled() : m.chat_admin_dismissed()}</p>}
     </> : null}
     {task.feedback}
   </DashSection>;

@@ -141,6 +141,21 @@ test("room history displays the selected information attached to the individual 
   expect(article.querySelector("time")?.getAttribute("datetime")).toBe(posted);
 });
 
+test("room search and reaction disclosures stay native and keep their labels", () => {
+  show();
+  for (const label of [m.room_search(), m.room_react()]) {
+    const summary = screen.getByText(label, { selector: "summary" });
+    expect(summary.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    const details = summary.closest("details")!;
+    expect(details.open).toBe(false);
+    summary.focus();
+    expect(document.activeElement).toBe(summary);
+    fireEvent.click(summary);
+    expect(details.open).toBe(true);
+    expect(document.activeElement).toBe(summary);
+  }
+});
+
 test("reply and mention picker send structured targets and can be cancelled without clearing the draft", async () => {
   const writes: unknown[] = [];
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -163,6 +178,17 @@ test("reply and mention picker send structured targets and can be cancelled with
   const input = screen.getByRole("searchbox", { name: m.room_mention_search() });
   fireEvent.change(input, { target: { value: "Sana" } });
   fireEvent.click(await screen.findByRole("button", { name: "Sana · #2" }));
+  expect(document.activeElement).toBe(composer);
+  const removeName = m.room_remove_mention({ name: peer.name });
+  const remove = screen.getByRole("button", { name: removeName });
+  expect(remove.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+  remove.focus();
+  expect(document.activeElement).toBe(remove);
+  fireEvent.click(remove);
+  expect(screen.queryByRole("button", { name: removeName })).toBeNull();
+  expect((composer as HTMLTextAreaElement).value).toBe("Reply text");
+  expect(writes).toHaveLength(0);
+  fireEvent.click(within(screen.getByRole("article")).getByRole("button", { name: m.room_mention_person() }));
   fireEvent.click(screen.getByRole("button", { name: m.room_send() }));
   await waitFor(() => expect(writes).toEqual([{ clientId: expect.any(String), text: "Reply text", replyTo: 3, mentions: ["2"] }]));
 });

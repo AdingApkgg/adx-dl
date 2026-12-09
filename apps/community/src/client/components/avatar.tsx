@@ -1,40 +1,34 @@
-import { Avatar as FluentAvatar, type AvatarProps as FluentAvatarProps, type SlotRenderFunction } from "@fluentui/react-components";
+import { Avatar as KumoAvatar } from "@cloudflare/kumo/primitives/avatar";
 import type { ComponentProps } from "react";
 import { avatarColor, avatarInitial, COMPACT_AVATAR_PATH, compactAvatarUrl } from "@/shared/avatar";
 
 export type AvatarProps = { id: string; name: string; size?: number; image?: string | null; priority?: boolean };
 
-const fluentAvatarSizes = [128, 120, 96, 72, 64, 56, 48, 40, 36, 32, 28, 24, 20, 16] as const;
+const renderAvatarImage: NonNullable<ComponentProps<typeof KumoAvatar.Image>["render"]> = (props, state) => (
+  <img {...props} alt="" aria-hidden="true" hidden={state.imageLoadingStatus === "error"} />
+);
 
-function imageSlot(src: string, size: number, priority: boolean): FluentAvatarProps["image"] {
-  const match = COMPACT_AVATAR_PATH.exec(src);
-  const avifSource = match?.[2] === "webp" ? compactAvatarUrl(match[1], "avif") : null;
-  const image = { src, width: size, height: size, loading: priority ? "eager" : "lazy", decoding: "async" } satisfies ComponentProps<"img">;
-
-  if (!avifSource) return image;
-  const renderPicture: SlotRenderFunction<ComponentProps<"img">> = (Image, props) => (
-    <picture>
-      <source srcSet={avifSource} type="image/avif" />
-      <Image {...props} />
-    </picture>
-  );
-  // Griffel's JSX slots support custom rendering on native void elements.
-  return { ...image, children: renderPicture } as unknown as FluentAvatarProps["image"];
-}
-
-// 旁边已经显示昵称，头像只作装饰。图片加载失败时，Fluent 会显示定制首字。
+// 旁边已经显示昵称，头像只作装饰。加载中和失败时由 Kumo primitive 显示首字。
 export function Avatar({ id, name, size = 40, image = null, priority = false }: AvatarProps) {
-  const fluentSize = fluentAvatarSizes.find(candidate => candidate <= size) ?? 16;
+  const match = image ? COMPACT_AVATAR_PATH.exec(image) : null;
+  const avifSource = match?.[2] === "webp" ? compactAvatarUrl(match[1], "avif") : null;
+  const avatarImage = image ? (
+    <KumoAvatar.Image src={image} alt="" aria-hidden="true" width={size} height={size}
+      render={renderAvatarImage} keepMounted loading={priority ? "eager" : "lazy"} decoding="async"
+      className="community-kumo-avatar-image absolute inset-0 size-full object-cover"
+      style={({ imageLoadingStatus }) => ({ opacity: imageLoadingStatus === "loaded" ? 1 : 0 })}
+    />
+  ) : null;
 
   return (
-    <FluentAvatar
-      key={image ?? undefined}
-      aria-hidden="true"
-      className="shrink-0"
-      size={fluentSize}
-      style={fluentSize === size ? undefined : { width: size, height: size }}
-      initials={{ children: avatarInitial(name), style: { backgroundColor: avatarColor(id), color: "#ffffff" } }}
-      image={image ? imageSlot(image, size, priority) : undefined}
-    />
+    <KumoAvatar.Root key={image ?? undefined} aria-hidden="true"
+      className="community-kumo-avatar relative inline-flex shrink-0 overflow-hidden rounded-full"
+      style={{ width: size, height: size }}
+    >
+      <KumoAvatar.Fallback className="community-kumo-avatar-fallback flex size-full items-center justify-center font-medium"
+        style={{ backgroundColor: avatarColor(id), color: "#ffffff" }}
+      >{avatarInitial(name)}</KumoAvatar.Fallback>
+      {avifSource ? <picture><source srcSet={avifSource} type="image/avif" />{avatarImage}</picture> : avatarImage}
+    </KumoAvatar.Root>
   );
 }

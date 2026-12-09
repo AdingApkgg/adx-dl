@@ -102,7 +102,8 @@ describe("页头的账号菜单", () => {
     await user.click(screen.getByRole("button", { name: m.nav_account_menu({ name: USER.name }) }));
     await user.click(screen.getByRole("menuitem", { name: m.nav_sign_out() }));
 
-    expect(await screen.findByText(m.error_unknown())).toBeTruthy();
+    const notifications = await screen.findByRole("list", { name: m.toast_region() });
+    expect(within(notifications).getByText(m.error_unknown())).toBeTruthy();
     expect(assign).not.toHaveBeenCalled();
     expect(localStorage.getItem(`astrodx-uploads:${USER.id}`)).toBe("[]");
   });
@@ -178,7 +179,7 @@ describe("grouped site navigation",()=>{
  });
 });
 
-describe("Fluent navigation sidebar", () => {
+describe("Kumo navigation sidebar", () => {
   test("public navigation exposes secondary pages without opening a settings dialog", () => {
     renderHeader("/en/help/upload", null);
     const nav = screen.getByRole("navigation", { name: m.ui_group_site({}, { locale: "en" }) });

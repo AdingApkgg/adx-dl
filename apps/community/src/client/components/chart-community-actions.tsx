@@ -60,14 +60,14 @@ function SignedInActions({ chart, userId }: { chart: PublicChartDto; userId: str
         </Button>}
       <Button type="button" variant="outline" className="min-h-11" onClick={() => { setReporting(value => !value); setFailure(null); }}><FlagIcon aria-hidden="true" />{m.report_chart()}</Button>
     </div>
-    {reported ? <p role="status" className="text-sm">{m.report_received()} <Link className="underline" to={localizeHref("/me/reports")}>{m.my_reports()}</Link></p> : null}
+    {reported ? <p role="status" className="text-base">{m.report_received()} <Link className="underline" to={localizeHref("/me/reports")}>{m.my_reports()}</Link></p> : null}
     {reporting ? <form onSubmit={report} className="space-y-3 rounded-xl border p-4">
-      <p className="text-sm text-muted-foreground">{m.report_hint()}</p>
-      <label className="grid gap-1 text-sm">{m.report_category()}<Select disabled={reportPending} value={category} onChange={event => setCategory(event.target.value as ReportCategory)} className="min-h-11 rounded border bg-background px-3">
+      <p className="text-base text-muted-foreground">{m.report_hint()}</p>
+      <label className="grid gap-1 text-base">{m.report_category()}<Select disabled={reportPending} value={category} onChange={event => setCategory(event.target.value as ReportCategory)} className="min-h-11 rounded border bg-background px-3">
         {REPORT_CATEGORIES.map(category => <option key={category} value={category}>{reportCategory(category)}</option>)}
       </Select></label>
-      <label className="grid gap-1 text-sm">{m.report_details()}<Textarea required disabled={reportPending} value={details} onChange={event => setDetails(event.target.value)} maxLength={REPORT_TEXT_MAX * 2} rows={4} /></label>
-      <p className="text-xs text-muted-foreground">{count}/{REPORT_TEXT_MAX}</p>
+      <label className="grid gap-1 text-base">{m.report_details()}<Textarea required disabled={reportPending} value={details} onChange={event => setDetails(event.target.value)} maxLength={REPORT_TEXT_MAX * 2} rows={4} /></label>
+      <p className="text-base text-muted-foreground">{count}/{REPORT_TEXT_MAX}</p>
       <div className="flex flex-wrap gap-2"><Button type="submit" disabled={reportPending || count < 1 || count > REPORT_TEXT_MAX}>{reportPending ? m.dash_submitting() : m.report_submit()}</Button><Button type="button" variant="outline" disabled={reportPending} onClick={() => setReporting(false)}>{m.dash_cancel()}</Button></div>
     </form> : null}
     {failure ? <Alert variant="destructive">{failure}</Alert> : null}

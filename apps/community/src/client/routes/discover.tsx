@@ -1,4 +1,4 @@
-import { Toolbar } from "@fluentui/react-components";
+import { Toolbar } from "@cloudflare/kumo";
 import {data} from 'react-router';
 import {m} from '@/paraglide/messages.js';
 import {apiContext} from '@/shared/router-context';

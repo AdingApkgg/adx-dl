@@ -76,7 +76,7 @@ function MediaCard({ item, returnSearch }: { item: DashMediaItem; returnSearch: 
         <Link className="dash-text-action" to={localizeHref(`/dash/media/${item.key}`)} state={{ returnSearch }}>
           {m.dash_media_reference_count({ count: String(item.referenceCount) })}
         </Link>
-        {item.note ? <p className="dash-note line-clamp-2 whitespace-pre-wrap text-sm">
+        {item.note ? <p className="dash-note line-clamp-2 whitespace-pre-wrap text-base">
           <span className="font-medium">{m.dash_media_note()} </span>{item.note}
         </p> : null}
         <details className="dash-disclosure">
@@ -153,7 +153,7 @@ export default function DashMedia({ loaderData }: Route.ComponentProps) {
           {page > 1 ? <Button asChild variant="outline" className="min-h-11">
             <Link to={pageHref(page - 1)}><ChevronLeftIcon aria-hidden="true" />{m.chart_previous()}</Link>
           </Button> : null}
-          <span className="text-sm text-muted-foreground">{m.dash_media_page({ page: String(page) })}</span>
+          <span className="text-base text-muted-foreground">{m.dash_media_page({ page: String(page) })}</span>
           {hasNext ? <Button asChild variant="outline" className="min-h-11">
             <Link to={pageHref(page + 1)}>{m.chart_next()}<ChevronRightIcon aria-hidden="true" /></Link>
           </Button> : null}

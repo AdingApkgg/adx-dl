@@ -139,7 +139,7 @@ function Inbox({ accountId, publicId, inbox }: Route.ComponentProps["loaderData"
     </Alert> : <div className="grid items-start gap-4 md:grid-cols-[minmax(12rem,1fr)_minmax(0,2fr)]">
       <section aria-label={m.chat_conversations()} className={hasDetail ? "hidden min-w-0 md:block" : "min-w-0"}>
         <div className="community-panel space-y-3">
-          <label className="grid gap-1 text-sm font-medium">{m.chat_receive_requests()}
+          <label className="grid gap-1 text-base font-medium">{m.chat_receive_requests()}
             <Select className="min-h-11 rounded border bg-background px-2" disabled={task.pending}
               value={query.data.requestPolicy ?? (query.data.enabled ? "all" : "off")}
               onChange={event => {
@@ -151,7 +151,7 @@ function Inbox({ accountId, publicId, inbox }: Route.ComponentProps["loaderData"
               <option value="off">{m.chat_policy_off()}</option>
             </Select>
           </label>
-          <p className="text-xs text-muted-foreground">{m.chat_policy_hint()}</p>
+          <p className="text-base text-muted-foreground">{m.chat_policy_hint()}</p>
           {task.feedback}
           <h2 className="community-section-title">{m.chat_conversations()}</h2>
           <Button type="button" variant="outline" className="min-h-11 w-full" onClick={startSearch}>
@@ -163,13 +163,13 @@ function Inbox({ accountId, publicId, inbox }: Route.ComponentProps["loaderData"
                 aria-current={active?.id === thread.id ? "true" : undefined} className="min-h-11 w-full justify-start whitespace-normal text-start">
                 <span className="min-w-0 break-words">
                   <span className="block">{thread.peer.name}</span>
-                  <span className="block text-xs text-muted-foreground">
+                  <span className="block text-base text-muted-foreground">
                     {threadStatus(thread)}{thread.unread ? ` · ${m.discussion_unread()}` : ""}
                   </span>
                 </span>
               </Button>
             </li>)}
-          </ul> : <p className="text-sm text-muted-foreground">{m.chat_empty()}</p>}
+          </ul> : <p className="text-base text-muted-foreground">{m.chat_empty()}</p>}
         </div>
       </section>
       {searching ? <RecipientPicker accountId={accountId} onChoose={chooseRecipient} onBack={back} />
@@ -179,7 +179,7 @@ function Inbox({ accountId, publicId, inbox }: Route.ComponentProps["loaderData"
           {recipientThread ? <Button type="button" onClick={() => open(recipientThread.id)}>{m.chat_open_conversation()}</Button>
             : <RequestComposer recipientId={recipientId} chartId={chartId} accountId={accountId} onBack={back}
               onSent={thread => { open(thread.id); refresh(); }} />}
-        </section> : <p className="community-panel hidden text-sm text-muted-foreground md:block">{m.chat_select_conversation()}</p>}
+        </section> : <p className="community-panel hidden text-base text-muted-foreground md:block">{m.chat_select_conversation()}</p>}
     </div>}
   </main>;
 }
@@ -213,8 +213,8 @@ function RecipientPicker({ accountId, onChoose, onBack }: {
       event.preventDefault();
       if (isChatRecipientQuery(query)) setTerm(query);
     }}>
-      <label className="block text-sm font-semibold" htmlFor={inputId}>{m.chat_search_recipient()}</label>
-      <p id={hintId} className="text-sm text-muted-foreground">{m.chat_search_recipient_hint()}</p>
+      <label className="block text-base font-semibold" htmlFor={inputId}>{m.chat_search_recipient()}</label>
+      <p id={hintId} className="text-base text-muted-foreground">{m.chat_search_recipient_hint()}</p>
       <div className="flex flex-wrap gap-2">
         <Input id={inputId} ref={input} type="search" className="min-w-0 flex-1"
           aria-describedby={hintId} maxLength={CHAT_RECIPIENT_QUERY_MAX * 2} value={text} onChange={event => {
@@ -224,7 +224,7 @@ function RecipientPicker({ accountId, onChoose, onBack }: {
         <Button type="submit" className="min-h-11" disabled={!isChatRecipientQuery(query)}>{m.chat_search_submit()}</Button>
       </div>
     </form>
-    {term && results.isPending ? <p role="status" className="text-sm text-muted-foreground">{m.chat_searching_recipients()}</p> : null}
+    {term && results.isPending ? <p role="status" className="text-base text-muted-foreground">{m.chat_searching_recipients()}</p> : null}
     {term && results.isError ? <Alert role="alert" variant="destructive">
       {chatError(results.error)}{" "}
       <Button type="button" variant="link" onClick={() => { void results.refetch(); }}>{m.chat_reload()}</Button>
@@ -234,10 +234,10 @@ function RecipientPicker({ accountId, onChoose, onBack }: {
         <Button type="button" variant="ghost" className="min-h-11 w-full justify-start whitespace-normal text-start"
           onClick={() => onChoose(recipient.publicId)}>
           <span className="break-words">{recipient.name}</span>
-          <span className="text-xs text-muted-foreground">{m.user_page_id({ id: recipient.publicId })}</span>
+          <span className="text-base text-muted-foreground">{m.user_page_id({ id: recipient.publicId })}</span>
         </Button>
       </li>)}
-    </ul> : term && results.isSuccess ? <p role="status" className="text-sm text-muted-foreground">{m.chat_no_recipients()}</p> : null}
+    </ul> : term && results.isSuccess ? <p role="status" className="text-base text-muted-foreground">{m.chat_no_recipients()}</p> : null}
   </section>;
 }
 
@@ -280,13 +280,13 @@ function RequestComposer({ recipientId, chartId, accountId, onBack, onSent }: {
     <h2 className="community-section-title break-words">{profile?.status === "active"
       ? m.chat_request_to({ name: profile.name }) : chartId ? m.chat_contact_publisher() : m.chat_new_message()}</h2>
     {chartId ? <Link className="community-inline-action" to={localizeHref(`/charts/${chartId}`)}>{m.chat_view_chart()}</Link> : null}
-    {checking ? <p role="status" className="text-sm text-muted-foreground">{m.chat_loading()}</p> : null}
-    {unavailable ? <p role="status" className="text-sm text-muted-foreground">{m.chat_recipient_unavailable()}</p> : null}
+    {checking ? <p role="status" className="text-base text-muted-foreground">{m.chat_loading()}</p> : null}
+    {unavailable ? <p role="status" className="text-base text-muted-foreground">{m.chat_recipient_unavailable()}</p> : null}
     {eligibility.isError ? <Alert variant="destructive">{chatError(eligibility.error)}<Button type="button" variant="link" onClick={() => void eligibility.refetch()}>{m.chat_reload()}</Button></Alert> : null}
     {unavailable ? <Button type="button" variant="outline" onClick={onBack}>{m.dash_cancel()}</Button> : <>
-    <p className="text-sm text-muted-foreground">{m.chat_request_hint()}</p>
+    <p className="text-base text-muted-foreground">{m.chat_request_hint()}</p>
     <form className="space-y-3" onSubmit={event => { void submit(event); }}>
-      <label className="block text-sm font-semibold" htmlFor={textId}>{m.chat_request_label()}</label>
+      <label className="block text-base font-semibold" htmlFor={textId}>{m.chat_request_label()}</label>
       <Textarea id={textId} className="w-full" value={text} disabled={task.pending} onChange={event => setText(event.target.value)} />
       {task.feedback}
       <div className="flex flex-wrap gap-2">
@@ -383,9 +383,9 @@ function Thread({ thread, accountId, onBack, onChange }: {
     </header>
     {thread.chartPublicId ? <Link className="community-inline-action" to={localizeHref(`/charts/${thread.chartPublicId}`)}>{m.chat_view_chart()}</Link> : null}
     {thread.status === "pending" ? <div className="space-y-3">
-      <p className="text-sm font-semibold">{threadStatus(thread)}</p>
+      <p className="text-base font-semibold">{threadStatus(thread)}</p>
       {thread.requestText ? <>
-        <p className="whitespace-pre-wrap break-words text-sm">{thread.requestText}</p>
+        <p className="whitespace-pre-wrap break-words text-base">{thread.requestText}</p>
         <ProfileObservationDetails observation={thread.requestObservation} />
       </> : null}
       {!thread.initiatedByMe ? <div className="flex flex-wrap gap-2">
@@ -419,9 +419,9 @@ function Thread({ thread, accountId, onBack, onChange }: {
         <ol className="flex flex-col gap-3">
           {messages.map(message => <li key={message.sequence} className={message.authoredByMe ? "max-w-[85%] self-end" : "max-w-[85%] self-start"}>
             <article className={message.authoredByMe ? "rounded-lg bg-primary/10 p-3" : "rounded-lg bg-muted p-3"}>
-              <p className="whitespace-pre-wrap break-words text-sm">{message.text}</p>
+              <p className="whitespace-pre-wrap break-words text-base">{message.text}</p>
               <div className="flex flex-wrap items-baseline gap-2">
-                <LocalTime className="text-xs text-muted-foreground" value={message.createdAt} />
+                <LocalTime className="text-base text-muted-foreground" value={message.createdAt} />
                 {!message.authoredByMe ? <Button type="button" variant="link" size="sm" onClick={() => startReport(message.sequence, message.text)}>{m.chat_report()}</Button> : null}
               </div>
               <ProfileObservationDetails observation={message.profileObservation} />
@@ -430,14 +430,14 @@ function Thread({ thread, accountId, onBack, onChange }: {
         </ol>
       </div>
       {!messagesQuery.isError ? <form className="space-y-2 border-t pt-3" onSubmit={event => { void send(event); }}>
-        <label className="block text-sm font-semibold" htmlFor={textId}>{m.chat_message_label()}</label>
+        <label className="block text-base font-semibold" htmlFor={textId}>{m.chat_message_label()}</label>
         <Textarea id={textId} className="w-full" rows={3} value={text} disabled={task.pending}
           onChange={event => { clientId.current = null; setText(event.target.value); }} />
         <Button type="submit" disabled={task.pending || !usable(text, CHAT_MESSAGE_MAX)}>{m.chat_send()}</Button>
       </form> : null}
-    </> : thread.status === "closed" ? <p className="text-sm text-muted-foreground">{m.chat_closed()}</p> : null}
+    </> : thread.status === "closed" ? <p className="text-base text-muted-foreground">{m.chat_closed()}</p> : null}
     {!report && !blockOpen ? task.feedback : null}
-    {reported ? <p role="status" className="text-sm">{m.chat_report_sent()}</p> : null}
+    {reported ? <p role="status" className="text-base">{m.chat_report_sent()}</p> : null}
     <ConfirmationDialog open={blockOpen} onOpenChange={setBlockOpen} title={m.chat_block()} description={m.chat_block_hint()}
       confirmLabel={m.chat_block()} cancelLabel={m.dash_cancel()} pending={task.pending}
       fallbackFocus={() => heading.current}
@@ -448,8 +448,8 @@ function Thread({ thread, accountId, onBack, onChange }: {
       description={m.chat_report_hint()} confirmLabel={m.chat_report_submit()} cancelLabel={m.dash_cancel()}
       destructive={false} pending={task.pending} confirmDisabled={!usable(reason, CHAT_REPORT_REASON_MAX)}
       fallbackFocus={() => heading.current} onConfirm={() => void submitReport()}>
-      {report ? <blockquote className="whitespace-pre-wrap break-words border-l-2 pl-3 text-sm">{report.text}</blockquote> : null}
-      <label className="block text-sm font-semibold" htmlFor={reasonId}>{m.chat_report_reason()}</label>
+      {report ? <blockquote className="whitespace-pre-wrap break-words border-l-2 pl-3 text-base">{report.text}</blockquote> : null}
+      <label className="block text-base font-semibold" htmlFor={reasonId}>{m.chat_report_reason()}</label>
       <Textarea id={reasonId} className="w-full" value={reason} disabled={task.pending} onChange={event => setReason(event.target.value)} />
       {task.feedback}
     </ConfirmationDialog>

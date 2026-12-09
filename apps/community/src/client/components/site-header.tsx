@@ -1,5 +1,6 @@
 import { BrandMark } from "@astrodx/ui/components/brand-mark";
-import { Button as FluentButton, Link as FluentLink, Nav, Toolbar, ToolbarDivider } from "@fluentui/react-components";
+import { Link as KumoLink, Toolbar } from "@cloudflare/kumo";
+import { Separator } from "@cloudflare/kumo/primitives/separator";
 import { CompassIcon, DownloadIcon, FileMusicIcon, HeartHandshakeIcon, LibraryIcon, MegaphoneIcon, MenuIcon, MessageSquareIcon, UsersIcon, SearchIcon, UploadIcon, ArrowUpRightIcon } from "@/client/components/ui/icons";
 import { type MouseEvent, useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -45,7 +46,6 @@ function focusCurrentSearch(event: MouseEvent<HTMLAnchorElement>) {
 function PrimaryNavigation({ drawer = false, compact = false }: { drawer?: boolean; compact?: boolean }) {
   const active = primarySection(deLocalizeHref(useLocation().pathname));
   const search = <NavigationItem
-    value="search"
     to={localizeHref("/search?focus=search")}
     prefetch="intent"
     onClick={drawer ? undefined : focusCurrentSearch}
@@ -55,21 +55,25 @@ function PrimaryNavigation({ drawer = false, compact = false }: { drawer?: boole
   >
     {compact ? null : m.discovery_search_label()}
   </NavigationItem>;
-  return <Nav role="navigation" aria-label={m.site_navigation()} className={compact ? "community-primary-navigation is-compact" : "community-primary-navigation"} density="small" selectedValue={active ?? ""}>
+  return <nav aria-label={m.site_navigation()} className={compact ? "community-primary-navigation is-compact" : "community-primary-navigation"}>
     {drawer ? <SheetClose asChild>{search}</SheetClose> : search}
     {primaryItems().map(({ key, href, label, icon: Icon }) => {
-      const link = <NavigationItem key={key} value={key} to={localizeHref(href)} prefetch={key === "room" ? undefined : "intent"} icon={<Icon aria-hidden="true" />}
+      const link = <NavigationItem key={key} aria-current={active === key ? "page" : undefined} to={localizeHref(href)} prefetch={key === "room" ? undefined : "intent"} icon={<Icon aria-hidden="true" />}
         aria-label={compact ? label : undefined} title={compact ? label : undefined}>
         {compact ? null : label}
       </NavigationItem>;
       return drawer ? <SheetClose key={key} asChild>{link}</SheetClose> : link;
     })}
-  </Nav>;
+  </nav>;
 }
 
-function MoreNavigation({ workspace, libraryHref, current }: { workspace: boolean; libraryHref: string; current: boolean }) {
+function MoreNavigation({ workspace, libraryHref, current = false, iconOnly = false }: { workspace: boolean; libraryHref: string; current?: boolean; iconOnly?: boolean }) {
   return <Sheet>
-    <SheetTrigger asChild><FluentButton type="button" appearance="subtle" className="community-bottom-link" aria-label={m.ui_more()} title={m.ui_more()} data-current={current}><MenuIcon aria-hidden="true" /><span>{m.ui_tab_more()}</span></FluentButton></SheetTrigger>
+    <SheetTrigger asChild>
+      <Button type="button" variant="ghost" size={iconOnly ? "icon" : undefined} className={iconOnly ? undefined : "community-bottom-link"} aria-label={m.ui_more()} title={m.ui_more()} data-current={current}>
+        <MenuIcon aria-hidden="true" />{iconOnly ? null : <span>{m.ui_tab_more()}</span>}
+      </Button>
+    </SheetTrigger>
     <SheetContent closeLabel={m.ui_navigation_close()} className="community-navigation-drawer">
       <SheetHeader className="shrink-0 border-b px-5 pb-4 pt-[max(1rem,env(safe-area-inset-top))] pr-14">
         <SheetTitle>{m.site_name()}</SheetTitle><SheetDescription>{m.ui_menu_hint()}</SheetDescription>
@@ -78,10 +82,32 @@ function MoreNavigation({ workspace, libraryHref, current }: { workspace: boolea
         <PrimaryNavigation drawer />
         <SecondaryNavigation closeOnSelect workspace={workspace} />
         {workspace ? <WorkspaceLinks closeOnSelect /> : <SheetClose asChild><NavigationLink className="community-side-link" to={localizeHref(libraryHref)}><LibraryIcon aria-hidden="true" />{m.ui_nav_mine()}</NavigationLink></SheetClose>}
-        <div className="space-y-4 border-t px-2 pt-4"><LanguageOptions /><div className="flex flex-wrap items-center gap-2"><SettingsSheet /><FluentLink appearance="subtle" className="community-side-link" href={mainSiteHref("/", getLocale())}>{m.ui_web_site()}<ArrowUpRightIcon aria-hidden="true" className="size-4" /></FluentLink></div></div>
+        <div className="space-y-4 border-t px-2 pt-4"><LanguageOptions /><div className="flex flex-wrap items-center gap-2"><SettingsSheet /><KumoLink variant="plain" className="community-side-link" href={mainSiteHref("/", getLocale())}>{m.ui_web_site()}<ArrowUpRightIcon aria-hidden="true" className="size-4" /></KumoLink></div></div>
       </div>
     </SheetContent>
   </Sheet>;
+}
+
+function SiteBrand({ showSubtitle = true }: { showSubtitle?: boolean }) {
+  return <NavigationLink to={localizeHref("/")} className="community-brand" aria-label={m.site_name()}>
+    <span className="community-brand-mark"><BrandMark /></span>
+    <span><span className="community-brand-name">INOTE</span>{showSubtitle ? <span className="community-brand-subtitle">{m.ui_brand_subtitle()}</span> : null}</span>
+  </NavigationLink>;
+}
+
+export function LoginHeader() {
+  const { data: me } = useQuery(meQuery(getRenderApi()));
+  return <header className="community-header">
+    <a id="community-skip-link" href="#main-content" className="community-skip-link">{m.ui_skip_content()}</a>
+    <div className="community-header-inner">
+      <SiteBrand showSubtitle={false} />
+      <div className="community-header-actions">
+        <SettingsSheet />
+        <MoreNavigation workspace={me?.status === "active"} libraryHref={me?.status === "pending_deletion" ? "/account-deletion" : "/me/library"} iconOnly />
+        {me ? <AccountMenu /> : null}
+      </div>
+    </div>
+  </header>;
 }
 
 export function SiteHeader({ compactRail = false }: { compactRail?: boolean }) {
@@ -105,19 +131,16 @@ export function SiteHeader({ compactRail = false }: { compactRail?: boolean }) {
     <a id="community-skip-link" href="#main-content" className="community-skip-link">{m.ui_skip_content()}</a>
     <div className="community-header-inner">
       <div className="community-header-brand-group">
-        <NavigationLink to={localizeHref("/")} className="community-brand" aria-label={m.site_name()}>
-          <span className="community-brand-mark"><BrandMark /></span>
-          <span><span className="community-brand-name">INOTE</span><span className="community-brand-subtitle">{m.ui_brand_subtitle()}</span></span>
-        </NavigationLink>
+        <SiteBrand />
         <OnlineIndicator accountId={workspace ? me.id : undefined} />
       </div>
-      <Toolbar className="community-header-actions" aria-label={m.site_name()} size="small">
+      <Toolbar className="community-header-actions" aria-label={m.site_name()}>
         {workspace ? <Button asChild size="sm" className="community-navigation-upload community-desktop-action"><Link to={localizeHref("/me/charts/new")}><UploadIcon aria-hidden="true" />{m.chart_new()}</Link></Button> : null}
         <Button asChild variant="ghost" size="icon" className="community-donation"><a href={mainSiteHref("/donate", locale)} aria-label={m.ui_support_site()} title={m.ui_support_site()}><HeartHandshakeIcon aria-hidden="true" /></a></Button>
         <Button asChild variant="ghost" size="icon" className="community-mobile-action"><Link to={localizeHref("/search?focus=search")} onClick={focusCurrentSearch} aria-label={m.discovery_search_label()} title={m.discovery_search_label()}><SearchIcon aria-hidden="true" /></Link></Button>
         <Button asChild variant="ghost" size="icon" className="community-desktop-action"><Link to={localizeHref("/downloads")} aria-label={m.download_title()} title={m.download_title()}><DownloadIcon aria-hidden="true" /></Link></Button>
         <NotificationIndicator compact />
-        <ToolbarDivider className="community-desktop-action" />
+        <Separator orientation="vertical" className="community-desktop-action h-5 border-l" />
         <div className="community-desktop-controls"><LanguageMenu /><SettingsSheet /></div>
         <div className="community-account-action"><AccountMenu /></div>
       </Toolbar>

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 
 import { Button } from "@/client/components/ui/button";
+import { ChevronRightIcon } from "@/client/components/ui/icons";
 import { Textarea } from "@/client/components/ui/textarea";
 import { m } from "@/paraglide/messages.js";
 import { localizeHref } from "@/paraglide/runtime.js";
@@ -17,11 +18,11 @@ export function roomMessageHref(sequence: number) {
 }
 
 export function RoomQuotePreview({ quote, link = false }: { quote: RoomQuote; link?: boolean }) {
-  if (!quote.sender || quote.text === null) return <p className="text-xs text-muted-foreground">{m.room_quote_unavailable()}</p>;
+  if (!quote.sender || quote.text === null) return <p className="text-base text-muted-foreground">{m.room_quote_unavailable()}</p>;
   const excerpt = <><span className="font-semibold">{quote.sender.name}</span><span className="line-clamp-2 whitespace-pre-wrap break-words">{quote.text}</span></>;
   return link
-    ? <Link className="block min-h-9 rounded border-s-2 border-primary/60 bg-background/60 px-2 py-1 text-xs hover:bg-muted" to={roomMessageHref(quote.sequence)} aria-label={m.room_open_quote({ name: quote.sender.name })}>{excerpt}</Link>
-    : <div className="min-w-0 flex-1 border-s-2 border-primary/60 px-2 text-xs">{excerpt}</div>;
+    ? <Link className="block min-h-9 rounded border-s-2 border-primary/60 bg-background/60 px-2 py-1 text-base hover:bg-muted" to={roomMessageHref(quote.sequence)} aria-label={m.room_open_quote({ name: quote.sender.name })}>{excerpt}</Link>
+    : <div className="min-w-0 flex-1 border-s-2 border-primary/60 px-2 text-base">{excerpt}</div>;
 }
 
 export function RoomMessageRow({ message, active, onReply, onMention, onDelete, onEdit, onReaction, error }: {
@@ -43,15 +44,15 @@ export function RoomMessageRow({ message, active, onReply, onMention, onDelete, 
       <div className="community-room-message-avatar"><Avatar id={sender.publicId} image={sender.image} name={sender.name} size={32} /></div>
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <Link className="break-words text-sm font-semibold underline-offset-2 hover:underline" to={localizeHref(`/u/${sender.publicId}`)}>{sender.name}</Link>
-          <Link className="text-xs text-muted-foreground hover:underline" to={roomMessageHref(message.sequence)} aria-label={m.room_open_message()}>
+          <Link className="break-words text-base font-semibold underline-offset-2 hover:underline" to={localizeHref(`/u/${sender.publicId}`)}>{sender.name}</Link>
+          <Link className="text-base text-muted-foreground hover:underline" to={roomMessageHref(message.sequence)} aria-label={m.room_open_message()}>
             <LocalTime value={message.createdAt} />
           </Link>
-          {message.editedAt ? <span className="text-xs text-muted-foreground">{m.room_edited()}</span> : null}
+          {message.editedAt ? <span className="text-base text-muted-foreground">{m.room_edited()}</span> : null}
         </div>
         {message.replyTo ? <RoomQuotePreview quote={message.replyTo} link /> : null}
         {message.mentions?.length ? <div className="flex flex-wrap gap-1">{message.mentions.map(person => <Link key={person.publicId}
-          className="max-w-full break-words rounded bg-background/80 px-2 py-1 text-xs font-semibold text-primary hover:underline"
+          className="max-w-full break-words rounded bg-background/80 px-2 py-1 text-base font-semibold text-primary hover:underline"
           to={localizeHref(`/u/${person.publicId}`)}>@{person.name}</Link>)}</div> : null}
         <ProfileObservationDetails observation={message.profileObservation} />
         {edit ? <form className="space-y-2" onSubmit={event => { void save(event); }}>
@@ -66,7 +67,7 @@ export function RoomMessageRow({ message, active, onReply, onMention, onDelete, 
             aria-label={m.room_reaction_count({ emoji: reaction.emoji, count: String(reaction.count) })} aria-pressed={reaction.reactedByMe} disabled={task.pending}
             onClick={() => { void task.run(() => onReaction(reaction.emoji, !reaction.reactedByMe)); }}>{reaction.emoji} {reaction.count}</Button>)}
           <details>
-            <summary className="cursor-pointer rounded px-2 py-1 text-xs font-medium text-primary">{m.room_react()}</summary>
+            <summary className="cursor-pointer rounded px-2 py-1 text-base font-medium text-primary"><ChevronRightIcon className="community-disclosure-chevron" size={10} aria-hidden="true" />{m.room_react()}</summary>
             <div className="flex flex-wrap gap-1 py-1">{ROOM_REACTIONS.map(emoji => {
               const selected = reactions.some(item => item.emoji === emoji && item.reactedByMe);
               return <Button key={emoji} type="button" size="sm" variant={selected ? "secondary" : "outline"} disabled={task.pending}

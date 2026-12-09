@@ -5,7 +5,6 @@ export const TURNSTILE_ACTIONS = {
   emailSendCode: "email-send-code",
   totpLogin: "totp-login",
   passwordLogin: "password-login",
-  passkeySignUp: "passkey-sign-up",
 } as const;
 
 export type TurnstileAction = (typeof TURNSTILE_ACTIONS)[keyof typeof TURNSTILE_ACTIONS];

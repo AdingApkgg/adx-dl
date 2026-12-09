@@ -1,5 +1,44 @@
-.community-fluent [data-slot="sheet-content"] {
+.community-overlay-backdrop {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  background: rgb(0 0 0 / .45);
+}
+
+.community-sheet,
+.community-confirmation-dialog {
+  position: fixed;
+  z-index: 101;
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  color: var(--foreground);
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: 0 1rem 3rem rgb(0 0 0 / .2);
+  outline: none;
+}
+
+.community-sheet {
+  inset-block: 0;
+  inline-size: min(37rem, 100dvi);
   max-inline-size: 100dvi;
+}
+
+.community-sheet[data-side="right"] {
+  inset-inline-end: 0;
+}
+
+.community-sheet[data-side="left"] {
+  inset-inline-start: 0;
+}
+
+.community-sheet[data-side="bottom"] {
+  inset: auto 0 0;
+  inline-size: 100%;
+  max-block-size: 90dvb;
+  border-start-start-radius: .75rem;
+  border-start-end-radius: .75rem;
 }
 
 .community-drawer-layout {
@@ -8,32 +47,72 @@
   flex: 1;
   flex-direction: column;
   min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 
 .community-drawer-layout .community-drawer-close {
   position: absolute;
-  /* Fluent DrawerHeader is at layer 2. Keep the close target above its hit area. */
   z-index: 3;
-  inset-inline-end: var(--spacingHorizontalM);
-  inset-block-start: max(var(--spacingVerticalM), env(safe-area-inset-top));
+  inset-inline-end: .75rem;
+  inset-block-start: max(.75rem, env(safe-area-inset-top));
   min-inline-size: 2.75rem;
   min-block-size: 2.75rem;
 }
 
+.community-drawer-layout [data-slot="sheet-header"] {
+  flex-shrink: 0;
+  padding: 1.25rem 3.75rem 1rem 1.25rem;
+}
+
+.community-drawer-layout [data-slot="sheet-title"] {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
 .community-drawer-layout [data-slot="sheet-description"] {
-  margin-block-start: var(--spacingVerticalXS);
-  color: var(--colorNeutralForeground2);
-  font-size: var(--fontSizeBase300);
-  line-height: var(--lineHeightBase300);
+  margin-block: .25rem 0;
+  color: var(--muted-foreground);
+  font-size: .875rem;
+  line-height: 1.5;
+}
+
+.community-confirmation-dialog {
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  transform: translate(-50%, -50%);
+  inline-size: min(32rem, calc(100dvi - 2rem));
+  max-block-size: calc(100dvb - 4rem);
+  gap: 1rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: .75rem;
+  padding: 1.5rem;
+}
+
+.community-confirmation-dialog > h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.5;
 }
 
 .community-confirmation-content {
   overflow-wrap: anywhere;
-  color: var(--colorNeutralForeground2);
+  color: var(--muted-foreground);
 }
 
 .community-confirmation-extra {
-  margin-block-start: var(--spacingVerticalM);
+  margin-block-start: 1rem;
+}
+
+.community-confirmation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: .5rem;
 }
 
 .community-confirmation-actions button {
@@ -41,17 +120,63 @@
   white-space: normal;
 }
 
-.community-toaster {
-  max-inline-size: calc(100vw - 2rem);
+.community-menu-positioner {
+  z-index: 200;
 }
 
-.community-toaster .fui-Toast {
-  max-inline-size: calc(100vw - 2rem);
+.community-toaster {
+  position: fixed;
+  z-index: 300;
+  inset-block-start: max(1rem, env(safe-area-inset-top));
+  inset-inline-end: max(1rem, env(safe-area-inset-right));
+  inline-size: min(24rem, calc(100dvi - 2rem));
+  max-inline-size: calc(100dvi - 2rem);
+  outline: none;
+  pointer-events: none;
+}
+
+.community-toaster ol {
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.community-toaster [data-slot="toast"] {
+  max-inline-size: 100%;
+  padding: 1rem;
   overflow-wrap: anywhere;
+  border: 1px solid var(--border);
+  border-radius: .75rem;
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 .25rem 1rem rgb(0 0 0 / .12);
+  pointer-events: auto;
+}
+
+.community-toaster [data-slot="toast"][data-limited] {
+  display: none;
+}
+
+.community-toast-content {
+  display: flex;
+  align-items: flex-start;
+  gap: .5rem;
+}
+
+.community-toast-content > svg {
+  flex-shrink: 0;
+  margin-block-start: .125rem;
+}
+
+.community-toaster [data-intent="error"] .community-toast-content > svg {
+  color: var(--destructive);
 }
 
 @media (pointer: coarse) {
-  .community-fluent :is([data-slot="sheet-content"], [data-slot="dropdown-menu-content"]) :is(button, a, [role="menuitem"]) {
+  :is([data-slot="sheet-content"], [data-slot="dropdown-menu-content"]) :is(button, a, [role="menuitem"], [role="menuitemcheckbox"]) {
     min-block-size: 2.75rem;
   }
 }

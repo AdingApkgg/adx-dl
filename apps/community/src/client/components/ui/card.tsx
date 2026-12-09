@@ -1,23 +1,19 @@
-import {
-  Card as FluentCard,
-  CardFooter as FluentCardFooter,
-  CardHeader as FluentCardHeader,
-  mergeClasses,
-} from "@fluentui/react-components";
+import { LayerCard } from "@cloudflare/kumo/components/layer-card";
 import { cloneElement, type ComponentProps, isValidElement } from "react";
 
 type DivProps = ComponentProps<"div">;
 
-function Card({ size = "default", ...props }: DivProps & { size?: "default" | "sm" }) {
-  return <FluentCard data-slot="card" data-size={size} size={size === "sm" ? "small" : "medium"} {...props} />;
+function Card({ size = "default", className, ...props }: DivProps & { size?: "default" | "sm" }) {
+  return <LayerCard data-slot="card" data-size={size}
+    className={["community-card", className].filter(Boolean).join(" ")} {...props} />;
 }
 
-function CardHeader({ children, ...props }: DivProps) {
-  return <FluentCardHeader data-slot="card-header" header={{ children }} {...props} />;
+function CardHeader(props: DivProps) {
+  return <div data-slot="card-header" {...props} />;
 }
 
 function CardFooter(props: DivProps) {
-  return <FluentCardFooter data-slot="card-footer" {...props} />;
+  return <div data-slot="card-footer" {...props} />;
 }
 
 function CardTitle({ asChild, children, className, ...props }: DivProps & { asChild?: boolean }) {
@@ -26,7 +22,7 @@ function CardTitle({ asChild, children, className, ...props }: DivProps & { asCh
     return cloneElement(children, {
       ...attributes,
       ...children.props,
-      className: mergeClasses(className, children.props.className),
+      className: [className, children.props.className].filter(Boolean).join(" "),
     });
   }
   return <div {...attributes} className={className}>{children}</div>;

@@ -1,20 +1,15 @@
-import { MessageBar, MessageBarBody } from "@fluentui/react-components";
+import { Banner } from "@cloudflare/kumo/components/banner";
 import type { ComponentProps } from "react";
 
 type DivProps = ComponentProps<"div">;
 
 function Alert({ variant, children, ...props }: DivProps & { variant?: "default" | "destructive" | null }) {
-  return (
-    <MessageBar
-      data-slot="alert"
-      role="alert"
-      aria-labelledby={props["aria-labelledby"]}
-      intent={variant === "destructive" ? "error" : "info"}
-      {...props}
-    >
-      <MessageBarBody>{children}</MessageBarBody>
-    </MessageBar>
-  );
+  // Banner's title is content, not the native tooltip. Keep the public native
+  // attributes/ref on the alert container and let Banner render the message.
+  return <div data-slot="alert" role="alert" {...props}>
+    <Banner variant={variant === "destructive" ? "error" : "default"}
+      description={<div>{children}</div>} />
+  </div>;
 }
 
 function AlertTitle(props: DivProps) {

@@ -64,13 +64,12 @@ export async function exerciseAccountAdminUx({ owner, other, anonymous, origin, 
       await visitor.locator("#login-qq").waitFor({ state: "detached" });
       await visitor.getByLabel("用户名", { exact: true }).waitFor();
       assert.equal(await visitor.locator("#login-password").getByLabel("密码", { exact: true }).getAttribute("autocomplete"), "current-password");
+      await visitor.locator("#login-social > summary").click();
       assert.equal(await visitor.getByRole("button", { name: "用 Google 登录", exact: true }).count(), 1);
-      assert.equal(await visitor.locator("#login-passkey").count(), 1);
-      const signup = visitor.locator("#login-passkey summary");
-      await signup.click();
-      await visitor.locator("#login-passkey").getByRole("textbox", { name: "昵称", exact: true }).waitFor();
-      await signup.click();
-      await visitor.locator('#login-passkey input[name="nickname"]').waitFor({ state: "detached" });
+      const passkey = visitor.locator("#login-passkey");
+      await passkey.getByRole("button", { name: "用通行密钥登录", exact: true }).waitFor();
+      assert.equal(await passkey.locator("summary").count(), 0);
+      assert.equal(await passkey.locator('input[name="nickname"]').count(), 0);
       await visitor.setViewportSize({ width: 320, height: 900 });
       await visitor.locator('[data-turnstile-action="password-login"][data-turnstile-size="compact"]').waitFor();
       assert.equal(await visitor.locator("[data-turnstile-size]").count(), 1);

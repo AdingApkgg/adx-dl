@@ -22,24 +22,26 @@ export function ProfileFields({ name, bio, onNameChange, onBioChange }: ProfileF
   const nameId = useId();
   const bioId = useId();
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <div className="space-y-2">
-        <Label htmlFor={nameId}>{m.profile_nickname()}</Label>
+        <Label id={`${nameId}-label`} htmlFor={nameId}>{m.profile_nickname()}</Label>
         <Input
           id={nameId}
+          aria-labelledby={`${nameId}-label`}
+          aria-describedby={`${nameId}-help`}
           name="nickname"
           value={name}
           onChange={(event) => onNameChange(event.target.value)}
           required
           autoComplete="nickname"
         />
-        <p className="text-xs text-muted-foreground">{m.profile_nickname_hint()}</p>
+        <p id={`${nameId}-help`} className="text-base text-muted-foreground">{m.profile_nickname_hint()}</p>
       </div>
       <div className="space-y-2">
-        <Label htmlFor={bioId}>{m.profile_bio()}</Label>
-        <Textarea id={bioId} name="bio" value={bio} onChange={(event) => onBioChange(event.target.value)} rows={5} />
-        <p className="flex justify-between gap-2 text-xs text-muted-foreground">
-          <span>{m.profile_bio_hint()}</span> <span aria-live="polite">{m.profile_bio_count({ count, max: BIO_MAX })}</span>
+        <Label id={`${bioId}-label`} htmlFor={bioId}>{m.profile_bio()}</Label>
+        <Textarea id={bioId} aria-labelledby={`${bioId}-label`} aria-describedby={`${bioId}-help ${bioId}-count`} name="bio" value={bio} onChange={(event) => onBioChange(event.target.value)} rows={5} />
+        <p className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-base text-muted-foreground">
+          <span id={`${bioId}-help`}>{m.profile_bio_hint()}</span> <span id={`${bioId}-count`} aria-live="polite">{m.profile_bio_count({ count, max: BIO_MAX })}</span>
         </p>
       </div>
     </div>

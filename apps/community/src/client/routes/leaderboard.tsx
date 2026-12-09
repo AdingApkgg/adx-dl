@@ -34,14 +34,14 @@ export default function Leaderboard({ loaderData: { items, days, sort } }: Route
       <PageTitle description={m.leaderboard_hint()}>{m.leaderboard_title()}</PageTitle>
       <Button asChild variant="outline"><Link to={localizeHref("/stats")}>{m.stats_title()}</Link></Button>
     </header>
-    <Form key={days + "/" + sort} method="get" action={localizeHref("/leaderboard")} className="community-panel flex flex-wrap items-end gap-3">
-      <label className="grid gap-1 text-sm">{m.stats_period()}
+    <Form key={`${days}/${sort}`} method="get" action={localizeHref("/leaderboard")} className="community-panel flex flex-wrap items-end gap-3">
+      <label className="grid gap-1 text-base">{m.stats_period()}
         <Select name="days" defaultValue={days} className="min-h-11 rounded-md border bg-background px-3">
           {["7", "30", "90"].map(option => <option key={option} value={option}>{m.stats_days({ count: option })}</option>)}
           <option value="all">{m.leaderboard_all_time()}</option>
         </Select>
       </label>
-      <label className="grid gap-1 text-sm">{m.stats_rank_by()}
+      <label className="grid gap-1 text-base">{m.stats_rank_by()}
         <Select name="sort" defaultValue={sort} className="min-h-11 rounded-md border bg-background px-3">
           {statMetrics.map(metric => <option key={metric} value={metric}>{metricName(metric)}</option>)}
         </Select>
@@ -49,7 +49,7 @@ export default function Leaderboard({ loaderData: { items, days, sort } }: Route
       <Button>{m.discussion_apply()}</Button>
     </Form>
     <StatsRankingTable items={items} rankedBy={sort} />
-    <p className="text-sm text-muted-foreground">{days === "all" ? m.stats_scope_hint() : m.stats_trend_hint()}</p>
+    <p className="text-base text-muted-foreground">{days === "all" ? m.stats_scope_hint() : m.stats_trend_hint()}</p>
   </main>;
 }
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) { return <ErrorCard error={error} />; }

@@ -1,7 +1,6 @@
 import {clearDeviceImports} from "../imports/provider";
 import { Alert } from "@/client/components/ui/alert";
 import { Button } from "@/client/components/ui/button";
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/client/components/ui/card";
 import { dehydrate, HydrationBoundary, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { redirect, useLocation } from "react-router";
@@ -12,6 +11,7 @@ import { okJson } from "@/shared/api-client";
 import { htmlLang } from "@/shared/i18n/locale";
 import { queryClientContext } from "@/shared/router-context";
 
+import { PageTitle } from "../components/page-title";
 import { accountErrorRedirect } from "../lib/account-errors";
 import { clearUploadRecords } from "../lib/file-upload";
 import { authClient } from "../lib/auth-client";
@@ -99,14 +99,10 @@ function DeletionContent() {
   const date = new Intl.DateTimeFormat(htmlLang(getLocale()), { dateStyle: "medium", timeStyle: "short", timeZone }).format(purgeAt);
   // "撤销注销"是主按钮，"退出登录"是次要按钮（spec 第 7.5 节）。
   return (
-    <main className="community-reading space-y-6 py-4">
-      <Card className="mx-auto max-w-lg">
-        <CardHeader>
-          <CardTitle asChild>
-            <h1 className="text-2xl font-bold tracking-tight">{m.account_deletion_title()}</h1>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4 break-words text-sm leading-7">
+    <main className="w-full max-w-2xl space-y-6">
+      <PageTitle>{m.account_deletion_title()}</PageTitle>
+      <section aria-label={m.account_deletion_title()} className="space-y-4 rounded-md border bg-card px-6 py-4">
+        <div className="space-y-4 break-words text-base leading-6">
           {hydrated ? (
             due ? (
               <p>{m.account_deletion_due()}</p>
@@ -119,16 +115,16 @@ function DeletionContent() {
             )
           ) : null}
           {failure ? <Alert role="alert" variant="destructive">{failure}</Alert> : null}
-        </CardContent>
-        <CardFooter className="flex-wrap gap-3">
-          <Button type="button" className="min-h-11" aria-busy={pending} disabled={pending || due} onClick={cancel}>
+        </div>
+        <div className="flex flex-wrap gap-2 border-t pt-4">
+          <Button type="button" aria-busy={pending} disabled={pending || due} onClick={cancel}>
             {m.account_deletion_cancel()}
           </Button>
-          <Button type="button" variant="outline" className="min-h-11" disabled={pending} onClick={signOut}>
+          <Button type="button" variant="outline" disabled={pending} onClick={signOut}>
             {m.settings_sign_out()}
           </Button>
-        </CardFooter>
-      </Card>
+        </div>
+      </section>
     </main>
   );
 }

@@ -213,7 +213,7 @@ export function LocalDraftEditor({ ownerId, initial, chart }: { ownerId: string;
         update("fields", { ...draft.fields, [field]: event.target.value }),
     };
     return <div className="min-w-0 space-y-1.5">
-      <label htmlFor={id} className="block text-sm font-medium">{label}</label>
+      <label htmlFor={id} className="block text-base font-medium">{label}</label>
       {rows ? <Textarea {...props} rows={rows} /> : <Input {...props} required={required} />}
     </div>;
   }
@@ -234,7 +234,7 @@ export function LocalDraftEditor({ ownerId, initial, chart }: { ownerId: string;
         </div>
         <LocalDraftFiles disabled={locked} onSelect={choose} selectedFile={draft.file}
           onRemoveFile={() => update("file", null)} />
-        {busy === "packing" ? <p className="text-sm text-muted-foreground" role="status">{m.ui_author_draft_checking()}</p> : null}
+        {busy === "packing" ? <p className="text-base text-muted-foreground" role="status">{m.ui_author_draft_checking()}</p> : null}
         {fileError ? <Alert variant="destructive" role="alert">{fileError}</Alert> : null}
         {previewFile ? <a href={`#${localDraftPreviewId}`} className="community-inline-action justify-self-start px-0">
           {m.ui_author_draft_preview_title()}
@@ -256,7 +256,7 @@ export function LocalDraftEditor({ ownerId, initial, chart }: { ownerId: string;
               {renderField("aliases", m.discovery_aliases(), 2048, 3)}
               {renderField("tags", m.chart_metadata_tags(), 2048, 3)}
               {renderField("releaseNote", m.local_chart_draft_release_note(), 2000, 3)}
-              <p className="text-sm text-muted-foreground">{m.ui_author_draft_lines()}</p>
+              <p className="text-base text-muted-foreground">{m.ui_author_draft_lines()}</p>
             </div>
           </details>
         </fieldset>
@@ -269,14 +269,14 @@ export function LocalDraftEditor({ ownerId, initial, chart }: { ownerId: string;
       {readinessHint ? <a href={!draft.file ? "#local-draft-source" : `#${fieldId}-title`} className="community-inline-action justify-start">
         {readinessHint}
       </a> : null}
-      <p className="text-sm text-muted-foreground">{m.ui_author_draft_publish_boundary()}</p>
+      <p className="text-base text-muted-foreground">{m.ui_author_draft_publish_boundary()}</p>
       {error ? <Alert variant="destructive" role="alert">{error}</Alert> : null}
       {draft.submitted && busy !== "publishing" ? <Alert role="status">{m.local_chart_draft_publish_retry()}</Alert> : null}
       {changed && !draft.submitted ? <Alert role="status">
         {m.chart_error_changed()}
         <Button type="button" variant="outline" disabled={locked} onClick={() => update("target", { chartId: chart.id, expectedRevision: chart.revision })}>{m.author_reconfirm()}</Button>
       </Alert> : null}
-      {status ? <p className="text-sm" role="status">{status}</p> : null}
+      {status ? <p className="text-base" role="status">{status}</p> : null}
       <div className="community-draft-command-list">
         <Button type="button" disabled={Boolean(busy) || !canPublish} onClick={reviewPublication}>{m.chart_publication()}</Button>
         <Button type="button" variant="outline" disabled={locked || !dirty} onClick={save}>{m.local_chart_draft_save()}</Button>
