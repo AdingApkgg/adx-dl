@@ -15,6 +15,8 @@ for (const [path, support] of [
 
     const link = screen.getByRole("link", { name: "AWMC" });
     expect(link.getAttribute("href")).toBe("https://bbs.wmc.pub/");
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toBe("noopener noreferrer");
     expect(link.closest("p")?.textContent).toBe(support);
     expect(screen.getByRole("contentinfo")).toBeTruthy();
     expect(screen.getByRole("navigation").querySelectorAll("a")).toHaveLength(4);
