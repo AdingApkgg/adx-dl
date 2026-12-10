@@ -1350,6 +1350,8 @@
   "ui_skip_content": "Skip to content",
   "ui_mobile_navigation": "Quick navigation",
   "ui_footer_hint": "A place to discover, create and share Simai charts.",
+  "ui_footer_ai_support_prefix": "AI development resources for this site are generously supported by ",
+  "ui_footer_ai_support_suffix": ".",
   "ui_home_title": "Find your next chart. Share your creation.",
   "ui_home_intro": "Explore community creations. Preview before downloading, and give every chart a chance to be discovered.",
   "ui_latest_charts": "Recently published",

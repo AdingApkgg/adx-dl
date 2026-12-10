@@ -1350,6 +1350,8 @@
   "ui_skip_content": "跳到主要内容",
   "ui_mobile_navigation": "快捷导航",
   "ui_footer_hint": "为 Simai 自制谱而聚集。发现、创作与分享。",
+  "ui_footer_ai_support_prefix": "本站的 AI 开发资源由 ",
+  "ui_footer_ai_support_suffix": " 强力支持",
   "ui_home_title": "发现好谱，分享创作。",
   "ui_home_intro": "浏览社区作品，先预览，再下载。让每一份创作都有被发现的机会。",
   "ui_latest_charts": "最近公开",

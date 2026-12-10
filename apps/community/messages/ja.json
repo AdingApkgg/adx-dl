@@ -1350,6 +1350,8 @@
   "ui_skip_content": "本文へスキップ",
   "ui_mobile_navigation": "クイックナビゲーション",
   "ui_footer_hint": "Simai創作譜面を見つけ、作り、共有する場所。",
+  "ui_footer_ai_support_prefix": "本サイトの AI 開発リソースは ",
+  "ui_footer_ai_support_suffix": " に強力にサポートされています。",
   "ui_home_title": "お気に入りの譜面を見つけ、創作を共有。",
   "ui_home_intro": "コミュニティの作品を探し、プレビューしてからダウンロード。創作との新しい出会いを。",
   "ui_latest_charts": "最近の公開譜面",
