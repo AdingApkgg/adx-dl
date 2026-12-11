@@ -7,8 +7,9 @@ import useSWR from "swr";
 import { EyeIcon } from "lucide-react";
 
 import { RollingNumber } from "@astrodx/ui/motion";
-import { defaultLocale, getDictionary, getLocaleFromPath, locales } from "@/lib/i18n";
+import { getDictionary, getLocaleFromPath } from "@/lib/i18n";
 import { cn } from "@astrodx/ui/lib/utils";
+import { buildPageViewReferer } from "@/lib/page-view-identity";
 
 // Self-hosted busuanzi-compatible counter. `POST /api` increments and returns
 // the totals; the visited page is identified by the `x-bsz-referer` header and
@@ -74,23 +75,6 @@ async function recordView(referer: string): Promise<PageViews | null> {
   }
 }
 
-// Strip a leading non-default locale prefix (/en, /ja) so all localized variants
-// of a page share one busuanzi page key — keeping per-page counts aggregated
-// across locales, exactly like the (locale-independent) comment thread. Query
-// and hash are dropped so cache-busting params don't fragment the key.
-function canonicalReferer(pathname: string): string {
-  const segments = pathname.split("/");
-  const maybeLocale = segments[1];
-  if (
-    maybeLocale &&
-    maybeLocale !== defaultLocale &&
-    (locales as readonly string[]).includes(maybeLocale)
-  ) {
-    segments.splice(1, 1);
-  }
-  return `${window.location.origin}${segments.join("/") || "/"}`;
-}
-
 /**
  * Records one page view per client navigation and shares the resulting totals
  * with every consumer (footer site totals, per-chart count) so a single POST
@@ -103,7 +87,7 @@ export function PageViewsProvider({ children }: { children: React.ReactNode }) {
   // prerender, so the key is null there — SWR skips fetching and the first
   // client render matches the server markup.
   const pathname = usePathname();
-  const refererKey = typeof window === "undefined" ? null : canonicalReferer(pathname);
+  const refererKey = typeof window === "undefined" ? null : buildPageViewReferer(pathname);
 
   const { data } = useSWR<PageViews | null>(refererKey, recordView, {
     // Keep the previous totals visible while the next page's numbers load to
@@ -231,9 +215,8 @@ export function SitePageViews({
 export function CardPageViews({ slug, label }: { slug: string; label: string }) {
   const ref = React.useRef<HTMLSpanElement>(null);
   const inView = useInView(ref, { once: true, margin: "200px 0px 200px 0px" });
-  // Locale-independent canonical detail path, matching what canonicalReferer
-  // records when someone actually opens the page.
-  const key = inView ? (["bsz-page-views", `${window.location.origin}/charts/${slug}`] as const) : null;
+  // Look up the same primary-site key that opening this chart increments.
+  const key = inView ? (["bsz-page-views", buildPageViewReferer(`/charts/${slug}`)] as const) : null;
   const { data } = useSWR(key, ([, referer]) => queryViews(referer), {
     // Paging back and forth through the browse grid remounts cards; one lookup
     // per chart per minute is plenty for a slow-moving counter.
