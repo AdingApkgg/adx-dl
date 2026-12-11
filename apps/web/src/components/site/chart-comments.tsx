@@ -7,6 +7,11 @@ import { useTheme } from "@astrodx/ui/theme";
 import { Button } from "@astrodx/ui/components/button";
 import { getDictionary, type Locale } from "@/lib/i18n";
 import { probeCommentServer, watchCommentLoading } from "@/lib/comment-loading";
+import { fil } from "@/lib/artalk-locales/fil";
+import { id } from "@/lib/artalk-locales/id";
+import { ms } from "@/lib/artalk-locales/ms";
+import type { ArtalkDictionary } from "@/lib/artalk-locales/types";
+import { vi } from "@/lib/artalk-locales/vi";
 
 // Self-hosted Artalk comment backend. The UMD bundle served from `/dist` exposes
 // a `window.Artalk` global and is version-matched to this backend.
@@ -16,14 +21,31 @@ const ARTALK_SITE = "adxc";
 const ARTALK_SCRIPT = `${ARTALK_SERVER}/dist/Artalk.js`;
 const ARTALK_STYLES = `${ARTALK_SERVER}/dist/Artalk.css`;
 
-type ArtalkLanguage = { lang: "zh-CN" | "en" | "ja"; src?: string };
+type ArtalkLanguage = {
+  lang: Locale | "zh-CN" | "zh-TW";
+  src?: string;
+  dictionary?: ArtalkDictionary;
+};
 
-// zh-CN and en are bundled in Artalk.js. Japanese is the only extra pack
-// we use; unsupported site locales must not request a guessed URL.
+const localDictionaries = { id, vi, ms, fil };
+
+// zh-CN and en are bundled. Load official extra packs from the same server
+// as Artalk.js, and use complete frontend overrides for unsupported languages.
 export function getChartCommentsLanguage(locale: Locale): ArtalkLanguage {
-  if (locale === "ja") return { lang: "ja", src: `${ARTALK_SERVER}/dist/i18n/ja.js` };
-  if (locale === "zh" || locale === "zht") return { lang: "zh-CN" };
-  return { lang: "en" };
+  switch (locale) {
+    case "zh":
+      return { lang: "zh-CN" };
+    case "en":
+      return { lang: "en" };
+    case "ja":
+    case "ko":
+    case "zht": {
+      const lang = locale === "zht" ? "zh-TW" : locale;
+      return { lang, src: `${ARTALK_SERVER}/dist/i18n/${lang}.js` };
+    }
+    default:
+      return { lang: locale, dictionary: localDictionaries[locale] };
+  }
 }
 
 type ArtalkConf = Record<string, unknown>;
@@ -124,7 +146,8 @@ export function ChartComments({
   // evicts failed script promises, so a new attempt actually refetches).
   const [attempt, setAttempt] = React.useState(0);
   const labels = getDictionary(locale).detail;
-  const { lang: artalkLocale, src: localeSrc } = getChartCommentsLanguage(locale);
+  const { lang, src: localeSrc, dictionary } = getChartCommentsLanguage(locale);
+  const artalkLocale = dictionary ?? lang;
 
   React.useEffect(() => {
     let cancelled = false;
@@ -151,8 +174,8 @@ export function ChartComments({
     // the area would sit blank through the next load instead of showing the
     // skeleton.
     setStatus("loading");
-    // The Japanese pack self-registers into window.ArtalkI18n. Load it
-    // alongside the main bundle before initializing the widget.
+    // Official packs self-register into window.ArtalkI18n. Wait for the
+    // selected pack (if any) before initializing the widget.
     Promise.all([
       loadArtalk(),
       localeSrc ? loadScriptOnce(localeSrc) : null,
@@ -216,7 +239,7 @@ export function ChartComments({
     <div className="relative">
       {/* Always mounted so the ref exists when Artalk.init runs; stays empty
           until the first comment request completes. */}
-      <div ref={containerRef} lang={artalkLocale} hidden={status !== "ready"} />
+      <div ref={containerRef} lang={lang} hidden={status !== "ready"} />
       {status === "loading" ? (
         <div role="status" aria-busy="true">
           <span className="sr-only">{labels.commentsLoading}</span>
