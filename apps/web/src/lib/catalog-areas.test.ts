@@ -1,10 +1,9 @@
 import { expect, test } from "bun:test";
+import { execFileSync } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { readCatalogEntries } from "./catalog";
 import { readCatalogAreas } from "./catalog-areas";
-import { toCatalogCardEntry } from "./catalog-shared";
 
 test("last saved areas take precedence and official additions apply to either snapshot", async () => {
   const directory = await mkdtemp(path.join(tmpdir(), "astrodx-areas-"));
@@ -25,8 +24,17 @@ test("last saved areas take precedence and official additions apply to either sn
   }
 });
 
-test("the browse catalog carries all 18 requested charts under their area IDs", async () => {
-  const entries = (await readCatalogEntries()).map(toCatalogCardEntry);
+test("the browse catalog carries all 18 requested charts under their area IDs", () => {
+  // Route tests replace the catalog module in Bun's shared test registry.
+  // Load the real snapshot and card projection in a fresh process.
+  const entries: { short_id: string; area?: { id: string } }[] = JSON.parse(
+    execFileSync(process.execPath, ["-e", `
+      import { readCatalogEntries } from "./src/lib/catalog";
+      import { toCatalogCardEntry } from "./src/lib/catalog-shared";
+      const entries = (await readCatalogEntries()).map(toCatalogCardEntry);
+      console.log(JSON.stringify(entries.map(({ short_id, area }) => ({ short_id, area }))));
+    `], { cwd: new URL("../../", import.meta.url), encoding: "utf8", timeout: 4_000 })
+  );
   const expected = {
     phigros: ["11874", "11875", "11876", "11877"],
     "muse-dash": ["11571", "11572", "11573", "11574", "11575", "11576"],
