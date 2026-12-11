@@ -126,7 +126,7 @@ jobs:
           from pathlib import Path
 
           trace = Path("apps/web/.next/trace").read_text().splitlines()
-          events = [json.loads(line) for line in trace]
+          events = [event for line in trace for event in json.loads(line)]
           names = (
               "next-build",
               "static-generation",
