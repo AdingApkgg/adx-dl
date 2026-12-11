@@ -42,7 +42,14 @@ if [ "$command_name" = add ]; then
   payload="$(jq -cn --argjson repo "$repo_metadata" --argjson registration "$registration" --argjson workflows "$workflow_paths" '$repo + {token:$registration.token,workflows:$workflows}')"
   if [ "$(jq -r .repository <<< "$repo_metadata")" = AdingApkgg/adx-dl ]; then
     remote_command="$remote_command --label astrodx-ci"
-    payload="$(jq -c '. + {workflows:[".github/workflows/web-check.yml",".github/workflows/dash-check.yml",".github/workflows/community-check.yml",".github/workflows/deploy-gh-pages.yml",".github/workflows/runner-smoke.yml"],schedule_workflows:[".github/workflows/deploy-gh-pages.yml"],schedules:["0 20 * * *"]}' <<< "$payload")"
+    payload="$(jq -c '. + {
+      workflows: [
+        ".github/workflows/web-check.yml",
+        ".github/workflows/dash-check.yml",
+        ".github/workflows/community-check.yml",
+        ".github/workflows/runner-smoke.yml"
+      ]
+    }' <<< "$payload")"
   fi
   printf '%s\n' "$payload" | ssh "$runner_host" "$remote_command"
   unset registration payload

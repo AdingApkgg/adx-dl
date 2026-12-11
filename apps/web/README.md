@@ -35,7 +35,7 @@ python3 -c "from pathlib import Path; from tools.build_catalog import build_cata
 
 ## IndexNow
 
-部署工作流会在发布完成后自动提交 IndexNow。
+目前没有工作流自动提交 IndexNow:旧的整站发布流程已下线,分语言发布流程(见 `scripts/ci/inote-pages/README.md`)也不提交。需要时在 `apps/web` 下手动运行下面的脚本。
 
 IndexNow key 按协议本就是公开的（站点根目录可访问 `/indexnow-<key>.txt`），因此直接随仓库提交：
 
@@ -44,13 +44,13 @@ IndexNow key 按协议本就是公开的（站点根目录可访问 `/indexnow-<
 
 站点基址沿用 `NEXT_PUBLIC_SITE_URL`（GitHub Actions Variable，未设置时回退到 `src/lib/site-url.ts` 的默认值）。`INDEXNOW_SITE_URL` 为可选覆盖。无需任何 Secret。
 
-工作流会在构建前生成 `public/CNAME`，构建并发布后执行：
+脚本在 `apps/web` 下运行:
 
 ```bash
 bun run submit:indexnow
 ```
 
-`INDEXNOW_BASE_REF` 使用上一次发布的 `pages-live` 提交。谱面新增或更新时，会提交对应详情页和有 `maidata` 的预览页，覆盖中文、英文、日文；前端代码更新时，会提交全部现有预览页。没有可用基线时回退到全量提交，每批最多 10,000 个 URL。脚本日志会显示预览 URL 数量、分批情况和每批响应状态。
+`INDEXNOW_BASE_REF` 可设为上一次发布的提交(旧的整站流程用 `pages-live` 标签)。谱面新增或更新时,会提交对应详情页和有 `maidata` 的预览页;前端代码更新时,会提交全部现有预览页。没有可用基线时回退到全量提交,每批最多 10,000 个 URL。九个语言站是独立域名,要按站分别指定 `INDEXNOW_SITE_URL` 运行。脚本日志会显示预览 URL 数量、分批情况和每批响应状态。
 
 本地验证时可直接运行（无参数即使用仓库内默认值）；如需临时覆盖：
 

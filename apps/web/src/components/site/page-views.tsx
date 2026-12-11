@@ -218,9 +218,9 @@ export function HomePageView({ catalog, locale = "zh" }: HomePageViewProps) {
   }));
 
   // Spotlight carousel + "random picks" rail: deterministic weighted picks
-  // seeded by the BUILD DAY (Asia/Shanghai) — the daily scheduled rebuild in
-  // deploy-gh-pages.yml rotates the selection once a day, and any re-deploy
-  // within the same day reproduces it. Weights favor fresh imports, covers,
+  // seeded by the BUILD DAY (Asia/Shanghai) — any rebuild on a later day
+  // rotates the selection, and a re-deploy within the same day reproduces
+  // it. Weights favor fresh imports, covers,
   // PVs and the newest version; constraints spread versions and difficulty
   // bands (see lib/featured-selection.ts).
   const latestIds = new Set(latestEntries.map((entry) => entry.id));

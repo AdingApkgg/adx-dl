@@ -7,14 +7,19 @@ AstroDX 谱面资料站 monorepo:Python 构建器抓取远端目录索引,Next.j
 ```
 .
 ├─ apps/
-│  └─ web/            # Next.js 16 静态站点(bun);读取 data/catalog/index.json
+│  ├─ web/            # Next.js 16 静态站点(bun);读取 data/catalog/index.json
+│  ├─ community/      # 社区站(React Router v7、Hono、PostgreSQL)
+│  └─ dash/           # 内容提交与 Actions 管理后台
+├─ packages/          # 共享包:@astrodx/ui、@astrodx/content-schema、maimai-chart-engine、tsconfig
 ├─ pipeline/          # Python 构建器与测试
 │  ├─ tools/          #   远端抓取、maidata 解析、目录构建
 │  └─ tests/          #   构建器单元测试
 ├─ data/
 │  └─ catalog/        # 构建生成的目录索引数据(index.json)
+├─ scripts/ci/        # 分语言 Pages 发布手册与模板、自托管 runner
+├─ .github/workflows/ # 检查与构建;发布在各 inote-<locale> 仓
 ├─ assets/            # 品牌资源(图标 / Open Graph 等)
-└─ package.json       # bun workspaces 根(workspaces: apps/*)
+└─ package.json       # bun workspaces 根(workspaces: apps/*, packages/*)
 ```
 
 ## 常用命令(均在仓库根目录执行)
@@ -45,7 +50,7 @@ bun run test:catalog   # 构建器测试(python unittest,运行于 pipeline)
 
 [源码仓](https://github.com/AdingApkgg/adx-dl)统一维护站点和目录；分站分别发布到 `inote-zh`、`inote-zht`、`inote-ja`、`inote-en`、`inote-id`、`inote-vi`、`inote-ko`、`inote-ms`、`inote-fil`。页面语言由域名决定，每个站都直接使用 `/guide`、`/charts/...` 等路径。`zht` 是仓库和构建代码，页面语言标签仍是 `zh-Hant`。
 
-[分站构建工作流](.github/workflows/build-inote-pages.yml)从同一份目录快照生成九个独立 Pages 包；发布仓不提交生成文件，通过 Actions 验包和发布。配置、验证和回滚见[发布手册](scripts/ci/inote-pages/README.md)。这条流程不替换现有主站工作流。
+[分站构建工作流](.github/workflows/build-inote-pages.yml)从同一份目录快照生成九个独立 Pages 包；发布仓不提交生成文件，通过 Actions 验包和发布。配置、验证和回滚见[发布手册](scripts/ci/inote-pages/README.md)。简中主站 `adxdls.saop.cc` 也由 `inote-zh` 按这条流程发布;旧的整站流程 `deploy-gh-pages.yml` 和 `pages-live` 标签已停用,发布只走手动 dispatch,没有定时任务。
 
 ## 索引来源
 

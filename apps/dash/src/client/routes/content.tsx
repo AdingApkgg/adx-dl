@@ -133,9 +133,9 @@ export default function ContentLayout({ loaderData }: Route.ComponentProps) {
             <button type="button" onClick={publish} disabled={busy}>
               {busy ? "提交中…" : `提交这 ${pending.length} 处改动`}
             </button>
-            {/* 提交会触发检查；主站部署由操作员另外手动触发。 */}
+            {/* 提交会触发检查；九个语言站的发布由操作员另外手动触发。 */}
             <p className="dash-muted">
-              一次提交 = 一个 commit。推送会运行 Web check；主站需在 Actions 手动触发 Build and Publish gh-pages。
+              一次提交 = 一个 commit。推送会运行 Web check；发布需要在 Actions 手动运行 build-inote-pages 和各分站的 deploy-pages。
             </p>
           </>
         ) : null}

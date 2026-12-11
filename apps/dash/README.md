@@ -36,11 +36,13 @@ clears only submitted drafts that are still unchanged in storage, preserving
 new files and edits staged while the request was pending.
 
 **What submitting does.** Content commits trigger **Web check**
-(catalog → enrich → lint/typecheck/tests → build). They do not deploy the main
-site. After checks pass, manually run **Build and Publish gh-pages** from
-GitHub Actions or dash's Actions panel on the branch you want to publish.
-The daily scheduled deploy rebuilds the existing `pages-live` tag; it does
-not pick up unshipped commits on `main`.
+(catalog → enrich → lint/typecheck/tests → build). They do not deploy any
+site. Publishing is manual: run **build-inote-pages** on the source
+repository's `main` (it builds all nine language bundles from one catalog
+snapshot), then run each `inote-<locale>` repository's **deploy-pages**
+workflow with `deploy=true`; see `scripts/ci/inote-pages/README.md`. Nothing
+is scheduled, so unshipped commits on `main` stay unpublished until someone
+does this.
 
 **Why the lock has two layers.** Nothing in the Git Data API validates a blob
 sha, so the server re-reads each staged file's sha before building the tree and
@@ -319,7 +321,7 @@ works (202, run appears) before trusting this is fully verified — if it
 message)` line, which confirms it's this check (not accessJwt, which logs
 its own distinct `[access-jwt] rejected: ...` line) rejecting the request.
 
-**Main-site workflow policy:** `deploy-gh-pages.yml` has only manual and
-scheduled triggers. Dashboard-only pushes and content commits do not deploy
-the site. Content commits run `web-check.yml`; publishing their public-site
-changes requires the separate manual deploy described above.
+**Main-site workflow policy:** no workflow publishes on push or schedule.
+Dashboard-only pushes and content commits do not deploy any site. Content
+commits run `web-check.yml`; publishing their public-site changes requires
+the manual two-step deploy described above.

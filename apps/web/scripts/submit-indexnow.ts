@@ -19,8 +19,9 @@ const endpoint = process.env.INDEXNOW_ENDPOINT ?? "https://api.indexnow.org/inde
 const siteUrl = resolveSiteUrl(process.env.INDEXNOW_SITE_URL ?? process.env.NEXT_PUBLIC_SITE_URL);
 const key = resolveIndexNowKey(process.env.INDEXNOW_KEY);
 
-// The previously published pages-live commit, supplied by the deployment workflow.
-// Absent means we cannot tell what changed and must submit the full catalog.
+// The previously published commit, supplied by whoever runs the script (the
+// retired pages-live workflow passed its tag). Absent means we cannot tell what
+// changed and must submit the full catalog.
 const baseRef = process.env.INDEXNOW_BASE_REF?.trim();
 
 const repoRoot = path.resolve(process.cwd(), "..", "..");
