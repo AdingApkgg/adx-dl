@@ -6,6 +6,7 @@ import { m } from "@/paraglide/messages.js";
 import { localizeHref } from "@/paraglide/runtime.js";
 import { ApiError } from "@/shared/api-client";
 import type { PublicChartDto } from "@/shared/charts";
+import { CURRENT_PLAY_SCORE_RULE, LEGACY_PLAY_SCORE_RULE, type PlayScoreRule } from "@/shared/play-scores";
 import { apiContext } from "@/shared/router-context";
 import { publicDifficultyName, PublicCover } from "../components/public-chart-card";
 import { PanelSerial } from "../game/panel-serial";
@@ -20,6 +21,7 @@ import { PlayControlsPanel } from "../game/play-controls-panel";
 import { PlayHistory } from "../game/play-history";
 import { PlayMediaControls, usePlayMedia } from "../game/play-media";
 import { PlayPracticePanel } from "../game/play-practice-panel";
+import { type PublicPlayLoad, startPublicPlayLoad } from "../game/play-public-load";
 import { PlayResultCard } from "../game/play-result";
 import { resolvePlayDifficulty } from "../game/play-run";
 import type { PlayRunOptions } from "../game/play-run-options";
@@ -41,7 +43,12 @@ import { publicChartsApi } from "../queries/public-charts";
 import { publicHeaders } from "./public-charts";
 import type { Route } from "./+types/public-chart-play";
 
-const PlayBoard = lazy(() => import("../game/play-board").then(({ PlayBoard }) => ({ default: PlayBoard })));
+let playBoardModule: Promise<{ default: typeof import("../game/play-board").PlayBoard }> | undefined;
+function loadPlayBoard() {
+  playBoardModule ??= import("../game/play-board").then(({ PlayBoard }) => ({ default: PlayBoard }));
+  return playBoardModule;
+}
+const PlayBoard = lazy(loadPlayBoard);
 
 export function headers() { return publicHeaders; }
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -97,9 +104,11 @@ function PlayLobby({ chart, actorId }: { chart: PublicChartDto; actorId: string 
   const [hydrated, setHydrated] = useState(false);
   const [settingsError, setSettingsError] = useState(false);
   const [panel, setPanel] = useState<"scores" | "history" | "practice" | null>(null);
+  const [boardRule, setBoardRule] = useState<PlayScoreRule>(CURRENT_PLAY_SCORE_RULE);
   const launch = useRef<HTMLButtonElement>(null);
   const returnToLaunch = useRef(false);
-  const [run, setRun] = useState<{ settings: PlaySettings; identity: PlayIdentity; previousBest?: number; options?: PlayRunOptions; ticket: PlaySetTicket | null } | null>(null);
+  const [run, setRun] = useState<{ settings: PlaySettings; identity: PlayIdentity; load: PublicPlayLoad; previousBest?: number; options?: PlayRunOptions; ticket: PlaySetTicket | null } | null>(null);
+  const activeLoad = useRef<PublicPlayLoad | null>(null);
   const appearance = usePlayAppearance();
   const [videoFile, setVideoFile] = useState<File>();
   const [videoSrc, setVideoSrc] = useState<string>();
@@ -114,16 +123,24 @@ function PlayLobby({ chart, actorId }: { chart: PublicChartDto; actorId: string 
   const [saveStatus, setSaveStatus] = useState<"saving" | "saved" | "error" | null>(null);
   const [localBest, setLocalBest] = useState<PlayRecord>();
   const scope = { chartId: chart.publicId, versionId: chart.versionId, difficulty };
-  const boardScope = difficulty === null ? null : { ...scope, difficulty };
+  const versionScope = difficulty === null ? null : { ...scope, difficulty };
+  const boardScope = versionScope && { ...versionScope, ruleVersion: CURRENT_PLAY_SCORE_RULE };
   const local = usePlayHistory(actorId === null);
   const account = useAccountPlayHistory(actorId, boardScope ?? { chartId: chart.publicId });
+  const legacyBoardScope = versionScope && { ...versionScope, ruleVersion: LEGACY_PLAY_SCORE_RULE };
+  const legacyBoardHistory = useAccountPlayHistory(
+    panel === "scores" && boardRule === LEGACY_PLAY_SCORE_RULE && legacyBoardScope ? actorId : null,
+    legacyBoardScope ?? { chartId: chart.publicId },
+  );
+  const panelHistory = useAccountPlayHistory(panel === "history" ? actorId : null, versionScope ?? { chartId: chart.publicId });
+  const visibleHistory = actorId ? panelHistory : local;
   const history = actorId ? account : local;
   const best = actorId ? account.best : localBest;
   const rows = chart.summary.difficulties.filter(row => row.previewSupported).sort((a, b) => a.difficulty - b.difficulty);
   const selected = rows.find(row => row.difficulty === difficulty);
-  const setItem = boardScope && { ...boardScope, title: chart.title };
+  const setItem = versionScope && { ...versionScope, title: chart.title };
   const difficultyLabel = selected ? [publicDifficultyName(selected.difficulty), selected.level].filter(Boolean).join(" · ") : undefined;
-  const records = history.records.filter(record => record.chartId === chart.publicId);
+  const records = visibleHistory.records.filter(record => record.chartId === chart.publicId);
   useEffect(() => { setSettings(loadPlaySettings()); setControls(loadPlayControls()); setCabinetLights(loadCabinetLights()); setHydrated(true); }, []);
   useEffect(() => {
     setProfile(difficulty === null ? null : readPlayChartProfile(chart.publicId, chart.versionId, difficulty));
@@ -134,6 +151,14 @@ function PlayLobby({ chart, actorId }: { chart: PublicChartDto; actorId: string 
     setVideoSrc(url);
     return () => { if (url) URL.revokeObjectURL(url); };
   }, [videoFile]);
+  useLayoutEffect(() => {
+    const cancelLoad = () => { activeLoad.current?.abort(); };
+    window.addEventListener("pagehide", cancelLoad);
+    return () => {
+      window.removeEventListener("pagehide", cancelLoad);
+      cancelLoad();
+    };
+  }, []);
   useEffect(() => {
     const closePort = () => { void handConsole.disconnect(); };
     window.addEventListener("pagehide", closePort);
@@ -145,7 +170,7 @@ function PlayLobby({ chart, actorId }: { chart: PublicChartDto; actorId: string 
   useEffect(() => {
     if (actorId || difficulty === null || local.status !== "ready") return;
     let active = true;
-    void readBestPlayRecord(chart.publicId, chart.versionId, difficulty).then(record => {
+    void readBestPlayRecord(chart.publicId, chart.versionId, difficulty, CURRENT_PLAY_SCORE_RULE).then(record => {
       if (active) setLocalBest(record);
     }).catch(() => { if (active) setLocalBest(undefined); });
     return () => { active = false; };
@@ -186,23 +211,42 @@ function PlayLobby({ chart, actorId }: { chart: PublicChartDto; actorId: string 
     setSettingsError(!savePlaySettings(next));
   }
 
+  function closeLoad() {
+    activeLoad.current?.abort();
+    activeLoad.current = null;
+  }
+
   function backToLobby() {
+    closeLoad();
     returnToLaunch.current = true;
     setRun(null);
     setResult(null);
   }
 
   function readyRun(options?: PlayRunOptions) {
-    if (!difficulty || !hydrated || saveStatus === "saving") return;
+    if (!difficulty || !hydrated || activeLoad.current || saveStatus === "saving") return;
     setResult(null);
     setSaveStatus(null);
     setPanel(null);
     const identity = { chartId: chart.publicId, versionId: chart.versionId, difficulty, title: chart.title };
+    const load = startPublicPlayLoad(identity);
+    activeLoad.current = load;
+    void loadPlayBoard().catch(load.abort);
     setRun({
-      settings: applyPlayChartProfile(settings, readPlayChartProfile(chart.publicId, chart.versionId, difficulty)), identity,
+      settings: applyPlayChartProfile(settings, readPlayChartProfile(chart.publicId, chart.versionId, difficulty)), identity, load,
       previousBest: best?.difficulty === difficulty ? best.achievement : undefined, options,
       ticket: options ? null : capturePlaySetRound(actorId, identity, "full-manual"),
     });
+  }
+
+  function restartRun() {
+    if (!run || activeLoad.current !== run.load) return;
+    const load = run.load.restart();
+    activeLoad.current = load;
+    media.stopRecording();
+    media.closeMirror();
+    setAttempt(current => current + 1);
+    setRun({ ...run, load });
   }
 
   function saveComplete(value: PlayResult, retry = false) {
@@ -214,6 +258,7 @@ function PlayLobby({ chart, actorId }: { chart: PublicChartDto; actorId: string 
   }
 
   function finish(value: PlayResult) {
+    closeLoad();
     setPreviousBest(run?.previousBest);
     setPreviousOptions(run?.options);
     recordPlaySetResult(actorId, run?.ticket ?? null, value);
@@ -238,10 +283,10 @@ function PlayLobby({ chart, actorId }: { chart: PublicChartDto; actorId: string 
     </nav>}
     {run ? <PlayStage onQuit={backToLobby}>
       <PlayBoard key={attempt} settings={run.settings} identity={run.identity} difficultyLabel={difficultyLabel}
-        panel={handConsole} hasCover={chart.summary.hasCover} runOptions={run.options} media={media} mediaSource={mediaSource}
+        panel={handConsole} hasCover={chart.summary.hasCover} runOptions={run.options} publicLoad={run.load} media={media} mediaSource={mediaSource}
         appearance={appearance.appearance} inputOptions={controls} cabinetLights={cabinetLights} videoSrc={videoSrc}
         cover={chart.summary.hasCover ? <PublicCover chart={chart} /> : undefined}
-        onRestart={() => { media.stopRecording(); media.closeMirror(); setAttempt(current => current + 1); }} onQuit={backToLobby} onFinish={finish} />
+        onRestart={restartRun} onQuit={backToLobby} onFinish={finish} />
     </PlayStage> : result ? <>
       <PlayResultCard result={result} saveStatus={saveStatus} account={Boolean(actorId)} difficultyLabel={difficultyLabel} previousBest={previousBest}
         cover={<PublicCover chart={chart} />} actions={<>
@@ -348,11 +393,18 @@ function PlayLobby({ chart, actorId }: { chart: PublicChartDto; actorId: string 
             onClick={() => setPanel(current => current === id ? null : id)}><Icon aria-hidden="true" />{label}</button>)}
         </div>
         <div id="play-tool-panel" className={deck.panel} hidden={panel === null}>
-          {panel === "practice" && boardScope && <PlayPracticePanel scope={JSON.stringify(boardScope)} onStart={readyRun} />}
-          {panel === "scores" && boardScope && <PlayScoreBoard key={boardScope.difficulty} scope={boardScope} actorId={actorId} candidate={actorId ? account.best : undefined} personalBest />}
-          {panel === "history" && (history.status === "loading" ? <p role="status">{actorId ? m.play_account_loading() : m.play_history_loading()}</p>
-            : history.status === "error" ? <p role="alert">{actorId ? m.play_account_read_error() : m.play_history_error()}</p>
-            : <PlayHistory records={records} onDelete={history.remove} account={Boolean(actorId)} />)}
+          {panel === "practice" && versionScope && <PlayPracticePanel scope={JSON.stringify(versionScope)} onStart={readyRun} />}
+          {panel === "scores" && versionScope && <>
+            <label>{m.play_score_rule_label()} <select value={boardRule} onChange={event => setBoardRule(event.currentTarget.value === LEGACY_PLAY_SCORE_RULE ? LEGACY_PLAY_SCORE_RULE : CURRENT_PLAY_SCORE_RULE)}>
+              <option value={CURRENT_PLAY_SCORE_RULE}>{m.play_score_rule_current()}</option>
+              <option value={LEGACY_PLAY_SCORE_RULE}>{m.play_score_rule_legacy()}</option>
+            </select></label>
+            <PlayScoreBoard key={`${versionScope.difficulty}:${boardRule}`} scope={{ ...versionScope, ruleVersion: boardRule }} actorId={actorId}
+              candidate={boardRule === CURRENT_PLAY_SCORE_RULE ? account.best : legacyBoardHistory.best} personalBest />
+          </>}
+          {panel === "history" && (visibleHistory.status === "loading" ? <p role="status">{actorId ? m.play_account_loading() : m.play_history_loading()}</p>
+            : visibleHistory.status === "error" ? <p role="alert">{actorId ? m.play_account_read_error() : m.play_history_error()}</p>
+            : <PlayHistory records={records} onDelete={visibleHistory.remove} account={Boolean(actorId)} />)}
         </div>
       </div>
       <PlaySetPanel actorId={actorId} current={setItem} />

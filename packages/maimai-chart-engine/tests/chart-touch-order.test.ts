@@ -86,6 +86,13 @@ describe("Touch component stacking", () => {
     expect(order.resolve([...notes].reverse() as TouchSortNote[])).toEqual(expected);
   });
 
+  it("skips order resolution and allocation for an empty command queue", () => {
+    const resolve = vi.spyOn(TouchDrawOrder.prototype, "resolve");
+    flushTouchDrawCommands([]);
+    expect(resolve).not.toHaveBeenCalled();
+    resolve.mockRestore();
+  });
+
   it("reuses ranks with fresh drawing callbacks and restores them after a seek", () => {
     const notes = fixtures.groupCases[0].notes as TouchSortNote[];
     const order = new TouchDrawOrder();

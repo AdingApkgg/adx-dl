@@ -1,18 +1,19 @@
 /**
  * Judgment and scoring constants.
  *
- * Windows are asymmetric in the arcade around the central frame; they are collapsed here into a
- * magnitude window per grade, which is what an input-timestamp comparison can honour. Slide windows
- * are far wider than a tap's because a slide is judged when its trace finishes, not when it starts.
+ * Judgment windows follow AdingApkgg/wm c2ed50ac64ffde31179e2980847643044d5b4148
+ * packages/gameplay/src/scoring.ts (MIT). Keys use magnitude windows, touches accept 150 ms early
+ * through 300 ms late. Slides grade completion lateness. Session windows scale by playback rate.
  */
 import type { Judgment } from './types';
 
 export const WIN: Record<Judgment, number> = {
-  critical: 0.0167, perfect: 0.033, great: 0.067, good: 0.117, miss: 0.15,
+  critical: 0.0167, perfect: 0.05, great: 0.1, good: 0.15, miss: 0.15,
 };
 export const WIN_TOUCH: Record<Judgment, number> = {
-  critical: 0.033, perfect: 0.067, great: 0.1, good: 0.133, miss: 0.167,
+  critical: 0.15, perfect: 0.2, great: 0.25, good: 0.3, miss: 0.3,
 };
+export const TOUCH_EARLY = 0.15;
 export const SLIDE_WIN: Record<Judgment, number> = {
   critical: 0.1, perfect: 0.2, great: 0.3, good: 0.4, miss: 0.5,
 };
@@ -32,6 +33,12 @@ export function grade(absDelta: number, win: Record<Judgment, number>): Judgment
       : absDelta <= win.great ? 'great'
         : absDelta <= win.good ? 'good'
           : 'miss';
+}
+
+/** Signed touch error in real elapsed seconds. Earlier presses leave the note pending. */
+export function gradeTouch(delta: number): Judgment | null {
+  if (delta < -TOUCH_EARLY) return null;
+  return grade(delta, WIN_TOUCH);
 }
 
 /* ── Achievement weighting (AstroDX weighting) ── */

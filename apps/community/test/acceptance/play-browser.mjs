@@ -25,6 +25,8 @@ const chartId = "900001";
 const version1 = "6a3bbec7-173f-41f0-93cd-bbc335c53d08";
 const version2 = "6a3bbec7-173f-41f0-93cd-bbc335c53d09";
 const difficulty = 5;
+const currentRule = "c2ed50a";
+const legacyRule = "b71c722";
 const slots = [4, difficulty];
 const title = "WM browser fixture";
 const artist = "Local acceptance";
@@ -44,6 +46,7 @@ const noteTimes = [1, 2]; // &first=1, then quarter notes at 60 BPM; lane 8 is K
 const maidata = `&title=${title}\n&artist=${artist}\n&first=1.0\n&inote_4=(60){4}1,1,E\n&inote_5=(60){4}8,8,E\n`;
 
 const flac = await readFile(join(root, "test/fixtures/silence.flac"));
+const audioEtag = `"sha256-${"a".repeat(64)}"`;
 
 function chart(versionId) {
   return {
@@ -104,21 +107,24 @@ function scoreFixture() {
     const { pathname: path, searchParams: query } = url;
     const method = request.method();
     const actor = request.headers()["x-astrodx-actor"];
-    const owned = runs.get(account?.id);
-    const scope = { versionId: query.get("versionId"), difficulty: Number(query.get("difficulty")) };
+    const owned = [...runs.values()].filter(row => row.userId === account?.id).map(row => row.record);
+    const scope = { versionId: query.get("versionId"), difficulty: Number(query.get("difficulty")), ruleVersion: query.get("ruleVersion") ?? legacyRule };
     const queryParams = Object.fromEntries(query);
     const boardQuery = [version1, version2].includes(scope.versionId) && slots.includes(scope.difficulty)
-      && isDeepStrictEqual(queryParams, { versionId: scope.versionId, difficulty: String(scope.difficulty) });
+      && [currentRule, legacyRule].includes(scope.ruleVersion)
+      && isDeepStrictEqual(queryParams, { versionId: scope.versionId, difficulty: String(scope.difficulty),
+        ...(query.has("ruleVersion") ? { ruleVersion: scope.ruleVersion } : {}) });
+    const inScope = row => row.versionId === scope.versionId && row.difficulty === scope.difficulty && row.ruleVersion === scope.ruleVersion;
     if (method === "GET" && actor === account?.id) {
       if (path === scoreBoardApi && boardQuery) {
         boardReads.push({ account: account?.id ?? null, ...scope });
-        const matches = ([, row]) => row.record.versionId === scope.versionId && row.record.difficulty === scope.difficulty;
-        const rows = [...published].filter(matches);
-        return { ...scope, items: rows.map(([, row]) => row.entry), own: actor ? rows.find(([id]) => id === actor)?.[1].entry ?? null : null };
+        const rows = [...published.values()].filter(row => inScope(row.record));
+        return { ...scope, items: rows.map(row => row.entry), own: rows.find(row => row.userId === actor)?.entry ?? null };
       }
       if (path === scoreHistoryApi && account) {
-        const items = owned && (!query.has("chartId") || query.get("chartId") === owned.chartId)
-          && (!query.has("versionId") || (owned.versionId === scope.versionId && owned.difficulty === scope.difficulty)) ? [owned] : [];
+        const items = owned.filter(row => (!query.has("chartId") || query.get("chartId") === row.chartId)
+          && (!query.has("versionId") || (row.versionId === scope.versionId && row.difficulty === scope.difficulty))
+          && (!query.has("ruleVersion") || row.ruleVersion === scope.ruleVersion));
         return { items, best: query.has("versionId") ? items[0] ?? null : null };
       }
     }
@@ -126,23 +132,27 @@ function scoreFixture() {
     const body = method === "POST" ? request.postDataJSON() : undefined;
     if (method === "POST" && path === scoreHistoryApi && body?.chartId === chartId && body.versionId === version1 && body.difficulty === difficulty) {
       writes.push({ method, path, actor, body });
-      if (!owned) runs.set(account.id, body);
-      return { record: runs.get(account.id) };
+      const key = `${account.id}:${body.id}`;
+      if (!runs.has(key)) runs.set(key, { userId: account.id, record: body });
+      return { record: runs.get(key).record };
     }
-    if (method === "POST" && path === scoreBoardApi && owned && isDeepStrictEqual(body, { versionId: owned.versionId, difficulty: owned.difficulty, runId: owned.id })) {
+    const candidate = owned.find(row => row.id === body?.runId);
+    if (method === "POST" && path === scoreBoardApi && candidate && isDeepStrictEqual(body, { versionId: candidate.versionId,
+      difficulty: candidate.difficulty, ruleVersion: candidate.ruleVersion, runId: candidate.id })) {
       writes.push({ method, path, actor, body });
-      const { achievement, dxScore, dxMax, combo, notes } = owned;
-      const entry = { player: { name: account.name, publicId: account.publicId }, achievement, dxScore, dxMax, combo, notes, submittedAt: new Date(owned.at).toISOString() };
-      published.set(account.id, { record: owned, entry });
+      const { achievement, dxScore, dxMax, combo, notes } = candidate;
+      const entry = { player: { name: account.name, publicId: account.publicId }, achievement, dxScore, dxMax, combo, notes, submittedAt: new Date(candidate.at).toISOString() };
+      published.set(`${account.id}:${candidate.ruleVersion}`, { userId: account.id, record: candidate, entry });
       return { improved: true, own: entry };
     }
-    if (method === "DELETE" && path === scoreBoardApi && boardQuery && owned?.versionId === scope.versionId && owned.difficulty === scope.difficulty) {
+    if (method === "DELETE" && path === scoreBoardApi && boardQuery && owned.some(inScope)) {
       writes.push({ method, path, actor, scope });
-      return { removed: published.delete(account.id) };
+      return { removed: published.delete(`${account.id}:${scope.ruleVersion}`) };
     }
     return null;
   }
-  return { respond, writes, boardReads };
+  function seed(userId, record) { runs.set(`${userId}:${record.id}`, { userId, record }); }
+  return { respond, writes, boardReads, seed };
 }
 
 async function makeContext(browser, origin, version, errors, { heat = [], account, scores, mobile = false } = {}) {
@@ -179,6 +189,10 @@ async function makeContext(browser, origin, version, errors, { heat = [], accoun
         return route.fulfill({ status: 204 });
       }
     }
+    if (url.origin === origin && ["GET", "HEAD"].includes(request.method()) && path === `${chartApi}/versions/${version()}/assets/audio`) {
+      const headers = { etag: audioEtag, "content-type": "audio/flac", "content-length": String(flac.length) };
+      return route.fulfill({ headers, ...(request.method() === "GET" ? { body: flac } : {}) });
+    }
     if (url.origin === origin && request.method() === "GET") {
       if (!path.startsWith("/api/")) return route.continue();
       if (path === "/api/v1/charts" && url.searchParams.get("preview") === "1") return route.fulfill({ json: { items: [chart(version())], nextCursor: null } });
@@ -197,7 +211,6 @@ async function makeContext(browser, origin, version, errors, { heat = [], accoun
       if (path === "/api/v1/site/featured") return route.fulfill({ json: { revision: 0, ids: [], items: [] } });
       if (path === `/api/v1/discussions/charts/${chartId}`) return route.fulfill({ json: { items: [], count: 0, relatedTopics: [], nextCursor: null } });
       if (path === `${chartApi}/versions/${version()}/assets/maidata`) return route.fulfill({ contentType: "text/plain; charset=utf-8", body: maidata });
-      if (path === `${chartApi}/versions/${version()}/assets/audio`) return route.fulfill({ contentType: "audio/flac", body: flac });
     }
     errors.push(`Unexpected request: ${request.method()} ${url.href}`);
     return route.abort();
@@ -309,6 +322,10 @@ async function accept(browser, origin, errors, scores) {
   const context = await makeContext(browser, origin, () => version, errors, { heat, scores });
   const page = await context.newPage();
   page.setDefaultTimeout(12000);
+  const audioRequests = [];
+  page.on("request", request => {
+    if (new URL(request.url()).pathname === `${chartApi}/versions/${version}/assets/audio`) audioRequests.push(request.method());
+  });
   await observeAudio(page);
   const button = (key, scope = page) => scope.getByRole("button", { name: label(key), exact: true });
   const status = key => page.getByRole("status").filter({ hasText: label(key) });
@@ -377,12 +394,15 @@ async function accept(browser, origin, errors, scores) {
   await runOptions.click();
   console.log("OK segment practice uses a separate launch, retains its draft and does not report a score or heat");
 
+  const firstRunRequests = audioRequests.length;
   await begin(page);
+  assert.deepEqual(audioRequests.slice(firstRunRequests), ["GET"], "normal Prepare fetches audio once");
   await page.keyboard.press("Escape");
   await button("play_resume").waitFor();
   await button("play_restart").click();
   await button("play_start").waitFor();
   await assertImmersive(page);
+  assert.deepEqual(audioRequests.slice(firstRunRequests), ["GET", "HEAD"], "restart reauthorizes and does not download audio again");
   assert.deepEqual(heat, [], "restart has not completed a play");
   await page.evaluate(() => { window.wmAcceptance.hitNotes = true; });
   await button("play_start").click();
@@ -406,6 +426,7 @@ async function accept(browser, origin, errors, scores) {
   assert.equal(before.length, 1);
   const [best] = before;
   assert.deepEqual([best.chartId, best.versionId, best.difficulty, best.title], [chartId, version1, difficulty, title]);
+  assert.equal(best.ruleVersion, currentRule);
   assert.equal(best.notes, noteTimes.length);
   assert.equal(Object.values(best.counts).reduce((a, b) => a + b, 0), noteTimes.length);
   assert.ok(best.counts.miss < best.notes && best.combo > 0, `No judged hit: ${JSON.stringify(best.counts)}`);
@@ -523,6 +544,7 @@ async function acceptAccount(browser, origin, errors, scores) {
   const [{ method, path, actor, body: score }] = scores.writes;
   assert.deepEqual({ method, path, actor }, { method: "POST", path: scoreHistoryApi, actor: owner.id });
   assert.equal(score.title, title);
+  assert.equal(score.ruleVersion, currentRule);
   assert.equal(score.notes, noteTimes.length);
   assert.ok(score.counts.miss < score.notes);
   const hasLocalStore = await page.evaluate(async () => (await indexedDB.databases()).some(db => db.name === "adxc-play-records"));
@@ -546,10 +568,12 @@ async function acceptAccount(browser, origin, errors, scores) {
 
   const guest = await open();
   const firstRead = scores.boardReads.length;
+  const legacy = { ...score, id: "0a3bbec7-173f-41f0-93cd-bbc335c53d08", ruleVersion: legacyRule, achievement: 75 };
+  scores.seed(owner.id, legacy);
   await guest.page.goto(playPath);
   await action(guest.page, "play_scores_title").click();
   await showBoard(guest.page);
-  assert.ok(scores.boardReads.slice(firstRead).some(read => isDeepStrictEqual(read, { account: null, versionId: version1, difficulty })));
+  assert.ok(scores.boardReads.slice(firstRead).some(read => isDeepStrictEqual(read, { account: null, versionId: version1, difficulty, ruleVersion: currentRule })));
   assert.equal(scores.writes.length, 1, "private score absent from public board and no mutation on reads");
   await same.page.goto(playPath);
   await text(same.page, "play_account_best", { value: score.achievement.toFixed(4) }).waitFor();
@@ -561,22 +585,39 @@ async function acceptAccount(browser, origin, errors, scores) {
   await action(share, "play_scores_share_confirm").click();
   await showBoard(same.page, score);
   assert.deepEqual(scores.writes[1], {
-    method: "POST", path: scoreBoardApi, actor: owner.id, body: { versionId: version1, difficulty, runId: score.id },
+    method: "POST", path: scoreBoardApi, actor: owner.id, body: { versionId: version1, difficulty, ruleVersion: currentRule, runId: score.id },
   });
   await guest.page.reload();
   await action(guest.page, "play_scores_title").click();
   await showBoard(guest.page, score);
+  const rule = guest.page.getByRole("combobox", { name: label("play_score_rule_label"), exact: true });
+  await rule.selectOption(legacyRule);
+  await showBoard(guest.page);
+  assert.ok(scores.boardReads.some(read => isDeepStrictEqual(read, { account: null, versionId: version1, difficulty, ruleVersion: legacyRule })));
+  await rule.selectOption(currentRule);
+  await showBoard(guest.page, score);
 
+  const ownerRule = same.page.getByRole("combobox", { name: label("play_score_rule_label"), exact: true });
+  await ownerRule.selectOption(legacyRule);
+  await action(board(same.page), "play_scores_share_best").click();
+  await action(share, "play_scores_share_confirm").click();
+  await showBoard(same.page, legacy);
+  assert.deepEqual(scores.writes[2], {
+    method: "POST", path: scoreBoardApi, actor: owner.id, body: { versionId: version1, difficulty, ruleVersion: legacyRule, runId: legacy.id },
+  });
+  await ownerRule.selectOption(currentRule);
+  await showBoard(same.page, score);
   await action(board(same.page), "play_scores_remove").click();
   const withdraw = same.page.getByRole("alertdialog", { name: label("play_scores_remove_title"), exact: true });
   await action(withdraw, "play_scores_remove").click();
   await showBoard(same.page);
-  assert.deepEqual(scores.writes.slice(2), [{ method: "DELETE", path: scoreBoardApi, actor: owner.id, scope: { versionId: version1, difficulty } }]);
+  assert.deepEqual(scores.writes.slice(3), [{ method: "DELETE", path: scoreBoardApi, actor: owner.id,
+    scope: { versionId: version1, difficulty, ruleVersion: currentRule } }]);
   await guest.page.reload();
   await action(guest.page, "play_scores_title").click();
   await showBoard(guest.page);
-  await same.page.goto(historyPath);
-  await showHistory(same.page, score);
+  await rule.selectOption(legacyRule);
+  await showBoard(guest.page, legacy);
   await guest.context.close();
   await same.context.close();
   console.log("OK unverified public score board, explicit publish/withdraw, withdrawal preserves private history");

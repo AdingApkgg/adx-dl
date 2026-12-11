@@ -60,8 +60,10 @@ export class AudioEngine {
   get volume(): number { return this.gain?.gain.value ?? 1; }
   set volume(v: number) { if (this.gain) this.gain.gain.value = Math.max(0, Math.min(1, v)); }
 
-  /** Decode a fetchable URL or local Blob for sample-accurate seeking. */
-  async loadTrack(track: string | Blob, signal?: AbortSignal): Promise<void> {
+  /** Load a URL, local Blob or prefetched track for sample-accurate seeking. */
+  async loadTrack(track: string | Blob | {
+    decodeAudio(context: AudioContext, signal: AbortSignal): Promise<AudioBuffer>;
+  }, signal?: AbortSignal): Promise<void> {
     signal?.throwIfAborted();
     const ctx = this.requireContext();
     this.loadController?.abort(new DOMException('Superseded by a newer track', 'AbortError'));
@@ -79,6 +81,7 @@ export class AudioEngine {
     this._endedAtOutputTime = null;
 
     const decode = async () => {
+      if (typeof track !== 'string' && 'decodeAudio' in track) return track.decodeAudio(ctx, pending);
       const local = async () => {
         if (typeof track !== 'string') return track.arrayBuffer();
         const response = await fetch(track, { signal: pending });

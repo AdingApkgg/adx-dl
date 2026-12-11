@@ -22,7 +22,7 @@ const identity = { chartId: "chart", versionId: "v1", title: "Night Circuit", di
 function resultFor(achievement: number, timing = new TimingStatistics()): PlayResult {
   return {
     record: {
-      ...identity, id: "run", at: 1000, achievement, clear: "CLEAR",
+      ...identity, ruleVersion: "c2ed50a", id: "run", at: 1000, achievement, clear: "CLEAR",
       combo: 41, notes: 50, dxScore: 134, dxMax: 150,
       counts: { critical: 43, perfect: 4, great: 1, good: 1, miss: 1 },
       early: timing.summary().fast, late: timing.summary().late, averageMs: timing.summary().avgMs,

@@ -9,12 +9,12 @@ import type { PlayScoreBoardDto, PlayScoreRowDto } from "@/shared/play-scores";
 
 test("exposes a named score table with the podium and remaining ranks in order", () => {
   window.history.replaceState(null, "", "/en/charts/example/play");
-  const scope = { chartId: "example", versionId: "v1", difficulty: 5 };
+  const scope = { chartId: "example", versionId: "v1", difficulty: 5, ruleVersion: "c2ed50a" as const };
   const items: PlayScoreRowDto[] = ["Winner", "Runner-up", "Third", "Fourth"].map((name, index) => ({
     player: { publicId: String(index + 11), name }, achievement: 100 - index, dxScore: 9, dxMax: 9,
     combo: 3, notes: 3, submittedAt: "2026-01-01T00:00:00.000Z",
   }));
-  const data: PlayScoreBoardDto = { versionId: scope.versionId, difficulty: scope.difficulty, items, own: null };
+  const data: PlayScoreBoardDto = { versionId: scope.versionId, difficulty: scope.difficulty, ruleVersion: scope.ruleVersion, items, own: null };
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
   client.setQueryData(gameBoardQuery(getRenderApi(), scope, null).queryKey, data);
   render(<QueryClientProvider client={client}><MemoryRouter><PlayScoreBoard scope={scope} actorId={null} /></MemoryRouter></QueryClientProvider>);

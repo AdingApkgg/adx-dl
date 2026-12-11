@@ -5,7 +5,7 @@ import type { PlayResult } from "./wm-player";
 const result: PlayResult = {
   interrupted: false,
   record: {
-    id: "run", chartId: "chart", versionId: "version", difficulty: 5, title: "Song", at: 10,
+    id: "run", ruleVersion: "c2ed50a", chartId: "chart", versionId: "version", difficulty: 5, title: "Song", at: 10,
     achievement: 101, clear: "AP+", combo: 1, notes: 1, dxScore: 3, dxMax: 3,
     counts: { critical: 1, perfect: 0, great: 0, good: 0, miss: 0 }, early: 0, late: 0, averageMs: 0,
   },

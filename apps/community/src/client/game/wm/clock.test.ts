@@ -175,6 +175,21 @@ test("decodes a local audio Blob without fetch", async () => {
   await engine.dispose();
 });
 
+test("consumes a prefetched track without fetch or decode while honoring its elapsed deadline", async () => {
+  const { engine, ctx } = await setup();
+  const source = { decodeAudio: async () => ({ duration: 7 }) as AudioBuffer };
+  ctx.decodeAudioData = async () => { throw new Error("already decoded"); };
+  await engine.loadTrack(source);
+  expect(engine.duration).toBe(7);
+
+  const controller = new AbortController();
+  const result = outcome(engine.loadTrack({ decodeAudio: () => new Promise(() => {}) }, controller.signal));
+  controller.abort(new DOMException("Prefetch deadline elapsed", "TimeoutError"));
+  expect(await within(result)).toMatchObject({ name: "TimeoutError" });
+  expect(engine.duration).toBe(0);
+  await engine.dispose();
+});
+
 test("lazily routes track and independently mixed effects into one recording stream", async () => {
   const { engine, ctx } = await setup();
   const effects = engine.effectsOutput;

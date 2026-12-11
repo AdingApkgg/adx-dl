@@ -316,6 +316,13 @@
       "when": 1796205610012,
       "tag": "0044_public_cas_source_suffix",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796205610013,
+      "tag": "0045_play_score_rules",
+      "breakpoints": true
     }
   ]
 }

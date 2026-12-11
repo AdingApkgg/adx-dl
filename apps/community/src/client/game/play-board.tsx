@@ -6,6 +6,7 @@ import type { PanelSerial } from "./panel-serial";
 import type { PlayAppearance } from "./play-appearance-storage";
 import type { PlayControlsOptions } from "./play-controls";
 import { type PlayMedia, PlayMediaControls, type PlayRecordingAudio } from "./play-media";
+import type { PublicPlayLoad } from "./play-public-load";
 import type { PlayRunOptions } from "./play-run-options";
 import type { PlaySettings } from "./play-storage";
 import { createWmPlayer, type Player, type PlayIdentity, type PlayLive, type PlayResult } from "./wm-player";
@@ -20,7 +21,7 @@ const noPanelError = () => false;
 
 export type PlayMediaSource = { canvas: HTMLCanvasElement; audio(): PlayRecordingAudio };
 
-export function PlayBoard({ identity, difficultyLabel, settings, hasCover, cover, panel, runOptions, assets, videoSrc, inputOptions, appearance, cabinetLights, media, mediaSource, onQuit, onFinish, onRestart }: {
+export function PlayBoard({ identity, difficultyLabel, settings, hasCover, cover, panel, runOptions, assets, publicLoad, videoSrc, inputOptions, appearance, cabinetLights, media, mediaSource, onQuit, onFinish, onRestart }: {
   identity: PlayIdentity;
   difficultyLabel?: string;
   settings: PlaySettings;
@@ -29,6 +30,7 @@ export function PlayBoard({ identity, difficultyLabel, settings, hasCover, cover
   panel?: PanelSerial;
   runOptions?: PlayRunOptions;
   assets?: { maidata: Blob; audio: Blob; cover?: string; video?: string };
+  publicLoad?: PublicPlayLoad;
   videoSrc?: string;
   inputOptions?: PlayControlsOptions;
   appearance?: PlayAppearance;
@@ -53,33 +55,39 @@ export function PlayBoard({ identity, difficultyLabel, settings, hasCover, cover
 
   useEffect(() => { finish.current = onFinish; }, [onFinish]);
   useEffect(() => {
-    if (!canvas.current) return;
+    const field = canvas.current;
+    if (!field) return;
     let active = true;
-    let instance: Player;
-    try {
-      instance = createWmPlayer({ canvas: canvas.current, identity, settings, hasCover, panel, panelButtons: settings.panelButtons, run: runOptions, assets, videoSrc, inputOptions, appearance, cabinetLights,
-        onLive: setLive,
-        onPause: () => setPhase("paused"),
-        onFinish: result => finish.current(result),
-        onError: () => setPhase("error"),
-      });
-    } catch {
-      setPhase("error");
-      return;
-    }
-    player.current = instance;
-    if (mediaSource) mediaSource.current = { canvas: canvas.current, audio: () => instance.getRecordingAudio?.() ?? null };
-    void instance.ready.then(() => { if (active) setPhase("ready"); }).catch(() => {
-      instance.dispose();
-      if (active) setPhase("error");
+    let instance: Player | undefined;
+    // Strict Mode's trial mount must leave the gesture's one-shot preload for the real player.
+    queueMicrotask(() => {
+      if (!active) return;
+      try {
+        const current = createWmPlayer({ canvas: field, identity, settings, hasCover, panel, panelButtons: settings.panelButtons, run: runOptions, assets, publicLoad, videoSrc, inputOptions, appearance, cabinetLights,
+          onLive: setLive,
+          onPause: () => setPhase("paused"),
+          onFinish: result => finish.current(result),
+          onError: () => setPhase("error"),
+        });
+        instance = current;
+        player.current = current;
+        if (mediaSource) mediaSource.current = { canvas: field, audio: () => current.getRecordingAudio?.() ?? null };
+        void current.ready.then(() => { if (active) setPhase("ready"); }).catch(() => {
+          current.dispose();
+          if (active) setPhase("error");
+        });
+      } catch (error) {
+        publicLoad?.abort(error);
+        setPhase("error");
+      }
     });
     return () => {
       active = false;
       player.current = null;
       if (mediaSource) mediaSource.current = null;
-      instance.dispose();
+      instance?.dispose();
     };
-  }, [identity, settings, hasCover, panel, runOptions, assets, videoSrc, inputOptions, appearance, cabinetLights, mediaSource]);
+  }, [identity, settings, hasCover, panel, runOptions, assets, publicLoad, videoSrc, inputOptions, appearance, cabinetLights, mediaSource]);
   useEffect(() => {
     if (phase === "ready" || phase === "paused" || phase === "error") action.current?.focus();
   }, [phase]);

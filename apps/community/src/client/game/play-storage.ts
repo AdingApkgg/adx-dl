@@ -85,6 +85,7 @@ export type PlayRecord = {
   chartId: string;
   versionId: string;
   difficulty: number;
+  ruleVersion: "b71c722" | "c2ed50a";
   title: string;
   at: number;
   achievement: number;
@@ -122,7 +123,8 @@ function validatedRecord(value: unknown): PlayRecord | undefined {
   if (!isObject(value)) return;
   const { id, chartId, versionId, difficulty, title, at, achievement, clear, combo, notes,
     dxScore, dxMax, counts, early, late, averageMs } = value;
-  if (!isId(id) || !isId(chartId) || !isId(versionId) || !isCount(difficulty) || typeof title !== "string"
+  const ruleVersion = value.ruleVersion === "c2ed50a" ? "c2ed50a" : value.ruleVersion === undefined || value.ruleVersion === "b71c722" ? "b71c722" : null;
+  if (!isId(id) || !isId(chartId) || !isId(versionId) || !isCount(difficulty) || ruleVersion === null || typeof title !== "string"
     || !isCount(at) || !isFiniteNumber(achievement) || achievement < 0 || !isClear(clear)
     || !isCount(notes) || notes === 0 || !isCount(combo) || combo > notes
     || !isCount(dxScore) || !isCount(dxMax) || dxScore > dxMax
@@ -131,7 +133,7 @@ function validatedRecord(value: unknown): PlayRecord | undefined {
   const { critical, perfect, great, good, miss } = counts;
   if (!isCount(critical) || !isCount(perfect) || !isCount(great) || !isCount(good) || !isCount(miss)
     || critical + perfect + great + good + miss !== notes) return;
-  return { id, chartId, versionId, difficulty, title, at, achievement, clear, combo, notes, dxScore, dxMax,
+  return { id, chartId, versionId, difficulty, ruleVersion, title, at, achievement, clear, combo, notes, dxScore, dxMax,
     counts: { critical, perfect, great, good, miss }, early, late, averageMs };
 }
 
@@ -243,11 +245,11 @@ function isBetterRecord(record: PlayRecord, best: PlayRecord | undefined): boole
 }
 
 export function bestPlayRecord(
-  records: readonly PlayRecord[], chartId: string, versionId: string, difficulty: number,
+  records: readonly PlayRecord[], chartId: string, versionId: string, difficulty: number, ruleVersion: PlayRecord["ruleVersion"] = "b71c722",
 ): PlayRecord | undefined {
   let best: PlayRecord | undefined;
   for (const record of records) {
-    if (record.chartId !== chartId || record.versionId !== versionId || record.difficulty !== difficulty) continue;
+    if (record.chartId !== chartId || record.versionId !== versionId || record.difficulty !== difficulty || record.ruleVersion !== ruleVersion) continue;
     if (isBetterRecord(record, best)) best = record;
   }
   return best;
@@ -255,7 +257,7 @@ export function bestPlayRecord(
 
 /** Finds the best valid record in the full history for one chart, version and difficulty. */
 export async function readBestPlayRecord(
-  chartId: string, versionId: string, difficulty: number,
+  chartId: string, versionId: string, difficulty: number, ruleVersion: PlayRecord["ruleVersion"] = "b71c722",
 ): Promise<PlayRecord | undefined> {
   if (!isId(chartId) || !isId(versionId) || !isCount(difficulty)) throw new TypeError("Invalid play record scope");
   const { best } = await withRecords("readonly", (store) => {
@@ -267,7 +269,7 @@ export async function readBestPlayRecord(
       const cursor = request.result;
       if (!cursor) return;
       const record = validatedRecord(cursor.value);
-      if (record && isBetterRecord(record, result.best)) result.best = record;
+      if (record && record.ruleVersion === ruleVersion && isBetterRecord(record, result.best)) result.best = record;
       cursor.continue();
     };
     return result;

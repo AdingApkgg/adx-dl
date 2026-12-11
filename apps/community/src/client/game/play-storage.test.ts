@@ -14,7 +14,7 @@ import {
 
 function record(overrides: Partial<PlayRecord> = {}): PlayRecord {
   return {
-    id: "run", chartId: "chart", versionId: "v1", difficulty: 4, title: "Chart",
+    id: "run", chartId: "chart", versionId: "v1", difficulty: 4, ruleVersion: "b71c722", title: "Chart",
     at: 1000, achievement: 98.5, clear: "CLEAR", combo: 2, notes: 3,
     dxScore: 5, dxMax: 9, counts: { critical: 1, perfect: 1, great: 0, good: 0, miss: 1 },
     early: 1, late: 0, averageMs: -5, ...overrides,

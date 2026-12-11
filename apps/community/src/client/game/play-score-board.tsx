@@ -23,7 +23,8 @@ export function PlayScoreBoard({ scope, actorId, candidate, personalBest = false
   const [notice, setNotice] = useState<"shared" | "kept" | "removed" | null>(null);
   const [failed, setFailed] = useState(false);
   const own = board.data?.own;
-  const scopeMatches = candidate?.chartId === scope.chartId && candidate.versionId === scope.versionId && candidate.difficulty === scope.difficulty;
+  const scopeMatches = candidate?.chartId === scope.chartId && candidate.versionId === scope.versionId
+    && candidate.difficulty === scope.difficulty && candidate.ruleVersion === scope.ruleVersion;
   const begin = (next: typeof action) => { setNotice(null); setFailed(false); setAction(next); };
 
   async function confirm() {

@@ -3,7 +3,7 @@ import { createMiddleware } from "hono/factory";
 import { HTTPException } from "hono/http-exception";
 import { validator } from "hono/validator";
 import type { z } from "zod";
-import { playRecordSchema, playRunIdSchema, playScoreHistoryQuerySchema, playScoreQuerySchema, playScoreSubmitSchema } from "@/shared/play-scores";
+import { playRecordInputSchema, playRunIdSchema, playScoreHistoryQuerySchema, playScoreQuerySchema, playScoreSubmitSchema } from "@/shared/play-scores";
 import type { AppEnv } from "../app-env";
 import { currentAuth } from "../auth/mount";
 import { publishPlayScore, readPlayScoreBoard, readPlayScoreHistory, removePlayScore, removePlayScoreRun, savePlayScoreRun } from "../services/play-scores";
@@ -49,7 +49,7 @@ export const playScoreRoutes = new Hono<AppEnv>()
     return c.json(await readPlayScoreHistory(db(c), currentAuth(c).user.id,
       { ...filters, ...(difficulty !== undefined ? { difficulty: Number(difficulty) } : {}) }));
   })
-  .post("/history", requireActor, validator("json", value => parse(playRecordSchema, value)), async c =>
+  .post("/history", requireActor, validator("json", value => parse(playRecordInputSchema, value)), async c =>
     c.json(await savePlayScoreRun(db(c), currentAuth(c).user.id, c.req.valid("json"))))
   .delete("/history/:id", requireActor, async c =>
     c.json(await removePlayScoreRun(db(c), currentAuth(c).user.id, parse(playRunIdSchema, c.req.param("id")))));

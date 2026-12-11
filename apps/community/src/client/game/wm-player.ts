@@ -1,9 +1,11 @@
 import { BASE_APPROACH_TIME_MS, HI_SPEED_CONVERSION_FACTOR, MainRenderer, type Note } from "@lxns-network/maimai-chart-engine";
 import type { ChartDifficulty } from "@/shared/charts";
+import { CURRENT_PLAY_SCORE_RULE } from "@/shared/play-scores";
 import { publicChartAssetUrl } from "../queries/public-charts";
 import { toPlayNoteAppearance, type PlayAppearance } from "./play-appearance-storage";
 import { type CabinetFlash, drawCabinetLights } from "./play-cabinet";
 import type { PlayControlsOptions } from "./play-controls";
+import { type PublicPlayLoad, startPublicPlayLoad } from "./play-public-load";
 import { applyPlayRun, canFinishRun, preparePlayChart, runLeadIn, visualTime } from "./play-run";
 import { normalizePlayRunOptions, type PlayRunOptions } from "./play-run-options";
 import type { PlayRecord, PlaySettings } from "./play-storage";
@@ -39,6 +41,7 @@ type Options = {
   panelButtons?: boolean;
   run?: PlayRunOptions;
   assets?: { maidata: Blob; audio: Blob; cover?: string; video?: string };
+  publicLoad?: PublicPlayLoad;
   videoSrc?: string;
   inputOptions?: PlayControlsOptions;
   appearance?: PlayAppearance;
@@ -166,31 +169,31 @@ export function createWmPlayer(options: Options): Player {
     }, { once: true });
   }
 
+  const publicLoad = assets ? undefined : options.publicLoad ?? startPublicPlayLoad(identity);
   const ready = (async () => {
+    publicLoad?.signal.throwIfAborted();
     await audio.init();
+    signal.throwIfAborted();
+    publicLoad?.signal.throwIfAborted();
     audio.volume = settings.volume / 100;
     const context = audio.context;
     const preload = (async () => {
-      let bytes: ArrayBuffer;
-      const budget = 1_048_576;
-      if (assets) {
-        if (assets.maidata.size > budget) throw new Error("Maidata exceeds asset budget");
-        bytes = await assets.maidata.arrayBuffer();
-        signal.throwIfAborted();
-      } else {
-        const response = await fetch(url("maidata"), { cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]) });
-        if (!response.ok) throw new Error(`Maidata fetch failed: ${response.status}`);
-        bytes = await response.arrayBuffer();
-      }
-      if (bytes.byteLength > budget) throw new Error("Maidata exceeds asset budget");
+      const maidata = assets?.maidata;
+      if (maidata && maidata.size > 1_048_576) throw new Error("Maidata exceeds asset budget");
+      const bytes = await (maidata?.arrayBuffer() ?? publicLoad!.maidata);
+      signal.throwIfAborted();
       return preparePlayChart(new TextDecoder("utf-8", { fatal: true }).decode(bytes), identity.difficulty);
     })();
+    const track = publicLoad
+      ? audio.loadTrack(publicLoad, AbortSignal.any([signal, publicLoad.audioSignal]))
+      : audio.loadTrack(assets!.audio, signal);
     const effectsOutput = (settings.hitVolume || settings.guideVolume) ? audio.effectsOutput : null;
     const effects = context && effectsOutput
       ? bank.init(context, effectsOutput).catch(() => { /* Unsupported effects do not block the song. */ })
       : Promise.resolve();
-    const [source] = await Promise.all([preload, audio.loadTrack(assets?.audio ?? url("audio"), signal), effects]);
+    const [source] = await Promise.all([preload, track, effects]);
     signal.throwIfAborted();
+    publicLoad?.signal.throwIfAborted();
     // Allow a short chart tail after the audio, but reject unrelated/truncated tracks.
     if (audio.duration <= 0 || source.lastNoteEnd - audio.duration > 15) throw new Error("Audio does not cover the chart");
     run = normalizePlayRunOptions(options.run, audio.duration);
@@ -203,7 +206,11 @@ export function createWmPlayer(options: Options): Player {
     stage = "ready";
     syncVideo(pausedAt, false);
     draw(pausedAt);
-  })();
+  })().catch(error => {
+    publicLoad?.abort(error);
+    dispose();
+    throw error;
+  });
 
   const coverSrc = assets ? assets.cover : options.hasCover ? url("cover") : undefined;
   if (coverSrc && settings.brightness > 0) {
@@ -282,7 +289,7 @@ export function createWmPlayer(options: Options): Player {
     resetInput();
     const timing = session.timing.summary(KEYS);
     options.onFinish({
-      record: { ...identity, id: crypto.randomUUID(), at: Date.now(), achievement: session.achievement(), clear: session.clearType(), combo: session.bestCombo, notes: session.noteCount, dxScore: session.dxScore, dxMax: session.dxMax, counts: { ...session.counts }, early: timing.fast, late: timing.late, averageMs: timing.avgMs },
+      record: { ...identity, ruleVersion: CURRENT_PLAY_SCORE_RULE, id: crypto.randomUUID(), at: Date.now(), achievement: session.achievement(), clear: session.clearType(), combo: session.bestCombo, notes: session.noteCount, dxScore: session.dxScore, dxMax: session.dxMax, counts: { ...session.counts }, early: timing.fast, late: timing.late, averageMs: timing.avgMs },
       timing,
       histogram: session.timing.histogram(KEYS),
       // Existing persistence/reporting and scoreboards all gate on `interrupted`.
@@ -405,6 +412,7 @@ export function createWmPlayer(options: Options): Player {
     if (signal.aborted) return;
     inputActive = false;
     aborter.abort();
+    publicLoad?.abort();
     guide.stop();
     cancelAnimationFrame(raf);
     resize.disconnect();

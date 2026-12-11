@@ -15,7 +15,7 @@ beforeEach(() => {
 });
 
 const older: PlayRecord = {
-  id: "older", chartId: "pulse", versionId: "old-pressing", difficulty: 4, title: "Pulse",
+  id: "older", ruleVersion: "b71c722", chartId: "pulse", versionId: "old-pressing", difficulty: 4, title: "Pulse",
   at: Date.UTC(2026, 0, 1), achievement: 99.9876, clear: "FC", combo: 3, notes: 3,
   dxScore: 7, dxMax: 9, counts: { critical: 1, perfect: 2, great: 0, good: 0, miss: 0 },
   early: 1, late: 1, averageMs: -4.25,

@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { isPublicChartId } from "@/shared/chart-public-id";
-import { PLAY_SCORE_SCALE, type PlayRecord, type PlayScoreBoardDto, type PlayScoreDeleteDto, type PlayScoreHistoryDto, type PlayScoreHistoryQuery, type PlayScoreHistorySaveDto, type PlayScoreInput, type PlayScoreRowDto, type PlayScoreScope, type PlayScoreSubmitDto } from "@/shared/play-scores";
+import { PLAY_SCORE_SCALE, type PlayRecord, type PlayRecordInput, type PlayScoreBoardDto, type PlayScoreDeleteDto, type PlayScoreHistoryDto, type PlayScoreHistoryQuery, type PlayScoreHistorySaveDto, type PlayScoreInput, type PlayScoreRowDto, type PlayScoreScope, type PlayScoreSubmitDto } from "@/shared/play-scores";
 import { validateChartPreviewManifest } from "../charts/artifact";
 import { verifiedCasManifest } from "../charts/cas-manifest";
 import { publicChartAllowed, publicChartVisibilityQuery } from "../charts/publication";
@@ -56,7 +56,7 @@ function boardRows(tx: DbTransaction, scope: PlayScoreScope, viewer?: string, on
   return tx.select({ score: playScores, publicId: userPublicIds.publicId, name: user.name }).from(playScores)
     .innerJoin(user, eq(user.id, playScores.userId))
     .innerJoin(userPublicIds, eq(userPublicIds.userId, user.id))
-    .where(and(eq(playScores.versionId, scope.versionId), eq(playScores.difficulty, scope.difficulty),
+    .where(and(eq(playScores.versionId, scope.versionId), eq(playScores.difficulty, scope.difficulty), eq(playScores.ruleVersion, scope.ruleVersion),
       eq(user.status, "active"), exportedPlayer(), viewer ? notBlockedBetween(viewer, user.id) : undefined,
       viewer && onlyOwn ? eq(user.id, viewer) : undefined));
 }
@@ -70,7 +70,7 @@ function boardRow({ score, publicId, name }: Awaited<ReturnType<typeof boardRows
 }
 
 function runRow(row: typeof playScoreRuns.$inferSelect): PlayRecord {
-  return { id: row.id, chartId: row.chartPublicId.toString(), versionId: row.versionId, difficulty: row.difficulty, title: row.title,
+  return { id: row.id, chartId: row.chartPublicId.toString(), versionId: row.versionId, difficulty: row.difficulty, ruleVersion: row.ruleVersion, title: row.title,
     at: row.playedAt.getTime(), ...scoreStats(row), clear: row.clear, counts: row.counts, early: row.early, late: row.late, averageMs: row.averageMs };
 }
 
@@ -95,11 +95,12 @@ export function publishPlayScore(db: Db, userId: string, chartId: string, { runI
     await requireActive(tx, userId, true);
     const { chartPublicId } = await playableScope(tx, chartId, scope, true);
     const [run] = await tx.select().from(playScoreRuns).where(and(eq(playScoreRuns.userId, userId), eq(playScoreRuns.id, runId),
-      eq(playScoreRuns.chartPublicId, chartPublicId), eq(playScoreRuns.versionId, scope.versionId), eq(playScoreRuns.difficulty, scope.difficulty))).for("key share");
+      eq(playScoreRuns.chartPublicId, chartPublicId), eq(playScoreRuns.versionId, scope.versionId), eq(playScoreRuns.difficulty, scope.difficulty),
+      eq(playScoreRuns.ruleVersion, scope.ruleVersion))).for("key share");
     if (!run) throw missing();
     const stats = { achievementScaled: run.achievementScaled, dxScore: run.dxScore, dxMax: run.dxMax, combo: run.combo, notes: run.notes };
     const [updated] = await tx.insert(playScores).values({ ...scope, ...stats, userId, runId }).onConflictDoUpdate({
-      target: [playScores.versionId, playScores.difficulty, playScores.userId],
+      target: [playScores.versionId, playScores.difficulty, playScores.ruleVersion, playScores.userId],
       set: { ...stats, runId, submittedAt: sql`clock_timestamp()` },
       setWhere: sql`(${playScores.achievementScaled}, ${playScores.dxScore}) < (${stats.achievementScaled}, ${stats.dxScore})`,
     }).returning({ runId: playScores.runId });
@@ -115,16 +116,17 @@ export function removePlayScore(db: Db, userId: string, chartId: string, scope: 
     await requireActive(tx, userId, true);
     await playableScope(tx, chartId, scope, true);
     const removed = await tx.delete(playScores).where(and(eq(playScores.userId, userId), eq(playScores.versionId, scope.versionId),
-      eq(playScores.difficulty, scope.difficulty))).returning({ runId: playScores.runId });
+      eq(playScores.difficulty, scope.difficulty), eq(playScores.ruleVersion, scope.ruleVersion))).returning({ runId: playScores.runId });
     return { removed: removed.length > 0 };
   });
 }
 
-export function readPlayScoreHistory(db: Db, userId: string, { chartId, versionId, difficulty }: PlayScoreHistoryQuery): Promise<PlayScoreHistoryDto> {
+export function readPlayScoreHistory(db: Db, userId: string, { chartId, versionId, difficulty, ruleVersion }: PlayScoreHistoryQuery): Promise<PlayScoreHistoryDto> {
   return db.transaction(async tx => {
     await requireActive(tx, userId);
     const match = and(eq(playScoreRuns.userId, userId), chartId ? eq(playScoreRuns.chartPublicId, BigInt(chartId)) : undefined,
-      versionId ? eq(playScoreRuns.versionId, versionId) : undefined, difficulty ? eq(playScoreRuns.difficulty, difficulty) : undefined);
+      versionId ? eq(playScoreRuns.versionId, versionId) : undefined, difficulty ? eq(playScoreRuns.difficulty, difficulty) : undefined,
+      ruleVersion ? eq(playScoreRuns.ruleVersion, ruleVersion) : undefined);
     const items = await tx.select().from(playScoreRuns).where(match).orderBy(desc(playScoreRuns.playedAt), desc(playScoreRuns.id)).limit(HISTORY_LIMIT);
     const [best] = versionId ? await tx.select().from(playScoreRuns).where(match).orderBy(desc(playScoreRuns.achievementScaled),
       desc(playScoreRuns.dxScore), asc(playScoreRuns.playedAt), asc(playScoreRuns.id)).limit(1) : [];
@@ -132,22 +134,23 @@ export function readPlayScoreHistory(db: Db, userId: string, { chartId, versionI
   }, readSnapshot);
 }
 
-export function savePlayScoreRun(db: Db, userId: string, input: PlayRecord): Promise<PlayScoreHistorySaveDto> {
+export function savePlayScoreRun(db: Db, userId: string, input: PlayRecordInput): Promise<PlayScoreHistorySaveDto> {
   return withStorageTransaction(db, async tx => {
     await requireActive(tx, userId, true);
-    const { id, chartId, versionId, difficulty, achievement, dxScore, dxMax, combo, notes, clear, counts, early, late, averageMs } = input;
+    const { id, chartId, versionId, difficulty, ruleVersion, achievement, dxScore, dxMax, combo, notes, clear, counts, early, late, averageMs } = input;
     const key = and(eq(playScoreRuns.userId, userId), eq(playScoreRuns.id, id));
     const [existing] = await tx.select().from(playScoreRuns).where(key);
     let run = existing;
     if (!run) {
-      const chart = await playableScope(tx, chartId, input, true);
-      [run] = await tx.insert(playScoreRuns).values({ id, userId, versionId, difficulty, ...chart,
+      const chart = await playableScope(tx, chartId, { versionId, difficulty, ruleVersion: ruleVersion ?? "b71c722" }, true);
+      [run] = await tx.insert(playScoreRuns).values({ id, userId, versionId, difficulty, ruleVersion: ruleVersion ?? "b71c722", ...chart,
         achievementScaled: Math.round(achievement * PLAY_SCORE_SCALE), dxScore, dxMax, combo, notes, clear, counts, early, late, averageMs,
       }).onConflictDoNothing().returning();
       // A concurrent retry may have inserted the immutable run first.
       if (!run) [run] = await tx.select().from(playScoreRuns).where(key);
     }
-    if (!run || run.chartPublicId.toString() !== chartId || run.versionId !== versionId || run.difficulty !== difficulty)
+    if (!run || run.chartPublicId.toString() !== chartId || run.versionId !== versionId || run.difficulty !== difficulty
+      || (input.ruleVersion !== undefined && run.ruleVersion !== input.ruleVersion))
       throw new StorageError(409, "IDEMPOTENCY_CONFLICT");
     return { record: runRow(run) };
   });

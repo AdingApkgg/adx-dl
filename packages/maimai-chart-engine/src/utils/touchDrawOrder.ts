@@ -109,8 +109,10 @@ export class TouchDrawOrder {
 /** queue 必须包含本帧所有已进场 Touch，透明的进场首帧也不能省略。 */
 export function flushTouchDrawCommands(
   queue: TouchDrawCommand[],
-  order = new TouchDrawOrder(),
+  order?: TouchDrawOrder,
 ): void {
+  if (queue.length === 0) return;
   const commands = new Map(queue.map((command) => [command.sourceIndex, command]));
-  for (const { sourceIndex, part } of order.resolve(queue)) commands.get(sourceIndex)!.draw(part);
+  for (const { sourceIndex, part } of (order ?? new TouchDrawOrder()).resolve(queue))
+    commands.get(sourceIndex)!.draw(part);
 }

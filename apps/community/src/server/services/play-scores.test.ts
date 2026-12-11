@@ -4,7 +4,7 @@ import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { ChartImportSummary } from "@/shared/charts";
-import type { PlayRecord, PlayScoreBoardDto, PlayScoreDeleteDto, PlayScoreHistoryDto, PlayScoreHistorySaveDto, PlayScoreSubmitDto } from "@/shared/play-scores";
+import type { PlayRecord, PlayRecordInput, PlayScoreBoardDto, PlayScoreDeleteDto, PlayScoreHistoryDto, PlayScoreHistorySaveDto, PlayScoreSubmitDto } from "@/shared/play-scores";
 import { playScoreRoutes } from "../api/play-scores";
 import type { AppEnv } from "../app-env";
 import type { CasChartManifest } from "../charts/cas-manifest";
@@ -49,8 +49,8 @@ async function fixture(n = 2) {
   await db.update(charts).set({ currentVersionId: draft.id }).where(eq(charts.id, chart.id));
   await db.insert(chartPublications).values({ chartId: chart.id, versionId: version.id, title, artist: "", publishedAt: new Date(), updatedAt: new Date() });
   const chartId = identity.publicId.toString(), versionId = version.id, difficulty = 4;
-  const scope = { versionId, difficulty };
-  const qs = `versionId=${versionId}&difficulty=${difficulty}`;
+  const scope = { versionId, difficulty, ruleVersion: "b71c722" as const };
+  const qs = `versionId=${versionId}&difficulty=${difficulty}&ruleVersion=b71c722`;
   const board = `/charts/${chartId}`;
   const record = (patch: Partial<PlayRecord> = {}): PlayRecord => ({ id: crypto.randomUUID(), chartId, ...scope,
     title: "Forged title", at: 1, achievement: 90.12345, clear: "CLEAR", dxScore: 3, dxMax: 6, combo: 1, notes: 2,
@@ -59,7 +59,7 @@ async function fixture(n = 2) {
     method, headers: { ...(account ? { "x-test-account": account } : {}), ...(actor ? { "x-astrodx-actor": actor } : {}), ...(body ? { "content-type": "application/json" } : {}) },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
-  const save = (id: string, value: PlayRecord) => request("/history", "POST", id, value);
+  const save = (id: string, value: PlayRecordInput) => request("/history", "POST", id, value);
   const publish = (id: string, runId: string) => request(board, "POST", id, { ...scope, runId });
   const get = (id?: string) => request(`${board}?${qs}`, "GET", id);
   return { db, users, chart, draft, record, chartId, versionId, qs, board, request, save, publish, get };
@@ -84,6 +84,23 @@ test("history uses server metadata, isolates accounts and retries, and starts pr
   expect(retry).toEqual(saved);
   expect(saved.record).toMatchObject({ id: input.id, chartId: input.chartId, title, achievement: 90.1235 });
   expect(saved.record.at).toBeGreaterThan(1);
+  expect(saved.record.ruleVersion).toBe("b71c722");
+  const currentInput = f.record({ ruleVersion: "c2ed50a" });
+  const currentSaved = await json<PlayScoreHistorySaveDto>(await f.save(a.id, currentInput));
+  expect(currentSaved.record.ruleVersion).toBe("c2ed50a");
+  expect(await json<PlayScoreHistorySaveDto>(await f.save(a.id, { ...currentInput, ruleVersion: undefined }))).toEqual(currentSaved);
+  expect((await f.save(a.id, { ...currentInput, ruleVersion: "b71c722" })).status).toBe(409);
+  const allRules = await json<PlayScoreHistoryDto>(await f.request(`/history?chartId=${f.chartId}&versionId=${f.versionId}&difficulty=4`, "GET", a.id));
+  expect(allRules.items.map(run => run.ruleVersion)).toEqual(expect.arrayContaining(["b71c722", "c2ed50a"]));
+  const currentHistory = await json<PlayScoreHistoryDto>(await f.request(`/history?chartId=${f.chartId}&versionId=${f.versionId}&difficulty=4&ruleVersion=c2ed50a`, "GET", a.id));
+  expect(currentHistory.items.every(run => run.ruleVersion === "c2ed50a")).toBe(true);
+  const currentPublished = await json<PlayScoreSubmitDto>(await f.request(f.board, "POST", a.id,
+    { versionId: f.versionId, difficulty: 4, ruleVersion: "c2ed50a", runId: currentInput.id }));
+  expect(currentPublished.own).toMatchObject({ achievement: currentSaved.record.achievement });
+  const currentBoard = await json<PlayScoreBoardDto>(await f.request(`${f.board}?versionId=${f.versionId}&difficulty=4&ruleVersion=c2ed50a`, "GET", a.id));
+  expect(currentBoard.ruleVersion).toBe("c2ed50a");
+  expect(currentBoard.items).toHaveLength(1);
+  expect((await json<PlayScoreBoardDto>(await f.get(a.id))).own).toBeNull();
   expect(await json<PlayScoreHistorySaveDto>(await f.save(a.id, { ...input, achievement: 99 }))).toEqual(saved);
   expect(await json<PlayScoreHistoryDto>(await f.request("/history", "GET", b.id))).toEqual({ items: [], best: null });
   expect(await json<PlayScoreDeleteDto>(await f.request(`/history/${input.id}`, "DELETE", b.id))).toEqual({ removed: false });

@@ -2,6 +2,11 @@ import { z } from "zod";
 import { isPublicChartId } from "./chart-public-id";
 
 export const PLAY_SCORE_SCALE = 10_000;
+export const LEGACY_PLAY_SCORE_RULE = "b71c722" as const;
+export const CURRENT_PLAY_SCORE_RULE = "c2ed50a" as const;
+export const PLAY_SCORE_RULES = [LEGACY_PLAY_SCORE_RULE, CURRENT_PLAY_SCORE_RULE] as const;
+export type PlayScoreRule = typeof PLAY_SCORE_RULES[number];
+const ruleVersion = z.enum(PLAY_SCORE_RULES);
 const MAX_NOTES = 1_048_576;
 const noteCount = z.int().min(0).max(MAX_NOTES);
 export const playRunIdSchema = z.uuid().transform(id => id.toLowerCase());
@@ -9,15 +14,16 @@ const publicChartId = z.string().refine(isPublicChartId);
 const difficulty = z.int().min(1).max(7);
 const queryDifficulty = z.string().regex(/^[1-7]$/);
 
-const scope = z.object({ versionId: playRunIdSchema, difficulty });
-const wireScope = scope.extend({ difficulty: queryDifficulty }).strict();
+const scope = z.object({ versionId: playRunIdSchema, difficulty, ruleVersion: ruleVersion.default(LEGACY_PLAY_SCORE_RULE) });
+const wireScope = scope.extend({ difficulty: queryDifficulty, ruleVersion: ruleVersion.default(LEGACY_PLAY_SCORE_RULE) }).strict();
 export const playScoreQuerySchema = wireScope.extend({ difficulty: queryDifficulty.transform(Number) });
 export const playScoreSubmitSchema = scope.extend({ runId: playRunIdSchema }).strict();
-export const playScoreHistoryQuerySchema = wireScope.extend({ chartId: publicChartId })
-  .partial().refine(({ chartId, versionId, difficulty: level }) =>
+export const playScoreHistoryQuerySchema = z.object({ versionId: playRunIdSchema.optional(), difficulty: queryDifficulty.optional(),
+  ruleVersion: ruleVersion.optional(), chartId: publicChartId.optional() }).strict()
+  .refine(({ chartId, versionId, difficulty: level }) =>
     (versionId === undefined && level === undefined) || (chartId !== undefined && versionId !== undefined && level !== undefined));
 
-export const playRecordSchema = scope.extend({
+const playRecordFields = scope.omit({ ruleVersion: true }).extend({ ruleVersion: ruleVersion.optional(),
   id: playRunIdSchema,
   chartId: publicChartId,
   // Kept for compatibility with the player; the server replaces both with trusted metadata.
@@ -41,10 +47,13 @@ export const playRecordSchema = scope.extend({
     && record.combo <= record.notes - miss && critical + perfect + great + good + miss === record.notes
     && record.early + record.late <= record.notes;
 });
+export const playRecordInputSchema = playRecordFields;
+export const playRecordSchema = playRecordFields.safeExtend({ ruleVersion: ruleVersion.default(LEGACY_PLAY_SCORE_RULE) });
 
 export type PlayScoreScope = z.output<typeof scope>;
 export type PlayScoreInput = z.output<typeof playScoreSubmitSchema>;
-export type PlayScoreHistoryQuery = Partial<PlayScoreScope & { chartId: string }>;
+export type PlayScoreHistoryQuery = Partial<Omit<PlayScoreScope, "ruleVersion"> & { ruleVersion?: PlayScoreRule; chartId: string }>;
+export type PlayRecordInput = z.output<typeof playRecordInputSchema>;
 export type PlayRecord = z.output<typeof playRecordSchema>;
 
 /** Unverified, voluntarily published game results. No private run ID, statistics or timings. */

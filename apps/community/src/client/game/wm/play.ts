@@ -61,7 +61,7 @@ export function chartTiming(chart: MceChart): Timing {
 }
 
 /** Notes within this many seconds of each other count as EACH. */
-const EACH_EPS = 0.002;
+export const EACH_EPS = 0.002;
 
 export function buildPlayables(chart: MceChart, timing: Timing): Playable[] {
   /* hold ends only exist to close their start note */
