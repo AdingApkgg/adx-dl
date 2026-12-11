@@ -1,6 +1,7 @@
 name: Verify or deploy inote Pages
 
-# Template: copy into the target's .github/workflows/ with the companion bundle.py.
+# Template: copy into the target's .github/workflows/ along with the companion
+# bundle.py.
 on:
   workflow_dispatch:
     inputs:
@@ -25,6 +26,11 @@ on:
         description: Publish to this repository's Pages after verification
         type: boolean
         default: false
+      deploy_wait_minutes:
+        description: Minutes to wait for the Pages file sync before cancelling
+          (10 = official action limit, max 60)
+        type: string
+        default: '10'
 
 permissions: {}
 
@@ -36,6 +42,9 @@ jobs:
   prepare:
     runs-on: ubuntu-26.04
     timeout-minutes: 20
+    outputs:
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
+      deploy_timeout: ${{ steps.validate_wait.outputs.deploy_timeout }}
     permissions:
       contents: read
     env:
@@ -52,6 +61,19 @@ jobs:
             exit 1
           fi
 
+      - name: Validate the Pages wait budget
+        id: validate_wait
+        env:
+          WAIT_MINUTES: ${{ inputs.deploy_wait_minutes }}
+        run: |
+          wait="${WAIT_MINUTES:-10}"
+          if [[ ! "$wait" =~ ^[1-9][0-9]?$ ]] ||
+             (( wait < 10 || wait > 60 )); then
+            echo '::error::deploy_wait_minutes must be an integer, 10 to 60.'
+            exit 1
+          fi
+          printf 'deploy_timeout=%s\n' "$((wait + 10))" >> "$GITHUB_OUTPUT"
+
       - name: Checkout the target's verifier (never the source build tree)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -65,7 +87,8 @@ jobs:
         run: |
           tool=scripts/ci/inote-pages/bundle.py
           name="$(python3 "$tool" artifact-name "$GITHUB_REPOSITORY")"
-          gh api "repos/AdingApkgg/adx-dl/actions/runs/$INOTE_SOURCE_RUN_ID/attempts/$INOTE_SOURCE_RUN_ATTEMPT" \
+          source_run="repos/AdingApkgg/adx-dl/actions/runs/$INOTE_SOURCE_RUN_ID"
+          gh api "$source_run/attempts/$INOTE_SOURCE_RUN_ATTEMPT" \
             > "$RUNNER_TEMP/inote-source-run.json"
           python3 "$tool" verify-run "$RUNNER_TEMP/inote-source-run.json"
           printf 'artifact_name=%s\n' "$name" >> "$GITHUB_OUTPUT"
@@ -93,6 +116,7 @@ jobs:
 
       - name: Upload only the tar as this run's local Pages artifact
         if: inputs.deploy
+        id: upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: github-pages
@@ -105,14 +129,100 @@ jobs:
     if: inputs.deploy
     needs: prepare
     runs-on: ubuntu-26.04
-    timeout-minutes: 20
+    timeout-minutes: ${{ fromJson(needs.prepare.outputs.deploy_timeout) }}
     permissions:
       pages: write
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: >-
+        ${{ steps.deployment.outputs.page_url ||
+        steps.long_deployment.outputs.page_url }}
     steps:
       - name: Deploy this repository's Pages artifact
+        if: ${{ fromJson(inputs.deploy_wait_minutes || '10') <= 10 }}
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346
+
+      # Same public API as actions/deploy-pages (create, poll, cancel), but
+      # without its fixed 10-minute limit: a slow file sync is left to finish
+      # instead of cancelled.
+      - name: Deploy this repository's Pages artifact and keep waiting
+        if: ${{ fromJson(inputs.deploy_wait_minutes || '10') > 10 }}
+        id: long_deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ needs.prepare.outputs.artifact_id }}
+          WAIT_MINUTES: ${{ inputs.deploy_wait_minutes }}
+        run: |
+          set -euo pipefail
+          repo=$GITHUB_REPOSITORY
+          request="$RUNNER_TEMP/inote-pages-deployment-request.json"
+          response="$RUNNER_TEMP/inote-pages-deployment.json"
+          # actions/deploy-pages calls core.getIDToken() with no audience; the
+          # default is the repository owner (https://github.com/<owner>).
+          oidc_token=$(curl -fsSL --retry 3 \
+            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL" | jq -er .value)
+          jq -n --argjson artifact_id "$ARTIFACT_ID" \
+            --arg pages_build_version "$GITHUB_SHA" \
+            --arg oidc_token "$oidc_token" \
+            '{artifact_id:$artifact_id,
+              pages_build_version:$pages_build_version,
+              oidc_token:$oidc_token}' > "$request"
+          jq -e --arg sha "$GITHUB_SHA" '
+            (.artifact_id | type) == "number" and
+            .pages_build_version == $sha and
+            (.oidc_token | type) == "string" and
+            (.oidc_token | length) > 0' "$request" > /dev/null
+          unset oidc_token
+          gh api -X POST "repos/$repo/pages/deployments" --input "$request" \
+            > "$response"
+          rm -f "$request"
+          id=$(jq -r '.id // (.status_url // "" | split("/") | last) // empty' \
+            "$response")
+          [[ $id =~ ^[0-9]+$ ]] || id=$GITHUB_SHA
+          page_url=$(jq -r '.page_url // ""' "$response")
+          printf 'page_url=%s\n' "$page_url" >> "$GITHUB_OUTPUT"
+          echo "Created deployment $id for $GITHUB_SHA"
+          deadline=$(( $(date +%s) + WAIT_MINUTES * 60 ))
+          interval=5
+          errors=0
+          while :; do
+            sleep "$interval"
+            if status=$(gh api "repos/$repo/pages/deployments/$id" \
+              --jq .status 2> /dev/null); then
+              errors=0
+              echo "Current status: $status"
+              case $status in
+                succeed)
+                  printf 'status=succeed\n' >> "$GITHUB_OUTPUT"
+                  exit 0
+                  ;;
+                deployment_failed | deployment_content_failed | \
+                deployment_attempt_failed | deployment_cancelled | \
+                deployment_lost)
+                  echo "::error::Pages deployment $id ended with $status"
+                  exit 1
+                  ;;
+              esac
+              interval=$(( interval * 3 / 2 ))
+              (( interval <= 30 )) || interval=30
+            else
+              errors=$(( errors + 1 ))
+              echo "Status request failed ($errors)"
+              if (( errors >= 10 )); then
+                gh api -X POST \
+                  "repos/$repo/pages/deployments/$id/cancel" || true
+                echo "::error::Too many status errors; deployment $id cancelled"
+                exit 1
+              fi
+            fi
+            if (( $(date +%s) >= deadline )); then
+              gh api -X POST \
+                "repos/$repo/pages/deployments/$id/cancel" || true
+              echo "::error::Timeout reached after $WAIT_MINUTES minutes"
+              echo "::error::Deployment $id cancelled"
+              exit 1
+            fi
+          done

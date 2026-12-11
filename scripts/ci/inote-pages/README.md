@@ -1,6 +1,6 @@
 # inote 分语言 Pages：构建与发布手册
 
-源仓 `AdingApkgg/adx-dl` 只构建。九个发布仓 `AdingApkgg/inote-<locale>` 各自部署本站，语言固定为仓库名后缀：`zh`、`zht`、`ja`、`en`、`id`、`vi`、`ko`、`ms`、`fil`。每站都直接使用自己的根路径，如 `/`、`/charts`、`/charts/<shortid>`；不是 `/en/charts`，首页也不是转跳页。此流程不触发原主站部署、不移动 `pages-live`、不提交 IndexNow，也不改 DNS、自定义域名或 Pages 设置。
+源仓 `AdingApkgg/adx-dl` 只构建。九个发布仓 `AdingApkgg/inote-<locale>` 各自部署本站，语言固定为仓库名后缀：`zh`、`zht`、`ja`、`en`、`id`、`vi`、`ko`、`ms`、`fil`。每站都直接使用自己的根路径，如 `/`、`/charts`、`/charts/<shortid>`；不是 `/en/charts`，首页也不是转跳页。此流程不提交 IndexNow，也不改 DNS、自定义域名或 Pages 设置。简中主站 `adxdls.saop.cc` 同样由 `inote-zh` 发布；旧的整站流程 `deploy-gh-pages.yml` 和 `pages-live` 标签已停用，不要再按它们操作。
 
 ## 源仓构建
 
@@ -16,6 +16,12 @@
 2. 检查目标工作流摘要的 manifest：目标仓、locale、origin、源 SHA/attempt、快照 SHA-256、tar SHA-256。校验器也检查 tar 结构、根路由、首页与一个谱面详情的 `lang` 和 canonical。摘要说明产物通过闸门，不说明任何 Pages 已上线；摘要和 SHA-256 绑定到受信源 `main` 及 GitHub run，不是独立的签名证明。
 3. 获准发布后，同一组标识重跑目标的手动 dispatch，这次明确选 `deploy=true`。准备 job 重新验包，只把 `artifact.tar` 上传为**本仓本次 run** 的 `github-pages` artifact；独立 deploy job 调 `actions/deploy-pages`。没有自动 fan-out，也没有跨仓写令牌。九个站点不是原子发布；若某仓失败，用同一原始包补发。
 4. 回滚时用上一个已知正常且还在保留期的源 run 和原快照，重新走校验与审批。源包请求保留 14 天，目标运行内的 `github-pages` 包请求保留 1 天，实际受 GitHub 策略与删除影响。过期后不能从同一 SHA 重新抓目录来冒充原包。
+
+### 等待 Pages 同步
+
+- `deploy_wait_minutes` 默认 `10`，允许 `10`–`60`，只在 `deploy=true` 时生效。`actions/deploy-pages` 把等待上限固定在 10 分钟，到点会主动取消部署；实测同一个包曾连续十多次停在 `syncing_files` 被取消，而换一次部署身份后几十秒就完成，所以需要更长的窗口来区分「慢」和「卡住」。
+- 大于 `10` 时模板不调用 `actions/deploy-pages`，改用同一组 GitHub API 做同样的事：取默认 audience 的 OIDC 令牌，`POST /repos/{owner}/{repo}/pages/deployments`（`artifact_id`、`pages_build_version`、`oidc_token`），再轮询部署状态。`succeed` 算成功；终态错误状态直接失败；超过等待上限或连续 10 次查询出错才取消部署。响应里没有部署 ID 时沿用官方 action 的做法，用本次提交 SHA 查询。
+- deploy job 的超时是等待上限加 10 分钟，在准备 job 算好再传给 deploy job（Actions 表达式没有算术运算）。包、校验和权限与默认路径完全相同。
 
 ### 跨仓权限和实测门槛
 
