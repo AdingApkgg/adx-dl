@@ -7,7 +7,7 @@ import useSWR from "swr";
 import { EyeIcon } from "lucide-react";
 
 import { RollingNumber } from "@astrodx/ui/motion";
-import { defaultLocale, getDictionary, isSupportedLocale, locales } from "@/lib/i18n";
+import { defaultLocale, getDictionary, getLocaleFromPath, locales } from "@/lib/i18n";
 import { cn } from "@astrodx/ui/lib/utils";
 
 // Self-hosted busuanzi-compatible counter. `POST /api` increments and returns
@@ -126,9 +126,7 @@ function usePageViews(): PageViews | null | undefined {
 // same way the provider does.
 function usePageViewsDictionary() {
   const pathname = usePathname();
-  const maybeLocale = pathname.split("/")[1];
-  const locale = maybeLocale && isSupportedLocale(maybeLocale) ? maybeLocale : defaultLocale;
-  return getDictionary(locale).pageViews;
+  return getDictionary(getLocaleFromPath(pathname)).pageViews;
 }
 
 const numberFormatter = new Intl.NumberFormat("en-US");

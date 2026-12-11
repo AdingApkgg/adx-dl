@@ -6,9 +6,9 @@ import {
   readLocaleBannerDismissed,
   readPreferredLocale,
   storeLocaleBannerDismissed,
-  storePreferredLocale,
 } from "@/app/locale-preference";
-import { buildLocalePath, type PrefixedLocale } from "@/lib/i18n";
+import { getBrowserLocale, type PrefixedLocale } from "@/lib/i18n";
+import { buildLocaleNavigationHref } from "@/lib/site-url";
 
 export type LocaleSuggestion = {
   target: PrefixedLocale;
@@ -31,17 +31,13 @@ export function useLocaleSuggestion(enabled: boolean): LocaleSuggestion | null {
     const stored = readPreferredLocale();
     // An explicit zh pick wins over the browser language: stay quiet.
     if (stored === "zh") return;
-    let candidate: PrefixedLocale | null = stored === "en" || stored === "ja" ? stored : null;
-    if (!candidate) {
-      const language = (navigator.languages?.[0] ?? navigator.language ?? "").toLowerCase();
-      if (language.startsWith("en")) candidate = "en";
-      else if (language.startsWith("ja")) candidate = "ja";
-    }
-    if (!candidate) return;
+    const language = navigator.languages?.[0] ?? navigator.language ?? "";
+    const candidate = stored ?? getBrowserLocale(language);
+    if (!candidate || candidate === "zh") return;
     const { pathname, search, hash } = window.location;
     // Intentional one-time sync from external systems (localStorage + URL)
     // after mount — SSR must render nothing to keep the static zh HTML clean.
-    setHref(`${buildLocalePath(pathname, candidate)}${search}${hash}`);
+    setHref(`${buildLocaleNavigationHref(pathname, candidate)}${search}${hash}`);
     setTarget(candidate);
   }, [enabled]);
 
@@ -53,5 +49,3 @@ export function useLocaleSuggestion(enabled: boolean): LocaleSuggestion | null {
   if (!target || !href) return null;
   return { target, href, dismiss };
 }
-
-export { storePreferredLocale };

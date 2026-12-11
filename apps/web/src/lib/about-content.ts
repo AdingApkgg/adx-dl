@@ -1,3 +1,4 @@
+import { aboutTranslations, SISTER_SITE_VNS } from "@/lib/about-translations";
 import {
   QQ_COMMUNITY,
   SITE_REPOSITORY as SOURCE_REPOSITORY,
@@ -7,9 +8,10 @@ import type { ContentSection } from "@/lib/content-sections";
 import { ASTRODX_APP_REPOSITORY } from "@/lib/friend-links";
 import type { Locale } from "@/lib/i18n";
 
-const SISTER_SITE_VNS = "https://gal.saop.cc/";
+type AboutLocale = Locale | keyof typeof aboutTranslations;
 
-export const aboutSections: Record<Locale, ContentSection[]> = {
+export const aboutSections: Record<AboutLocale, ContentSection[]> = {
+  ...aboutTranslations,
   zh: [
     {
       id: "site",

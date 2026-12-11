@@ -16,6 +16,7 @@ import { buildVersionFilterHref } from "@/lib/catalog-links";
 import {
   buildLocalePath,
   getDictionary,
+  getHtmlLang as getStructuredDataLanguage,
   getStaticPageMetadata,
   locales,
   type Locale,
@@ -37,9 +38,8 @@ function siteName(locale: Locale): string {
 const canonicalSiteName = getDictionary("zh").siteName;
 
 function siteNameAlternates(locale: Locale): string[] {
-  return locales
-    .filter((candidate) => candidate !== locale)
-    .map((candidate) => getDictionary(candidate).siteName);
+  const ownName = siteName(locale);
+  return [...new Set(locales.map(siteName))].filter((name) => name !== ownName);
 }
 const organizationId = `${siteUrl}/#organization`;
 const websiteId = `${siteUrl}/#website`;
@@ -55,14 +55,6 @@ const maintainerProfile = "https://github.com/AdingApkgg";
 const communityUrl = "https://t.me/FullDiveSAO";
 
 type JsonLdValue = Record<string, unknown>;
-
-function getStructuredDataLanguage(locale: Locale) {
-  if (locale === "zh") {
-    return "zh-CN";
-  }
-
-  return locale;
-}
 
 function toAbsoluteUrl(pathname: string) {
   if (!pathname) {
@@ -546,8 +538,8 @@ export function buildChartDetailStructuredData(
             "@type": "AudioObject",
             name: `${title} — audio`,
             contentUrl: toAbsoluteUrl(entry.media.audio_url),
+            // The catalog does not specify the language of the audio track.
             encodingFormat: "audio/mpeg",
-            inLanguage: getStructuredDataLanguage(locale),
           },
         }
       : {}),

@@ -191,7 +191,7 @@ describe("default zh routes", () => {
     expect(html).toContain("https://t.me/FullDiveSAO");
   });
 
-  test("donate route renders the zh donate view with methods and TRC20 address", async () => {
+  test("donate route renders PayPal, Chinese QR payment options and the TRC20 address", async () => {
     const { default: DonatePage } = await import("./(default)/donate/page");
 
     const html = renderToStaticMarkup(<DonatePage />);
@@ -199,6 +199,15 @@ describe("default zh routes", () => {
     expect(html).toContain("请站长喝杯咖啡");
     expect(html).toContain("爱发电");
     expect(html).toContain("Patreon");
+    expect(html).toContain("Ko-fi");
+    expect(html).toContain("https://ko-fi.com/narusaka");
+    expect(html).toContain("https://paypal.me/asunanarusaka");
+    expect(html).toContain("https://liberapay.com/iii/");
+    expect(html).toContain("通过 Liberapay 定期支持本站");
+    expect(html).toContain("/img/wechatpay.webp");
+    expect(html).toContain('aria-label="微信支付与支付宝"');
+    expect(html).toContain('aria-pressed="false"');
+    expect(html).toContain(">支付宝</button>");
     expect(html).toContain("https://afdian.com/a/scale");
     expect(html).toContain("https://patreon.com/KirigayaAsuna");
     expect(html).toContain("TGXpGgXBrFGjQLX8WuS3QAswCGzFyrnp1r");

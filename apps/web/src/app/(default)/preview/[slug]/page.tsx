@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import { getRootRouteLocale } from "@/app/root-route-locale";
 import { ChartPreviewPageView } from "@/components/site/chart-preview-page";
 import { readCatalogEntries, readEntryByRouteSlug } from "@/lib/catalog";
 import { entrySlug } from "@/lib/route-slug";
@@ -19,7 +20,7 @@ async function resolvePage(props: Props) {
   const params = await props.params;
   const entry = await readEntryByRouteSlug(params.slug);
   if (!entry?.files.maidata) notFound();
-  return { entry, locale: "zh" as import("@/lib/i18n").Locale };
+  return { entry, locale: getRootRouteLocale() };
 }
 
 export async function generateMetadata(props: Props): Promise<Metadata> {

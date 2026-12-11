@@ -71,7 +71,7 @@ describe("structured data builders", () => {
       // English page → English name, with the other spellings as alternates so
       // the Chinese name still resolves to this entity.
       name: "INOTE Chart Archive",
-      alternateName: ["INOTE 谱面资源", "INOTE 譜面アーカイブ"],
+      alternateName: expect.arrayContaining(["INOTE 谱面资源", "INOTE 譜面アーカイブ"]),
       url: "https://adxdls.saop.cc",
       logo: "https://adxdls.saop.cc/brand-icon.png",
       sameAs: [
@@ -89,7 +89,7 @@ describe("structured data builders", () => {
       "@type": "WebSite",
       "@id": "https://adxdls.saop.cc/#website",
       name: "INOTE Chart Archive",
-      alternateName: ["INOTE 谱面资源", "INOTE 譜面アーカイブ"],
+      alternateName: expect.arrayContaining(["INOTE 谱面资源", "INOTE 譜面アーカイブ"]),
       url: "https://adxdls.saop.cc/en",
       inLanguage: "en",
       publisher: { "@id": "https://adxdls.saop.cc/#organization" },
@@ -127,6 +127,22 @@ describe("structured data builders", () => {
       isPartOf: "https://adxdls.saop.cc",
       includedInDataCatalog: { "@id": "https://adxdls.saop.cc/#data-catalog" },
     });
+  });
+
+  test("uses BCP 47 in JSON-LD while keeping the route locale in URLs", async () => {
+    const { buildHomeStructuredData } = await import("./structured-data");
+    for (const [locale, lang] of [
+      ["zht", "zh-Hant"], ["id", "id"], ["vi", "vi"],
+      ["ko", "ko"], ["ms", "ms"], ["fil", "fil"],
+    ] as const) {
+      const { "@graph": graph } = buildHomeStructuredData(locale) as {
+        "@graph": Array<{ "@type": string; name: string; alternateName: string[] }>;
+      };
+      const website = graph.find((node) => node["@type"] === "WebSite")!;
+      expect(website).toMatchObject({ inLanguage: lang, url: `https://adxdls.saop.cc/${locale}` });
+      expect(website.alternateName).not.toContain(website.name);
+      expect(new Set(website.alternateName).size).toBe(website.alternateName.length);
+    }
   });
 
   test("buildHomeFaqStructuredData emits a FAQPage with localized questions", async () => {
@@ -237,6 +253,8 @@ describe("structured data builders", () => {
     });
     // The fabricated duration:"PT0S" must be gone.
     expect(recording).not.toHaveProperty("duration");
+    expect(recording.audio).toMatchObject({ "@type": "AudioObject" });
+    expect(recording.audio).not.toHaveProperty("inLanguage");
     expect(recording.description).toBe(buildChartDescription(entry, "zh"));
     // BPM is emitted as a real number under the schema.org property name.
     expect(recording.additionalProperty).toEqual(

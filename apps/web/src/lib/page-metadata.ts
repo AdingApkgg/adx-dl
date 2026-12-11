@@ -1,3 +1,5 @@
+import { getLicenseCopy } from "@/components/site/license-view";
+import { getLive2DCopy } from "@/components/site/live2d/live2d-copy";
 import { TEAM_PATH, teamCopy } from "@/lib/team-content";
 import type { Metadata } from "next";
 import { chartPreviewDescription, chartPreviewSeoTitle } from "./chart-preview-copy";
@@ -12,6 +14,7 @@ import {
 } from "@/lib/catalog-shared";
 import {
   buildLocalePath,
+  getDeploymentLocale,
   getDictionary,
   getStaticPageMetadata,
   locales,
@@ -19,7 +22,7 @@ import {
   type StaticPageMetadataKey,
 } from "@/lib/i18n";
 import { entrySlug } from "@/lib/route-slug";
-import { resolveSiteUrl } from "@/lib/site-url";
+import { buildPublishedLanguageAlternates, resolveSiteUrl } from "@/lib/site-url";
 
 const siteUrl = resolveSiteUrl(process.env.NEXT_PUBLIC_SITE_URL);
 const openGraphImageUrl = `${siteUrl}/opengraph-image.png`;
@@ -47,6 +50,12 @@ const ogLocaleMap: Record<Locale, string> = {
   zh: "zh_CN",
   en: "en_US",
   ja: "ja_JP",
+  zht: "zh_TW",
+  id: "id_ID",
+  vi: "vi_VN",
+  ko: "ko_KR",
+  ms: "ms_MY",
+  fil: "fil_PH",
 };
 
 type OpenGraphType = "website" | "music.song";
@@ -64,7 +73,7 @@ type PageMetadataOptions = {
   indexable?: boolean;
 };
 
-const staticSeoTitles: Record<Locale, Record<StaticPageMetadataKey, string>> = {
+const staticSeoTitles: Partial<Record<Locale, Record<StaticPageMetadataKey, string>>> = {
   zh: {
     home: "INOTE 谱面资料站与下载入口",
     charts: "INOTE 谱面浏览与下载目录",
@@ -79,7 +88,7 @@ const staticSeoTitles: Record<Locale, Record<StaticPageMetadataKey, string>> = {
   },
 };
 
-const licensePageMetadata: Record<Locale, { title: string; description: string }> = {
+const licensePageMetadata: Partial<Record<Locale, { title: string; description: string }>> = {
   zh: {
     title: "INOTE 谱面资源许可、来源与使用说明",
     description:
@@ -97,18 +106,13 @@ const licensePageMetadata: Record<Locale, { title: string; description: string }
   },
 };
 
-function buildLanguageAlternates(pathname: string) {
-  return {
-    "x-default": buildLocalePath(pathname, "zh"),
-    "zh-CN": buildLocalePath(pathname, "zh"),
-    en: buildLocalePath(pathname, "en"),
-    ja: buildLocalePath(pathname, "ja"),
-  };
+function staticSeoTitle(locale: Locale, page: StaticPageMetadataKey, fallback: string): string {
+  return staticSeoTitles[locale]?.[page] ?? fallback;
 }
 
 function buildCanonicalUrl(pathname: string, locale: Locale) {
   const canonicalPath = buildLocalePath(pathname, locale);
-  return `${siteUrl}${canonicalPath === "/" ? "" : canonicalPath}`;
+  return `${siteUrl}${canonicalPath === "/" && !getDeploymentLocale() ? "" : canonicalPath}`;
 }
 
 function buildAlternateLocales(locale: Locale): string[] {
@@ -127,10 +131,6 @@ function buildDetailKeywords(locale: Locale, entry: CatalogEntry) {
   ].filter(Boolean);
 }
 
-function staticSeoTitle(locale: Locale, page: StaticPageMetadataKey): string {
-  return staticSeoTitles[locale][page];
-}
-
 function buildChartDetailSeoTitle(locale: Locale, entry: CatalogEntry): string {
   const title = formatEntryTitle(entry, locale);
 
@@ -140,7 +140,9 @@ function buildChartDetailSeoTitle(locale: Locale, entry: CatalogEntry): string {
   if (locale === "ja") {
     return `${title} INOTE 譜面情報とダウンロード`;
   }
-  return `${title} INOTE Chart Details and Download`;
+  return locale === "en"
+    ? `${title} INOTE Chart Details and Download`
+    : `${title} — ${getDictionary(locale).detail.aboutChart}`;
 }
 
 function buildGuestbookSeoTitle(locale: Locale): string {
@@ -150,7 +152,7 @@ function buildGuestbookSeoTitle(locale: Locale): string {
   if (locale === "ja") {
     return "INOTE プレイヤーのゲストブックとフィードバック";
   }
-  return "INOTE Player Guestbook and Feedback";
+  return locale === "en" ? "INOTE Player Guestbook and Feedback" : getDictionary(locale).guestbook.title;
 }
 
 function buildLinksSeoTitle(locale: Locale): string {
@@ -160,7 +162,7 @@ function buildLinksSeoTitle(locale: Locale): string {
   if (locale === "ja") {
     return "maimai と AstroDX の関連リンク集";
   }
-  return "maimai and AstroDX Community Links";
+  return locale === "en" ? "maimai and AstroDX Community Links" : getDictionary(locale).links.title;
 }
 
 function buildCommunitySeoTitle(locale: Locale): string {
@@ -170,7 +172,7 @@ function buildCommunitySeoTitle(locale: Locale): string {
   if (locale === "ja") {
     return "AstroDX プレイヤーコミュニティと交流グループ";
   }
-  return "AstroDX Player Community and Groups";
+  return locale === "en" ? "AstroDX Player Community and Groups" : getDictionary(locale).community.title;
 }
 
 function buildDonateSeoTitle(locale: Locale): string {
@@ -180,7 +182,7 @@ function buildDonateSeoTitle(locale: Locale): string {
   if (locale === "ja") {
     return "INOTE 譜面アーカイブへの寄付・サポート";
   }
-  return "Support the INOTE Chart Archive";
+  return locale === "en" ? "Support the INOTE Chart Archive" : getDictionary(locale).donate.title;
 }
 
 function buildAboutSeoTitle(locale: Locale): string {
@@ -190,7 +192,7 @@ function buildAboutSeoTitle(locale: Locale): string {
   if (locale === "ja") {
     return "INOTE 譜面アーカイブについて";
   }
-  return "About the INOTE Chart Archive";
+  return locale === "en" ? "About the INOTE Chart Archive" : getDictionary(locale).about.title;
 }
 
 function buildGuideSeoTitle(locale: Locale): string {
@@ -200,7 +202,7 @@ function buildGuideSeoTitle(locale: Locale): string {
   if (locale === "ja") {
     return "AstroDX のインストール・ダウンロード・譜面導入ガイド";
   }
-  return "AstroDX Install, Download and Chart Import Guide";
+  return locale === "en" ? "AstroDX Install, Download and Chart Import Guide" : getDictionary(locale).guide.title;
 }
 
 function buildMusicSeoTitle(locale: Locale): string {
@@ -210,7 +212,7 @@ function buildMusicSeoTitle(locale: Locale): string {
   if (locale === "ja") {
     return "INOTE 譜面のミュージックライブラリとバージョン別プレイリスト";
   }
-  return "INOTE Music Library and Version Playlists";
+  return locale === "en" ? "INOTE Music Library and Version Playlists" : getDictionary(locale).music.title;
 }
 
 function buildChangelogSeoTitle(locale: Locale): string {
@@ -220,7 +222,7 @@ function buildChangelogSeoTitle(locale: Locale): string {
   if (locale === "ja") {
     return "INOTE 譜面の収録更新履歴";
   }
-  return "INOTE Chart Archive Changelog";
+  return locale === "en" ? "INOTE Chart Archive Changelog" : getDictionary(locale).changelog.title;
 }
 
 function buildNoticesSeoTitle(locale: Locale): string {
@@ -230,7 +232,7 @@ function buildNoticesSeoTitle(locale: Locale): string {
   if (locale === "ja") {
     return "INOTE 譜面アーカイブのお知らせ";
   }
-  return "INOTE Chart Archive Site Notices";
+  return locale === "en" ? "INOTE Chart Archive Site Notices" : getDictionary(locale).notices.title;
 }
 
 function buildVersionsSeoTitle(locale: Locale): string {
@@ -240,7 +242,7 @@ function buildVersionsSeoTitle(locale: Locale): string {
   if (locale === "ja") {
     return "maimai DX バージョン別譜面一覧";
   }
-  return "maimai DX Version Chart Browser";
+  return locale === "en" ? "maimai DX Version Chart Browser" : getDictionary(locale).versions.title;
 }
 
 export function buildPageMetadata({
@@ -266,7 +268,7 @@ export function buildPageMetadata({
     robots: indexable ? robots : noIndexRobots,
     alternates: {
       canonical: canonicalUrl,
-      languages: buildLanguageAlternates(pathname),
+      languages: buildPublishedLanguageAlternates(pathname),
     },
     openGraph: {
       type: ogType,
@@ -296,7 +298,7 @@ export function buildLocalizedPageMetadata(
   return buildPageMetadata({
     locale,
     pathname: pageMetadata.pathname,
-    title: staticSeoTitle(locale, page),
+    title: staticSeoTitle(locale, page, pageMetadata.title),
     description: pageMetadata.description,
     keywords: pageMetadata.keywords,
   });
@@ -308,7 +310,7 @@ export function buildHomePageMetadata(locale: Locale): Metadata {
   return buildPageMetadata({
     locale,
     pathname: pageMetadata.pathname,
-    title: staticSeoTitle(locale, "home"),
+    title: staticSeoTitle(locale, "home", pageMetadata.title),
     description: pageMetadata.description,
     keywords: pageMetadata.keywords,
     image: homeOpenGraphImageUrl,
@@ -363,7 +365,7 @@ export function buildDonatePageMetadata(locale: Locale): Metadata {
     pathname: "/donate",
     title: buildDonateSeoTitle(locale),
     description: dictionary.seo.donate,
-    keywords: ["AstroDX", siteName(locale), donate.title, "爱发电", "Patreon", "USDT", "donate"],
+    keywords: ["AstroDX", siteName(locale), donate.title, "WeChat Pay", "Alipay", "爱发电", "Patreon", "Ko-fi", "PayPal", "Liberapay", "USDT", "donate"],
   });
 }
 
@@ -474,7 +476,7 @@ function buildUiSeoTitle(locale: Locale): string {
   if (locale === "ja") {
     return "INOTE 譜面アーカイブのデザインシステム";
   }
-  return "INOTE Chart Archive Design System";
+  return locale === "en" ? "INOTE Chart Archive Design System" : getDictionary(locale).ui.title;
 }
 
 /**
@@ -482,7 +484,7 @@ function buildUiSeoTitle(locale: Locale): string {
  * nav: it documents the design system for whoever maintains the site, and a
  * chart archive's search presence should not be diluted with a component list.
  */
-const live2dPageMetadata: Record<Locale, { title: string; description: string }> = {
+const live2dPageMetadata: Partial<Record<Locale, { title: string; description: string }>> = {
   zh: {
     title: "Live2D 看板娘",
     description: "INOTE 谱面资源的 Live2D 看板娘：换装、换人、一言与拍照，手机和触屏设备也能使用。",
@@ -501,7 +503,7 @@ const live2dPageMetadata: Record<Locale, { title: string; description: string }>
 
 // A plaything rather than content: kept out of the index like /ui.
 export function buildLive2DPageMetadata(locale: Locale): Metadata {
-  const page = live2dPageMetadata[locale];
+  const page = live2dPageMetadata[locale] ?? getLive2DCopy(locale).page;
   return buildPageMetadata({
     locale,
     pathname: "/live2d",
@@ -550,7 +552,7 @@ export function buildVersionsPageMetadata(locale: Locale): Metadata {
 }
 
 export function buildLicensePageMetadata(locale: Locale): Metadata {
-  const meta = licensePageMetadata[locale];
+  const meta = licensePageMetadata[locale] ?? getLicenseCopy(locale);
 
   return buildPageMetadata({
     locale,
@@ -562,8 +564,7 @@ export function buildLicensePageMetadata(locale: Locale): Metadata {
       siteName(locale),
       "license",
       "usage notes",
-      "谱面来源",
-      "许可说明",
+      meta.title,
       "maimai",
     ],
   });

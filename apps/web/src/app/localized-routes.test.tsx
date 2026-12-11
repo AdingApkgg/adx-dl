@@ -96,11 +96,15 @@ mock.module("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
+const prefixedLocaleParams = ["en", "ja", "zht", "id", "vi", "ko", "ms", "fil"].map(
+  (locale) => ({ locale })
+);
+
 describe("localized routes", () => {
   test("localized home route renders shared view for en and ja", async () => {
     const { default: LocalizedHomePage, generateStaticParams } = await import("./[locale]/page");
 
-    expect(await generateStaticParams()).toEqual([{ locale: "en" }, { locale: "ja" }]);
+    expect(await generateStaticParams()).toEqual(prefixedLocaleParams);
 
     const enHtml = renderToStaticMarkup(
       await LocalizedHomePage({
@@ -125,7 +129,7 @@ describe("localized routes", () => {
     const { default: LocalizedChartsPage, generateStaticParams: chartStaticParams } =
       await import("./[locale]/charts/page");
 
-    expect(await chartStaticParams()).toEqual([{ locale: "en" }, { locale: "ja" }]);
+    expect(await chartStaticParams()).toEqual(prefixedLocaleParams);
 
     const chartsHtml = renderToStaticMarkup(
       await LocalizedChartsPage({
@@ -147,7 +151,7 @@ describe("localized routes", () => {
     expect(jaChartsHtml).toContain("曲目 1");
   });
 
-  test("localized chart detail route renders shared localized view and generates en ja params", async () => {
+  test("localized chart detail route renders shared localized view and generates locale params", async () => {
     const { default: LocalizedChartDetailPage, dynamicParams, generateStaticParams } = await import(
       "./[locale]/charts/[slug]/page"
     );
@@ -155,9 +159,7 @@ describe("localized routes", () => {
 
     expect(dynamicParams).toBe(false);
     expect(await generateStaticParams()).toEqual(
-      ["en", "ja"].flatMap((locale) =>
-        expectedSlugs.map((slug) => ({ locale, slug }))
-      )
+      prefixedLocaleParams.flatMap(({ locale }) => expectedSlugs.map((slug) => ({ locale, slug })))
     );
 
     const enHtml = renderToStaticMarkup(
@@ -189,7 +191,7 @@ describe("localized routes", () => {
     );
     const { default: LocalizedDonatePage } = await import("./[locale]/donate/page");
 
-    expect(await generateStaticParams()).toEqual([{ locale: "en" }, { locale: "ja" }]);
+    expect(await generateStaticParams()).toEqual(prefixedLocaleParams);
 
     const enCommunityHtml = renderToStaticMarkup(
       await LocalizedCommunityPage({ params: Promise.resolve({ locale: "en" }) })
@@ -213,8 +215,19 @@ describe("localized routes", () => {
 
     expect(enDonateHtml).toContain("Buy me a coffee");
     expect(enDonateHtml).toContain("Afdian");
+    expect(enDonateHtml).toContain("Ko-fi");
+    expect(enDonateHtml).toContain("https://ko-fi.com/narusaka");
+    expect(enDonateHtml).toContain("https://paypal.me/asunanarusaka");
+    expect(enDonateHtml).toContain("https://liberapay.com/iii/");
+    expect(enDonateHtml).toContain("Support the site with recurring donations on Liberapay");
+    expect(enDonateHtml).toContain("/img/wechatpay.webp");
+    expect(enDonateHtml).toContain("WeChat Pay");
+    expect(jaDonateHtml).toContain("PayPal");
+    expect(jaDonateHtml).toContain("https://liberapay.com/iii/");
+    expect(jaDonateHtml).toContain("Liberapay で継続的にサイトを支援できます");
     expect(enDonateHtml).toContain("TGXpGgXBrFGjQLX8WuS3QAswCGzFyrnp1r");
     expect(jaDonateHtml).toContain("管理人にコーヒーを一杯");
+    expect(jaDonateHtml).toContain("Ko-fi");
     expect(jaDonateHtml).toContain("アドレスをコピー");
   });
 
@@ -293,7 +306,7 @@ describe("localized routes", () => {
     const { default: LocalizedMusicPage } = await import("./[locale]/music/page");
     const { default: LocalizedChangelogPage } = await import("./[locale]/changelog/page");
 
-    expect(await generateStaticParams()).toEqual([{ locale: "en" }, { locale: "ja" }]);
+    expect(await generateStaticParams()).toEqual(prefixedLocaleParams);
 
     const enGuideHtml = renderToStaticMarkup(
       await LocalizedGuidePage({ params: Promise.resolve({ locale: "en" }) })

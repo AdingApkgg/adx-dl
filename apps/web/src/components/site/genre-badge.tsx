@@ -1,4 +1,4 @@
-import { genreInfo, type CatalogEntry } from "@/lib/catalog-shared";
+import { genreInfo, genreLabel, type CatalogEntry } from "@/lib/catalog-shared";
 import type { Locale } from "@/lib/i18n";
 import { cn } from "@astrodx/ui/lib/utils";
 
@@ -24,7 +24,7 @@ export function GenreBadge({ entry, locale, className }: GenreBadgeProps) {
         className
       )}
     >
-      {info[locale]}
+      {genreLabel(entry, locale)}
     </span>
   );
 }

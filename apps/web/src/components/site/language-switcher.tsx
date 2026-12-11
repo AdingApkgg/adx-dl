@@ -1,10 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CheckIcon, GlobeIcon } from "lucide-react";
 
-import { storePreferredLocale } from "@/app/locale-preference";
 import { EASE_OUT, motion, springSoft } from "@astrodx/ui/motion";
 import { Button } from "@astrodx/ui/components/button";
 import {
@@ -17,9 +15,10 @@ import {
   getDictionary,
   getHtmlLang,
   locales,
-  switchLocale,
   type Locale,
 } from "@/lib/i18n";
+import { buildLocaleNavigationHref } from "@/lib/site-url";
+import { LocaleNavigationLink } from "./locale-navigation-link";
 
 type LanguageSwitcherProps = {
   locale: Locale;
@@ -37,33 +36,7 @@ export function LanguageSwitcher({ locale, pathname }: LanguageSwitcherProps) {
   const router = useRouter();
   const dictionary = getDictionary(locale);
 
-  const handleSelect = (
-    event: React.MouseEvent<HTMLAnchorElement>,
-    targetLocale: Locale
-  ) => {
-    // Remember the explicit pick even for modified clicks (new tab, etc.).
-    storePreferredLocale(targetLocale);
-    if (
-      event.defaultPrevented ||
-      event.button !== 0 ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.shiftKey ||
-      event.altKey
-    ) {
-      return;
-    }
-    // The Link href only carries the pathname; re-read the location at click
-    // time so active filters (?q=&genre=…) and anchors survive the switch.
-    const { search, hash } = window.location;
-    if (!search && !hash) {
-      return;
-    }
-    event.preventDefault();
-    router.push(`${switchLocale(pathname, targetLocale)}${search}${hash}`, {
-      scroll: false,
-    });
-  };
+  const navigateWithSuffix = (href: string) => router.push(href, { scroll: false });
 
   return (
     <DropdownMenu>
@@ -89,14 +62,15 @@ export function LanguageSwitcher({ locale, pathname }: LanguageSwitcherProps) {
           const isActive = targetLocale === locale;
           return (
             <DropdownMenuItem key={targetLocale} asChild>
-              <Link
-                href={switchLocale(pathname, targetLocale)}
+              <LocaleNavigationLink
+                href={buildLocaleNavigationHref(pathname, targetLocale)}
+                targetLocale={targetLocale}
+                navigateWithSuffix={navigateWithSuffix}
                 lang={getHtmlLang(targetLocale)}
                 aria-current={isActive ? "true" : undefined}
                 data-state={isActive ? "checked" : undefined}
-                onClick={(event) => handleSelect(event, targetLocale)}
               >
-                {dictionary.language[targetLocale]}
+                {getDictionary(targetLocale).localeLabel}
                 {/* Menu content mounts on open, so the check pops every time
                     the menu opens — client-only UI, nothing serialized. */}
                 {isActive ? (
@@ -109,7 +83,7 @@ export function LanguageSwitcher({ locale, pathname }: LanguageSwitcherProps) {
                     <CheckIcon />
                   </motion.span>
                 ) : null}
-              </Link>
+              </LocaleNavigationLink>
             </DropdownMenuItem>
           );
         })}

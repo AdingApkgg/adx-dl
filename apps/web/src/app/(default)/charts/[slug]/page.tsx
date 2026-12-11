@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 
+import { getRootRouteLocale } from "@/app/root-route-locale";
 import { ChartDetailPageView } from "@/components/site/page-views";
 import { readEntryByRouteSlug, readRelatedEntries, readRouteSlugs } from "@/lib/catalog";
 import { buildChartDetailMetadata } from "@/lib/page-metadata";
@@ -24,7 +25,7 @@ export async function generateMetadata({
     notFound();
   }
 
-  return buildChartDetailMetadata("zh", entry);
+  return buildChartDetailMetadata(getRootRouteLocale(), entry);
 }
 
 export default async function ChartDetailPage({
@@ -40,5 +41,5 @@ export default async function ChartDetailPage({
   }
 
   const related = await readRelatedEntries(entry);
-  return <ChartDetailPageView entry={entry} related={related} locale="zh" />;
+  return <ChartDetailPageView entry={entry} related={related} locale={getRootRouteLocale()} />;
 }

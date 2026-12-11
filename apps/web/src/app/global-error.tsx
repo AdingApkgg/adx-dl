@@ -4,7 +4,7 @@ import "./globals.css";
 
 import * as React from "react";
 
-import { getDictionary, isSupportedLocale, type Locale } from "@/lib/i18n";
+import { buildLocalePath, defaultLocale, getDeploymentLocale, getDictionary, getHtmlLang, getLocaleFromPath, type Locale } from "@/lib/i18n";
 
 /**
  * Last-resort boundary: it replaces the root layout, so neither the html/body
@@ -21,20 +21,17 @@ export default function GlobalError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  const [locale, setLocale] = React.useState<Locale>("zh");
+  const deploymentLocale = getDeploymentLocale();
+  const [locale, setLocale] = React.useState<Locale>(deploymentLocale ?? defaultLocale);
 
   React.useEffect(() => {
-    const [firstSegment] = window.location.pathname.split("/").filter(Boolean);
-    if (firstSegment && isSupportedLocale(firstSegment)) {
-      setLocale(firstSegment);
-    }
-  }, []);
+    if (!deploymentLocale) setLocale(getLocaleFromPath(window.location.pathname));
+  }, [deploymentLocale]);
 
   const copy = getDictionary(locale).errorPage;
-  const lang = locale === "zh" ? "zh-CN" : locale;
 
   return (
-    <html lang={lang} className="h-full antialiased" suppressHydrationWarning>
+    <html lang={getHtmlLang(locale)} className="h-full antialiased" suppressHydrationWarning>
       <body className="adx-site adx-material min-h-full bg-background text-foreground">
         <main className="mx-auto flex min-h-screen w-full max-w-2xl flex-col items-center justify-center gap-4 px-4 py-24 text-center">
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{copy.title}</h1>
@@ -48,7 +45,7 @@ export default function GlobalError({
               {copy.retry}
             </button>
             <a
-              href={locale === "zh" ? "/" : `/${locale}`}
+              href={buildLocalePath("/", locale)}
               className="inline-flex h-9 items-center justify-center rounded-md border border-border px-4 text-sm font-medium transition-colors hover:bg-accent"
             >
               {copy.backHome}

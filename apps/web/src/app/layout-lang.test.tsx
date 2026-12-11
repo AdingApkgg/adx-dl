@@ -95,6 +95,12 @@ describe("root layout language", () => {
       params: Promise.resolve({ locale: "ja" }),
     });
 
+    const zhtLayout = await LocalizedRootLayout({
+      children: <div>zht</div>,
+      params: Promise.resolve({ locale: "zht" }),
+    });
+
+    expect(zhtLayout.props.lang).toBe("zh-Hant");
     expect(zhLayout.props.lang).toBe("zh-CN");
     expect(enLayout.props.lang).toBe("en");
     expect(jaLayout.props.lang).toBe("ja");

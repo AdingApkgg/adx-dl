@@ -1,12 +1,26 @@
 import type { Locale } from "@/lib/i18n";
 import type { MusicTrack } from "@/lib/music-playlists";
 
+// Song titles and artist names are provider metadata, not interface copy.
+// Only the English site prefers the provider's optional English aliases.
+const trackMetadataLocale: Record<Locale, "original" | "en"> = {
+  zh: "original",
+  en: "en",
+  ja: "original",
+  zht: "original",
+  id: "original",
+  vi: "original",
+  ko: "original",
+  ms: "original",
+  fil: "original",
+};
+
 export function musicTrackTitle(track: MusicTrack, locale: Locale): string {
-  return locale === "en" && track.titleEn ? track.titleEn : track.title;
+  return trackMetadataLocale[locale] === "en" && track.titleEn ? track.titleEn : track.title;
 }
 
 export function musicTrackArtist(track: MusicTrack, locale: Locale): string {
-  return locale === "en" && track.artistEn ? track.artistEn : track.artist;
+  return trackMetadataLocale[locale] === "en" && track.artistEn ? track.artistEn : track.artist;
 }
 
 export function formatPlaybackTime(seconds: number): string {

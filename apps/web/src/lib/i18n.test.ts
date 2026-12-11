@@ -212,6 +212,12 @@ describe("i18n helpers", () => {
       "zh-CN": "/search",
       en: "/en/search",
       ja: "/ja/search",
+      "zh-Hant": "/zht/search",
+      id: "/id/search",
+      vi: "/vi/search",
+      ko: "/ko/search",
+      ms: "/ms/search",
+      fil: "/fil/search",
     });
   });
 
@@ -268,6 +274,12 @@ describe("i18n helpers", () => {
       "zh-CN": "/charts",
       en: "/en/charts",
       ja: "/ja/charts",
+      "zh-Hant": "/zht/charts",
+      id: "/id/charts",
+      vi: "/vi/charts",
+      ko: "/ko/charts",
+      ms: "/ms/charts",
+      fil: "/fil/charts",
     });
     expect(metadata?.openGraph).toMatchObject({
       title: "INOTE 譜面一覧とダウンロードカタログ | INOTE 譜面アーカイブ",

@@ -4,6 +4,12 @@ import {
   TELEGRAM_COMMUNITY,
 } from "@/lib/community-links";
 import type { ContentSection } from "@/lib/content-sections";
+import { guideFil } from "@/lib/guide-translations/fil";
+import { guideId } from "@/lib/guide-translations/id";
+import { guideKo } from "@/lib/guide-translations/ko";
+import { guideMs } from "@/lib/guide-translations/ms";
+import { guideVi } from "@/lib/guide-translations/vi";
+import { guideZht } from "@/lib/guide-translations/zht";
 import type { Locale } from "@/lib/i18n";
 import {
   ASTRODX_APP_ISSUES_URL,
@@ -45,7 +51,18 @@ export const GUIDE_SECTION_IDS = [
 
 export type GuideSectionId = (typeof GUIDE_SECTION_IDS)[number];
 
-export const guideSections: Record<Locale, ContentSection[]> = {
+const guideTranslations = {
+  zht: guideZht,
+  id: guideId,
+  vi: guideVi,
+  ko: guideKo,
+  ms: guideMs,
+  fil: guideFil,
+};
+
+type GuideLocale = Locale | keyof typeof guideTranslations;
+
+export const guideSections: Record<GuideLocale, ContentSection[]> = {
   zh: [
     {
       id: "install",
@@ -571,6 +588,7 @@ export const guideSections: Record<Locale, ContentSection[]> = {
       ],
     },
   ],
+  ...guideTranslations,
 };
 
 /**
@@ -579,7 +597,7 @@ export const guideSections: Record<Locale, ContentSection[]> = {
  * FAQPage whose answers are not on the page, which is exactly what a second,
  * hand-maintained copy of this list would eventually produce.
  */
-export function guideFaqItems(locale: Locale): { q: string; a: string }[] {
+export function guideFaqItems(locale: GuideLocale): { q: string; a: string }[] {
   const section = guideSections[locale].find((entry) => entry.id === "troubleshooting");
 
   return (section?.blocks ?? []).flatMap((block) =>
@@ -594,7 +612,7 @@ export function guideFaqItems(locale: Locale): { q: string; a: string }[] {
  * block structure, and answer engines read the text, not the markup.
  */
 export function guideHowToSteps(
-  locale: Locale
+  locale: GuideLocale
 ): { name: string; text: string; anchor: string }[] {
   return guideSections[locale]
     .filter((section) => section.id !== "troubleshooting")

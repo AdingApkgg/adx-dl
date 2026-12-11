@@ -10,7 +10,7 @@ import { cn } from "@astrodx/ui/lib/utils";
 import { formatEntryArtist, formatEntryTitle } from "@/lib/catalog-shared";
 import { jsonFetcher } from "@/lib/swr-fetcher";
 import type { LibraryCatalog } from "@/lib/chart-library/catalog";
-import { buildLocalePath, type Locale } from "@/lib/i18n";
+import { buildLocalePath, getHtmlLang, type Locale } from "@/lib/i18n";
 import { chartLibraryCopy, LIBRARY_CHANGED_EVENT } from "@/lib/chart-library/copy";
 import type { LibraryChart, LibraryChartPatch } from "@/lib/chart-library/model";
 import { archiveComponent, cleanLibraryName, DEFAULT_NAME_TEMPLATE, libraryExportCharts, renderLibraryName } from "@/lib/chart-library/naming";
@@ -86,17 +86,18 @@ export function ChartLibraryView({ locale }: { locale: Locale }) {
   }, [operation]);
 
   const normalize = (value: string) => value.normalize("NFKC").toLowerCase();
+  const languageTag = getHtmlLang(locale);
   const ordered = React.useMemo(() => [...(rows ?? [])].sort((a, b) => {
-    const byName = a.name.localeCompare(b.name, locale) || a.id.localeCompare(b.id);
+    const byName = a.name.localeCompare(b.name, languageTag) || a.id.localeCompare(b.id);
     if (sort === "name") return byName;
-    if (sort === "group") return a.group.localeCompare(b.group, locale) || byName;
+    if (sort === "group") return a.group.localeCompare(b.group, languageTag) || byName;
     return b.downloadedAt - a.downloadedAt || byName;
-  }), [rows, sort, locale]);
+  }), [rows, sort, languageTag]);
   const groups = React.useMemo(() => {
     const counts = new Map<string, number>();
     for (const chart of ordered) counts.set(chart.group, (counts.get(chart.group) ?? 0) + 1);
-    return [...counts].sort(([a], [b]) => a.localeCompare(b, locale));
-  }, [ordered, locale]);
+    return [...counts].sort(([a], [b]) => a.localeCompare(b, languageTag));
+  }, [ordered, languageTag]);
 
   const effectiveFilter = filter === null || groups.some(([name]) => name === filter) ? filter : null;
   const keyword = normalize(search.trim());

@@ -83,6 +83,22 @@ function buildCatalog(entries: CatalogEntry[], categories: Catalog["categories"]
 }
 
 describe("page views locale-driven content", () => {
+  test("home and chart detail declare the actual language of external guides", () => {
+    const entry = buildEntry();
+    const catalog = buildCatalog([entry], { Official: ["Ver.1"] });
+    for (const [locale, wikiLang] of [["zht", "zh-CN"], ["vi", "en"], ["ja", "ja"]] as const) {
+      const home = renderToStaticMarkup(<HomePageView catalog={catalog} locale={locale} />);
+      const detail = renderToStaticMarkup(<ChartDetailPageView entry={entry} locale={locale} />);
+      const links = (html: string, host: string) => (html.match(/<a\b[^>]*>/g) ?? []).filter((tag) => tag.includes(`https://${host}/`));
+      expect(links(home, "wiki.astrodx.com")).toEqual([
+        expect.stringContaining(`hrefLang="${wikiLang}"`),
+      ]);
+      expect(links(home, "www.bilibili.com")).toEqual([
+        expect.stringContaining('hrefLang="zh-CN"'), expect.stringContaining('hrefLang="zh-CN"'),
+      ]);
+      expect(links(detail, "www.bilibili.com")).toEqual([expect.stringContaining('hrefLang="zh-CN"')]);
+    }
+  });
   test("detail and related artwork remain complete instead of crop-to-fill", () => {
     const entry = buildEntry();
     const related = buildEntry({ id: "related", title: "Related", media: { ...entry.media, cover_url: "/covers/related/bg.jpg" } });

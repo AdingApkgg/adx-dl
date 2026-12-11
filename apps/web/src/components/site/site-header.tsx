@@ -60,11 +60,9 @@ import { NoticesUnreadBadge, useUnreadNoticeCount } from "@/components/site/noti
 import { useRandomChartNavigation } from "@/components/site/random-chart-button";
 import { SiteSettingsPanel } from "@/components/site/site-settings-panel";
 import {
-  defaultLocale,
   getDictionary,
-  locales,
+  getLocaleFromPath,
   switchLocale,
-  type Locale,
 } from "@/lib/i18n";
 import { chartLibraryCopy, CHART_LIBRARY_PATH } from "@/lib/chart-library/copy";
 import { MASCOT_PAGE_PATH } from "@/lib/live2d/mascot-page";
@@ -106,7 +104,7 @@ type NavItem = {
 
 export function SiteHeader({ totalEntries }: SiteHeaderProps) {
   const pathname = usePathname() ?? "/";
-  const locale = getLocaleFromPathname(pathname);
+  const locale = getLocaleFromPath(pathname);
   const dictionary = getDictionary(locale);
   const prefersReducedMotion = useReducedMotion();
   const { busy: randomBusy, navigateToRandomChart } = useRandomChartNavigation(locale);
@@ -730,14 +728,4 @@ function NavItemContent({
 
 function trimTrailingSlash(path: string): string {
   return path.length > 1 && path.endsWith("/") ? path.slice(0, -1) : path;
-}
-
-function getLocaleFromPathname(pathname: string): Locale {
-  const [firstSegment] = pathname.split("/").filter(Boolean);
-
-  if (firstSegment && locales.includes(firstSegment as Locale)) {
-    return firstSegment as Locale;
-  }
-
-  return defaultLocale;
 }

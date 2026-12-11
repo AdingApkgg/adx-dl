@@ -13,14 +13,15 @@ import {
   chunkIndexNowUrls,
 } from "@/lib/indexnow";
 
+const siteUrl = "https://adxdls.saop.cc";
+const localePrefixes = ["", "/en", "/ja", "/zht", "/id", "/vi", "/ko", "/ms", "/fil"];
+
 describe("indexnow helpers", () => {
-  test("preview URLs include three locales, deduplicate slugs and encode route segments", () => {
-    const urls = buildIndexNowUrlList("https://adxdls.saop.cc", [], ["song a", "song a"]);
-    expect(urls.filter((url) => url.includes("/preview/"))).toEqual([
-      "https://adxdls.saop.cc/preview/song%20a",
-      "https://adxdls.saop.cc/en/preview/song%20a",
-      "https://adxdls.saop.cc/ja/preview/song%20a",
-    ]);
+  test("preview URLs include all locales, deduplicate slugs and encode route segments", () => {
+    const urls = buildIndexNowUrlList(siteUrl, [], ["song a", "song a"]);
+    expect(urls.filter((url) => url.includes("/preview/"))).toEqual(
+      localePrefixes.map((prefix) => `${siteUrl}${prefix}/preview/song%20a`)
+    );
     expect(urls.some((url) => url.includes("?"))).toBe(false);
   });
 
@@ -59,44 +60,16 @@ describe("indexnow helpers", () => {
   });
 
   test("buildIndexNowUrlList expands default, prefixed, and detail routes in stable order", () => {
-    expect(buildIndexNowUrlList("https://adxdls.saop.cc", ["e-1-a", "e-1-b"])).toEqual([
-      "https://adxdls.saop.cc/",
-      "https://adxdls.saop.cc/charts",
-      "https://adxdls.saop.cc/versions",
-      "https://adxdls.saop.cc/changelog",
-      "https://adxdls.saop.cc/music",
-      "https://adxdls.saop.cc/guide",
-      "https://adxdls.saop.cc/community",
-      "https://adxdls.saop.cc/links",
-      "https://adxdls.saop.cc/donate",
-      "https://adxdls.saop.cc/about",
-      "https://adxdls.saop.cc/charts/e-1-a",
-      "https://adxdls.saop.cc/charts/e-1-b",
-      "https://adxdls.saop.cc/en",
-      "https://adxdls.saop.cc/en/charts",
-      "https://adxdls.saop.cc/en/versions",
-      "https://adxdls.saop.cc/en/changelog",
-      "https://adxdls.saop.cc/en/music",
-      "https://adxdls.saop.cc/en/guide",
-      "https://adxdls.saop.cc/en/community",
-      "https://adxdls.saop.cc/en/links",
-      "https://adxdls.saop.cc/en/donate",
-      "https://adxdls.saop.cc/en/about",
-      "https://adxdls.saop.cc/en/charts/e-1-a",
-      "https://adxdls.saop.cc/en/charts/e-1-b",
-      "https://adxdls.saop.cc/ja",
-      "https://adxdls.saop.cc/ja/charts",
-      "https://adxdls.saop.cc/ja/versions",
-      "https://adxdls.saop.cc/ja/changelog",
-      "https://adxdls.saop.cc/ja/music",
-      "https://adxdls.saop.cc/ja/guide",
-      "https://adxdls.saop.cc/ja/community",
-      "https://adxdls.saop.cc/ja/links",
-      "https://adxdls.saop.cc/ja/donate",
-      "https://adxdls.saop.cc/ja/about",
-      "https://adxdls.saop.cc/ja/charts/e-1-a",
-      "https://adxdls.saop.cc/ja/charts/e-1-b",
-    ]);
+    const nonHomePaths = [
+      "/charts", "/versions", "/changelog", "/music", "/guide", "/community",
+      "/links", "/donate", "/about", "/charts/e-1-a", "/charts/e-1-b",
+    ];
+    expect(buildIndexNowUrlList(siteUrl, ["e-1-a", "e-1-b"])).toEqual(
+      localePrefixes.flatMap((prefix) => [
+        `${siteUrl}${prefix || "/"}`,
+        ...nonHomePaths.map((path) => `${siteUrl}${prefix}${path}`),
+      ])
+    );
   });
 
   test("buildIndexNowUrlList deduplicates incoming slugs", () => {

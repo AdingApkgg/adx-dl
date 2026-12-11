@@ -1,8 +1,10 @@
 import { LicenseView } from "@/components/site/license-view";
 import { buildLicensePageMetadata } from "@/lib/page-metadata";
 
-export const metadata = buildLicensePageMetadata("zh");
+import { getRootRouteLocale } from "@/app/root-route-locale";
+
+export const metadata = buildLicensePageMetadata(getRootRouteLocale());
 
 export default function LicensePage() {
-  return <LicenseView locale="zh" />;
+  return <LicenseView locale={getRootRouteLocale()} />;
 }

@@ -80,7 +80,7 @@ declare module "bun:test" {
   }
 
   interface TestFn {
-    (name: string, fn: () => void | Promise<void>): void;
+    (name: string, fn: () => void | Promise<void>, timeout?: number): void;
     /**
      * Runs the same body once per table entry, substituting `%s`/`%d`/etc. in
      * the name with that entry. Only the flat-array form is declared here

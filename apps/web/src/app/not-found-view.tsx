@@ -8,20 +8,19 @@ import { usePathLocale } from "@/app/use-path-locale";
 import { RevealItem, motion, useReducedMotion } from "@astrodx/ui/motion";
 import { HomeHeroSearch } from "@/components/site/home-hero-search";
 import { Button } from "@astrodx/ui/components/button";
-import { buildLocalePath, getDictionary } from "@/lib/i18n";
+import { buildLocalePath, defaultLocale, getDictionary, type Locale } from "@/lib/i18n";
 
 const GLYPHS = ["4", "0", "4"] as const;
 
 /**
- * Shared 404 content. On GitHub Pages the exported 404.html is one static page
- * served for every unmatched URL (including /en/... and /ja/...), so the locale
- * can only be derived client-side from the real location. The zh SSR markup is
- * kept for the first paint and re-rendered after mount to avoid a hydration
- * mismatch. The page is excluded from indexing, so the theatrics (hidden
- * initial states) carry no SEO cost.
+ * Shared 404 content. The unified site's 404 can only infer its locale from
+ * the URL after mount. On a split site the server supplies it for first paint.
  */
-export function NotFoundView() {
-  const locale = usePathLocale("zh", true);
+export function NotFoundView({
+  locale: initialLocale = defaultLocale,
+  deriveLocaleFromPath = true,
+}: { locale?: Locale; deriveLocaleFromPath?: boolean }) {
+  const locale = usePathLocale(initialLocale, deriveLocaleFromPath);
   const reducedMotion = useReducedMotion();
   const glyphsRef = React.useRef<HTMLDivElement>(null);
   const glyphsInView = useInView(glyphsRef);

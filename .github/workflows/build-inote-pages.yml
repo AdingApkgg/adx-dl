@@ -1,0 +1,205 @@
+name: Build inote locale Pages bundles
+
+# No publishing here. Each inote-<locale> repository deploys its own artifact.
+on:
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: All locales or the Traditional Chinese pilot only
+        type: choice
+        options: [all, zht]
+        default: all
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    outputs:
+      sha256: ${{ steps.freeze.outputs.sha256 }}
+      site_urls: ${{ steps.gate.outputs.site_urls }}
+    steps:
+      - name: Require a fresh manual main run
+        run: |
+          if [[ "$GITHUB_REF" != refs/heads/main ||
+                "$GITHUB_RUN_ATTEMPT" != 1 ]]; then
+            echo '::error::Dispatch a new main run; do not rerun.'
+            exit 1
+          fi
+
+      - name: Checkout the dispatched source commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Validate release configuration and transfer tooling
+        id: gate
+        env:
+          NEXT_PUBLIC_INOTE_SITE_URLS: ${{ vars.NEXT_PUBLIC_INOTE_SITE_URLS }}
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          python3 -m unittest discover -s scripts/ci/inote-pages
+          site_urls="$(python3 scripts/ci/inote-pages/bundle.py validate-urls)"
+          printf 'site_urls=%s\n' "$site_urls" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 26
+
+      - name: Cache Bun packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: >-
+            ${{ format('bun-{0}-{1}-{2}', runner.os, runner.arch,
+              hashFiles('package.json', 'bun.lock')) }}
+          restore-keys: bun-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Build catalog
+        working-directory: pipeline
+        run: python3 -m tools.ci_build_catalog
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Enrich chart details and cover palettes
+        working-directory: apps/web
+        run: |
+          bun run enrich:details
+          bun run enrich:palettes
+
+      - name: Freeze the shared catalog snapshot
+        id: freeze
+        run: |
+          tool=scripts/ci/inote-pages/bundle.py
+          digest="$(python3 "$tool" pack-snapshot \
+            data/catalog "$RUNNER_TEMP/catalog.tar")"
+          printf 'sha256=%s\n' "$digest" >> "$GITHUB_OUTPUT"
+          {
+            echo '### Transfer identity (requires successful run)'
+            printf '\n| Input | Value |\n| --- | --- |\n'
+            printf '| `source_run_id` | `%s` |\n' "$GITHUB_RUN_ID"
+            printf '| `source_run_attempt` | `%s` |\n' "$GITHUB_RUN_ATTEMPT"
+            printf '| `source_sha` | `%s` |\n' "$GITHUB_SHA"
+            printf '| `snapshot_sha256` | `%s` |\n' "$digest"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the frozen snapshot
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: inote-catalog-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/catalog.tar
+          if-no-files-found: error
+          retention-days: 14
+
+  export:
+    needs: snapshot
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        locale: >-
+          ${{ fromJSON(inputs.scope == 'zht'
+            && '["zht"]'
+            || '["zh","zht","ja","en","id","vi","ko","ms","fil"]') }}
+    env:
+      INOTE_SOURCE_SHA: ${{ github.sha }}
+      INOTE_SOURCE_RUN_ID: ${{ github.run_id }}
+      INOTE_SOURCE_RUN_ATTEMPT: ${{ github.run_attempt }}
+      INOTE_SNAPSHOT_SHA256: ${{ needs.snapshot.outputs.sha256 }}
+      NEXT_PUBLIC_INOTE_LOCALE: ${{ matrix.locale }}
+      NEXT_PUBLIC_INOTE_SITE_URLS: ${{ needs.snapshot.outputs.site_urls }}
+    steps:
+      - name: Refuse a partial replay of the build matrix
+        run: |
+          if [[ "$GITHUB_RUN_ATTEMPT" != 1 ]]; then
+            echo '::error::Dispatch a new main run with a fresh snapshot.'
+            exit 1
+          fi
+
+      - name: Checkout the dispatched source commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Fetch the shared catalog snapshot
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: inote-catalog-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/inote-catalog
+
+      - name: Verify and restore the snapshot
+        run: |
+          python3 scripts/ci/inote-pages/bundle.py restore-snapshot \
+            data/catalog "$RUNNER_TEMP/inote-catalog/catalog.tar" \
+            "$INOTE_SNAPSHOT_SHA256"
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 26
+
+      - name: Restore Bun package cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ~/.bun/install/cache
+          key: >-
+            ${{ format('bun-{0}-{1}-{2}', runner.os, runner.arch,
+              hashFiles('package.json', 'bun.lock')) }}
+          restore-keys: bun-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Export exactly one locale at root paths
+        working-directory: apps/web
+        env:
+          CIRCLE_NODE_TOTAL: '5'
+        run: |
+          tool="$GITHUB_WORKSPACE/scripts/ci/inote-pages/bundle.py"
+          origin="$(python3 "$tool" validate-urls \
+            --locale "$NEXT_PUBLIC_INOTE_LOCALE")"
+          export NEXT_PUBLIC_SITE_URL="$origin"
+          bun run build:locale
+
+      - name: Package and validate the locale export
+        run: |
+          tool=scripts/ci/inote-pages/bundle.py
+          target="AdingApkgg/inote-$NEXT_PUBLIC_INOTE_LOCALE"
+          bundle="$RUNNER_TEMP/inote-bundle"
+          mkdir "$bundle"
+          # Pages does not accept links. Omit unified site verification files.
+          tar --dereference --hard-dereference --directory apps/web/out \
+            --exclude='.[^/]*' --exclude='./CNAME' \
+            --exclude='./indexnow-*.txt' -cf "$bundle/artifact.tar" .
+          INOTE_SITE_URL="$(python3 "$tool" validate-urls \
+            --locale "$NEXT_PUBLIC_INOTE_LOCALE")"
+          export INOTE_SITE_URL
+          python3 "$tool" write-manifest "$target" "$bundle"
+          stat -c 'Pages tar: %s bytes' "$bundle/artifact.tar"
+
+      - name: Upload this locale bundle (not a Pages deploy)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: inote-pages-${{ github.run_attempt }}-${{ matrix.locale }}
+          path: ${{ runner.temp }}/inote-bundle/
+          compression-level: 1
+          if-no-files-found: error
+          retention-days: 14

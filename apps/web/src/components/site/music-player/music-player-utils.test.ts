@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { locales } from "@/lib/i18n";
 
 import {
   clampPlaybackTime,
@@ -24,8 +25,17 @@ describe("music player formatting", () => {
   test("uses English metadata only for the English locale", () => {
     expect(musicTrackTitle(track, "en")).toBe("English title");
     expect(musicTrackArtist(track, "en")).toBe("English artist");
-    expect(musicTrackTitle(track, "zh")).toBe("原题");
-    expect(musicTrackArtist(track, "ja")).toBe("原作者");
+    for (const locale of locales) {
+      if (locale === "en") continue;
+      expect(musicTrackTitle(track, locale)).toBe("原题");
+      expect(musicTrackArtist(track, locale)).toBe("原作者");
+    }
+  });
+
+  test("keeps the original metadata when English aliases are missing", () => {
+    const unlocalized = { ...track, titleEn: "", artistEn: "" };
+    expect(musicTrackTitle(unlocalized, "en")).toBe("原题");
+    expect(musicTrackArtist(unlocalized, "en")).toBe("原作者");
   });
 
   test("formats and clamps playback positions", () => {

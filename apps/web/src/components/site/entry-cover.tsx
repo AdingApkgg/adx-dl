@@ -7,7 +7,7 @@ import {
   formatEntryTitle,
   type CatalogCardEntry,
 } from "@/lib/catalog-shared";
-import { getDictionary } from "@/lib/i18n";
+import { getDictionary, type Locale } from "@/lib/i18n";
 import { cn } from "@astrodx/ui/lib/utils";
 
 // Cross-document View Transition morph (Chromium progressive enhancement via
@@ -62,7 +62,7 @@ if (typeof window !== "undefined") {
 
 type EntryCoverProps = {
   entry: Pick<CatalogCardEntry, "title" | "title_en" | "category" | "subcategory" | "version" | "cabinet" | "media">;
-  locale: "zh" | "en" | "ja";
+  locale: Locale;
   className?: string;
   /** Preserve the full artwork when a surface should not crop non-square covers. */
   fit?: "cover" | "contain";

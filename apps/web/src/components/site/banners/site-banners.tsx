@@ -5,12 +5,10 @@ import Link from "next/link";
 
 import { AnimatePresence, EASE_OUT, motion, useReducedMotion } from "@astrodx/ui/motion";
 import { useConnectionBanner } from "@/components/site/banners/use-connection-banner";
-import {
-  storePreferredLocale,
-  useLocaleSuggestion,
-} from "@/components/site/banners/use-locale-suggestion";
 import { useBannerNotice } from "@/components/site/banners/use-banner-notice";
-import { buildLocalePath, getDictionary, type Locale } from "@/lib/i18n";
+import { useLocaleSuggestion } from "@/components/site/banners/use-locale-suggestion";
+import { LocaleNavigationLink } from "@/components/site/locale-navigation-link";
+import { buildLocalePath, getDictionary, getHtmlLang, type Locale } from "@/lib/i18n";
 import { resolveText } from "@/lib/notices";
 import { pickBanner } from "@/lib/site-banners";
 
@@ -100,14 +98,14 @@ export function SiteBanners({ locale }: { locale: Locale }) {
 
             {kind === "locale" && suggestion && suggestionDictionary ? (
               <div className={`${BAR} bg-primary/10 text-sm`}>
-                <Link
+                <LocaleNavigationLink
                   href={suggestion.href}
-                  lang={suggestion.target}
+                  targetLocale={suggestion.target}
+                  lang={getHtmlLang(suggestion.target)}
                   className="font-medium text-primary underline-offset-4 hover:underline"
-                  onClick={() => storePreferredLocale(suggestion.target)}
                 >
                   {suggestionDictionary.continueIn}
-                </Link>
+                </LocaleNavigationLink>
                 <button
                   type="button"
                   aria-label={suggestionDictionary.dismiss}

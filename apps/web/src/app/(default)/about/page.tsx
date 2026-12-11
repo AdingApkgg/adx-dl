@@ -1,8 +1,10 @@
 import { AboutView } from "@/components/site/about-view";
 import { buildAboutPageMetadata } from "@/lib/page-metadata";
 
-export const metadata = buildAboutPageMetadata("zh");
+import { getRootRouteLocale } from "@/app/root-route-locale";
+
+export const metadata = buildAboutPageMetadata(getRootRouteLocale());
 
 export default function AboutPage() {
-  return <AboutView locale="zh" />;
+  return <AboutView locale={getRootRouteLocale()} />;
 }

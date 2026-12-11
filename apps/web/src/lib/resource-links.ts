@@ -10,6 +10,7 @@ export const DEMO_VIDEO_URL = "https://www.bilibili.com/video/BV17FNV6EE19";
 // Bilibili walkthrough dedicated to importing a downloaded .adx into AstroDX —
 // narrower than DEMO_VIDEO_URL, which tours the whole browse → import flow.
 export const CHART_IMPORT_VIDEO_URL = "https://www.bilibili.com/video/BV1sPtF6mE24";
+export const WALKTHROUGH_VIDEO_LANG = "zh-CN";
 
 // Self-hosted storage mirrors maintained by the site owner.
 export const CLOUD_DRIVE_URL = "https://cloud.saop.cc/";
@@ -38,27 +39,34 @@ export const ASTRODX_APP_ISSUES_URL = "https://github.com/2394425147/astrodx/iss
 // (zh → "cn", ja → "jp"); only en matches.
 export const WIKI_BASE_URL = "https://wiki.astrodx.com";
 
-const WIKI_LANG_SEGMENT: Record<Locale, string> = { zh: "cn", en: "en", ja: "jp" };
+const WIKI_TARGETS = {
+  zh: { segment: "cn", lang: "zh-CN", heading: "下载游戏" },
+  en: { segment: "en", lang: "en", heading: "get-the-game" },
+  ja: { segment: "jp", lang: "ja", heading: "譜面の入れ方" },
+} as const;
 
-/** The wiki's per-platform chart-install walkthrough, in the reader's language. */
-export function wikiInstallUrl(locale: Locale, platform: "android" | "ios"): string {
-  return `${WIKI_BASE_URL}/${WIKI_LANG_SEGMENT[locale]}/install/${platform}`;
-}
-
-// Each locale lands on the most relevant getting-started section exposed by
-// that Wiki translation.
-const WIKI_DOWNLOAD_TARGET: Record<Locale, { segment: string; heading: string }> = {
-  zh: { segment: "cn", heading: "下载游戏" },
-  en: { segment: "en", heading: "get-the-game" },
-  ja: { segment: "jp", heading: "譜面の入れ方" },
-};
+// Only link to translations the wiki offers. Use Simplified Chinese for the
+// Traditional Chinese tree and English for the other unsupported locales.
+const WIKI_LOCALE = {
+  zh: "zh", en: "en", ja: "ja", zht: "zh", id: "en", vi: "en", ko: "en", ms: "en", fil: "en",
+} as const satisfies Record<Locale, keyof typeof WIKI_TARGETS>;
 
 export function wikiUrl(locale: Locale): string {
-  return `${WIKI_BASE_URL}/${WIKI_LANG_SEGMENT[locale]}`;
+  return `${WIKI_BASE_URL}/${WIKI_TARGETS[WIKI_LOCALE[locale]].segment}`;
+}
+
+/** The destination's language, which can differ from the site's locale. */
+export function wikiHrefLang(locale: Locale): string {
+  return WIKI_TARGETS[WIKI_LOCALE[locale]].lang;
+}
+
+/** The wiki's per-platform chart-install walkthrough. */
+export function wikiInstallUrl(locale: Locale, platform: "android" | "ios"): string {
+  return `${wikiUrl(locale)}/install/${platform}`;
 }
 
 /** Locale-aware link to the Wiki's AstroDX download/getting-started section. */
 export function astroDxDownloadUrl(locale: Locale): string {
-  const target = WIKI_DOWNLOAD_TARGET[locale];
-  return `${WIKI_BASE_URL}/${target.segment}#${encodeURIComponent(target.heading)}`;
+  const { heading } = WIKI_TARGETS[WIKI_LOCALE[locale]];
+  return `${wikiUrl(locale)}#${encodeURIComponent(heading)}`;
 }

@@ -1,4 +1,11 @@
-export const locales = ["zh", "en", "ja"] as const;
+import { fil } from "./locales/fil";
+import { id } from "./locales/id";
+import { ko } from "./locales/ko";
+import { ms } from "./locales/ms";
+import { vi } from "./locales/vi";
+import { zht } from "./locales/zht";
+
+export const locales = ["zh", "en", "ja", "zht", "id", "vi", "ko", "ms", "fil"] as const;
 
 export type Locale = (typeof locales)[number];
 export type SiteLocale = Locale;
@@ -695,6 +702,11 @@ export type SiteDictionary = {
     copyAddress: string;
     copied: string;
     thanks: string;
+    qrTitle: string;
+    qrDescription: string;
+    wechatPay: string;
+    alipay: string;
+    paypalNote: string;
   };
   resources: {
     official: string;
@@ -854,9 +866,9 @@ export type StaticPageMetadataEntry = {
   keywords: string[];
 };
 
-const dictionaries: Record<Locale, SiteDictionary> = {
+const baseDictionaries = {
   zh: {
-    localeLabel: "中文",
+    localeLabel: "简体中文",
     siteName: "INOTE 谱面资源",
     siteNameLong: "INOTE 谱面资源",
     nav: {
@@ -1515,7 +1527,7 @@ const dictionaries: Record<Locale, SiteDictionary> = {
       navLabel: "捐赠",
       title: "请站长喝杯咖啡",
       description: "本站好用嘛？请我喝杯咖啡呗～",
-      intro: "本站的服务器与流量成本均为个人承担，你的支持能帮助本站持续运营。",
+      intro: "本站的服务器与流量成本均为个人承担，你可以通过微信支付、支付宝、爱发电、Patreon、Ko-fi、PayPal、Liberapay 或 USDT 支持本站持续运营。",
       open: (name) => `前往 ${name}`,
       viewOnExplorer: "在 Tronscan 查看",
       addressTitle: "USDT (TRC20)",
@@ -1523,6 +1535,11 @@ const dictionaries: Record<Locale, SiteDictionary> = {
       copyAddress: "复制地址",
       copied: "已复制",
       thanks: "感谢每一位支持者！",
+      qrTitle: "微信支付与支付宝",
+      qrDescription: "使用手机上的对应应用扫描二维码。",
+      wechatPay: "微信支付",
+      alipay: "支付宝",
+      paypalNote: "PayPal.Me 会向付款人显示账户名称。",
     },
     resources: {
       official: "AstroDX",
@@ -1655,7 +1672,7 @@ const dictionaries: Record<Locale, SiteDictionary> = {
       community:
         "加入 AstroDX 玩家社区：QQ 交流群与 Telegram 群组，交流 maimai 谱面、反馈问题，并获取本站与 AstroDX 模拟器的最新动态。",
       donate:
-        "如果 INOTE 谱面资源对你有帮助，欢迎通过爱发电、Patreon 或 USDT (TRC20) 捐赠支持，帮助本站持续承担服务器与流量成本。",
+        "如果 INOTE 谱面资源对你有帮助，欢迎通过微信支付、支付宝、爱发电、Patreon、Ko-fi、PayPal 或 USDT (TRC20) 捐赠支持，帮助本站持续承担服务器与流量成本。",
       about:
         "了解 INOTE 谱面资源：非官方 AstroDX 谱面资料站的定位与维护理念、联系方式、开源仓库与技术栈、鸣谢名单及免责声明。",
       guide:
@@ -2367,7 +2384,7 @@ const dictionaries: Record<Locale, SiteDictionary> = {
       title: "Buy me a coffee",
       description: "Enjoying the site? Buy me a coffee?",
       intro:
-        "Servers and bandwidth are paid out of pocket — your support keeps this archive running.",
+        "Servers and bandwidth are paid out of pocket — support the archive through WeChat Pay, Alipay, Afdian, Patreon, Ko-fi, PayPal, Liberapay or USDT.",
       open: (name) => `Open ${name}`,
       viewOnExplorer: "View on Tronscan",
       addressTitle: "USDT (TRC20)",
@@ -2375,6 +2392,11 @@ const dictionaries: Record<Locale, SiteDictionary> = {
       copyAddress: "Copy address",
       copied: "Copied",
       thanks: "Thank you to every supporter!",
+      qrTitle: "WeChat Pay and Alipay",
+      qrDescription: "Scan the QR code with the corresponding mobile app.",
+      wechatPay: "WeChat Pay",
+      alipay: "Alipay",
+      paypalNote: "PayPal.Me displays the account name to senders.",
     },
     resources: {
       official: "AstroDX",
@@ -2515,7 +2537,7 @@ const dictionaries: Record<Locale, SiteDictionary> = {
       community:
         "Join the AstroDX player community — our QQ group and Telegram group — to chat about maimai charts, report issues and follow updates to this site and the AstroDX simulator.",
       donate:
-        "If the INOTE chart archive helps you, consider supporting it via Afdian, Patreon or USDT (TRC20) to help cover server and bandwidth costs.",
+        "If the INOTE chart archive helps you, consider supporting it via WeChat Pay, Alipay, Afdian, Patreon, Ko-fi, PayPal, Liberapay or USDT (TRC20) to help cover server and bandwidth costs.",
       about:
         "About the INOTE chart archive: what this unofficial AstroDX chart site is, how it is maintained, how to reach us, its open-source repository and tech stack, credits and disclaimer.",
       guide:
@@ -3207,7 +3229,7 @@ const dictionaries: Record<Locale, SiteDictionary> = {
       title: "管理人にコーヒーを一杯",
       description: "このサイト、気に入った？コーヒーを一杯おごってくれるとうれしいな～",
       intro:
-        "サーバーと帯域のコストは個人で負担しています。皆さまのサポートが継続運営の支えになります。",
+        "サーバーと帯域のコストは個人で負担しています。WeChat Pay、Alipay、爱发电、Patreon、Ko-fi、PayPal、Liberapay、USDT でのご支援が継続運営の支えになります。",
       open: (name) => `${name}を開く`,
       viewOnExplorer: "Tronscan で確認",
       addressTitle: "USDT (TRC20)",
@@ -3215,6 +3237,11 @@ const dictionaries: Record<Locale, SiteDictionary> = {
       copyAddress: "アドレスをコピー",
       copied: "コピーしました",
       thanks: "すべてのサポーターの皆さまに感謝します！",
+      qrTitle: "WeChat Pay・Alipay",
+      qrDescription: "各サービスのアプリで QR コードを読み取ってください。",
+      wechatPay: "WeChat Pay",
+      alipay: "Alipay",
+      paypalNote: "PayPal.Me では送金者にアカウント名が表示されます。",
     },
     resources: {
       official: "AstroDX",
@@ -3353,7 +3380,7 @@ const dictionaries: Record<Locale, SiteDictionary> = {
       community:
         "AstroDX プレイヤーコミュニティに参加しましょう。QQ グループと Telegram グループで maimai 譜面について交流し、本サイトと AstroDX シミュレーターの最新情報を入手できます。",
       donate:
-        "INOTE 譜面アーカイブがお役に立ちましたら、爱发电・Patreon・USDT (TRC20) での寄付にご協力ください。サーバーと帯域のコスト維持に役立てられます。",
+        "INOTE 譜面アーカイブがお役に立ちましたら、WeChat Pay・Alipay・爱发电・Patreon・Ko-fi・PayPal・Liberapay・USDT (TRC20) での寄付にご協力ください。サーバーと帯域のコスト維持に役立てられます。",
       about:
         "INOTE 譜面アーカイブについて：非公式 AstroDX 譜面資料サイトの位置づけと運営方針、連絡先、オープンソースリポジトリと技術構成、謝辞、免責事項を掲載しています。",
       guide:
@@ -3366,10 +3393,32 @@ const dictionaries: Record<Locale, SiteDictionary> = {
         "INOTE 譜面アーカイブのお知らせ：メンテナンス予定、ミラーの変更、データ移行などの告知ページ。",
     },
   },
+} satisfies Record<"zh" | "en" | "ja", SiteDictionary>;
+
+const dictionaries: Record<Locale, SiteDictionary> = {
+  ...baseDictionaries,
+  zht,
+  id,
+  vi,
+  ko,
+  ms,
+  fil,
 };
 
 export function isSupportedLocale(value: string): value is Locale {
   return locales.includes(value as Locale);
+}
+
+/** Split exports get their locale from the deployed site, not a path segment. */
+export function getDeploymentLocale(value = process.env.NEXT_PUBLIC_INOTE_LOCALE): Locale | null {
+  if (!value) return null;
+  if (isSupportedLocale(value)) return value;
+  throw new Error(`Invalid NEXT_PUBLIC_INOTE_LOCALE: ${value}`);
+}
+
+export function getLocaleFromPath(pathname: string): Locale {
+  const [first] = pathname.split("/").filter(Boolean);
+  return getDeploymentLocale() ?? normalizeLocale(first);
 }
 
 export function normalizeLocale(value?: string | null): Locale {
@@ -3380,18 +3429,37 @@ export function normalizeLocale(value?: string | null): Locale {
   return defaultLocale;
 }
 
-export function getHtmlLang(value?: string | null): "zh-CN" | "en" | "ja" {
-  const locale = normalizeLocale(value);
+const htmlLanguages = {
+  zh: "zh-CN",
+  en: "en",
+  ja: "ja",
+  zht: "zh-Hant",
+  id: "id",
+  vi: "vi",
+  ko: "ko",
+  ms: "ms",
+  fil: "fil",
+} as const satisfies Record<Locale, string>;
 
-  if (locale === "zh") {
-    return "zh-CN";
-  }
-
-  return locale;
+export function getHtmlLang(value?: string | null) {
+  return htmlLanguages[normalizeLocale(value)];
 }
 
-export function getDictionary(locale?: string | null): SiteDictionary {
-  return dictionaries[normalizeLocale(locale)];
+/** Match a browser language tag, not a site URL segment. */
+export function getBrowserLocale(value: string): Locale | null {
+  const [language, scriptOrRegion] = value.toLowerCase().split("-");
+  if (language === "zh") {
+    return scriptOrRegion && ["hant", "tw", "hk", "mo"].includes(scriptOrRegion)
+      ? "zht"
+      : "zh";
+  }
+  if (language === "tl") return "fil";
+  if (language === "in") return "id";
+  return language && language !== "zht" && isSupportedLocale(language) ? language : null;
+}
+
+export function getDictionary(value?: string | null): SiteDictionary {
+  return dictionaries[normalizeLocale(value)];
 }
 
 export function getStaticPageMetadata(
@@ -3410,7 +3478,9 @@ export function getStaticPageMetadata(
           ? ["AstroDX", dictionary.siteName, "chart archive", "downloads", "catalog index"]
           : normalizedLocale === "ja"
             ? ["AstroDX", dictionary.siteName, "譜面アーカイブ", "ダウンロード", "統合カタログ"]
-            : ["AstroDX", dictionary.siteName, "谱面资料站", "下载入口", "目录索引"],
+            : normalizedLocale === "zh"
+              ? ["AstroDX", dictionary.siteName, "谱面资料站", "下载入口", "目录索引"]
+              : ["AstroDX", dictionary.siteName, dictionary.home.title],
     },
     charts: {
       pathname: "/charts",
@@ -3421,7 +3491,9 @@ export function getStaticPageMetadata(
           ? ["AstroDX", dictionary.siteName, "browse charts", "category filter", "display language"]
           : normalizedLocale === "ja"
             ? ["AstroDX", dictionary.siteName, "譜面一覧", "分類フィルタ", "表示言語"]
-            : ["AstroDX", dictionary.siteName, "浏览曲目", "分类筛选", "显示语言"],
+            : normalizedLocale === "zh"
+              ? ["AstroDX", dictionary.siteName, "浏览曲目", "分类筛选", "显示语言"]
+              : ["AstroDX", dictionary.siteName, dictionary.charts.title],
     },
   };
 }
@@ -3455,7 +3527,7 @@ export function buildLocalePath(pathname: string, locale: string): string {
   const targetLocale = normalizeLocale(locale);
   const basePath = stripLocalePrefix(pathname);
 
-  if (targetLocale === defaultLocale) {
+  if (getDeploymentLocale() || targetLocale === defaultLocale) {
     return basePath;
   }
 
@@ -3464,6 +3536,15 @@ export function buildLocalePath(pathname: string, locale: string): string {
   }
 
   return `/${targetLocale}${basePath}`;
+}
+
+export function buildLanguageAlternatePaths(pathname: string): Record<string, string> {
+  return {
+    "x-default": buildLocalePath(pathname, defaultLocale),
+    ...Object.fromEntries(
+      locales.map((locale) => [getHtmlLang(locale), buildLocalePath(pathname, locale)])
+    ),
+  };
 }
 
 export function switchLocale(pathname: string, locale: string): string {

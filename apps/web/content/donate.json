@@ -25,6 +25,45 @@
         "en": "Best for international supporters — card payments and more.",
         "ja": "海外ユーザー向け。クレジットカードなどに対応。"
       }
+    },
+    {
+      "name": {
+        "zh": "Ko-fi",
+        "en": "Ko-fi",
+        "ja": "Ko-fi"
+      },
+      "url": "https://ko-fi.com/narusaka",
+      "description": {
+        "zh": "国际用户可通过 Ko-fi 请我喝杯咖啡，支持一次性赞助。",
+        "en": "Buy me a coffee on Ko-fi with a one-time donation.",
+        "ja": "Ko-fi からコーヒー一杯分の寄付で応援できます。"
+      }
+    },
+    {
+      "name": {
+        "zh": "PayPal",
+        "en": "PayPal",
+        "ja": "PayPal"
+      },
+      "url": "https://paypal.me/asunanarusaka",
+      "description": {
+        "zh": "通过 PayPal.Me 直接支持。",
+        "en": "Send a one-time donation with PayPal.Me.",
+        "ja": "PayPal.Me から一度限りの寄付を送れます。"
+      }
+    },
+    {
+      "name": {
+        "zh": "Liberapay",
+        "en": "Liberapay",
+        "ja": "Liberapay"
+      },
+      "url": "https://liberapay.com/iii/",
+      "description": {
+        "zh": "通过 Liberapay 定期支持本站。",
+        "en": "Support the site with recurring donations on Liberapay.",
+        "ja": "Liberapay で継続的にサイトを支援できます。"
+      }
     }
   ]
 }

@@ -1,3 +1,4 @@
+import { getRootRouteLocale } from "@/app/root-route-locale";
 import { RouteLoadingSkeleton } from "@/app/route-loading";
 import { getDictionary } from "@/lib/i18n";
 
@@ -5,6 +6,6 @@ import { getDictionary } from "@/lib/i18n";
 // links…). /charts and /versions declare their own grid-shaped boundaries.
 export default function Loading() {
   return (
-    <RouteLoadingSkeleton label={getDictionary("zh").statusPage.loading} variant="prose" />
+    <RouteLoadingSkeleton label={getDictionary(getRootRouteLocale()).statusPage.loading} variant="prose" />
   );
 }

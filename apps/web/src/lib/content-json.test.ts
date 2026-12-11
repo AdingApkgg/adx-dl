@@ -6,7 +6,6 @@ import { CONTENT_FILES, CONTENT_LOCALES, validateContentFile } from "@astrodx/co
 import community from "@content/community.json";
 import donate from "@content/donate.json";
 import friendLinksJson from "@content/friend-links.json";
-import { locales } from "@/lib/i18n";
 
 const BY_KEY: Record<string, unknown> = {
   community,
@@ -33,13 +32,19 @@ describe("content JSON matches its schema", () => {
   });
 });
 
-describe("the content package's locale list matches the site's", () => {
-  // The two lists are written down separately — one for routing and
-  // dictionaries, one for content validation. Nothing links them at the type
-  // level, so this is the only thing that catches a fourth locale being added
-  // to one and not the other.
-  test("CONTENT_LOCALES equals i18n's locales", () => {
-    expect([...CONTENT_LOCALES]).toEqual([...locales]);
+describe("the editor locale contract is independent of web link localization", () => {
+  test("CONTENT_LOCALES stays zh, en, ja", () => {
+    expect([...CONTENT_LOCALES]).toEqual(["zh", "en", "ja"]);
+  });
+
+  test("editor content still rejects a web-only locale key", () => {
+    const [method] = donate.methods;
+    if (!method) throw new Error("Missing donation method fixture");
+    expect(
+      validateContentFile("donate", {
+        methods: [{ ...method, name: { ...method.name, zht: "愛發電" } }],
+      }),
+    ).toEqual({ ok: false, errors: ["methods[0].name.zht: 不认识的语言键"] });
   });
 });
 

@@ -1,7 +1,9 @@
 import { ChartLibraryView } from "@/components/site/chart-library-view";
 import { chartLibraryCopy } from "@/lib/chart-library/copy";
 
-const copy = chartLibraryCopy("zh");
+import { getRootRouteLocale } from "@/app/root-route-locale";
+
+const copy = chartLibraryCopy(getRootRouteLocale());
 export const metadata = {
   title: copy.title,
   description: copy.description,
@@ -9,5 +11,5 @@ export const metadata = {
 };
 
 export default function ChartLibraryPage() {
-  return <ChartLibraryView locale="zh" />;
+  return <ChartLibraryView locale={getRootRouteLocale()} />;
 }

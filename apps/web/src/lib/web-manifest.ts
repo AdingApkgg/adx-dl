@@ -38,6 +38,30 @@ const manifestCopy: Record<Locale, { shortName: string; description: string }> =
     description:
       "INOTE 譜面のアーカイブとダウンロード入口。maimai 系譜面の検索・試聴・プレビュー・ダウンロードに対応しています。",
   },
+  zht: {
+    shortName: "INOTE 譜面庫",
+    description: "INOTE 譜面資源庫：搜尋、試聽、預覽及下載 maimai 風格的譜面，並一鍵匯入 AstroDX。",
+  },
+  id: {
+    shortName: "Chart INOTE",
+    description: "Arsip chart AstroDX: cari, pratinjau, dan unduh chart bergaya maimai, lalu impor ke AstroDX dengan sekali ketuk.",
+  },
+  vi: {
+    shortName: "Kho chart INOTE",
+    description: "Kho chart cho AstroDX: tìm, xem trước và tải chart phong cách maimai, rồi nhập vào AstroDX chỉ với một lần chạm.",
+  },
+  ko: {
+    shortName: "INOTE 채보",
+    description: "AstroDX 채보 아카이브입니다. maimai 스타일 채보를 검색, 미리 보기, 다운로드하고 한 번의 터치로 AstroDX에 가져올 수 있습니다.",
+  },
+  ms: {
+    shortName: "Carta INOTE",
+    description: "Arkib carta AstroDX: cari, pratonton dan muat turun carta gaya maimai, kemudian import ke AstroDX dengan satu ketikan.",
+  },
+  fil: {
+    shortName: "Mga Chart ng INOTE",
+    description: "Arkibo ng chart para sa AstroDX: maghanap, mag-preview, at mag-download ng mga chart na estilong maimai, saka i-import sa AstroDX sa isang tap.",
+  },
 };
 
 // Kept in step with the theme-color meta in root-layout-shell.tsx.

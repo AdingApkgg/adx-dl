@@ -1,0 +1,118 @@
+name: Verify or deploy inote Pages
+
+# Template: copy into the target's .github/workflows/ with the companion bundle.py.
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: Source build run ID (not the target run ID)
+        type: string
+        required: true
+      source_run_attempt:
+        description: Source run attempt (must be 1)
+        type: string
+        required: true
+        default: '1'
+      source_sha:
+        description: Full source commit SHA from the source run summary
+        type: string
+        required: true
+      snapshot_sha256:
+        description: Catalog snapshot SHA-256 from the same source run summary
+        type: string
+        required: true
+      deploy:
+        description: Publish to this repository's Pages after verification
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      INOTE_SOURCE_SHA: ${{ inputs.source_sha }}
+      INOTE_SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+      INOTE_SOURCE_RUN_ATTEMPT: ${{ inputs.source_run_attempt }}
+      INOTE_SNAPSHOT_SHA256: ${{ inputs.snapshot_sha256 }}
+      INOTE_SITE_URL: ${{ vars.INOTE_SITE_URL }}
+    steps:
+      - name: Require the target's main branch
+        run: |
+          if [[ "$GITHUB_REF" != refs/heads/main ]]; then
+            echo '::error::Use the inote target repository main branch.'
+            exit 1
+          fi
+
+      - name: Checkout the target's verifier (never the source build tree)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Check the exact central build attempt succeeded
+        id: source
+        env:
+          GH_TOKEN: ${{ secrets.INOTE_SOURCE_ACTIONS_READ || github.token }}
+        run: |
+          tool=scripts/ci/inote-pages/bundle.py
+          name="$(python3 "$tool" artifact-name "$GITHUB_REPOSITORY")"
+          gh api "repos/AdingApkgg/adx-dl/actions/runs/$INOTE_SOURCE_RUN_ID/attempts/$INOTE_SOURCE_RUN_ATTEMPT" \
+            > "$RUNNER_TEMP/inote-source-run.json"
+          python3 "$tool" verify-run "$RUNNER_TEMP/inote-source-run.json"
+          printf 'artifact_name=%s\n' "$name" >> "$GITHUB_OUTPUT"
+
+      - name: Fetch the exact locale bundle from the central run
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          repository: AdingApkgg/adx-dl
+          run-id: ${{ inputs.source_run_id }}
+          name: ${{ steps.source.outputs.artifact_name }}
+          github-token: ${{ secrets.INOTE_SOURCE_ACTIONS_READ || github.token }}
+          path: ${{ runner.temp }}/inote-bundle
+
+      - name: Verify the manifest, tar and root pages
+        run: |
+          python3 scripts/ci/inote-pages/bundle.py verify-bundle \
+            "$GITHUB_REPOSITORY" "$RUNNER_TEMP/inote-bundle" \
+            > "$RUNNER_TEMP/inote-manifest.json"
+          {
+            echo '### Verified source bundle (before any Pages deployment)'
+            echo '```json'
+            cat "$RUNNER_TEMP/inote-manifest.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload only the tar as this run's local Pages artifact
+        if: inputs.deploy
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: github-pages
+          path: ${{ runner.temp }}/inote-bundle/artifact.tar
+          compression-level: 1
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy:
+    if: inputs.deploy
+    needs: prepare
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy this repository's Pages artifact
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346

@@ -41,6 +41,12 @@ bun run test:catalog   # 构建器测试(python unittest,运行于 pipeline)
 
 > 也可进入子包直接操作,例如 `cd apps/web && bun run dev`。
 
+## 分语言 Pages
+
+[源码仓](https://github.com/AdingApkgg/adx-dl)统一维护站点和目录；分站分别发布到 `inote-zh`、`inote-zht`、`inote-ja`、`inote-en`、`inote-id`、`inote-vi`、`inote-ko`、`inote-ms`、`inote-fil`。页面语言由域名决定，每个站都直接使用 `/guide`、`/charts/...` 等路径。`zht` 是仓库和构建代码，页面语言标签仍是 `zh-Hant`。
+
+[分站构建工作流](.github/workflows/build-inote-pages.yml)从同一份目录快照生成九个独立 Pages 包；发布仓不提交生成文件，通过 Actions 验包和发布。配置、验证和回滚见[发布手册](scripts/ci/inote-pages/README.md)。这条流程不替换现有主站工作流。
+
 ## 索引来源
 
 - 根目录来自 `https://adx-dl.larx.cc/`

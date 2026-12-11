@@ -54,6 +54,7 @@ import {
   entryMatchesDifficulty,
   type FilterRange,
   formatRangeParam,
+  genreLabel,
   GENRES,
   isFullRange,
   isKnownVersionIndex,
@@ -89,7 +90,7 @@ import {
   parseCatalogSortId,
   sortCatalogEntries,
 } from "@/lib/catalog-sort";
-import { getDictionary, type SiteDictionary } from "@/lib/i18n";
+import { getDictionary, getHtmlLang, type Locale, type SiteDictionary } from "@/lib/i18n";
 import { entrySlug } from "@/lib/route-slug";
 import { jsonFetcher } from "@/lib/swr-fetcher";
 import { cn } from "@astrodx/ui/lib/utils";
@@ -123,7 +124,7 @@ type CatalogBrowserProps = {
   /** Card-level entries only — the heavy per-chart file payload stays off the page. */
   entries: CatalogCardEntry[];
   initialCategory?: string;
-  locale?: "zh" | "en" | "ja";
+  locale?: Locale;
   detailPathPrefix?: string;
   /** Base name for a multi-select batch download (e.g. the version label). */
   collectionName?: string;
@@ -344,7 +345,7 @@ export function CatalogBrowser({
     return areas;
   }, [entries]);
   const areaFacets = React.useMemo(() => {
-    const collator = new Intl.Collator(locale, { numeric: true });
+    const collator = new Intl.Collator(getHtmlLang(locale), { numeric: true });
     return [...areasById]
       .map(([value, name]) => ({ value, name, imageSrc: areaIconSrc(name) }))
       .sort((a, b) =>
@@ -824,7 +825,7 @@ export function CatalogBrowser({
   // pinyin and ja by kana rather than by code point, and `numeric` keeps
   // "Alpha 2" ahead of "Alpha 10".
   const collator = React.useMemo(
-    () => new Intl.Collator(locale, { numeric: true, sensitivity: "base" }),
+    () => new Intl.Collator(getHtmlLang(locale), { numeric: true, sensitivity: "base" }),
     [locale]
   );
   // The default order is newest-first by release era; a text query keeps the
@@ -1529,11 +1530,11 @@ export function CatalogBrowser({
                 tone={GENRES[id].badge}
                 count={chipCount("genre", String(id))}
                 ariaLabel={dictionary.chipCountLabel(
-                  GENRES[id][locale],
+                  genreLabel({ genreid: id }, locale),
                   chipCount("genre", String(id))
                 )}
               >
-                {GENRES[id][locale]}
+                {genreLabel({ genreid: id }, locale)}
               </ToggleChip>
             ))}
           </ChipFilterRow>
@@ -1757,14 +1758,15 @@ export function CatalogBrowser({
           {[...genreIds].map((id) => {
             const info = GENRES[Number(id)];
             if (!info) return null;
+            const label = genreLabel({ genreid: Number(id) }, locale);
             return (
               <FilterChip
                 key={`g-${id}`}
                 onRemove={() => toggleGenre(id)}
-                removeLabel={dictionary.removeFilter(info[locale])}
+                removeLabel={dictionary.removeFilter(label)}
                 className={info.badge}
               >
-                {info[locale]}
+                {label}
               </FilterChip>
             );
           })}

@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:locale": "bun run scripts/build-locale.ts",
     "start": "next start",
     "lint": "biome lint",
     "test": "bun test",

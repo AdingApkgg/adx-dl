@@ -1,5 +1,6 @@
 import { notFound, permanentRedirect } from "next/navigation";
 
+import { getRootRouteLocale } from "@/app/root-route-locale";
 import { readVersionGroup, readVersionRouteIds } from "@/lib/catalog";
 import { buildVersionFilterHref } from "@/lib/catalog-links";
 
@@ -23,5 +24,5 @@ export default async function VersionDetailPage({
   }
 
   // Preserve old bookmarks while removing the dedicated detail-page flow.
-  permanentRedirect(buildVersionFilterHref(group.imageIndex, "zh"));
+  permanentRedirect(buildVersionFilterHref(group.imageIndex, getRootRouteLocale()));
 }

@@ -16,19 +16,15 @@ const ARTALK_SITE = "adxc";
 const ARTALK_SCRIPT = `${ARTALK_SERVER}/dist/Artalk.js`;
 const ARTALK_STYLES = `${ARTALK_SERVER}/dist/Artalk.css`;
 
-const ARTALK_LOCALE: Record<Locale, string> = {
-  zh: "zh-CN",
-  en: "en",
-  ja: "ja",
-};
+type ArtalkLanguage = { lang: "zh-CN" | "en" | "ja"; src?: string };
 
-// `zh-CN` and `en` are bundled into Artalk.js. Every other locale ships as a
-// standalone file that self-registers into `window.ArtalkI18n`; we pull the
-// matching one from the same server (no npm dependency) and load it before init,
-// otherwise Artalk silently falls back to English.
-const ARTALK_EXTRA_LOCALE_SRC: Partial<Record<Locale, string>> = {
-  ja: `${ARTALK_SERVER}/dist/i18n/ja.js`,
-};
+// zh-CN and en are bundled in Artalk.js. Japanese is the only extra pack
+// we use; unsupported site locales must not request a guessed URL.
+export function getChartCommentsLanguage(locale: Locale): ArtalkLanguage {
+  if (locale === "ja") return { lang: "ja", src: `${ARTALK_SERVER}/dist/i18n/ja.js` };
+  if (locale === "zh" || locale === "zht") return { lang: "zh-CN" };
+  return { lang: "en" };
+}
 
 type ArtalkConf = Record<string, unknown>;
 type ArtalkInstance = {
@@ -128,6 +124,7 @@ export function ChartComments({
   // evicts failed script promises, so a new attempt actually refetches).
   const [attempt, setAttempt] = React.useState(0);
   const labels = getDictionary(locale).detail;
+  const { lang: artalkLocale, src: localeSrc } = getChartCommentsLanguage(locale);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -154,11 +151,8 @@ export function ChartComments({
     // the area would sit blank through the next load instead of showing the
     // skeleton.
     setStatus("loading");
-    const artalkLocale = ARTALK_LOCALE[locale] ?? "zh-CN";
-
-    // `ja` (and any non-bundled locale) self-registers into window.ArtalkI18n
-    // once its file loads, so pull it in alongside the main bundle before init.
-    const localeSrc = ARTALK_EXTRA_LOCALE_SRC[locale];
+    // The Japanese pack self-registers into window.ArtalkI18n. Load it
+    // alongside the main bundle before initializing the widget.
     Promise.all([
       loadArtalk(),
       localeSrc ? loadScriptOnce(localeSrc) : null,
@@ -209,7 +203,7 @@ export function ChartComments({
       instanceRef.current?.destroy();
       instanceRef.current = null;
     };
-  }, [pageKey, pageTitle, locale, attempt]);
+  }, [pageKey, pageTitle, artalkLocale, localeSrc, attempt]);
 
   // Follow the site's light/dark toggle without re-initializing the widget, and
   // keep the ref current for the async init flow's "mounted" handler above.
@@ -222,7 +216,7 @@ export function ChartComments({
     <div className="relative">
       {/* Always mounted so the ref exists when Artalk.init runs; stays empty
           until the first comment request completes. */}
-      <div ref={containerRef} hidden={status !== "ready"} />
+      <div ref={containerRef} lang={artalkLocale} hidden={status !== "ready"} />
       {status === "loading" ? (
         <div role="status" aria-busy="true">
           <span className="sr-only">{labels.commentsLoading}</span>

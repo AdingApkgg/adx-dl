@@ -112,6 +112,7 @@ function expectLocalizedAlternates(
   image?: { url: string; alt: string }
 ) {
   const basePath = canonical.replace(/^\/(en|ja)(?=\/|$)/, "") || "/";
+  const suffix = basePath === "/" ? "" : basePath;
   const absoluteCanonical = `https://adxdls.saop.cc${canonical === "/" ? "" : canonical}`;
   // The title suffix and og:site_name now follow the page's own locale.
   const expectedSiteName = canonical.startsWith("/en")
@@ -135,8 +136,14 @@ function expectLocalizedAlternates(
   expect(metadata.alternates?.languages).toEqual({
     "x-default": basePath,
     "zh-CN": basePath,
-    en: canonical.startsWith("/en") ? canonical : `/en${basePath === "/" ? "" : basePath}`,
-    ja: canonical.startsWith("/ja") ? canonical : `/ja${basePath === "/" ? "" : basePath}`,
+    en: `/en${suffix}`,
+    ja: `/ja${suffix}`,
+    "zh-Hant": `/zht${suffix}`,
+    id: `/id${suffix}`,
+    vi: `/vi${suffix}`,
+    ko: `/ko${suffix}`,
+    ms: `/ms${suffix}`,
+    fil: `/fil${suffix}`,
   });
   expect(metadata.openGraph).toMatchObject({
     title: fullTitle,
@@ -342,6 +349,12 @@ describe("metadata files", () => {
               "zh-CN": "https://adxdls.saop.cc/",
               en: "https://adxdls.saop.cc/en",
               ja: "https://adxdls.saop.cc/ja",
+              "zh-Hant": "https://adxdls.saop.cc/zht",
+              id: "https://adxdls.saop.cc/id",
+              vi: "https://adxdls.saop.cc/vi",
+              ko: "https://adxdls.saop.cc/ko",
+              ms: "https://adxdls.saop.cc/ms",
+              fil: "https://adxdls.saop.cc/fil",
             },
           },
         }),
@@ -353,6 +366,12 @@ describe("metadata files", () => {
               "zh-CN": "https://adxdls.saop.cc/charts",
               en: "https://adxdls.saop.cc/en/charts",
               ja: "https://adxdls.saop.cc/ja/charts",
+              "zh-Hant": "https://adxdls.saop.cc/zht/charts",
+              id: "https://adxdls.saop.cc/id/charts",
+              vi: "https://adxdls.saop.cc/vi/charts",
+              ko: "https://adxdls.saop.cc/ko/charts",
+              ms: "https://adxdls.saop.cc/ms/charts",
+              fil: "https://adxdls.saop.cc/fil/charts",
             },
           },
         }),
@@ -364,6 +383,12 @@ describe("metadata files", () => {
               "zh-CN": `https://adxdls.saop.cc/charts/song-3`,
               en: `https://adxdls.saop.cc/en/charts/song-3`,
               ja: `https://adxdls.saop.cc/ja/charts/song-3`,
+              "zh-Hant": `https://adxdls.saop.cc/zht/charts/song-3`,
+              id: `https://adxdls.saop.cc/id/charts/song-3`,
+              vi: `https://adxdls.saop.cc/vi/charts/song-3`,
+              ko: `https://adxdls.saop.cc/ko/charts/song-3`,
+              ms: `https://adxdls.saop.cc/ms/charts/song-3`,
+              fil: `https://adxdls.saop.cc/fil/charts/song-3`,
             },
           },
         }),

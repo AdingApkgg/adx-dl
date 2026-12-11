@@ -47,6 +47,19 @@ describe("resolveText", () => {
     expect(resolveText(text, "ja")).toEqual({ value: "中文", translated: false });
   });
 
+  test("historical entries can omit new locales; explicit translations still win", () => {
+    const [notice] = parseNotices({ notices: [buildNotice({
+      title: { zh: "简体", zht: "繁體" },
+      body: { zh: "原文" },
+      link: { href: "/charts", label: { zh: "查看谱面" } },
+    })] });
+    expect(resolveText(notice.title, "zht")).toEqual({ value: "繁體", translated: true });
+    for (const locale of ["id", "vi", "ko", "ms", "fil"] as const) {
+      expect(resolveText(notice.body, locale)).toEqual({ value: "原文", translated: false });
+      expect(resolveText(notice.link!.label, locale)).toEqual({ value: "查看谱面", translated: false });
+    }
+  });
+
   test("zh itself is never flagged as untranslated", () => {
     const text = { zh: "中文", en: null, ja: null };
     expect(resolveText(text, "zh")).toEqual({ value: "中文", translated: true });

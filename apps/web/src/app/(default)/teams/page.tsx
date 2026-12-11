@@ -1,8 +1,10 @@
 import { TeamView } from "@/components/site/team-view";
 import { buildTeamPageMetadata } from "@/lib/page-metadata";
 
-export const metadata = buildTeamPageMetadata("zh");
+import { getRootRouteLocale } from "@/app/root-route-locale";
+
+export const metadata = buildTeamPageMetadata(getRootRouteLocale());
 
 export default function TeamsPage() {
-  return <TeamView locale="zh" />;
+  return <TeamView locale={getRootRouteLocale()} />;
 }

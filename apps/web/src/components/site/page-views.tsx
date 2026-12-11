@@ -93,6 +93,8 @@ import {
   astroDxDownloadUrl,
   CHART_IMPORT_VIDEO_URL,
   DEMO_VIDEO_URL,
+  WALKTHROUGH_VIDEO_LANG,
+  wikiHrefLang,
 } from "@/lib/resource-links";
 import { buildLocalePath, getDictionary, type Locale } from "@/lib/i18n";
 import { entrySlug } from "@/lib/route-slug";
@@ -207,7 +209,7 @@ export function HomePageView({ catalog, locale = "zh" }: HomePageViewProps) {
   }
   const genreTiles = [...heroGenreIds].sort((a, b) => a - b).map((id) => ({
     id,
-    label: GENRES[id][locale],
+    label: GENRES[id].labels[locale],
     badge: GENRES[id].badge,
     // 宴会場 resolves to the Type row's UTAGE chip, not a genre chip — see
     // genreFilterQuery. Linking it as ?genre=107 lands on a filtered grid with
@@ -292,6 +294,7 @@ export function HomePageView({ catalog, locale = "zh" }: HomePageViewProps) {
               <a
                 className={cn(styles.heroAction, styles.heroActionPrimary)}
                 href={astroDxDownloadUrl(locale)}
+                hrefLang={wikiHrefLang(locale)}
                 target="_blank"
                 rel="noreferrer"
               >
@@ -309,6 +312,7 @@ export function HomePageView({ catalog, locale = "zh" }: HomePageViewProps) {
               <a
                 className={styles.heroAction}
                 href={CHART_IMPORT_VIDEO_URL}
+                hrefLang={WALKTHROUGH_VIDEO_LANG}
                 target="_blank"
                 rel="noreferrer"
               >
@@ -322,6 +326,7 @@ export function HomePageView({ catalog, locale = "zh" }: HomePageViewProps) {
               <a
                 className={styles.heroAction}
                 href={DEMO_VIDEO_URL}
+                hrefLang={WALKTHROUGH_VIDEO_LANG}
                 target="_blank"
                 rel="noreferrer"
               >
@@ -754,7 +759,7 @@ export function ChartDetailPageView({
               <summary className="min-h-10 cursor-pointer pt-3 font-medium">{detail.installGuide}</summary>
               <p className="leading-relaxed">{detail.installHint}</p>
               <div className="flex flex-wrap gap-x-4">
-                <a href={CHART_IMPORT_VIDEO_URL} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-primary hover:underline">{detail.installVideo}</a>
+                <a href={CHART_IMPORT_VIDEO_URL} hrefLang={WALKTHROUGH_VIDEO_LANG} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-primary hover:underline">{detail.installVideo}</a>
                 <Link href={`${buildLocalePath("/guide", locale)}#import`} className="inline-flex min-h-11 items-center text-primary hover:underline">{detail.installGuide}</Link>
               </div>
             </details>
@@ -801,7 +806,7 @@ export function ChartDetailPageView({
                       GENRES[genreId].badge
                     )}
                   >
-                    {GENRES[genreId][locale]}
+                    {GENRES[genreId].labels[locale]}
                   </span>
                 ) : (
                   detail.unknownValue
@@ -837,12 +842,10 @@ export function ChartDetailPageView({
               <>
                 <Separator />
                 {/* Entries average 6.5 aliases and one has 41 — all Chinese
-                    community nicknames. On the zh tree that wall is the point;
-                    on en/ja it was untranslatable filler sitting in the middle
-                    of the page, so there it starts collapsed. `details` keeps
-                    every alias in the served HTML either way (they are a real
-                    search entry point), and needs no JavaScript. */}
-                <details open={locale === "zh"} className="flex flex-col gap-2">
+                    community nicknames. Expand them by default in the Chinese
+                    trees and keep their original script everywhere. `details`
+                    keeps the aliases searchable and needs no JavaScript. */}
+                <details open={locale === "zh" || locale === "zht"} className="flex flex-col gap-2">
                   <summary className="cursor-pointer rounded-sm text-sm font-medium text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                     {detail.aliasesLabel}
                     <span className="ml-1 tabular-nums">({entry.aliases.length})</span>

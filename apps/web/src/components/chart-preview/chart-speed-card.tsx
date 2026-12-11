@@ -46,6 +46,54 @@ const LABELS: Record<Locale, Labels> = {
     keepHiSpeedHint:
       "再生速度を下げたとき、ハイスピードを自動的に上げてノーツの見た目の速さを保ちます。",
   },
+  zht: {
+    hiSpeed: "流速",
+    playbackSpeed: "播放速度",
+    slideDelay: "星星延遲",
+    slideDelayHint: "讓星星軌跡提早或延後顯示，不影響判定時機。",
+    keepHiSpeed: "維持譜面流速",
+    keepHiSpeedHint: "降低播放速度時，自動提高譜面流速，讓音符看起來仍以相同速度移動。",
+  },
+  id: {
+    hiSpeed: "Kecepatan not",
+    playbackSpeed: "Kecepatan pemutaran",
+    slideDelay: "Waktu tampil slide",
+    slideDelayHint: "Tampilkan jalur slide lebih awal atau lebih lambat tanpa mengubah waktu penilaiannya.",
+    keepHiSpeed: "Pertahankan kecepatan visual not",
+    keepHiSpeedHint: "Saat pemutaran diperlambat, kecepatan not otomatis naik agar gerak not terlihat sama cepatnya.",
+  },
+  vi: {
+    hiSpeed: "Tốc độ nốt",
+    playbackSpeed: "Tốc độ phát",
+    slideDelay: "Thời điểm hiện đường trượt",
+    slideDelayHint: "Hiện đường trượt sớm hoặc muộn hơn mà không đổi thời điểm tính điểm.",
+    keepHiSpeed: "Giữ tốc độ hiển thị của nốt",
+    keepHiSpeedHint: "Khi phát chậm lại, tốc độ nốt tự tăng để nốt trông như vẫn di chuyển ở cùng tốc độ.",
+  },
+  ko: {
+    hiSpeed: "노트 속도",
+    playbackSpeed: "재생 속도",
+    slideDelay: "슬라이드 표시 시점",
+    slideDelayHint: "슬라이드 경로를 더 일찍 또는 늦게 표시합니다. 판정 시점은 바뀌지 않습니다.",
+    keepHiSpeed: "노트의 표시 속도 유지",
+    keepHiSpeedHint: "재생 속도를 낮추면 노트 속도를 자동으로 높여, 화면에서 노트가 같은 속도로 움직이게 합니다.",
+  },
+  ms: {
+    hiSpeed: "Kelajuan not",
+    playbackSpeed: "Kelajuan main balik",
+    slideDelay: "Masa paparan slide",
+    slideDelayHint: "Paparkan laluan slide lebih awal atau lewat tanpa mengubah masa penilaian.",
+    keepHiSpeed: "Kekalkan kelajuan visual not",
+    keepHiSpeedHint: "Apabila main balik diperlahankan, kelajuan not meningkat secara automatik supaya not kelihatan bergerak pada kelajuan yang sama.",
+  },
+  fil: {
+    hiSpeed: "Bilis ng mga note",
+    playbackSpeed: "Bilis ng playback",
+    slideDelay: "Oras ng paglitaw ng slide",
+    slideDelayHint: "Palitawin nang mas maaga o mas huli ang landas ng slide nang hindi binabago ang timing ng paghusga.",
+    keepHiSpeed: "Panatilihin ang nakikitang bilis ng mga note",
+    keepHiSpeedHint: "Kapag pinabagal ang playback, awtomatikong tataas ang bilis ng mga note para magmukhang pareho pa rin ang bilis ng galaw nila.",
+  },
 };
 
 /**

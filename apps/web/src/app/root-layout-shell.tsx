@@ -30,7 +30,7 @@ type RootLayoutShellProps = Readonly<{
   locale: Locale;
   /**
    * Only the exported 404 page sets this. That one file answers every unmatched
-   * URL across all three trees, so its chrome has to adopt the locale from the
+   * URL across all locale trees, so its chrome has to adopt the locale from the
    * address bar instead of the `zh` this shell was rendered with.
    */
   deriveLocaleFromPath?: boolean;

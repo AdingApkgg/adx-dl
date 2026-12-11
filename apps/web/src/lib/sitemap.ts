@@ -1,11 +1,13 @@
 import type { MetadataRoute } from "next";
 
 import { readCatalog } from "@/lib/catalog";
-import { buildLocalePath, locales, type Locale } from "@/lib/i18n";
+import { buildLocalePath, locales } from "@/lib/i18n";
 import { entrySlug } from "@/lib/route-slug";
-import { resolveSiteUrl } from "@/lib/site-url";
+import { buildPublishedLanguageAlternates, getDeploymentLocale, resolveSiteUrl } from "@/lib/site-url";
 
 export const siteUrl = resolveSiteUrl(process.env.NEXT_PUBLIC_SITE_URL).replace(/\/+$/, "");
+const deploymentLocale = getDeploymentLocale();
+const sitemapLocales = deploymentLocale ? [deploymentLocale] : locales;
 
 // Google's hard cap is 50,000 URLs / 50MB per sitemap. We cap well below that so
 // each shard stays small and fast to fetch/parse; the ~4.8k-URL catalog splits
@@ -56,39 +58,37 @@ function buildLanguageAlternates(
   pathname: string
 ): NonNullable<MetadataRoute.Sitemap[number]["alternates"]> {
   return {
-    languages: {
-      "x-default": toAbsoluteUrl(buildLocalePath(pathname, "zh")),
-      "zh-CN": toAbsoluteUrl(buildLocalePath(pathname, "zh")),
-      en: toAbsoluteUrl(buildLocalePath(pathname, "en")),
-      ja: toAbsoluteUrl(buildLocalePath(pathname, "ja")),
-    },
+    languages: Object.fromEntries(
+      Object.entries(buildPublishedLanguageAlternates(pathname)).map(([lang, href]) => [
+        lang,
+        href.startsWith("/") ? toAbsoluteUrl(href) : href,
+      ])
+    ),
   };
 }
 
-function buildSitemapEntry(
+function buildLocalizedSitemapEntries(
   pathname: string,
-  locale: Locale,
   options?: { lastModified?: string; images?: string[] }
-) {
-  return {
+): MetadataRoute.Sitemap {
+  const alternates = buildLanguageAlternates(pathname);
+  return sitemapLocales.map((locale) => ({
     url: toAbsoluteUrl(buildLocalePath(pathname, locale)),
-    alternates: buildLanguageAlternates(pathname),
+    alternates,
     ...(options?.lastModified ? { lastModified: options.lastModified } : {}),
     ...(options?.images?.length ? { images: options.images } : {}),
-  } satisfies MetadataRoute.Sitemap[number];
+  }));
 }
 
 // The full, unsharded URL list — static pages, then every chart detail page
-// (×3 locales, each with hreflang alternates + cover image). Per-version views
+// (each locale has hreflang alternates + a cover image). Per-version views
 // are catalog query states, so only the /versions index belongs in the sitemap.
 export async function buildAllSitemapEntries(): Promise<MetadataRoute.Sitemap> {
   const catalog = await readCatalog();
   const siteLastModified = toIsoDate(catalog.generated_at);
 
   const staticRoutes = staticPaths.flatMap((pathname) =>
-    locales.map((locale) =>
-      buildSitemapEntry(pathname, locale, { lastModified: siteLastModified })
-    )
+    buildLocalizedSitemapEntries(pathname, { lastModified: siteLastModified })
   );
 
   const detailRoutes = catalog.entries.flatMap((entry) => {
@@ -96,17 +96,17 @@ export async function buildAllSitemapEntries(): Promise<MetadataRoute.Sitemap> {
     const lastModified = toIsoDate(entry.imported_at) ?? siteLastModified;
     const images = entry.media.cover_url ? [toAbsoluteAsset(entry.media.cover_url)] : undefined;
 
-    return locales.map((locale) =>
-      buildSitemapEntry(pathname, locale, { lastModified, images })
-    );
+    return buildLocalizedSitemapEntries(pathname, { lastModified, images });
   });
 
-  const previewRoutes = catalog.entries.filter((entry) => Boolean(entry.files.maidata)).flatMap((entry) =>
-    locales.map((locale) => buildSitemapEntry(`/preview/${encodeURIComponent(entrySlug(entry))}`, locale, {
-      lastModified: toIsoDate(entry.imported_at) ?? siteLastModified,
-      ...(entry.media.cover_url ? { images: [toAbsoluteAsset(entry.media.cover_url)] } : {}),
-    }))
-  );
+  const previewRoutes = catalog.entries
+    .filter((entry) => Boolean(entry.files.maidata))
+    .flatMap((entry) =>
+      buildLocalizedSitemapEntries(`/preview/${encodeURIComponent(entrySlug(entry))}`, {
+        lastModified: toIsoDate(entry.imported_at) ?? siteLastModified,
+        ...(entry.media.cover_url ? { images: [toAbsoluteAsset(entry.media.cover_url)] } : {}),
+      })
+    );
   return [...staticRoutes, ...detailRoutes, ...previewRoutes];
 }
 

@@ -1,5 +1,6 @@
 import { Reveal } from "@astrodx/ui/motion";
 import { DonateAddressCard } from "@/components/site/donate-address-card";
+import { DonateQrCard } from "@/components/site/donate-qr-card";
 import { FriendLinkCard } from "@/components/site/friend-link-card";
 import { SeoJsonLd } from "@/components/site/seo-json-ld";
 import {
@@ -40,6 +41,12 @@ export function DonateView({ locale = "zh" }: { locale?: Locale }) {
       </Reveal>
       {/* Rendered plainly (no scroll-reveal): these cards are the entire page,
           so they must be visible without JS — mirroring /links. */}
+      <DonateQrCard
+        title={donate.qrTitle}
+        description={donate.qrDescription}
+        wechatPayLabel={donate.wechatPay}
+        alipayLabel={donate.alipay}
+      />
       <ul className="grid list-none gap-4 p-0 sm:grid-cols-2">
         {donateMethods.map((method) => (
           <li key={method.url}>
@@ -53,6 +60,7 @@ export function DonateView({ locale = "zh" }: { locale?: Locale }) {
           </li>
         ))}
       </ul>
+      <p className="text-sm text-muted-foreground">{donate.paypalNote}</p>
       <DonateAddressCard
         title={donate.addressTitle}
         description={donate.addressDescription}

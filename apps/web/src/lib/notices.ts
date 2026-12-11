@@ -1,5 +1,8 @@
 import noticesData from "@/data/notices.json";
-import { defaultLocale, type Locale } from "@/lib/i18n";
+import type { Locale } from "@/lib/i18n";
+
+// Historical notices are authored in Simplified Chinese, independently of the UI locale.
+const NOTICE_SOURCE_LOCALE = "zh";
 
 /**
  * How loudly a notice announces itself.
@@ -10,7 +13,8 @@ import { defaultLocale, type Locale } from "@/lib/i18n";
  */
 export const NOTICE_LEVELS = ["urgent", "featured", "normal"] as const;
 export type NoticeLevel = (typeof NOTICE_LEVELS)[number];
-export type LocalizedText = Record<Locale, string | null>;
+export type LocalizedText = Record<typeof NOTICE_SOURCE_LOCALE, string> &
+  Partial<Record<Locale, string | null>>;
 export type NoticeLink = { href: string; label: LocalizedText };
 
 export type Notice = {
@@ -36,7 +40,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isLocalizedText(value: unknown): value is LocalizedText {
   if (!isRecord(value)) return false;
-  const own = value[defaultLocale];
+  const own = value[NOTICE_SOURCE_LOCALE];
   if (typeof own !== "string" || own === "") return false;
   return Object.values(value).every((text) => text === null || typeof text === "string");
 }
@@ -54,8 +58,8 @@ function noticeProblem(value: unknown): string | null {
   if (expiresAt !== null && (typeof expiresAt !== "string" || !DAY_PATTERN.test(expiresAt))) {
     return "expiresAt must be YYYY-MM-DD or null";
   }
-  if (!isLocalizedText(title)) return `title needs a non-empty ${defaultLocale} text`;
-  if (!isLocalizedText(body)) return `body needs a non-empty ${defaultLocale} text`;
+  if (!isLocalizedText(title)) return `title needs a non-empty ${NOTICE_SOURCE_LOCALE} text`;
+  if (!isLocalizedText(body)) return `body needs a non-empty ${NOTICE_SOURCE_LOCALE} text`;
   if (link !== null) {
     if (!isRecord(link) || typeof link.href !== "string" || !isLocalizedText(link.label)) {
       return "link must be null or { href, label }";
@@ -101,15 +105,15 @@ export function todayUtc(now: Date = new Date()): string {
 /**
  * A notice's text in one locale, plus whether it was actually translated.
  *
- * Translations are allowed to be missing: requiring three languages before an
- * urgent notice can go out would delay exactly the notices that must not wait.
+ * Missing translations show the original text, not a different translation.
+ * Publishing urgent news must not depend on translating it first.
  */
 export function resolveText(text: LocalizedText, locale: Locale): ResolvedText {
   const own = text[locale];
   if (own !== null && own !== undefined && own !== "") {
     return { value: own, translated: true };
   }
-  return { value: text[defaultLocale] ?? "", translated: false };
+  return { value: text[NOTICE_SOURCE_LOCALE], translated: false };
 }
 
 export function isActive(notice: Notice, today: string): boolean {

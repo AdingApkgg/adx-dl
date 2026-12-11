@@ -1,7 +1,7 @@
 import { readCatalog } from "@/lib/catalog";
 import { uniqueChartDesigners } from "@/lib/catalog-shared";
-import { getDictionary } from "@/lib/i18n";
-import { resolveSiteUrl } from "@/lib/site-url";
+import { getDictionary, locales } from "@/lib/i18n";
+import { buildLocaleNavigationHref, resolveSiteUrl } from "@/lib/site-url";
 
 // Static text file for LLM / answer-engine ingestion (the emerging /llms.txt
 // convention). Rendered to a static file at build time under output: export.
@@ -18,6 +18,12 @@ export async function GET() {
   // The knowledge card is English-only for consistent AI ingestion; the FAQ text
   // is reused verbatim from the on-page home FAQ (English dictionary).
   const faq = getDictionary("en").home.faq(catalog.total_entries, versions.length);
+  const localeLinks = locales
+    .map((locale) => {
+      const href = buildLocaleNavigationHref("/", locale);
+      return `- ${getDictionary(locale).localeLabel}: ${new URL(href, siteUrl).href}`;
+    })
+    .join("\n");
 
   const body = `# INOTE 谱面资源
 
@@ -25,7 +31,7 @@ export async function GET() {
 
 > INOTE 谱面资源 is an unofficial, community-maintained index of AstroDX charts (maimai DX-style rhythm-game charts). It provides per-chart metadata, cover art, difficulty information, alias (别名) search, and download links, built from a remote AstroDX directory.
 
-The archive currently lists ${catalog.total_entries} charts across ${versions.length} maimai DX version branches, contributed by ${designerCount} credited chart designers. Content is available in Chinese (default), English, and Japanese. Charts are searchable by title, artist, and community nickname (别名).
+The archive currently lists ${catalog.total_entries} charts across ${versions.length} maimai DX version branches, contributed by ${designerCount} credited chart designers. Content is available in ${locales.length} languages. Charts are searchable by title, artist, and community nickname (别名).
 
 ## Key pages
 - Home: ${siteUrl}/
@@ -43,9 +49,7 @@ The archive currently lists ${catalog.total_entries} charts across ${versions.le
 - Sitemap: ${siteUrl}/sitemap.xml
 
 ## Localized entry points
-- 中文 (default): ${siteUrl}/
-- English: ${siteUrl}/en
-- 日本語: ${siteUrl}/ja
+${localeLinks}
 
 ## Community pages
 - Comments / guestbook: ${siteUrl}/comments

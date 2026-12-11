@@ -1,4 +1,5 @@
 import type { CoverPalette } from "./cover-palette";
+import type { Locale } from "@/lib/i18n";
 import { MAIMAI_VERSIONS, versionImageIndex } from "@/lib/version-image";
 
 /**
@@ -484,13 +485,14 @@ export function genreGroupFolderName(
   entry: { genreid?: number; genre?: string },
   unknownLabel = "Unknown"
 ): string {
-  const name = genreInfo(entry)?.ja ?? entry.genre?.trim() ?? "";
+  const name = genreInfo(entry)?.labels.ja ?? entry.genre?.trim() ?? "";
   return name === "" ? unknownLabel : name.replace(/[\\/]+/g, "／");
 }
 
+// The catalog only has one optional translated variant, explicitly authored in English.
 export function formatEntryTitle(
   entry: Pick<CatalogEntry, "title" | "title_en">,
-  locale: "zh" | "en" | "ja"
+  locale: Locale
 ): string {
   if (locale === "en" && entry.title_en) {
     return entry.title_en;
@@ -500,7 +502,7 @@ export function formatEntryTitle(
 
 export function formatEntryArtist(
   entry: Pick<CatalogEntry, "artist" | "artist_en">,
-  locale: "zh" | "en" | "ja"
+  locale: Locale
 ): string {
   if (locale === "en" && entry.artist_en) {
     return entry.artist_en;
@@ -625,9 +627,7 @@ export function isRecentlyAdded(
 export type GenreInfo = {
   id: number;
   slug: string;
-  zh: string;
-  en: string;
-  ja: string;
+  labels: Record<Locale, string>;
   badge: string;
   dot: string;
 };
@@ -636,63 +636,119 @@ export const GENRES: Record<number, GenreInfo> = {
   101: {
     id: 101,
     slug: "pops-anime",
-    ja: "POPS＆アニメ",
-    zh: "流行＆动画",
-    en: "POPS & Anime",
+    labels: {
+      ja: "POPS＆アニメ",
+      zh: "流行＆动画",
+      en: "POPS & Anime",
+      zht: "流行＆動畫",
+      id: "Pop & Anime",
+      vi: "Nhạc pop & Anime",
+      ko: "팝 & 애니메이션",
+      ms: "Pop & Anime",
+      fil: "Pop at Anime",
+    },
     badge: "border-sky-500/40 bg-sky-500/12 text-sky-700 dark:text-sky-300",
     dot: "bg-sky-500",
   },
   102: {
     id: 102,
     slug: "niconico-vocaloid",
-    ja: "niconico＆ボーカロイド",
-    zh: "niconico＆VOCALOID",
-    en: "niconico & VOCALOID",
+    labels: {
+      ja: "niconico＆ボーカロイド",
+      zh: "niconico＆VOCALOID",
+      en: "niconico & VOCALOID",
+      zht: "niconico＆VOCALOID",
+      id: "niconico & VOCALOID",
+      vi: "niconico & VOCALOID",
+      ko: "니코니코 & VOCALOID",
+      ms: "niconico & VOCALOID",
+      fil: "niconico at VOCALOID",
+    },
     badge: "border-cyan-500/40 bg-cyan-500/12 text-cyan-700 dark:text-cyan-300",
     dot: "bg-cyan-500",
   },
   103: {
     id: 103,
     slug: "touhou",
-    ja: "東方Project",
-    zh: "东方Project",
-    en: "Touhou Project",
+    labels: {
+      ja: "東方Project",
+      zh: "东方Project",
+      en: "Touhou Project",
+      zht: "東方Project",
+      id: "Touhou Project",
+      vi: "Touhou Project",
+      ko: "동방 프로젝트",
+      ms: "Touhou Project",
+      fil: "Touhou Project",
+    },
     badge: "border-red-500/40 bg-red-500/12 text-red-700 dark:text-red-300",
     dot: "bg-red-500",
   },
   104: {
     id: 104,
     slug: "game-variety",
-    ja: "ゲーム＆バラエティ",
-    zh: "游戏＆综合",
-    en: "Game & Variety",
+    labels: {
+      ja: "ゲーム＆バラエティ",
+      zh: "游戏＆综合",
+      en: "Game & Variety",
+      zht: "遊戲＆綜合",
+      id: "Gim & Ragam",
+      vi: "Trò chơi & Tổng hợp",
+      ko: "게임 & 버라이어티",
+      ms: "Permainan & Pelbagai",
+      fil: "Laro at Iba Pa",
+    },
     badge: "border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300",
     dot: "bg-emerald-500",
   },
   105: {
     id: 105,
     slug: "maimai",
-    ja: "maimai",
-    zh: "maimai",
-    en: "maimai",
+    labels: {
+      ja: "maimai",
+      zh: "maimai",
+      en: "maimai",
+      zht: "maimai",
+      id: "maimai",
+      vi: "maimai",
+      ko: "maimai",
+      ms: "maimai",
+      fil: "maimai",
+    },
     badge: "border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-300",
     dot: "bg-amber-500",
   },
   106: {
     id: 106,
     slug: "ongeki-chunithm",
-    ja: "オンゲキ＆CHUNITHM",
-    zh: "音击＆中二节奏",
-    en: "ONGEKI & CHUNITHM",
+    labels: {
+      ja: "オンゲキ＆CHUNITHM",
+      zh: "音击＆中二节奏",
+      en: "ONGEKI & CHUNITHM",
+      zht: "音擊＆CHUNITHM",
+      id: "ONGEKI & CHUNITHM",
+      vi: "ONGEKI & CHUNITHM",
+      ko: "온게키 & CHUNITHM",
+      ms: "ONGEKI & CHUNITHM",
+      fil: "ONGEKI at CHUNITHM",
+    },
     badge: "border-violet-500/45 bg-violet-500/15 text-violet-700 dark:text-violet-300",
     dot: "bg-violet-500",
   },
   107: {
     id: 107,
     slug: "utage",
-    ja: "宴会場",
-    zh: "宴会场",
-    en: "UTAGE",
+    labels: {
+      ja: "宴会場",
+      zh: "宴会场",
+      en: "UTAGE",
+      zht: "宴會場",
+      id: "UTAGE",
+      vi: "UTAGE",
+      ko: "연회장",
+      ms: "UTAGE",
+      fil: "UTAGE",
+    },
     badge: "border-pink-500/45 bg-pink-500/15 text-pink-700 dark:text-pink-300",
     dot: "bg-pink-500",
   },
@@ -700,7 +756,7 @@ export const GENRES: Record<number, GenreInfo> = {
 
 // Fallback id lookup by the (stable) JP genre string, for entries predating genreid.
 const GENRE_NAME_TO_ID: Record<string, number> = Object.fromEntries(
-  Object.values(GENRES).map((info) => [info.ja, info.id])
+  Object.values(GENRES).map((info) => [info.labels.ja, info.id])
 );
 
 export function resolveGenreId(entry: { genreid?: number; genre?: string }): number | null {
@@ -716,9 +772,9 @@ export function genreInfo(entry: { genreid?: number; genre?: string }): GenreInf
   return id === null ? null : GENRES[id];
 }
 
-export function genreLabel(entry: { genreid?: number; genre?: string }, locale: EntryLocale): string {
+export function genreLabel(entry: { genreid?: number; genre?: string }, locale: Locale): string {
   const info = genreInfo(entry);
-  return info ? info[locale] : (entry.genre ?? "");
+  return info ? info.labels[locale] : (entry.genre ?? "");
 }
 
 export function collectSubcategories(entries: CatalogEntry[], category: string): string[] {
@@ -786,8 +842,6 @@ export function versionSlug(subcategory: string): string {
       .replace(/^-+|-+$/g, "") || "unknown"
   );
 }
-
-type EntryLocale = "zh" | "en" | "ja";
 
 // Fallback difficulty labels by slot, used only when the catalog entry lacks the
 // source-provided name. Source slots: 2 Basic / 3 Advanced / 4 Expert / 5 Master /
@@ -1281,44 +1335,54 @@ export function versionShortName(name: string): string {
   return compactVersionName(name);
 }
 
-const CATEGORY_LABELS: Record<string, { zh: string; ja: string }> = {
-  Remote: { zh: "远端", ja: "リモート" },
-  Official: { zh: "官方", ja: "公式" },
-  Unknown: { zh: "未知", ja: "不明" },
+const CATEGORY_LABELS: Partial<Record<string, Record<Locale, string>>> = {
+  Remote: { zh: "远端", en: "Remote", ja: "リモート", zht: "遠端", id: "Jarak Jauh", vi: "Từ xa", ko: "원격", ms: "Jarak Jauh", fil: "Remote" },
+  Official: { zh: "官方", en: "Official", ja: "公式", zht: "官方", id: "Resmi", vi: "Chính thức", ko: "공식", ms: "Rasmi", fil: "Opisyal" },
+  Unknown: { zh: "未知", en: "Unknown", ja: "不明", zht: "未知", id: "Tidak diketahui", vi: "Không rõ", ko: "알 수 없음", ms: "Tidak diketahui", fil: "Hindi alam" },
 };
 
-export function formatCategoryLabel(category: string, locale: EntryLocale): string {
-  if (locale === "en" || !category) {
-    return category;
-  }
-  const mapped = CATEGORY_LABELS[category];
-  return mapped ? mapped[locale] : category;
+export function formatCategoryLabel(category: string, locale: Locale): string {
+  if (!Object.hasOwn(CATEGORY_LABELS, category)) return category;
+  return CATEGORY_LABELS[category]?.[locale] ?? category;
 }
 
-function buildAssetClause(entry: CatalogEntry, locale: EntryLocale): string {
+const CHART_ASSETS: Record<Locale, readonly [audio: string, cover: string, video: string]> = {
+  zh: ["音频", "封面图", "PV"],
+  en: ["audio", "a jacket image", "a music video"],
+  ja: ["音源", "ジャケット画像", "PV"],
+  zht: ["音訊", "封面圖", "PV"],
+  id: ["audio", "gambar sampul", "video musik"],
+  vi: ["âm thanh", "ảnh bìa", "video nhạc"],
+  ko: ["음원", "재킷 이미지", "뮤직비디오"],
+  ms: ["audio", "imej kulit", "video muzik"],
+  fil: ["audio", "larawan ng pabalat", "music video"],
+};
+
+function buildAssetClause(entry: CatalogEntry, locale: Locale): string {
+  const [audio, cover, video] = CHART_ASSETS[locale];
   const parts: string[] = [];
-  if (locale === "zh") {
-    if (entry.assets.has_audio) parts.push("音频");
-    if (entry.assets.has_background) parts.push("封面图");
-    if (entry.assets.has_pv) parts.push("PV");
-    return parts.length ? `，并包含${parts.join("、")}` : "";
+  if (entry.assets.has_audio) parts.push(audio);
+  if (entry.assets.has_background) parts.push(cover);
+  if (entry.assets.has_pv) parts.push(video);
+  if (!parts.length) return "";
+
+  switch (locale) {
+    case "zh": return `，并包含${parts.join("、")}`;
+    case "zht": return `，並包含${parts.join("、")}`;
+    case "ja": return `（${parts.join("・")}付き）`;
+    case "ko": return ` (${parts.join(", ")} 포함)`;
+    case "id": return `, dilengkapi ${parts.join(", ")}`;
+    case "vi": return `, kèm ${parts.join(", ")}`;
+    case "ms": return `, termasuk ${parts.join(", ")}`;
+    case "fil": return `, kasama ang ${parts.join(", ")}`;
+    case "en": return `, including ${parts.join(", ")}`;
   }
-  if (locale === "ja") {
-    if (entry.assets.has_audio) parts.push("音源");
-    if (entry.assets.has_background) parts.push("ジャケット画像");
-    if (entry.assets.has_pv) parts.push("PV");
-    return parts.length ? `（${parts.join("・")}付き）` : "";
-  }
-  if (entry.assets.has_audio) parts.push("audio");
-  if (entry.assets.has_background) parts.push("a jacket image");
-  if (entry.assets.has_pv) parts.push("a music video");
-  return parts.length ? `, including ${parts.join(", ")}` : "";
 }
 
 // A self-contained, factual prose description synthesized strictly from catalog
 // data. Used for the chart-detail page body AND the page's meta/OG description so
 // the visible copy and the indexed description stay identical (good for GEO).
-export function buildChartDescription(entry: CatalogEntry, locale: EntryLocale): string {
+export function buildChartDescription(entry: CatalogEntry, locale: Locale): string {
   const title = formatEntryTitle(entry, locale);
   const artist = formatEntryArtist(entry, locale);
   const branch = formatEntrySubcategory(entry);
@@ -1338,9 +1402,23 @@ export function buildChartDescription(entry: CatalogEntry, locale: EntryLocale):
     const body = `本アーカイブでは ${count} 個の難易度${range ? `（レベル ${range.low}〜${range.high}）` : ""}${assetClause}を掲載し、オンラインで閲覧・ダウンロードできます。`;
     return head + body;
   }
-  const head = `"${title}" is an AstroDX chart by ${artist}, archived under the "${branch}" branch${genre ? `, genre ${genre}` : ""}${bpm ? `, BPM ${bpm}` : ""}.`;
-  const body = ` This archive lists ${count} difficult${count === 1 ? "y" : "ies"}${range ? ` (levels ${range.low}–${range.high})` : ""}${assetClause}, available to browse and download.`;
-  return head + body;
+  const levels = range ? `${range.low}–${range.high}` : null;
+  switch (locale) {
+    case "zht":
+      return `《${title}》是 ${artist} 的 AstroDX 譜面，收錄於「${branch}」分支${genre ? `，曲風為 ${genre}` : ""}${bpm ? `，BPM ${bpm}` : ""}。本站提供 ${count} 種難度${levels ? `（等級 ${levels}）` : ""}${assetClause}，可線上瀏覽及下載。`;
+    case "id":
+      return `“${title}” adalah chart AstroDX karya ${artist}, diarsipkan dalam cabang “${branch}”${genre ? `, genre ${genre}` : ""}${bpm ? `, BPM ${bpm}` : ""}. Telusuri dan unduh ${count} tingkat kesulitan${levels ? ` (level ${levels})` : ""}${assetClause}.`;
+    case "vi":
+      return `“${title}” là chart AstroDX của ${artist}, được lưu trong nhánh “${branch}”${genre ? `, thể loại ${genre}` : ""}${bpm ? `, BPM ${bpm}` : ""}. Bạn có thể xem và tải ${count} độ khó${levels ? ` (cấp độ ${levels})` : ""}${assetClause}.`;
+    case "ko":
+      return `‘${title}’은(는) ${artist}의 AstroDX 채보로 ‘${branch}’ 분류에 수록되어 있습니다${genre ? ` (장르: ${genre})` : ""}${bpm ? `, BPM ${bpm}` : ""}. 난이도 ${count}개${levels ? ` (레벨 ${levels})` : ""}${assetClause}를 온라인에서 둘러보고 다운로드할 수 있습니다.`;
+    case "ms":
+      return `“${title}” ialah carta AstroDX oleh ${artist} yang diarkibkan di bawah cabang “${branch}”${genre ? `, genre ${genre}` : ""}${bpm ? `, BPM ${bpm}` : ""}. Semak dan muat turun ${count} pilihan kesukaran${levels ? ` (tahap ${levels})` : ""}${assetClause}.`;
+    case "fil":
+      return `Ang “${title}” ay AstroDX chart ni ${artist} na naka-archive sa sangay na “${branch}”${genre ? `, genre na ${genre}` : ""}${bpm ? `, BPM ${bpm}` : ""}. Puwedeng tingnan at i-download ang ${count} antas ng hirap${levels ? ` (level ${levels})` : ""}${assetClause}.`;
+    case "en":
+      return `"${title}" is an AstroDX chart by ${artist}, archived under the "${branch}" branch${genre ? `, genre ${genre}` : ""}${bpm ? `, BPM ${bpm}` : ""}. This archive lists ${count} difficult${count === 1 ? "y" : "ies"}${levels ? ` (levels ${levels})` : ""}${assetClause}, available to browse and download.`;
+  }
 }
 
 // Unique real chart-designer (谱师) names across an entry's difficulties, in slot

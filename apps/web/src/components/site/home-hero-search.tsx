@@ -17,7 +17,7 @@ import {
   type CatalogSearchResult,
 } from "@/lib/catalog-search";
 import { formatEntryArtist, formatEntryTitle } from "@/lib/catalog-shared";
-import { defaultLocale, getDictionary, isSupportedLocale, type Locale } from "@/lib/i18n";
+import { getDictionary, getLocaleFromPath } from "@/lib/i18n";
 import { jsonFetcher } from "@/lib/swr-fetcher";
 import { cn } from "@astrodx/ui/lib/utils";
 
@@ -71,13 +71,6 @@ function subscribeToHoverCapable(onChange: () => void) {
   return () => media.removeEventListener("change", onChange);
 }
 
-// The page only hands us the locale-prefixed search path; recover the locale
-// from it so suggestion labels and detail links localize without a prop change.
-function localeFromHref(href: string): Locale {
-  const [first] = href.split("/").filter(Boolean);
-  return first && isSupportedLocale(first) ? first : defaultLocale;
-}
-
 // The hero search box: a real query input that routes to the search page
 // (?q=...), plus genre quick-filter chips that deep-link into pre-filtered
 // results (?genre=...). The search page's CatalogBrowser reads these params on
@@ -94,7 +87,7 @@ export function HomeHeroSearch({
   initialQuery = "",
 }: HomeHeroSearchProps) {
   const router = useRouter();
-  const locale = localeFromHref(searchHref);
+  const locale = getLocaleFromPath(searchHref);
   const dictionary = getDictionary(locale);
   const reduced = useReducedMotion();
   const sceneRef = React.useRef<HTMLDivElement>(null);

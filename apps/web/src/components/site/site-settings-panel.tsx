@@ -21,8 +21,8 @@ import {
   Trash2Icon,
 } from "lucide-react";
 
-import { storePreferredLocale } from "@/app/locale-preference";
 import { BrowserCompatibilitySettings } from "./browser-compatibility-settings";
+import { LocaleNavigationLink } from "./locale-navigation-link";
 import { DownloadHistoryList } from "@/components/site/downloads/download-history";
 import {
   configuredDownloadSources,
@@ -68,6 +68,7 @@ import {
   type DownloadSourceId,
 } from "@/lib/download-sources";
 import {
+  getDictionary,
   getHtmlLang,
   locales,
   switchLocale,
@@ -75,6 +76,7 @@ import {
   type SiteDictionary,
 } from "@/lib/i18n";
 import { packMaidata } from "@/lib/maidata-title";
+import { buildLocaleNavigationHref } from "@/lib/site-url";
 import { cn } from "@astrodx/ui/lib/utils";
 
 /**
@@ -231,35 +233,10 @@ export function SiteSettingsContent({
     </Link>
   );
 
-  const handleLocaleSelect = (
-    event: React.MouseEvent<HTMLAnchorElement>,
-    targetLocale: Locale
-  ) => {
-    storePreferredLocale(targetLocale);
-    if (
-      event.defaultPrevented ||
-      event.button !== 0 ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.shiftKey ||
-      event.altKey
-    ) {
-      return;
-    }
-    const { search, hash } = window.location;
-    if (!search && !hash) {
-      return;
-    }
-    event.preventDefault();
-    const href = `${switchLocale(pathname, targetLocale)}${search}${hash}`;
-    if (navigateLocale) {
-      navigateLocale(href);
-      return;
-    }
-    // Next.js integrates native history calls with the App Router. This
-    // fallback keeps standalone uses client-side without forcing a reload.
-    window.history.pushState(null, "", href);
-  };
+  // Next.js integrates native history calls with the App Router. This
+  // fallback keeps standalone uses client-side without forcing a reload.
+  const navigateWithSuffix =
+    navigateLocale ?? ((href: string) => window.history.pushState(null, "", href));
 
   const addSource = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -307,25 +284,24 @@ export function SiteSettingsContent({
               {locales.map((targetLocale) => {
                 const active = targetLocale === locale;
                 return (
-                  <Link
+                  <LocaleNavigationLink
                     key={targetLocale}
-                    href={switchLocale(pathname, targetLocale)}
+                    href={buildLocaleNavigationHref(pathname, targetLocale)}
+                    targetLocale={targetLocale}
+                    navigateWithSuffix={navigateWithSuffix}
                     lang={getHtmlLang(targetLocale)}
                     aria-current={active ? "true" : undefined}
-                    onClick={(event) =>
-                      handleLocaleSelect(event, targetLocale)
-                    }
                     className={choiceClass(active)}
                   >
                     <Globe2Icon aria-hidden="true" />
-                    <span>{dictionary.language[targetLocale]}</span>
+                    <span>{getDictionary(targetLocale).localeLabel}</span>
                     {active ? (
                       <CheckIcon
                         aria-hidden="true"
                         className="ml-auto size-3.5"
                       />
                     ) : null}
-                  </Link>
+                  </LocaleNavigationLink>
                 );
               })}
             </div>

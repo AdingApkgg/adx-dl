@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+  buildChartDescription,
+  formatCategoryLabel,
+  formatEntryArtist,
+  formatEntryTitle,
+  genreInfo,
+  genreLabel,
   buildLevelGradient,
   cabinetBucket,
   chartBpmDisplay,
@@ -99,6 +105,36 @@ describe("catalog shared helpers", () => {
     expect(resolveVersionIndex(buildEntry({ versionid: 24, version: "stale-name" }))).toBe(24);
     expect(resolveVersionIndex(buildEntry({ versionid: 999, version: "maimai DX PRiSM" }))).toBe(23);
     expect(resolveVersionIndex(buildEntry({ versionid: undefined, version: "unmapped" }))).toBeNull();
+  });
+
+  test("localizes catalog prose and labels without changing authored metadata", () => {
+    const entry = buildEntry({ genreid: 104 });
+    expect(genreInfo(entry)?.id).toBe(104);
+    expect(genreLabel({ genre: "ゲーム＆バラエティ" }, "id")).toBe("Gim & Ragam");
+    expect(genreGroupFolderName(entry)).toBe("ゲーム＆バラエティ");
+    for (const [locale, category, genre, asset] of [
+      ["zht", "官方", "遊戲＆綜合", "封面圖"],
+      ["id", "Resmi", "Gim & Ragam", "gambar sampul"],
+      ["vi", "Chính thức", "Trò chơi & Tổng hợp", "ảnh bìa"],
+      ["ko", "공식", "게임 & 버라이어티", "재킷 이미지"],
+      ["ms", "Rasmi", "Permainan & Pelbagai", "imej kulit"],
+      ["fil", "Opisyal", "Laro at Iba Pa", "larawan ng pabalat"],
+    ] as const) {
+      expect(formatCategoryLabel(entry.category, locale)).toBe(category);
+      expect(formatCategoryLabel("Custom source", locale)).toBe("Custom source");
+      expect(genreLabel(entry, locale)).toBe(genre);
+      expect(genreLabel({ genre: "Custom genre" }, locale)).toBe("Custom genre");
+      expect(formatEntryTitle(entry, locale)).toBe(entry.title);
+      expect(formatEntryArtist(entry, locale)).toBe(entry.artist);
+      const description = buildChartDescription(entry, locale);
+      for (const fragment of [entry.title, entry.artist, entry.subcategory, "121", "12+", genre, asset]) {
+        expect(description).toContain(fragment);
+      }
+      expect(buildChartDescription({ ...entry, assets: { ...entry.assets, has_background: false } }, locale)).not.toContain(asset);
+    }
+    expect(formatEntryTitle(entry, "en")).toBe(entry.title_en!);
+    expect(formatEntryArtist(entry, "en")).toBe(entry.artist_en!);
+    expect(genreGroupFolderName(entry)).toBe("ゲーム＆バラエティ");
   });
 
   test("keeps the original subcategory label for non-remote entries", () => {

@@ -3,8 +3,10 @@ import { readCatalog } from "@/lib/catalog";
 import { musicVersionSummaries } from "@/lib/music-playlists";
 import { buildMusicPageMetadata } from "@/lib/page-metadata";
 
-export const metadata = buildMusicPageMetadata("zh");
+import { getRootRouteLocale } from "@/app/root-route-locale";
+
+export const metadata = buildMusicPageMetadata(getRootRouteLocale());
 
 export default async function MusicPage() {
-  return <MusicView versions={musicVersionSummaries(await readCatalog())} locale="zh" />;
+  return <MusicView versions={musicVersionSummaries(await readCatalog())} locale={getRootRouteLocale()} />;
 }

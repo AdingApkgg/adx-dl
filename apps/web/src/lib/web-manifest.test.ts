@@ -32,11 +32,17 @@ describe("web manifest", () => {
       start_url: "/en",
       lang: "en",
     });
-    expect(buildWebManifest("ja")).toMatchObject({
-      id: "/ja",
-      start_url: "/ja",
-      lang: "ja",
-    });
+    for (const [locale, lang] of [
+      ["ja", "ja"], ["zht", "zh-Hant"], ["id", "id"], ["vi", "vi"],
+      ["ko", "ko"], ["ms", "ms"], ["fil", "fil"],
+    ] as const) {
+      expect(buildWebManifest(locale)).toMatchObject({
+        id: `/${locale}`,
+        start_url: `/${locale}`,
+        lang,
+      });
+      expect(webManifestPath(locale)).toBe(`/${locale}/site.webmanifest`);
+    }
   });
 
   test("scope stays site-wide so cross-locale links stay in the installed window", () => {
@@ -46,8 +52,9 @@ describe("web manifest", () => {
   });
 
   test("install copy is localized, never left in another locale's language", () => {
-    const names = locales.map((locale) => buildWebManifest(locale).name);
-    expect(new Set(names).size).toBe(locales.length);
+    const manifests = locales.map(buildWebManifest);
+    expect(new Set(manifests.map(({ short_name }) => short_name)).size).toBe(locales.length);
+    expect(new Set(manifests.map(({ description }) => description)).size).toBe(locales.length);
 
     const english = buildWebManifest("en");
     expect(english.name).toBe("INOTE Chart Archive");
