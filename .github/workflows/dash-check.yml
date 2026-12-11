@@ -16,6 +16,7 @@ on:
       - "package.json"
       - "bun.lock"
       - "biome.jsonc"
+      - ".github/actions/**"
       - ".github/workflows/dash-check.yml"
   pull_request:
     paths:
@@ -25,6 +26,7 @@ on:
       - "package.json"
       - "bun.lock"
       - "biome.jsonc"
+      - ".github/actions/**"
       - ".github/workflows/dash-check.yml"
   # Lets the dashboard's Actions panel dispatch this workflow on demand: it's
   # the cheap one (~20s) to verify the dispatch path against, versus the site
@@ -42,33 +44,20 @@ concurrency:
 jobs:
   check:
     # 公开仓库的 PR 留在 GitHub runner；自托管 runner 另有主机侧事件白名单。
-    runs-on: ${{ fromJSON(((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && contains(fromJSON('["refs/heads/main","refs/heads/dev"]'), github.ref)) && '["self-hosted","linux","x64","astrodx-ci"]' || '["ubuntu-26.04"]') }}
+    runs-on: >-
+      ${{ fromJSON(((github.event_name == 'push' ||
+        github.event_name == 'workflow_dispatch') &&
+        contains(fromJSON('["refs/heads/main","refs/heads/dev"]'), github.ref))
+        && '["self-hosted","linux","x64","astrodx-ci"]' ||
+        '["ubuntu-26.04"]') }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2.2.0
-        with:
-          # 以根 package.json 的 packageManager 为唯一版本来源。定时重建旧提交时，
-          # 用的也是那个提交当时固定的版本。
-          bun-version-file: package.json
-
-      # 自托管镜像不预装系统 Node；依赖安装和 CLI 的 node shebang 都需要它。
-      - name: Setup Node
-        uses: actions/setup-node@v7.1.0
-        with:
-          node-version: 26
-
-      - name: Cache Bun packages
-        uses: actions/cache@v6.1.0
-        with:
-          path: ~/.bun/install/cache
-          key: bun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package.json', 'bun.lock') }}
-          restore-keys: bun-${{ runner.os }}-${{ runner.arch }}-
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
+      # 自托管镜像不预装系统 Node；依赖安装和 CLI 的 node shebang 都需要它，
+      # 复合 action 里的 Setup Node 会装上。
+      - name: Set up the site build
+        uses: ./.github/actions/setup-site
 
       - name: Test content schema
         working-directory: packages/content-schema

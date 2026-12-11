@@ -1,0 +1,93 @@
+name: Set up the site build
+description: >-
+  Shared setup for the workflows that install this repository's Bun
+  workspaces and, when asked, build and enrich the chart catalog: Bun, Node,
+  the Bun package cache, the dependency install and the enrichment commands.
+  Checkout stays in the calling workflow.
+
+inputs:
+  build_catalog:
+    description: >-
+      Rebuild data/catalog from the upstream index with the python3 on PATH,
+      before anything is installed.
+    default: false
+  bun_cache:
+    description: >-
+      save restores and saves the Bun package cache; restore only restores
+      it, for matrix jobs that run in parallel.
+    default: save
+  cover_palette_cache:
+    description: Restore and save data/catalog/cover-palettes.json.
+    default: false
+  enrich_catalog:
+    description: Run enrich:details and enrich:palettes in apps/web.
+    default: false
+
+runs:
+  using: composite
+  steps:
+    - name: Setup Bun
+      uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      with:
+        # 以根 package.json 的 packageManager 为唯一版本来源。
+        bun-version-file: package.json
+
+    # 显式选择 Node 版本，保持依赖安装、CLI 和测试环境一致。
+    - name: Setup Node
+      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: 26
+
+    # Falls back to the committed catalog (with a warning) when the origin on
+    # alice is unreachable; other failures still fail the job.
+    - name: Build catalog
+      if: inputs.build_catalog == 'true'
+      working-directory: pipeline
+      shell: bash
+      run: python3 -m tools.ci_build_catalog
+
+    - name: Save the Bun package cache
+      if: inputs.bun_cache != 'restore'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.bun/install/cache
+        key: >-
+          ${{ format('bun-{0}-{1}-{2}', runner.os, runner.arch,
+          hashFiles('package.json', 'bun.lock')) }}
+        restore-keys: bun-${{ runner.os }}-${{ runner.arch }}-
+
+    - name: Restore the Bun package cache
+      if: inputs.bun_cache == 'restore'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: ~/.bun/install/cache
+        key: >-
+          ${{ format('bun-{0}-{1}-{2}', runner.os, runner.arch,
+          hashFiles('package.json', 'bun.lock')) }}
+        restore-keys: bun-${{ runner.os }}-${{ runner.arch }}-
+
+    - name: Install dependencies
+      shell: bash
+      run: bun install --frozen-lockfile
+
+    # 详情页的物量、时长、BPM 等数字都靠这一步，构建前必须跑。
+    - name: Enrich chart details
+      if: inputs.enrich_catalog == 'true'
+      working-directory: apps/web
+      shell: bash
+      run: bun run enrich:details
+
+    # Colour metadata only: no full-size cover mirror, no browser pixel work.
+    - name: Cache cover palettes
+      if: inputs.cover_palette_cache == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: data/catalog/cover-palettes.json
+        key: cover-palettes-v1-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: cover-palettes-v1-
+
+    - name: Enrich cover palettes
+      if: inputs.enrich_catalog == 'true'
+      working-directory: apps/web
+      shell: bash
+      run: bun run enrich:palettes

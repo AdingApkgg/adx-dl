@@ -1,7 +1,8 @@
 name: Web check
 
-# 主站推送和 PR 只检查、不部署；发布是手动的，见 deploy-gh-pages.yml。
-# 步骤和部署工作流的前半段保持一致（生成目录 → 补全谱面信息 → 类型检查与测试 → 构建），
+# 推送和 PR 只检查、不部署；发布是手动的，见 scripts/ci/inote-pages/README.md。
+# 步骤和分语言构建工作流的前半段共用 .github/actions/setup-site
+# （生成目录 → 补全谱面信息 → 类型检查与测试 → 构建），
 # "检查通过"才基本等于"发布时也能构建成功"。本机不跑 next build，构建只在这里验证。
 on:
   push:
@@ -18,6 +19,7 @@ on:
       - "package.json"
       - "bun.lock"
       - "biome.jsonc"
+      - ".github/actions/**"
       - ".github/workflows/web-check.yml"
   pull_request:
     paths:
@@ -30,6 +32,7 @@ on:
       - "package.json"
       - "bun.lock"
       - "biome.jsonc"
+      - ".github/actions/**"
       - ".github/workflows/web-check.yml"
   workflow_dispatch:
     inputs:
@@ -53,67 +56,26 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Checkout
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2.2.0
-        with:
-          # 以根 package.json 的 packageManager 为唯一版本来源。定时重建旧提交时，
-          # 用的也是那个提交当时固定的版本。
-          bun-version-file: package.json
-
-      # 显式选择 Node 版本，保持依赖安装、CLI 和测试环境一致。
-      - name: Setup Node
-        uses: actions/setup-node@v7.1.0
-        with:
-          node-version: 26
-
+      # 只有手动的完整构建会重新生成目录，所以只有它固定 Python 版本；
+      # 分语言构建用 runner 自带的 python3。
       - name: Setup Python
         if: inputs.full_build
-        uses: actions/setup-python@v7.1.0
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.15"
 
-      - name: Build catalog
-        if: inputs.full_build
-        working-directory: pipeline
-        # Falls back to the committed catalog (with a warning) when the origin on
-        # alice is unreachable; other failures still fail the job.
-        run: python3 -m tools.ci_build_catalog
-
-      - name: Cache Bun packages
-        uses: actions/cache@v6.1.0
+      - name: Set up the site build
+        uses: ./.github/actions/setup-site
         with:
-          path: ~/.bun/install/cache
-          key: bun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package.json', 'bun.lock') }}
-          restore-keys: bun-${{ runner.os }}-${{ runner.arch }}-
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      # 同部署工作流：详情页的物量、时长、BPM 等数字都靠这一步，构建前必须跑。
-      - name: Enrich chart details
-        if: inputs.full_build
-        working-directory: apps/web
-        run: bun run enrich:details
-
-      # Colour metadata only: no full-size cover mirror, no browser pixel work.
-      - name: Cache cover palettes
-        if: inputs.full_build
-        uses: actions/cache@v6.1.0
-        with:
-          path: data/catalog/cover-palettes.json
-          key: cover-palettes-v1-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: cover-palettes-v1-
-
-      - name: Enrich cover palettes
-        if: inputs.full_build
-        working-directory: apps/web
-        run: bun run enrich:palettes
+          build_catalog: ${{ inputs.full_build }}
+          cover_palette_cache: ${{ inputs.full_build }}
+          enrich_catalog: ${{ inputs.full_build }}
 
       - name: Cache Next.js build
         if: inputs.full_build
-        uses: actions/cache@v6.1.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: apps/web/.next/cache
           key: next-${{ hashFiles('bun.lock') }}-${{ github.sha }}
@@ -122,7 +84,8 @@ jobs:
       - name: Lint
         run: bun run lint
 
-      # 共享界面包（@astrodx/ui）只放源码：web 的 tsc 只检查用到的文件，包自己的测试也要跑。
+      # 共享界面包（@astrodx/ui）只放源码：web 的 tsc 只检查用到的文件，包自己的
+      # 测试也要跑。
       - name: Typecheck and test the shared UI package
         working-directory: packages/ui
         run: bun run check
@@ -136,15 +99,15 @@ jobs:
       - name: Build site
         if: inputs.full_build
         working-directory: apps/web
-        # 与已验证的托管构建配置一致：4 个静态生成 worker。
+        # 与分语言构建一致：5 个静态生成 worker。
         env:
           CIRCLE_NODE_TOTAL: '5'
         run: |
           # 从仓库加载导出优化，不依赖自托管机的 /etc 路径。
-          export_hook="$GITHUB_WORKSPACE/scripts/ci/runner/next-export-links.cjs"
-          if [ -f "$export_hook" ]; then
+          hook="$GITHUB_WORKSPACE/scripts/ci/runner/next-export-links.cjs"
+          if [ -f "$hook" ]; then
             export ASTRODX_CI_EXPORT_LINKS=1
-            export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--require $export_hook"
+            export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--require $hook"
           fi
           if [ -r /sys/fs/cgroup/memory.events ]; then
             printf 'Before build: memory events\n'
@@ -154,16 +117,27 @@ jobs:
 
       # Static export is complete; only out/, trace and .next/cache are needed.
       # Remove the duplicate generated server files while their metadata is hot,
-      # before packaging can evict it and the next checkout has to cold-delete it.
+      # before packaging can evict it and a later checkout must delete it cold.
       - name: Inspect export and trim static build intermediates
         if: inputs.full_build
         run: |
           python3 - <<'PY'
           import json
           from pathlib import Path
-          events = [event for line in Path("apps/web/.next/trace").read_text().splitlines() for event in json.loads(line)]
-          for name in ("next-build", "static-generation", "output-export-full-static-export"):
-              durations = [event["duration"] / 1_000_000 for event in events if event["name"] == name]
+
+          trace = Path("apps/web/.next/trace").read_text().splitlines()
+          events = [json.loads(line) for line in trace]
+          names = (
+              "next-build",
+              "static-generation",
+              "output-export-full-static-export",
+          )
+          for name in names:
+              durations = [
+                  event["duration"] / 1_000_000
+                  for event in events
+                  if event["name"] == name
+              ]
               if durations:
                   print(f"Next trace {name}: {max(durations):.3f} seconds")
           PY
@@ -172,6 +146,7 @@ jobs:
           started=$SECONDS
           rm -rf -- apps/web/.next/server
           printf 'Intermediate cleanup: %s seconds\n' "$((SECONDS - started))"
-          for metric in /sys/fs/cgroup/memory.events /sys/fs/cgroup/io.pressure; do
+          for metric in /sys/fs/cgroup/memory.events /sys/fs/cgroup/io.pressure
+          do
             if [ -r "$metric" ]; then cat "$metric"; fi
           done
