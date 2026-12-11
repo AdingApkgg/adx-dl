@@ -3,11 +3,11 @@
  * 模型资产走 npmmirror CDN 上的 weblive2d 包（该仓库的 npm 发布），零自托管；
  * Cubism 2 core、提示语与打飞机脚本在 public/live2d/ 下自托管。
  *
- * Ported from AdingApkgg/i (apps/web/src/lib/live2d). The welcome message is a
- * pure function of the page here, and home detection understands /en and /ja.
+ * Ported from AdingApkgg/i (apps/web/src/lib/live2d). Speech is loaded from the
+ * static asset for the active site locale.
  */
 
-import { stripLocalePrefix } from "@/lib/i18n";
+import { type Locale, stripLocalePrefix } from "@/lib/i18n";
 
 // Pinned, not `latest`: a new publish could reorder model_list (restoring a
 // visitor's saved group/costume index to a different character) or drop a
@@ -35,6 +35,19 @@ export interface WaifuTips {
     copy: string;
     visibilitychange: string;
   };
+  speech: {
+    welcome: string;
+    referredWelcome: string;
+    modelSwitchFailed: string;
+    singleCostume: string;
+    costumeChanged: string;
+    modelChanged: string;
+    photoFailed: string;
+    photoTaken: string;
+    asteroidsAlreadyPlaying: string;
+    asteroidsInstructions: string;
+    quotes: string[];
+  };
 }
 
 export const WAIFU_LS = {
@@ -50,10 +63,17 @@ export async function fetchModelList(): Promise<ModelList> {
   return (await r.json()) as ModelList;
 }
 
-export async function fetchTips(): Promise<WaifuTips> {
-  const r = await fetch("/live2d/waifu-tips.json");
+export function waifuTipsPath(locale: Locale): string {
+  return locale === "zh" ? "/live2d/waifu-tips.json" : `/live2d/waifu-tips.${locale}.json`;
+}
+
+export async function fetchTips(locale: Locale): Promise<WaifuTips> {
+  // The old zh asset at the same path did not have a speech block.
+  const r = await fetch(`${waifuTipsPath(locale)}?v=2`);
   if (!r.ok) throw new Error(`waifu-tips ${r.status}`);
-  return (await r.json()) as WaifuTips;
+  const tips = (await r.json()) as WaifuTips;
+  if (!tips.speech) throw new Error("waifu-tips: missing speech");
+  return tips;
 }
 
 export const pick = (t: string | string[]): string =>
@@ -93,8 +113,15 @@ export function seasonGreeting(tips: WaifuTips, now = new Date()): string | null
   return null;
 }
 
-/** 一言（正文 + 出处/投稿人补充，参考实现分两条展示）。 */
-export async function fetchHitokoto(): Promise<{ text: string; followup: string | null } | null> {
+/** 简中保留一言与出处；其他语言使用随台词一起加载的本地语录。 */
+export async function fetchWaifuQuote(
+  locale: Locale,
+  tips: WaifuTips | null
+): Promise<{ text: string; followup: string | null } | null> {
+  if (locale !== "zh") {
+    const text = pick(tips?.speech.quotes ?? []);
+    return text ? { text, followup: null } : null;
+  }
   try {
     const r = await fetch("https://v1.hitokoto.cn/");
     const d = (await r.json()) as { hitokoto?: string; from?: string; creator?: string };
@@ -116,18 +143,19 @@ export interface WelcomeContext {
   title: string;
   referrer: string;
   hostname: string;
+  locale: Locale;
 }
 
-const SEARCH_ENGINES: Record<string, string> = {
-  baidu: "百度",
-  so: "360 搜索",
-  google: "谷歌搜索",
-  bing: "必应",
+const SEARCH_ENGINES: Record<string, { zh: string; brand: string }> = {
+  baidu: { zh: "百度", brand: "Baidu" },
+  so: { zh: "360 搜索", brand: "360 Search" },
+  google: { zh: "谷歌搜索", brand: "Google" },
+  bing: { zh: "必应", brand: "Bing" },
 };
 
 /**
  * 进站欢迎语（参考实现语义）：
- * 首页（含 /en、/ja）→ 时段问候；其它页 →「欢迎来到『标题』」；带外站 referrer → 来源问候。
+ * 首页 → 时段问候；其它页 → 按标题问候；带外站 referrer → 来源问候。
  */
 export function welcomeMessage(tips: WaifuTips, page: WelcomeContext, now = new Date()): string {
   if (stripLocalePrefix(page.pathname) === "/") {
@@ -135,14 +163,16 @@ export function welcomeMessage(tips: WaifuTips, page: WelcomeContext, now = new 
   }
   // Page titles read "<page> | <site name>" (see buildPageMetadata).
   const title = page.title.split(" | ")[0]?.trim() || page.title;
-  const base = `欢迎来到「${title}」`;
+  const base = tips.speech.welcome.replace("{title}", () => title);
   if (page.referrer) {
     try {
       const ref = new URL(page.referrer);
       if (ref.hostname !== page.hostname) {
         const key = ref.hostname.split(".")[1] ?? "";
-        const from = SEARCH_ENGINES[key] ?? ref.hostname;
-        return `Hello！来自 ${from} 的朋友，${base}`;
+        const from = SEARCH_ENGINES[key]?.[page.locale === "zh" ? "zh" : "brand"] ?? ref.hostname;
+        return tips.speech.referredWelcome.replace(/\{(?:source|welcome)\}/g, (token) =>
+          token === "{source}" ? from : base
+        );
       }
     } catch {
       /* 无效 referrer 忽略 */

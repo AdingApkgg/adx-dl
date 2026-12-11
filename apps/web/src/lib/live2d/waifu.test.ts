@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
+import type { Locale } from "@/lib/i18n";
 import { isMascotPagePath, mascotPlacement } from "./mascot-page";
 import { readMascotHidden } from "./mascot-preference";
 import {
+  fetchWaifuQuote,
   groupCostumes,
   idlePool,
   type ModelList,
@@ -12,6 +14,7 @@ import {
   stripTags,
   timeGreeting,
   type WaifuTips,
+  waifuTipsPath,
   welcomeMessage,
 } from "./waifu";
 
@@ -21,11 +24,12 @@ const tips = JSON.parse(
 
 const at = (month: number, day: number, hour = 12) => new Date(2026, month - 1, day, hour);
 
-const page = (pathname: string, extra: { title?: string; referrer?: string } = {}) => ({
+const page = (pathname: string, extra: { title?: string; referrer?: string; locale?: Locale } = {}) => ({
   pathname,
   title: extra.title ?? "使用指南 | ADX 谱面资源",
   referrer: extra.referrer ?? "",
   hostname: "adxdls.saop.cc",
+  locale: extra.locale ?? "zh",
 });
 
 describe("waifu tips", () => {
@@ -90,6 +94,39 @@ describe("welcomeMessage", () => {
     expect(
       welcomeMessage(tips, page("/guide", { referrer: "https://adxdls.saop.cc/charts" }))
     ).toBe("欢迎来到「使用指南」");
+  });
+});
+
+describe("localized mascot dialogue", () => {
+  const translations = ["zht", "en", "ja", "id", "vi", "ko", "ms", "fil"] as const;
+
+  test("the selected language has its own greetings, actions and random quotes", async () => {
+    expect(waifuTipsPath("zh")).toBe("/live2d/waifu-tips.json");
+    for (const locale of translations) {
+      const path = waifuTipsPath(locale);
+      expect(path).toBe(`/live2d/waifu-tips.${locale}.json`);
+      const localized = JSON.parse(
+        readFileSync(new URL(`../../../public${path}`, import.meta.url), "utf8")
+      ) as WaifuTips;
+      expect(localized.time.map(({ hour }) => hour)).toEqual(tips.time.map(({ hour }) => hour));
+      expect(timeGreeting(localized, at(3, 1, 9))).not.toBe(timeGreeting(tips, at(3, 1, 9)));
+      expect(localized.mouseover.map(({ selector }) => selector)).toEqual(tips.mouseover.map(({ selector }) => selector));
+      expect(localized.click.map(({ selector }) => selector)).toEqual(tips.click.map(({ selector }) => selector));
+      expect(localized.message.copy).not.toBe(tips.message.copy);
+      expect(localized.speech.costumeChanged).not.toBe(tips.speech.costumeChanged);
+      expect(localized.speech.photoTaken).not.toBe(tips.speech.photoTaken);
+      expect(localized.speech.quotes.length).toBeGreaterThan(1);
+      const quote = await fetchWaifuQuote(locale, localized);
+      expect(localized.speech.quotes).toContain(quote?.text);
+      expect(quote?.followup).toBeNull();
+      const options = { title: "Guide | AstroDX", locale };
+      const welcome = welcomeMessage(localized, page("/guide", options));
+      expect(welcome).toContain("Guide");
+      expect(welcome).not.toContain("欢迎来到");
+      const referred = welcomeMessage(localized, page("/guide", { ...options, referrer: "https://example.org" }));
+      expect(referred).toContain("example.org");
+      expect(referred).toContain(welcome);
+    }
   });
 });
 

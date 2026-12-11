@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
+import { locales } from "@/lib/i18n";
 import {
   isActive,
   isInternalNoticeHref,
@@ -200,9 +201,21 @@ describe("parseNotices", () => {
     expect(() => parseNotices({ notices: [valid, valid] })).toThrow(/duplicate/);
   });
 
-  test("the real notices.json parses", async () => {
+  test("the three archived announcements have titles, bodies and link labels in all site languages", async () => {
     const raw = await import("@/data/notices.json");
-    expect(() => parseNotices(raw.default)).not.toThrow();
+    const notices = parseNotices(raw.default);
+    const gaps: string[] = [];
+    for (const id of ["2026-11-19-community-launch", "2026-10-magical-charts", "2026-09-notices-launched"]) {
+      const notice = notices.find((item) => item.id === id);
+      if (!notice) throw new Error(`Missing archived announcement: ${id}`);
+      const fields = { title: notice.title, body: notice.body, ...(notice.link && { label: notice.link.label }) };
+      for (const [field, text] of Object.entries(fields)) {
+        for (const locale of locales) {
+          if (!text[locale]?.trim()) gaps.push(`${id}.${field}.${locale}`);
+        }
+      }
+    }
+    expect(gaps).toEqual([]);
   });
 });
 

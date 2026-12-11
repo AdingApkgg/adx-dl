@@ -1,0 +1,333 @@
+{
+  "mouseover": [
+    {
+      "selector": "#waifu-canvas",
+      "text": [
+        "Hey, what are you doing? Hands off!",
+        "Y-your cursor's in the wrong spot!",
+        "What are you up to?",
+        "Meow meow meow?",
+        "Eep! (ノ≧∇≦)ノ",
+        "Help! Hands to yourself!",
+        "Keep that up and I'll have to fight back!",
+        "You're going to make me mad, you know.",
+        "No poking, please!",
+        "H-have you no shame?",
+        "You creep!"
+      ]
+    },
+    {
+      "selector": "#waifu-tool-hitokoto",
+      "text": [
+        "Bet you can't guess what I'm about to say!",
+        "The Frog Prince gave me a surprising amount of life advice."
+      ]
+    },
+    {
+      "selector": "#waifu-tool-asteroids",
+      "text": [
+        "Up for a round of Asteroids?",
+        "This button says ‘Do not click.’",
+        "What's this? Want to play a game with me?",
+        "I hear this button gets the party started!"
+      ]
+    },
+    {
+      "selector": "#waifu-tool-switch-model",
+      "text": [
+        "Aww, don't you like me anymore?",
+        "Want to meet my big sister?",
+        "Want to see my little sister?",
+        "Feel like switching mascots?"
+      ]
+    },
+    {
+      "selector": "#waifu-tool-switch-texture",
+      "text": [
+        "Want to play dress-up?",
+        "Who should I dress up as this time?",
+        "Wardrobe change!",
+        "Let's see what happens next!"
+      ]
+    },
+    {
+      "selector": "#waifu-tool-photo",
+      "text": [
+        "Taking my picture? One, two, three… cheese!",
+        "How about we take a picture together?",
+        "Just keep smiling!"
+      ]
+    },
+    {
+      "selector": "#waifu-tool-info",
+      "text": [
+        "Want to know a little more about me?",
+        "This is where I keep track of all the places I've called home.",
+        "What would you like to know about me?"
+      ]
+    },
+    {
+      "selector": "#waifu-tool-quit",
+      "text": [
+        "Is it time to say goodbye already?",
+        "Sniff… See you next time, okay?",
+        "Don't leave me behind…",
+        "Will we see each other again…?",
+        "Hmph. You'll miss me!",
+        "If you miss me, you can bring me back in Settings!"
+      ]
+    },
+    {
+      "selector": "header a[href='/'], header a[href='/en'], header a[href='/ja']",
+      "text": [
+        "Click to go home. Want the previous page instead? Use your browser's Back button.",
+        "One click takes you home!",
+        "Back to the homepage we go."
+      ]
+    },
+    {
+      "selector": "header nav a",
+      "text": [
+        "Let's see what's over here!"
+      ]
+    },
+    {
+      "selector": "a[href*='/charts/']",
+      "text": [
+        "Want to check out the chart for ‘{text}’?",
+        "‘{text}’? Ooh, that's a good song!",
+        "If you download ‘{text}’, don't forget to practice it!"
+      ]
+    },
+    {
+      "selector": "[data-download-inline] button",
+      "text": [
+        "Don't forget to import it into AstroDX once it's downloaded!",
+        "A downloaded chart is a chart waiting to be practiced!",
+        "Think you can play all those charts?"
+      ]
+    },
+    {
+      "selector": "a[href$='/guide'], a[href*='/guide#']",
+      "text": [
+        "Not sure how to import a chart? The guide will show you!",
+        "Stuck? Try the guide first!"
+      ]
+    },
+    {
+      "selector": "a[href$='/music']",
+      "text": [
+        "In the mood for some music?",
+        "Let's listen to a song together!"
+      ]
+    },
+    {
+      "selector": "a[href$='/links']",
+      "text": [
+        "These are my friends! ヾ(◍°∇°◍)ﾉﾞ",
+        "Want to see where the pros hang out?",
+        "Shall we pay my friends a visit?"
+      ]
+    },
+    {
+      "selector": "a[href$='/donate']",
+      "text": [
+        "Want to buy the site admin a milk tea?",
+        "Time to feed the site admin!"
+      ]
+    },
+    {
+      "selector": "a[href$='/community']",
+      "text": [
+        "Want to join the player group and play together?",
+        "Find some friends in the group and chase high scores together!"
+      ]
+    },
+    {
+      "selector": "a[href^='mailto']",
+      "text": [
+        "I'll write back as soon as I can!",
+        "Click here to send an email!"
+      ]
+    },
+    {
+      "selector": "a[href^='http']",
+      "text": [
+        "Want to take a look at ‘{text}’?",
+        "Let's go poke around ‘{text}’.",
+        "How about a quick visit to ‘{text}’?"
+      ]
+    },
+    {
+      "selector": "[role='search'] input, input[type='search']",
+      "text": [
+        "Which song are you looking for?",
+        "Try a song title, an alternate name, or the chart creator!"
+      ]
+    },
+    {
+      "selector": "textarea",
+      "text": [
+        "Feel like leaving a comment?",
+        "Anything you'd like to say?",
+        "Like it here? Leave us a note!"
+      ]
+    },
+    {
+      "selector": "input[type='email']",
+      "text": [
+        "Leave an email address or you'll be stuck without an avatar!",
+        "Don't forget to set up your Gravatar!",
+        "Leave your email address if you'd like a heads-up about what's new!"
+      ]
+    },
+    {
+      "selector": "input",
+      "text": [
+        "What should I call you?",
+        "Your esteemed name, please!"
+      ]
+    }
+  ],
+  "click": [
+    {
+      "selector": "#waifu-canvas",
+      "text": [
+        "Th-that was an accident, right…?",
+        "What's a ‘lolicon’ anyway?",
+        "Have you seen my teddy bear?",
+        "One more poke and I'm calling the police! ⌇●﹏●⌇",
+        "Hello, police? There's a creep here who won't stop poking me! (ó﹏ò｡)",
+        "Quit poking me or my wife will have a word with you!",
+        "Hey, quit poking! I bite, you know!",
+        "Hands off! What's so fun about poking me anyway?"
+      ]
+    },
+    {
+      "selector": "textarea",
+      "text": [
+        "Got a hot take to share?",
+        "Remember, you're responsible for what you post!"
+      ]
+    }
+  ],
+  "seasons": [
+    {
+      "date": "01/01",
+      "text": "Happy New Year! A fresh start, and it's {year} already!"
+    },
+    {
+      "date": "02/14",
+      "text": "It's Valentine's Day again. Found someone special in {year} yet?"
+    },
+    {
+      "date": "03/08",
+      "text": "It's International Women's Day!"
+    },
+    {
+      "date": "03/12",
+      "text": "It's Arbor Day in China! Let's look after the planet, okay?"
+    },
+    {
+      "date": "04/01",
+      "text": "Psst, a little secret: it's April Fools' Day. Don't fall for any tricks!"
+    },
+    {
+      "date": "05/01",
+      "text": "It's International Workers' Day! In China that means a May Day break. Got any plans?"
+    },
+    {
+      "date": "06/01",
+      "text": "It's June 1, Children's Day in China! The fun goes by so fast. If only we never had to grow up…"
+    },
+    {
+      "date": "09/03",
+      "text": "Today China commemorates victory in the Chinese People's War of Resistance Against Japanese Aggression. Remember history, honor the fallen, cherish peace, and build the future."
+    },
+    {
+      "date": "09/10",
+      "text": "It's Teachers' Day in China! Remember to say hello to your teachers!"
+    },
+    {
+      "date": "10/01",
+      "text": "It's China's National Day! Happy birthday, China!"
+    },
+    {
+      "date": "11/05-11/12",
+      "text": "Who are you spending China's Singles' Day with this year?"
+    },
+    {
+      "date": "12/20-12/31",
+      "text": "It's Christmas time! I bet you've been on another shopping spree!"
+    }
+  ],
+  "time": [
+    {
+      "hour": "6-7",
+      "text": "Good morning! A good day starts bright and early. Here we go!"
+    },
+    {
+      "hour": "8-11",
+      "text": "Morning! How's work going? Don't sit too long. Get up and stretch your legs!"
+    },
+    {
+      "hour": "12-13",
+      "text": "It's noon! You've worked all morning. Time for lunch!"
+    },
+    {
+      "hour": "14-17",
+      "text": "Feeling that afternoon slump? Did you hit your exercise goal today?"
+    },
+    {
+      "hour": "18-19",
+      "text": "It's early evening already! Look outside. What a gorgeous sunset!"
+    },
+    {
+      "hour": "20-21",
+      "text": "Good evening! How was your day?"
+    },
+    {
+      "hour": "22-23",
+      "text": [
+        "It's late already! Get some rest. Night-night!",
+        "It's late. Give those eyes a break!"
+      ]
+    },
+    {
+      "hour": "0-5",
+      "text": "You're a night owl, huh? Think you'll get up on time tomorrow?"
+    }
+  ],
+  "message": {
+    "default": [
+      "Long time no see! Time flies, huh…",
+      "You meanie! How long have you been ignoring me?",
+      "Hey! Come play with me!",
+      "Take that! Tiny fist attack!",
+      "Don't forget to bookmark my little corner!",
+      "Ready to hit some notes today?",
+      "Worn out from chasing high scores? It's okay to take a break!"
+    ],
+    "console": "Aha, you opened the developer console! Looking for my little secrets?",
+    "copy": "What did you copy? Remember to credit the source if you repost it!",
+    "visibilitychange": "Yay, you're finally back!"
+  },
+  "speech": {
+    "welcome": "Welcome to ‘{title}’!",
+    "referredWelcome": "Hey, you found us through {source}! {welcome}",
+    "modelSwitchFailed": "Aww, the switch didn't work… Try again in a bit!",
+    "singleCostume": "I don't have any other outfits yet!",
+    "costumeChanged": "What do you think of my new outfit?",
+    "modelChanged": "A new friend is here!",
+    "photoFailed": "Hmm, something's up with the camera…",
+    "photoTaken": "Got the shot! Cute, right?",
+    "asteroidsAlreadyPlaying": "You're already playing! Press Esc to quit.",
+    "asteroidsInstructions": "Ready? Arrow keys to move, Space to shoot, Esc to quit!",
+    "quotes": [
+      "One missed beat is just room for a comeback.",
+      "High scores can wait. Your water glass can't.",
+      "Fun doesn't show up on the scoreboard. It still counts.",
+      "A break is a rest, not the end of the song."
+    ]
+  }
+}

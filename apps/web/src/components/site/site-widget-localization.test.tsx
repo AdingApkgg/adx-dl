@@ -5,12 +5,12 @@ import { getMusicPlayerCopy } from "./music-player/music-player-copy";
 import { SiteUptime } from "./site-uptime";
 
 const cases = [
-  { locale: "zht", playlist: "開啟播放佇列與播放清單", count: "7 首", mascot: "看板娘工具列", dialogue: "台詞維持原文", founded: "本站成立於 2026 年 6 月 13 日" },
-  { locale: "id", playlist: "Buka antrean dan daftar putar", count: "7 lagu", mascot: "Alat maskot", dialogue: "Mandarin", founded: "Daring sejak 13 Juni 2026" },
-  { locale: "vi", playlist: "Mở hàng đợi và danh sách phát", count: "7 bài", mascot: "Công cụ linh vật", dialogue: "tiếng Trung", founded: "Hoạt động từ ngày 13 tháng 6 năm 2026" },
-  { locale: "ko", playlist: "재생 대기열 및 재생목록 열기", count: "7곡", mascot: "마스코트 도구 모음", dialogue: "중국어", founded: "2026년 6월 13일 개설" },
-  { locale: "ms", playlist: "Buka baris gilir dan senarai main", count: "7 lagu", mascot: "Alat maskot", dialogue: "bahasa Cina", founded: "Dalam talian sejak 13 Jun 2026" },
-  { locale: "fil", playlist: "Buksan ang pila ng kanta at mga playlist", count: "7 kanta", mascot: "Mga tool ng mascot", dialogue: "wikang Chinese", founded: "Online mula noong Hunyo 13, 2026" },
+  { locale: "zht", playlist: "開啟播放佇列與播放清單", count: "7 首", mascot: "看板娘工具列", tapHint: "點一下她", founded: "本站成立於 2026 年 6 月 13 日" },
+  { locale: "id", playlist: "Buka antrean dan daftar putar", count: "7 lagu", mascot: "Alat maskot", tapHint: "Ketuk dia", founded: "Daring sejak 13 Juni 2026" },
+  { locale: "vi", playlist: "Mở hàng đợi và danh sách phát", count: "7 bài", mascot: "Công cụ linh vật", tapHint: "Chạm vào cô ấy", founded: "Hoạt động từ ngày 13 tháng 6 năm 2026" },
+  { locale: "ko", playlist: "재생 대기열 및 재생목록 열기", count: "7곡", mascot: "마스코트 도구 모음", tapHint: "마스코트를 누르면", founded: "2026년 6월 13일 개설" },
+  { locale: "ms", playlist: "Buka baris gilir dan senarai main", count: "7 lagu", mascot: "Alat maskot", tapHint: "Ketik maskot", founded: "Dalam talian sejak 13 Jun 2026" },
+  { locale: "fil", playlist: "Buksan ang pila ng kanta at mga playlist", count: "7 kanta", mascot: "Mga tool ng mascot", tapHint: "I-tap siya", founded: "Online mula noong Hunyo 13, 2026" },
 ] as const;
 
 for (const c of cases) {
@@ -26,10 +26,10 @@ for (const c of cases) {
     }
   });
 
-  test(`${c.locale}: localizes the mascot controls, credits and notice about original speech`, () => {
+  test(`${c.locale}: localizes the mascot controls, credits and tap hint`, () => {
     const mascot = getLive2DCopy(c.locale);
     expect(mascot.toolbar).toBe(c.mascot);
-    expect(mascot.page.tapHint).toContain(c.dialogue);
+    expect(mascot.page.tapHint).toContain(c.tapHint);
     expect(mascot.page.credits).toContain("AdingApkgg/live2d-api");
     expect(mascot.page.credits).toContain("Live2D Cubism 2 Core");
   });

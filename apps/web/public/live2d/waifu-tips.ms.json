@@ -1,0 +1,333 @@
+{
+  "mouseover": [
+    {
+      "selector": "#waifu-canvas",
+      "text": [
+        "Eh, buat apa tu? Alihkan tangan cepat!",
+        "K-kursor tu tersalah tempat!",
+        "Awak nak buat apa ni?",
+        "Meow, meow, meow?",
+        "Takutnya! (ノ≧∇≦)ノ",
+        "Jangan pegang sesuka hati! Tolong!",
+        "Kalau macam ni, terpaksalah saya guna jurus rahsia!",
+        "Nanti saya marah, tau.",
+        "Jangan nak pegang-pegang!",
+        "M-memang tak tahu malu!",
+        "Ish, miangnya!"
+      ]
+    },
+    {
+      "selector": "#waifu-tool-hitokoto",
+      "text": [
+        "Cuba teka apa yang saya nak cakap.",
+        "Banyak juga yang saya belajar tentang hidup daripada Putera Katak."
+      ]
+    },
+    {
+      "selector": "#waifu-tool-asteroids",
+      "text": [
+        "Nak main tembak-tembak kapal terbang?",
+        "Butang ni tulis “Jangan klik”, tau.",
+        "Macam mana, nak main dengan saya?",
+        "Dengar cerita, tekan ni boleh terus berjoget!"
+      ]
+    },
+    {
+      "selector": "#waifu-tool-switch-model",
+      "text": [
+        "Awak dah tak sayang saya ke? Huu…",
+        "Nak kenal kakak saya?",
+        "Nak jumpa adik saya?",
+        "Nak tukar maskot ke?"
+      ]
+    },
+    {
+      "selector": "#waifu-tool-switch-texture",
+      "text": [
+        "Suka main tukar-tukar baju?",
+        "Kali ni nak jadi watak apa ya?",
+        "Masa untuk tukar baju!",
+        "Jom tengok apa yang jadi lepas ni!"
+      ]
+    },
+    {
+      "selector": "#waifu-tool-photo",
+      "text": [
+        "Nak ambil gambar saya? Satu, dua, tiga… senyum!",
+        "Apa kata kita bergambar sama-sama?",
+        "Senyum saja, ya!"
+      ]
+    },
+    {
+      "selector": "#waifu-tool-info",
+      "text": [
+        "Nak tahu lebih lanjut tentang saya?",
+        "Kisah saya berpindah-randah ada di sini.",
+        "Apa lagi yang awak nak tahu tentang saya?"
+      ]
+    },
+    {
+      "selector": "#waifu-tool-quit",
+      "text": [
+        "Dah sampai masa nak ucap selamat tinggal ke?",
+        "Huu… jumpa lagi…",
+        "Jangan tinggalkan saya…",
+        "Kita boleh jumpa lagi, kan?",
+        "Hmph, nanti awak menyesal!",
+        "Kalau rindu, panggil saya balik melalui Tetapan, ya!"
+      ]
+    },
+    {
+      "selector": "header a[href='/'], header a[href='/en'], header a[href='/ja']",
+      "text": [
+        "Klik untuk ke laman utama. Nak ke halaman sebelumnya, guna butang Kembali pada pelayar, ya!",
+        "Klik sini untuk balik ke laman utama!",
+        "Jom balik ke laman utama."
+      ]
+    },
+    {
+      "selector": "header nav a",
+      "text": [
+        "Jom tengok apa yang ada di sini!"
+      ]
+    },
+    {
+      "selector": "a[href*='/charts/']",
+      "text": [
+        "Nak tengok carta {text}?",
+        "{text}? Sedap betul lagu ni!",
+        "Dah muat turun {text}, jangan lupa berlatih, ya!"
+      ]
+    },
+    {
+      "selector": "[data-download-inline] button",
+      "text": [
+        "Dah muat turun? Jangan lupa import ke AstroDX!",
+        "Lepas muat turun carta, jangan lupa berlatih!",
+        "Banyaknya carta! Sempat ke nak main semua?"
+      ]
+    },
+    {
+      "selector": "a[href$='/guide'], a[href*='/guide#']",
+      "text": [
+        "Tak tahu cara import carta? Jom tengok tutorial!",
+        "Kalau ada masalah, semak panduan dulu, ya!"
+      ]
+    },
+    {
+      "selector": "a[href$='/music']",
+      "text": [
+        "Nak dengar lagu?",
+        "Jom dengar lagu sama-sama!"
+      ]
+    },
+    {
+      "selector": "a[href$='/links']",
+      "text": [
+        "Inilah kawan-kawan saya! ヾ(◍°∇°◍)ﾉﾞ",
+        "Nak singgah ke laman otai-otai tu?",
+        "Nak lawat kawan-kawan saya?"
+      ]
+    },
+    {
+      "selector": "a[href$='/donate']",
+      "text": [
+        "Nak belanja pentadbir laman segelas teh susu?",
+        "Jom belanja pentadbir laman makan sikit!"
+      ]
+    },
+    {
+      "selector": "a[href$='/community']",
+      "text": [
+        "Nak masuk kumpulan pemain dan main sama-sama?",
+        "Jom cari geng dalam kumpulan untuk kejar skor sama-sama!"
+      ]
+    },
+    {
+      "selector": "a[href^='mailto']",
+      "text": [
+        "Saya akan balas e-mel awak secepat mungkin!",
+        "Klik saja untuk hantar e-mel!"
+      ]
+    },
+    {
+      "selector": "a[href^='http']",
+      "text": [
+        "Nak singgah ke {text}?",
+        "Jom jalan-jalan di {text}.",
+        "Cuba tengok apa yang ada di {text}."
+      ]
+    },
+    {
+      "selector": "[role='search'] input, input[type='search']",
+      "text": [
+        "Nak cari lagu apa?",
+        "Taip tajuk lagu, nama lain lagu atau nama pembuat carta untuk mencari!"
+      ]
+    },
+    {
+      "selector": "textarea",
+      "text": [
+        "Nak tinggalkan komen?",
+        "Ada apa-apa nak cakap?",
+        "Suka laman ni? Jom tinggalkan pesanan!"
+      ]
+    },
+    {
+      "selector": "input[type='email']",
+      "text": [
+        "Tinggalkan alamat e-mel, nanti tak ada avatar!",
+        "Jangan lupa tetapkan avatar Gravatar, ya!",
+        "Tinggalkan alamat e-mel supaya kami boleh maklumkan berita terkini!"
+      ]
+    },
+    {
+      "selector": "input",
+      "text": [
+        "Saya patut panggil awak apa ya?",
+        "Boleh tahu nama awak?"
+      ]
+    }
+  ],
+  "click": [
+    {
+      "selector": "#waifu-canvas",
+      "text": [
+        "T-terpegang tak sengaja, kan…",
+        "Apa maksud lolicon?",
+        "Awak nampak beruang mainan saya tak?",
+        "Kalau pegang lagi, saya panggil polis! ⌇●﹏●⌇",
+        "Helo, polis? Ada orang gatal asyik pegang saya! (ó﹏ò｡)",
+        "Jangan pegang saya lagi, nanti saya adu pada isteri saya. Baru awak tahu!",
+        "Kenapa kacau saya? Awas, saya gigit!",
+        "Jangan pegang saya. Seronok sangat ke?"
+      ]
+    },
+    {
+      "selector": "textarea",
+      "text": [
+        "Ada apa nak komen?",
+        "Bertanggungjawablah atas apa yang awak tulis, ya!"
+      ]
+    }
+  ],
+  "seasons": [
+    {
+      "date": "01/01",
+      "text": "Selamat Tahun Baharu! Dah bermula tahun baharu, sekarang dah {year}!"
+    },
+    {
+      "date": "02/14",
+      "text": "Dah tiba Hari Valentine lagi! Dah jumpa pasangan pada tahun {year} ni?"
+    },
+    {
+      "date": "03/08",
+      "text": "Hari ini Hari Wanita Antarabangsa!"
+    },
+    {
+      "date": "03/12",
+      "text": "Hari ini Hari Menanam Pokok di China. Jom jaga alam sekitar!"
+    },
+    {
+      "date": "04/01",
+      "text": "Psst, nak tahu rahsia? Hari ini April Fool! Jangan sampai kena tipu, ya!"
+    },
+    {
+      "date": "05/01",
+      "text": "Hari ini Hari Pekerja, 1 Mei! Dah rancang nak pergi mana masa cuti?"
+    },
+    {
+      "date": "06/01",
+      "text": "Hari ini Hari Kanak-kanak di China! Zaman kecil seronok tapi cepat betul berlalu… Kalaulah tak perlu membesar."
+    },
+    {
+      "date": "09/03",
+      "text": "Hari Peringatan Kemenangan Rakyat China dalam Perang Menentang Pencerobohan Jepun. Ingati sejarah, kenang jasa mereka yang terkorban, hargai keamanan dan bina masa depan."
+    },
+    {
+      "date": "09/10",
+      "text": "Hari ini Hari Guru di China! Kalau jumpa cikgu di sekolah, ingat tegur ya!"
+    },
+    {
+      "date": "10/01",
+      "text": "Dah tiba Hari Kebangsaan China! Selamat ulang tahun, China!"
+    },
+    {
+      "date": "11/05-11/12",
+      "text": "Dengan siapa awak sambut pesta beli-belah 11.11 dari China tahun ni?"
+    },
+    {
+      "date": "12/20-12/31",
+      "text": "Dah musim Krismas! Mesti awak tengah sakan membeli-belah lagi, kan?"
+    }
+  ],
+  "time": [
+    {
+      "hour": "6-7",
+      "text": "Selamat pagi! Pagi yang baik jadi permulaan hari yang indah!"
+    },
+    {
+      "hour": "8-11",
+      "text": "Selamat pagi! Kerja lancar tak? Jangan duduk lama-lama, bangun dan jalan sekejap, ya!"
+    },
+    {
+      "hour": "12-13",
+      "text": "Dah tengah hari! Lepas bekerja sejak pagi, tiba masa untuk makan tengah hari!"
+    },
+    {
+      "hour": "14-17",
+      "text": "Petang-petang ni senang mengantuk. Sasaran senaman hari ni dah tercapai belum?"
+    },
+    {
+      "hour": "18-19",
+      "text": "Dah senja! Cuba pandang ke luar tingkap, cantik betul langit merah tu!"
+    },
+    {
+      "hour": "20-21",
+      "text": "Selamat malam! Macam mana hari awak tadi?"
+    },
+    {
+      "hour": "22-23",
+      "text": [
+        "Dah lewat malam. Rehatlah awal sikit. Selamat tidur!",
+        "Kalau berjaga sampai lewat, ingat rehatkan mata, ya!"
+      ]
+    },
+    {
+      "hour": "0-5",
+      "text": "Awak jenis suka berjaga malam ya? Dah lewat pun belum tidur, esok boleh bangun tak?"
+    }
+  ],
+  "message": {
+    "default": [
+      "Lama tak jumpa. Cepat betul masa berlalu…",
+      "Jahatnya! Dah berapa lama awak tak layan saya? Huu…",
+      "Hai! Jom main dengan saya!",
+      "Nah, penumbuk kecil saya singgah di dada awak!",
+      "Jangan lupa simpan laman kecil ni dalam penanda buku!",
+      "Hari ni pun main lagu elok-elok, ya!",
+      "Kalau dah penat kejar skor, rehat sekejap!"
+    ],
+    "console": "Haha, awak buka konsol! Nak intai rahsia kecil saya ke?",
+    "copy": "Apa yang awak salin tu? Kalau kongsi semula, jangan lupa nyatakan sumber, ya!",
+    "visibilitychange": "Wah, akhirnya awak kembali juga!"
+  },
+  "speech": {
+    "welcome": "Selamat datang ke “{title}”!",
+    "referredWelcome": "Hai, kawan dari {source}! {welcome}",
+    "modelSwitchFailed": "Huu… baju baharu tak dapat dimuatkan. Cuba lagi nanti, ya.",
+    "singleCostume": "Saya belum ada baju lain lagi!",
+    "costumeChanged": "Cantik tak baju baharu saya?",
+    "modelChanged": "Kawan baharu dah sampai!",
+    "photoFailed": "Kamera macam ada masalah…",
+    "photoTaken": "Cak! Comel tak gambar tu?",
+    "asteroidsAlreadyPlaying": "Dah tengah main ni! Tekan Esc untuk keluar, ya.",
+    "asteroidsInstructions": "Dah sedia? Guna kekunci anak panah untuk bergerak, bar ruang untuk menembak dan Esc untuk keluar!",
+    "quotes": [
+      "Tersasar satu not, masih ada rentak seterusnya.",
+      "Rehat sekejap pun sebahagian daripada rentak.",
+      "Biar skor naik perlahan, asalkan tangan makin cekap.",
+      "Lagu susah pun bermula dengan satu not."
+    ]
+  }
+}

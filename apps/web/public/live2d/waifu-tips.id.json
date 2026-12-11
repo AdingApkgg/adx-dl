@@ -1,0 +1,333 @@
+{
+  "mouseover": [
+    {
+      "selector": "#waifu-canvas",
+      "text": [
+        "Eh, lagi ngapain? Jauhkan tanganmu, dong!",
+        "K-kursornya salah tempat!",
+        "Kamu mau ngapain, sih?",
+        "Meong, meong?",
+        "Takuuut! (ノ≧∇≦)ノ",
+        "Ih, jangan macam-macam! Tolong!",
+        "Kalau begini, terpaksa aku pakai jurus andalan!",
+        "Aku bisa marah, lho.",
+        "Jangan main pegang, dong!",
+        "B-benar-benar nggak tahu malu!",
+        "Dasar mesum!"
+      ]
+    },
+    {
+      "selector": "#waifu-tool-hitokoto",
+      "text": [
+        "Coba tebak aku mau bilang apa?",
+        "Aku banyak belajar soal hidup dari Pangeran Katak, lho."
+      ]
+    },
+    {
+      "selector": "#waifu-tool-asteroids",
+      "text": [
+        "Mau main tembak-tembakan pesawat?",
+        "Di tombol ini tertulis “Jangan diklik”, lho.",
+        "Gimana, mau main bareng aku?",
+        "Katanya tombol ini bisa bikin kita joget!"
+      ]
+    },
+    {
+      "selector": "#waifu-tool-switch-model",
+      "text": [
+        "Kamu udah nggak sayang aku lagi? Hiks…",
+        "Mau kenalan sama kakakku?",
+        "Mau ketemu adikku?",
+        "Mau ganti maskot?"
+      ]
+    },
+    {
+      "selector": "#waifu-tool-switch-texture",
+      "text": [
+        "Suka main ganti kostum?",
+        "Kali ini aku jadi siapa, ya?",
+        "Waktunya ganti kostum!",
+        "Yuk, lihat apa yang terjadi selanjutnya!"
+      ]
+    },
+    {
+      "selector": "#waifu-tool-photo",
+      "text": [
+        "Mau fotoin aku? Satu, dua, tiga… senyum!",
+        "Gimana kalau kita foto bareng?",
+        "Senyum aja, ya!"
+      ]
+    },
+    {
+      "selector": "#waifu-tool-info",
+      "text": [
+        "Mau tahu lebih banyak tentang aku?",
+        "Riwayat pindah-pindah rumahku ada di sini, lho.",
+        "Mau tahu apa lagi tentang aku?"
+      ]
+    },
+    {
+      "selector": "#waifu-tool-quit",
+      "text": [
+        "Udah waktunya pamit, ya?",
+        "Hiks… sampai jumpa lagi…",
+        "Jangan tinggalin aku, dong…",
+        "Kita bakal ketemu lagi, kan?",
+        "Huh, nanti nyesel, lho!",
+        "Kalau kangen, panggil aku lagi lewat Pengaturan, ya!"
+      ]
+    },
+    {
+      "selector": "header a[href='/'], header a[href='/en'], header a[href='/ja']",
+      "text": [
+        "Klik untuk ke beranda. Kalau mau kembali ke halaman sebelumnya, pakai tombol kembali di browser, ya!",
+        "Klik ini buat balik ke beranda!",
+        "Yuk, balik ke beranda."
+      ]
+    },
+    {
+      "selector": "header nav a",
+      "text": [
+        "Yuk, lihat ada apa aja di sini!"
+      ]
+    },
+    {
+      "selector": "a[href*='/charts/']",
+      "text": [
+        "Mau lihat chart {text}?",
+        "{text}? Lagunya enak banget, lho!",
+        "Kalau udah unduh {text}, jangan lupa latihan, ya!"
+      ]
+    },
+    {
+      "selector": "[data-download-inline] button",
+      "text": [
+        "Udah selesai unduh? Jangan lupa impor ke AstroDX, ya!",
+        "Habis unduh chart, jangan lupa latihan!",
+        "Chart-nya sebanyak ini, sanggup mainin semuanya?"
+      ]
+    },
+    {
+      "selector": "a[href$='/guide'], a[href*='/guide#']",
+      "text": [
+        "Belum tahu cara impor chart? Yuk, lihat tutorialnya!",
+        "Kalau ada masalah, cek panduannya dulu, ya!"
+      ]
+    },
+    {
+      "selector": "a[href$='/music']",
+      "text": [
+        "Mau dengar lagu?",
+        "Yuk, dengerin lagu bareng!"
+      ]
+    },
+    {
+      "selector": "a[href$='/links']",
+      "text": [
+        "Ini teman-temanku! ヾ(◍°∇°◍)ﾉﾞ",
+        "Mau mampir ke situs para jagoan?",
+        "Mau main ke tempat teman-temanku?"
+      ]
+    },
+    {
+      "selector": "a[href$='/donate']",
+      "text": [
+        "Mau traktir admin segelas teh susu?",
+        "Yuk, kasih admin camilan!"
+      ]
+    },
+    {
+      "selector": "a[href$='/community']",
+      "text": [
+        "Mau gabung ke grup pemain buat main bareng?",
+        "Yuk, cari teman di grup buat ngejar skor bareng!"
+      ]
+    },
+    {
+      "selector": "a[href^='mailto']",
+      "text": [
+        "Aku bakal cepat balas emailmu!",
+        "Tinggal klik buat kirim email!"
+      ]
+    },
+    {
+      "selector": "a[href^='http']",
+      "text": [
+        "Mau lihat {text}?",
+        "Yuk, mampir ke {text}.",
+        "Coba lihat-lihat di {text}, yuk."
+      ]
+    },
+    {
+      "selector": "[role='search'] input, input[type='search']",
+      "text": [
+        "Mau cari lagu apa?",
+        "Cari pakai judul lagu, nama lain, atau nama pembuat chart, ya!"
+      ]
+    },
+    {
+      "selector": "textarea",
+      "text": [
+        "Mau kasih komentar?",
+        "Ada yang mau kamu bilang?",
+        "Betah di sini? Yuk, tinggalin pesan!"
+      ]
+    },
+    {
+      "selector": "input[type='email']",
+      "text": [
+        "Tinggalin alamat email, nanti kamu nggak punya avatar, lho!",
+        "Jangan lupa atur avatar Gravatar-mu, ya!",
+        "Isi alamat email biar kabar terbaru bisa sampai ke kamu!"
+      ]
+    },
+    {
+      "selector": "input",
+      "text": [
+        "Aku panggil kamu siapa, nih?",
+        "Boleh kenalan? Tulis namamu, dong!"
+      ]
+    }
+  ],
+  "click": [
+    {
+      "selector": "#waifu-canvas",
+      "text": [
+        "T-tadi nggak sengaja nyentuh, kan…",
+        "Lolicon itu apa, sih?",
+        "Kamu lihat boneka beruangku nggak?",
+        "Kalau masih nyentuh, aku panggil polisi! ⌇●﹏●⌇",
+        "Halo, polisi? Ada orang iseng pegang-pegang aku terus! (ó﹏ò｡)",
+        "Jangan pegang aku lagi, nanti kuaduin ke istriku biar kamu kena batunya!",
+        "Kok aku disentuh? Awas kugigit!",
+        "Jangan pegang aku! Emangnya apa serunya?"
+      ]
+    },
+    {
+      "selector": "textarea",
+      "text": [
+        "Ada yang mau kamu komentari?",
+        "Tanggung jawab atas apa yang kamu tulis, ya!"
+      ]
+    }
+  ],
+  "seasons": [
+    {
+      "date": "01/01",
+      "text": "Selamat Tahun Baru! Tahun baru dimulai lagi. Sekarang sudah {year}, lho!"
+    },
+    {
+      "date": "02/14",
+      "text": "Valentine lagi, nih! Udah ketemu pasangan di tahun {year}?"
+    },
+    {
+      "date": "03/08",
+      "text": "Hari ini Hari Perempuan Internasional!"
+    },
+    {
+      "date": "03/12",
+      "text": "Hari ini Hari Menanam Pohon di Tiongkok. Yuk, jaga lingkungan!"
+    },
+    {
+      "date": "04/01",
+      "text": "Psst, aku kasih tahu rahasia… Hari ini April Mop, jangan sampai ketipu, ya!"
+    },
+    {
+      "date": "05/01",
+      "text": "Hari ini Hari Buruh, 1 Mei! Udah punya rencana liburan ke mana?"
+    },
+    {
+      "date": "06/01",
+      "text": "Hari ini Hari Anak di Tiongkok! Masa kecil yang seru kok cepat banget lewatnya… Andai nggak perlu jadi dewasa."
+    },
+    {
+      "date": "09/03",
+      "text": "Hari Peringatan Kemenangan Rakyat Tiongkok dalam Perang Melawan Agresi Jepang. Ingat sejarah, kenang para pahlawan yang gugur, hargai perdamaian, dan bangun masa depan."
+    },
+    {
+      "date": "09/10",
+      "text": "Hari ini Hari Guru di Tiongkok! Jangan lupa sapa gurumu di sekolah, ya!"
+    },
+    {
+      "date": "10/01",
+      "text": "Hari Nasional Tiongkok sudah tiba! Selamat ulang tahun, Tiongkok!"
+    },
+    {
+      "date": "11/05-11/12",
+      "text": "Sama siapa kamu ngerayain festival belanja 11.11 dari Tiongkok tahun ini?"
+    },
+    {
+      "date": "12/20-12/31",
+      "text": "Udah musim Natal, nih! Kamu pasti lagi kalap belanja, ya?"
+    }
+  ],
+  "time": [
+    {
+      "hour": "6-7",
+      "text": "Selamat pagi! Pagi yang cerah, awal yang pas buat hari yang menyenangkan!"
+    },
+    {
+      "hour": "8-11",
+      "text": "Selamat pagi! Kerjanya lancar? Jangan duduk terus, sesekali bangun dan jalan-jalan, ya!"
+    },
+    {
+      "hour": "12-13",
+      "text": "Udah tengah hari! Habis kerja dari pagi, waktunya makan siang!"
+    },
+    {
+      "hour": "14-17",
+      "text": "Siang begini gampang ngantuk, ya. Target olahraga hari ini udah tercapai belum?"
+    },
+    {
+      "hour": "18-19",
+      "text": "Udah senja! Lihat deh, cantiknya langit di luar jendela. Merah senja memang juara!"
+    },
+    {
+      "hour": "20-21",
+      "text": "Selamat malam! Gimana harimu tadi?"
+    },
+    {
+      "hour": "22-23",
+      "text": [
+        "Udah malam banget. Yuk, istirahat. Selamat tidur!",
+        "Kalau begadang, jangan lupa istirahatkan mata, ya!"
+      ]
+    },
+    {
+      "hour": "0-5",
+      "text": "Kamu tukang begadang, ya? Kalau belum tidur juga, besok bisa bangun nggak?"
+    }
+  ],
+  "message": {
+    "default": [
+      "Lama nggak ketemu. Waktu cepat banget berlalu, ya…",
+      "Ih, jahat! Sudah berapa lama kamu cuekin aku? Hiks…",
+      "Hai! Main sama aku, yuk!",
+      "Kupukul dadamu pakai tinju mungilku, nih!",
+      "Jangan lupa simpan situs mungil ini di bookmark-mu!",
+      "Hari ini main lagu yang semangat, ya!",
+      "Kalau capek ngejar skor, istirahat dulu, ya!"
+    ],
+    "console": "Haha, kamu buka konsol! Penasaran sama rahasia kecilku, ya?",
+    "copy": "Apa aja yang kamu salin? Kalau dibagikan, jangan lupa cantumkan sumbernya, ya!",
+    "visibilitychange": "Wah, akhirnya kamu balik juga!"
+  },
+  "speech": {
+    "welcome": "Selamat datang di “{title}”!",
+    "referredWelcome": "Halo, teman dari {source}! {welcome}",
+    "modelSwitchFailed": "Hiks… kostum barunya gagal dimuat. Coba lagi nanti, ya.",
+    "singleCostume": "Aku belum punya kostum lain, nih!",
+    "costumeChanged": "Kostum baruku bagus nggak?",
+    "modelChanged": "Teman baru datang, nih!",
+    "photoFailed": "Kameranya kayaknya lagi bermasalah…",
+    "photoTaken": "Jepret! Imut, kan?",
+    "asteroidsAlreadyPlaying": "Gimnya udah jalan! Tekan Esc untuk keluar, ya.",
+    "asteroidsInstructions": "Siap? Pakai tombol panah buat bergerak, Spasi buat nembak, dan Esc buat keluar!",
+    "quotes": [
+      "Skor boleh meleset, semangat jangan.",
+      "Jeda itu bagian dari irama.",
+      "Satu ketukan kecil, satu langkah maju.",
+      "Lagu susah juga dimulai dari satu nada."
+    ]
+  }
+}

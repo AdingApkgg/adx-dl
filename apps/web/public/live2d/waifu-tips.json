@@ -311,5 +311,18 @@
     "console": "哈哈，你打开了控制台，是想要看看我的小秘密吗？",
     "copy": "你都复制了些什么呀，转载要记得加上出处哦！",
     "visibilitychange": "哇，你终于回来了～"
+  },
+  "speech": {
+    "welcome": "欢迎来到「{title}」",
+    "referredWelcome": "Hello！来自 {source} 的朋友，{welcome}",
+    "modelSwitchFailed": "呜…新衣服没能拿过来，过会儿再试试吧",
+    "singleCostume": "我还没有其他衣服呢～",
+    "costumeChanged": "我的新衣服好看嘛？",
+    "modelChanged": "新朋友来啦～",
+    "photoFailed": "相机好像出了点问题…",
+    "photoTaken": "照好了嘛，是不是很可爱呢？",
+    "asteroidsAlreadyPlaying": "已经在玩啦，按 Esc 可以退出哦",
+    "asteroidsInstructions": "准备好了吗？方向键移动，空格发射！Esc 退出",
+    "quotes": []
   }
 }

@@ -1,0 +1,333 @@
+{
+  "mouseover": [
+    {
+      "selector": "#waifu-canvas",
+      "text": [
+        "Uy, anong ginagawa mo? Alisin mo nga ang kamay mo!",
+        "N-nasa maling lugar ang cursor mo!",
+        "Ano bang balak mo?",
+        "Miyaw, miyaw?",
+        "Nakakatakot! (ノ≧∇≦)ノ",
+        "Hoy, bawal manghipo! Saklolo!",
+        "Kung ganyan, mapipilitan akong lumaban!",
+        "Magagalit na talaga ako, ha.",
+        "Huwag kang basta-basta humawak!",
+        "W-wala ka talagang hiya!",
+        "Ang manyak mo!"
+      ]
+    },
+    {
+      "selector": "#waifu-tool-hitokoto",
+      "text": [
+        "Hulaan mo kung anong sasabihin ko!",
+        "Ang dami kong natutuhan sa Prinsipeng Palaka tungkol sa buhay."
+      ]
+    },
+    {
+      "selector": "#waifu-tool-asteroids",
+      "text": [
+        "Gusto mong maglaro ng barilan ng mga eroplano?",
+        "Nakalagay sa button na ito, “Huwag i-click.”",
+        "Ano, gusto mo ’kong makalaro?",
+        "Sabi nila, mapapasayaw ka raw kapag pinindot mo ’yan!"
+      ]
+    },
+    {
+      "selector": "#waifu-tool-switch-model",
+      "text": [
+        "Hindi mo na ba ako mahal? Huhuhu…",
+        "Gusto mong makilala si Ate?",
+        "Gusto mong makilala ang nakababata kong kapatid na babae?",
+        "Gusto mong magpalit ng mascot?"
+      ]
+    },
+    {
+      "selector": "#waifu-tool-switch-texture",
+      "text": [
+        "Mahilig ka bang magpalit-palit ng costume?",
+        "Sino kaya ang gagayahin natin ngayon?",
+        "Palit-costume na!",
+        "Tingnan natin kung anong susunod na mangyayari!"
+      ]
+    },
+    {
+      "selector": "#waifu-tool-photo",
+      "text": [
+        "Kukunan mo ako ng litrato? Isa, dalawa, tatlo… ngiti!",
+        "Picture tayo nang magkasama!",
+        "Ngiti ka lang, ha!"
+      ]
+    },
+    {
+      "selector": "#waifu-tool-info",
+      "text": [
+        "Gusto mo pa ba akong makilala?",
+        "Nandito ang kuwento ng mga paglipat ko ng bahay.",
+        "Ano pa ang gusto mong malaman tungkol sa akin?"
+      ]
+    },
+    {
+      "selector": "#waifu-tool-quit",
+      "text": [
+        "Magpapaalam ka na ba?",
+        "Huhuhu… hanggang sa muli…",
+        "Huwag mo ’ko iwan…",
+        "Magkikita pa ba tayo?",
+        "Hmph, magsisisi ka rin!",
+        "Kapag na-miss mo ’ko, tawagin mo ulit ako sa Mga Setting, ha!"
+      ]
+    },
+    {
+      "selector": "header a[href='/'], header a[href='/en'], header a[href='/ja']",
+      "text": [
+        "I-click para pumunta sa home page. Kung gusto mong bumalik sa nakaraang pahina, gamitin ang Back button ng browser!",
+        "I-click mo ’to para makabalik sa home page!",
+        "Balik tayo sa home page."
+      ]
+    },
+    {
+      "selector": "header nav a",
+      "text": [
+        "Tara, tingnan natin kung anong meron dito!"
+      ]
+    },
+    {
+      "selector": "a[href*='/charts/']",
+      "text": [
+        "Gusto mong tingnan ang chart na {text}?",
+        "{text}? Ang ganda ng kantang ’yan!",
+        "Pagka-download mo ng {text}, ensayo agad, ha!"
+      ]
+    },
+    {
+      "selector": "[data-download-inline] button",
+      "text": [
+        "Pagkatapos mag-download, i-import mo sa AstroDX, ha!",
+        "Na-download na ang chart? Mag-ensayo ka rin!",
+        "Ang daming chart! Kaya mo bang laruin lahat?"
+      ]
+    },
+    {
+      "selector": "a[href$='/guide'], a[href*='/guide#']",
+      "text": [
+        "Hindi mo alam mag-import ng chart? Tara, panoorin ang tutorial!",
+        "May problema? Silipin muna ang gabay!"
+      ]
+    },
+    {
+      "selector": "a[href$='/music']",
+      "text": [
+        "Gusto mong makinig ng kanta?",
+        "Tara, sound trip tayo!"
+      ]
+    },
+    {
+      "selector": "a[href$='/links']",
+      "text": [
+        "Heto ang mga kaibigan ko! ヾ(◍°∇°◍)ﾉﾞ",
+        "Gusto mong silipin ang mga site ng mga halimaw sa laro?",
+        "Dalawin natin ang mga kaibigan ko?"
+      ]
+    },
+    {
+      "selector": "a[href$='/donate']",
+      "text": [
+        "Ililibre mo ba ng milk tea ang admin?",
+        "Meryenda naman para sa admin, oh!"
+      ]
+    },
+    {
+      "selector": "a[href$='/community']",
+      "text": [
+        "Sali ka sa grupo para may kalaro ka!",
+        "Hanap ka ng kasabay sa grupo para sabay ninyong taasan ang mga score n’yo!"
+      ]
+    },
+    {
+      "selector": "a[href^='mailto']",
+      "text": [
+        "Sasagutin ko agad ang email mo!",
+        "I-click mo lang para mag-email!"
+      ]
+    },
+    {
+      "selector": "a[href^='http']",
+      "text": [
+        "Gusto mong silipin ang {text}?",
+        "Tara, pasyal tayo sa {text}.",
+        "Tingnan natin kung anong meron sa {text}."
+      ]
+    },
+    {
+      "selector": "[role='search'] input, input[type='search']",
+      "text": [
+        "Anong kanta ang hinahanap mo?",
+        "Puwedeng i-search ang pamagat, ibang tawag sa kanta, o pangalan ng gumawa ng chart!"
+      ]
+    },
+    {
+      "selector": "textarea",
+      "text": [
+        "May gusto ka bang i-comment?",
+        "May sasabihin ka ba?",
+        "Ayos ba rito? Mag-iwan ka ng mensahe!"
+      ]
+    },
+    {
+      "selector": "input[type='email']",
+      "text": [
+        "Iwan mo ang email mo, baka wala kang avatar!",
+        "Huwag kalimutang i-set ang avatar mo sa Gravatar!",
+        "Iwan mo ang email mo para mabalitaan mo agad kung may bago!"
+      ]
+    },
+    {
+      "selector": "input",
+      "text": [
+        "Ano’ng itatawag ko sa ’yo?",
+        "Pakilala ka naman! Ano ang pangalan mo?"
+      ]
+    }
+  ],
+  "click": [
+    {
+      "selector": "#waifu-canvas",
+      "text": [
+        "N-napindot mo lang nang hindi sinasadya, ’di ba…",
+        "Ano ’yung lolicon?",
+        "Nakita mo ba ang teddy bear ko?",
+        "Hawakan mo pa ’ko at tatawag na talaga ako ng pulis! ⌇●﹏●⌇",
+        "Hello, pulis? May manyak na ayaw tumigil sa panghihipo! (ó﹏ò｡)",
+        "Huwag mo na ’kong hawakan. Isusumbong kita sa misis ko, lagot ka sa kanya!",
+        "Ba’t mo ’ko kinakalabit? Baka kagatin kita!",
+        "Huwag mo ’kong hawakan! Ano bang nakakatuwa ro’n?"
+      ]
+    },
+    {
+      "selector": "textarea",
+      "text": [
+        "May gusto ka bang punahin?",
+        "Panagutan mo ang sinusulat mo sa mga comment, ha!"
+      ]
+    }
+  ],
+  "seasons": [
+    {
+      "date": "01/01",
+      "text": "Manigong Bagong Taon! Panibagong simula na naman. {year} na!"
+    },
+    {
+      "date": "02/14",
+      "text": "Araw na naman ng mga Puso! May ka-date ka na ba ngayong {year}?"
+    },
+    {
+      "date": "03/08",
+      "text": "Pandaigdigang Araw ng Kababaihan ngayon!"
+    },
+    {
+      "date": "03/12",
+      "text": "Araw ng Pagtatanim ng Puno sa Tsina ngayon. Alagaan natin ang kalikasan!"
+    },
+    {
+      "date": "04/01",
+      "text": "Psst, may sikreto ako… April Fools’ Day ngayon, huwag kang magpapaloko!"
+    },
+    {
+      "date": "05/01",
+      "text": "Araw ng Paggawa ngayon, Mayo 1! May plano ka na bang pasyalan ngayong holiday?"
+    },
+    {
+      "date": "06/01",
+      "text": "Araw ng mga Bata sa Tsina ngayon! Ang bilis lumipas ng masasayang araw… Sana puwedeng bata na lang palagi."
+    },
+    {
+      "date": "09/03",
+      "text": "Araw ng Paggunita sa Tagumpay ng Mamamayang Tsino sa Digmaang Laban sa Pananalakay ng Hapon. Alalahanin natin ang kasaysayan at ang mga nasawi, pahalagahan ang kapayapaan, at buuin ang kinabukasan."
+    },
+    {
+      "date": "09/10",
+      "text": "Araw ng mga Guro sa Tsina ngayon! Batiin mo ang mga guro mo sa eskuwela, ha!"
+    },
+    {
+      "date": "10/01",
+      "text": "Pambansang Araw ng Tsina na! Maligayang kaarawan, Tsina!"
+    },
+    {
+      "date": "11/05-11/12",
+      "text": "Sino ang kasama mong nagdiwang ng 11.11, ang pista ng pamimili na nagmula sa Tsina?"
+    },
+    {
+      "date": "12/20-12/31",
+      "text": "Panahon na ng Pasko! Panay na naman siguro ang shopping mo, ’no?"
+    }
+  ],
+  "time": [
+    {
+      "hour": "6-7",
+      "text": "Magandang umaga! Sa magandang umaga nagsisimula ang magandang araw!"
+    },
+    {
+      "hour": "8-11",
+      "text": "Magandang umaga! Kumusta ang trabaho? Huwag puro upo, tayo at lakad din paminsan-minsan!"
+    },
+    {
+      "hour": "12-13",
+      "text": "Tanghali na! Matapos magtrabaho buong umaga, oras na para mananghalian!"
+    },
+    {
+      "hour": "14-17",
+      "text": "Nakakaantok talaga sa hapon, ’no? Naabot mo na ba ang target mong ehersisyo ngayong araw?"
+    },
+    {
+      "hour": "18-19",
+      "text": "Takipsilim na! Silip ka sa bintana, ang ganda ng pulang langit habang lumulubog ang araw!"
+    },
+    {
+      "hour": "20-21",
+      "text": "Magandang gabi! Kumusta ang araw mo?"
+    },
+    {
+      "hour": "22-23",
+      "text": [
+        "Gabi na pala! Pahinga ka na. Tulog na, ha?",
+        "Kung magpupuyat ka, pagpahingahin mo rin ang mga mata mo!"
+      ]
+    },
+    {
+      "hour": "0-5",
+      "text": "Mahilig ka bang magpuyat? Ang late na, gising ka pa rin. Makakabangon ka pa ba bukas?"
+    }
+  ],
+  "message": {
+    "default": [
+      "Ang tagal nating ’di nagkita. Ang bilis ng panahon, ’no?",
+      "Ang sama mo! Ang tagal mo na ’kong hindi pinapansin! Huhuhu…",
+      "Hi! Tara, laro tayo!",
+      "Kakatukin ko ang dibdib mo gamit ang maliliit kong kamao!",
+      "I-bookmark mo itong munting tahanan natin, ha!",
+      "Tara, galingan ulit natin sa mga kanta ngayong araw!",
+      "Kung pagod ka nang humabol ng score, pahinga ka muna!"
+    ],
+    "console": "Haha, binuksan mo ang console! Sinisilip mo ba ang maliliit kong sikreto?",
+    "copy": "Anong kinopya mo? Banggitin ang pinagmulan kapag ibinahagi mo, ha!",
+    "visibilitychange": "Uy, sa wakas bumalik ka rin!"
+  },
+  "speech": {
+    "welcome": "Maligayang pagdating sa “{title}”!",
+    "referredWelcome": "Uy, galing ka pala sa {source}! {welcome}",
+    "modelSwitchFailed": "Huhu… ayaw mag-load ng bago kong costume. Subukan ulit natin mamaya, ha.",
+    "singleCostume": "Wala pa akong ibang costume, eh!",
+    "costumeChanged": "Bagay ba sa akin ang bago kong costume?",
+    "modelChanged": "Andito na ang bago nating kaibigan!",
+    "photoFailed": "Parang may problema sa camera…",
+    "photoTaken": "Click! Cute ba ang kuha?",
+    "asteroidsAlreadyPlaying": "Umandar na ang laro! Pindutin ang Esc para lumabas.",
+    "asteroidsInstructions": "Handa ka na? Arrow keys para gumalaw, Space para bumaril, at Esc para lumabas!",
+    "quotes": [
+      "Kapag sablay ang nota, may susunod pang kumpas.",
+      "Kasama sa ritmo ang pahinga.",
+      "Isang pindot sa tamang tiyempo, isang hakbang pasulong.",
+      "Kahit mahirap ang kanta, sa isang nota ito nagsisimula."
+    ]
+  }
+}

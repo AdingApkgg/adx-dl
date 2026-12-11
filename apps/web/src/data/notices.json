@@ -8,19 +8,37 @@
       "title": {
         "zh": "自制谱站上线！",
         "en": "Custom chart site is live!",
-        "ja": "自作譜面サイト、オープン！"
+        "ja": "自作譜面サイト、オープン！",
+        "zht": "自製譜面網站上線了！",
+        "id": "Situs chart buatan komunitas sudah dibuka!",
+        "vi": "Trang bản phổ tự tạo đã ra mắt!",
+        "ko": "커스텀 채보 사이트를 열었어요!",
+        "ms": "Laman carta buatan komuniti kini dibuka!",
+        "fil": "Bukas na ang site para sa mga custom chart!"
       },
       "body": {
         "zh": "做了个自制谱站，可以发布自己的独创谱面啦！或者玩到小谱师发布的 “神秘” 谱面~\n\n遇到问题或者有什么想法，可以在自制谱站的论坛说。",
         "en": "I made a custom chart site! You can post charts you've made, or play the “mysterious” charts other charters have shared~\n\nFound a bug or have an idea? Drop a post in the site's forum.",
-        "ja": "自作譜面サイトを作りました！自分のオリジナル譜面を投稿したり、譜師さんたちが投稿した「謎」の譜面で遊んだりできます〜\n\n不具合やアイデアがあれば、自作譜面サイトのフォーラムに書いてください。"
+        "ja": "自作譜面サイトを作りました！自分のオリジナル譜面を投稿したり、譜師さんたちが投稿した「謎」の譜面で遊んだりできます〜\n\n不具合やアイデアがあれば、自作譜面サイトのフォーラムに書いてください。",
+        "zht": "我做了一個自製譜面網站！你可以上傳自己創作的譜面，也可以玩玩其他譜師分享的「神祕」譜面～\n\n遇到問題，或是有什麼點子，歡迎到網站的討論區發文。",
+        "id": "Aku bikin situs untuk chart buatan komunitas! Kamu bisa mengunggah chart karyamu sendiri atau mencoba chart “misterius” yang dibagikan kreator lain.\n\nKalau menemukan masalah atau punya ide, silakan tulis di forum situsnya.",
+        "vi": "Mình đã làm một trang dành cho bản phổ tự tạo! Bạn có thể đăng bản phổ do mình sáng tác hoặc chơi thử những bản phổ “bí ẩn” mà các tác giả khác chia sẻ.\n\nNếu gặp lỗi hoặc có ý tưởng, hãy đăng bài trên diễn đàn của trang nhé.",
+        "ko": "커스텀 채보 사이트를 만들었어요! 직접 만든 채보를 올리거나 다른 제작자가 공유한 ‘수수께끼’ 채보를 플레이할 수 있어요.\n\n문제를 발견했거나 아이디어가 있다면 사이트 포럼에 글을 남겨 주세요.",
+        "ms": "Saya dah buat laman untuk carta buatan komuniti! Anda boleh memuat naik carta ciptaan sendiri atau mencuba carta ‘misteri’ yang dikongsi oleh pencipta lain.\n\nJika anda menemui masalah atau ada cadangan, tuliskannya di forum laman itu.",
+        "fil": "Gumawa ako ng site para sa mga custom chart! Puwede mong i-post ang sarili mong chart o laruin ang mga ‘misteryosong’ chart na ibinahagi ng ibang creator.\n\nMay nakitang problema o may gustong imungkahi? Mag-post sa forum ng site."
       },
       "link": {
         "href": "https://adxc.saop.cc",
         "label": {
           "zh": "adxc.saop.cc",
           "en": "adxc.saop.cc",
-          "ja": "adxc.saop.cc"
+          "ja": "adxc.saop.cc",
+          "zht": "adxc.saop.cc",
+          "id": "adxc.saop.cc",
+          "vi": "adxc.saop.cc",
+          "ko": "adxc.saop.cc",
+          "ms": "adxc.saop.cc",
+          "fil": "adxc.saop.cc"
         }
       }
     },
@@ -32,19 +50,37 @@
       "title": {
         "zh": "maimai DX MAGiCAL 谱面已上线",
         "en": "maimai DX MAGiCAL charts are here",
-        "ja": "maimai DX MAGiCAL の譜面を追加しました"
+        "ja": "maimai DX MAGiCAL の譜面を追加しました",
+        "zht": "maimai DX MAGiCAL 譜面已上線",
+        "id": "Chart maimai DX MAGiCAL sudah tersedia",
+        "vi": "Đã có bản phổ maimai DX MAGiCAL",
+        "ko": "maimai DX MAGiCAL 채보가 추가됐어요",
+        "ms": "Carta maimai DX MAGiCAL kini tersedia",
+        "fil": "Available na ang mga chart ng maimai DX MAGiCAL"
       },
       "body": {
         "zh": "新版本 MAGiCAL 的谱面已经收录，目前共 29 首（含宴谱），之后会随新曲陆续补充。\n在曲库里按版本筛选 MAGiCAL 就能看到全部，每首都可以在线预览后再下载。",
         "en": "Charts from the new MAGiCAL version are now in the archive — 29 so far, utage included, with more added as new songs arrive.\nFilter the catalog by the MAGiCAL version to see them all; every chart can be previewed in the browser before you download it.",
-        "ja": "新バージョン MAGiCAL の譜面を収録しました。現在 29 曲（宴譜面を含む）で、新曲に合わせて順次追加していきます。\n曲一覧でバージョン「MAGiCAL」を選ぶとすべて表示され、ダウンロード前にブラウザでプレビューできます。"
+        "ja": "新バージョン MAGiCAL の譜面を収録しました。現在 29 曲（宴譜面を含む）で、新曲に合わせて順次追加していきます。\n曲一覧でバージョン「MAGiCAL」を選ぶとすべて表示され、ダウンロード前にブラウザでプレビューできます。",
+        "zht": "新版本 MAGiCAL 的譜面已收錄，目前有 29 首（含宴譜面），之後會隨新曲陸續新增。\n在曲庫以版本篩選 MAGiCAL 就能看到全部，下載前每首都可以先在線上預覽。",
+        "id": "Chart dari versi baru MAGiCAL sudah masuk arsip. Saat ini ada 29 lagu, termasuk chart Utage. Kami akan menambahkannya seiring rilis lagu baru.\nPilih versi MAGiCAL di katalog untuk melihat semuanya. Kamu bisa melihat pratinjau tiap chart di browser sebelum mengunduhnya.",
+        "vi": "Kho lưu trữ đã có bản phổ từ phiên bản MAGiCAL mới. Hiện có 29 bài, bao gồm cả bản phổ Utage, và sẽ được bổ sung khi có bài mới.\nLọc danh mục theo phiên bản MAGiCAL để xem tất cả. Bạn có thể xem trước từng bản phổ trong trình duyệt trước khi tải xuống.",
+        "ko": "새 버전 MAGiCAL의 채보를 수록했어요. 현재 연회장 (Utage) 채보를 포함해 29곡이며, 신곡이 나올 때마다 추가할 예정이에요.\n곡 목록에서 버전을 MAGiCAL로 필터링하면 모두 볼 수 있고, 다운로드 전에 브라우저에서 각 채보를 미리 볼 수 있어요.",
+        "ms": "Carta daripada versi baharu MAGiCAL sudah dimasukkan ke dalam arkib. Buat masa ini ada 29 lagu, termasuk carta Utage. Carta akan ditambah apabila lagu baharu dikeluarkan.\nTapis katalog mengikut versi MAGiCAL untuk melihat semuanya. Anda boleh pratonton setiap carta dalam pelayar sebelum memuat turunnya.",
+        "fil": "Nasa archive na ang mga chart mula sa bagong bersyong MAGiCAL. May 29 na kanta sa ngayon, kasama ang mga Utage chart, at madaragdagan pa sa paglabas ng mga bagong kanta.\nPiliin ang MAGiCAL sa filter ng bersyon para makita ang lahat. Puwedeng i-preview sa browser ang bawat chart bago i-download."
       },
       "link": {
         "href": "/charts?version=27",
         "label": {
           "zh": "查看 MAGiCAL 谱面",
           "en": "Browse MAGiCAL charts",
-          "ja": "MAGiCAL の譜面を見る"
+          "ja": "MAGiCAL の譜面を見る",
+          "zht": "查看 MAGiCAL 譜面",
+          "id": "Lihat chart MAGiCAL",
+          "vi": "Xem bản phổ MAGiCAL",
+          "ko": "MAGiCAL 채보 보기",
+          "ms": "Lihat carta MAGiCAL",
+          "fil": "Tingnan ang mga chart ng MAGiCAL"
         }
       }
     },
@@ -56,12 +92,24 @@
       "title": {
         "zh": "本站新增公告页",
         "en": "The site now has a notices page",
-        "ja": "お知らせページを追加しました"
+        "ja": "お知らせページを追加しました",
+        "zht": "本站新增公告頁面",
+        "id": "Situs ini kini punya halaman pengumuman",
+        "vi": "Trang web đã có mục thông báo",
+        "ko": "공지사항 페이지를 추가했어요",
+        "ms": "Laman ini kini ada halaman Notis",
+        "fil": "May pahina na para sa mga anunsyo"
       },
       "body": {
         "zh": "站点维护、镜像变更等通知今后会发布在这里。紧急通知会额外在页面顶部显示一次。",
         "en": "Maintenance notes, mirror changes and similar announcements will be posted here from now on. Urgent ones also show once at the top of the page.",
-        "ja": "メンテナンスやミラーの変更などのお知らせは、今後こちらに掲載します。緊急のものはページ上部にも一度だけ表示されます。"
+        "ja": "メンテナンスやミラーの変更などのお知らせは、今後こちらに掲載します。緊急のものはページ上部にも一度だけ表示されます。",
+        "zht": "網站維護、鏡像站變更等消息，之後都會在這裡發布。緊急公告也會在頁面頂端額外顯示一次。",
+        "id": "Mulai sekarang, info pemeliharaan situs, perubahan mirror, dan kabar serupa akan dipublikasikan di sini. Pengumuman mendesak juga ditampilkan sekali di bagian atas halaman.",
+        "vi": "Từ nay, các thông tin về bảo trì trang web, thay đổi máy chủ bản sao và những thông báo tương tự sẽ được đăng ở đây. Thông báo khẩn cũng sẽ hiện một lần ở đầu trang.",
+        "ko": "앞으로 사이트 점검, 미러 변경 등의 소식은 이곳에 올릴 예정이에요. 긴급 공지는 페이지 상단에도 한 번 표시돼요.",
+        "ms": "Mulai sekarang, notis penyelenggaraan laman, perubahan pelayan cermin dan pengumuman seumpamanya akan disiarkan di sini. Notis segera turut dipaparkan sekali di bahagian atas halaman.",
+        "fil": "Dito na ipo-post ang mga abiso tungkol sa maintenance ng site, mga pagbabago sa mga mirror, at iba pang kaugnay na anunsyo. Lalabas din nang isang beses sa itaas ng pahina ang mga agarang abiso."
       },
       "link": null
     }

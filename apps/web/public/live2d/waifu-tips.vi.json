@@ -1,0 +1,333 @@
+{
+  "mouseover": [
+    {
+      "selector": "#waifu-canvas",
+      "text": [
+        "Bạn làm gì thế? Bỏ tay ra mau nào!",
+        "C-con trỏ để nhầm chỗ rồi kìa!",
+        "Bạn định làm gì đấy?",
+        "Meo meo meo?",
+        "Sợ quá đi! (ノ≧∇≦)ノ",
+        "Đừng có sàm sỡ! Cứu với!",
+        "Đã thế thì mình phải ra tay thôi!",
+        "Mình sắp giận thật đấy!",
+        "Đừng có táy máy!",
+        "Đ-đúng là chẳng biết xấu hổ!",
+        "Đồ biến thái!"
+      ]
+    },
+    {
+      "selector": "#waifu-tool-hitokoto",
+      "text": [
+        "Đố bạn biết mình sắp nói gì?",
+        "Mình học được bao bài học cuộc sống từ Hoàng tử Ếch đấy."
+      ]
+    },
+    {
+      "selector": "#waifu-tool-asteroids",
+      "text": [
+        "Chơi bắn máy bay không?",
+        "Nút này ghi “Đừng bấm” kìa.",
+        "Sao, muốn chơi một ván với mình à?",
+        "Nghe đồn bấm là được quẩy đấy!"
+      ]
+    },
+    {
+      "selector": "#waifu-tool-switch-model",
+      "text": [
+        "Bạn hết thương mình rồi phải không? Hu hu…",
+        "Muốn gặp chị gái mình không?",
+        "Muốn gặp em gái mình không?",
+        "Muốn đổi linh vật à?"
+      ]
+    },
+    {
+      "selector": "#waifu-tool-switch-texture",
+      "text": [
+        "Bạn thích chơi thay đồ không?",
+        "Lần này mình hóa thân thành ai nhỉ?",
+        "Biến hình!",
+        "Cùng xem chuyện gì xảy ra tiếp theo nhé!"
+      ]
+    },
+    {
+      "selector": "#waifu-tool-photo",
+      "text": [
+        "Chụp ảnh cho mình à? Một, hai, ba… cười nào!",
+        "Hay là tụi mình chụp chung một tấm nhé?",
+        "Cứ mỉm cười là được nè!"
+      ]
+    },
+    {
+      "selector": "#waifu-tool-info",
+      "text": [
+        "Bạn muốn biết thêm về mình không?",
+        "Chuyện mình chuyển nhà mấy lần đều có ở đây nè.",
+        "Bạn còn tò mò điều gì về mình nữa?"
+      ]
+    },
+    {
+      "selector": "#waifu-tool-quit",
+      "text": [
+        "Đến lúc nói lời tạm biệt rồi sao?",
+        "Hu hu… hẹn gặp lại nhé…",
+        "Đừng bỏ mình mà…",
+        "Tụi mình còn gặp lại nhau chứ?",
+        "Hừ, rồi bạn sẽ hối hận cho xem!",
+        "Nhớ mình thì vào Cài đặt gọi mình về nhé!"
+      ]
+    },
+    {
+      "selector": "header a[href='/'], header a[href='/en'], header a[href='/ja']",
+      "text": [
+        "Bấm để về trang chủ. Muốn về trang trước thì dùng nút Quay lại của trình duyệt nhé!",
+        "Bấm vào đây là về trang chủ nè!",
+        "Về trang chủ xem nào."
+      ]
+    },
+    {
+      "selector": "header nav a",
+      "text": [
+        "Mau xem ở đây có gì nào!"
+      ]
+    },
+    {
+      "selector": "a[href*='/charts/']",
+      "text": [
+        "Bạn muốn xem bản phổ {text} không?",
+        "{text} á? Bài này hay lắm đó!",
+        "Tải {text} rồi thì nhớ tập nhé!"
+      ]
+    },
+    {
+      "selector": "[data-download-inline] button",
+      "text": [
+        "Tải xong thì nhớ nhập vào AstroDX nha!",
+        "Tải bản phổ rồi nhớ tập đó!",
+        "Nhiều bản phổ thế này, bạn chơi hết nổi không?"
+      ]
+    },
+    {
+      "selector": "a[href$='/guide'], a[href*='/guide#']",
+      "text": [
+        "Chưa biết cách nhập bản phổ à? Xem hướng dẫn nhé!",
+        "Gặp trục trặc thì xem hướng dẫn trước nha!"
+      ]
+    },
+    {
+      "selector": "a[href$='/music']",
+      "text": [
+        "Muốn nghe nhạc không?",
+        "Cùng nghe nhạc nào!"
+      ]
+    },
+    {
+      "selector": "a[href$='/links']",
+      "text": [
+        "Đây là bạn bè của mình nè! ヾ(◍°∇°◍)ﾉﾞ",
+        "Muốn ghé thăm nhà của các cao thủ không?",
+        "Qua thăm bạn bè của mình nhé?"
+      ]
+    },
+    {
+      "selector": "a[href$='/donate']",
+      "text": [
+        "Mời quản trị viên một ly trà sữa nhé?",
+        "Tiếp tế chút đồ ăn cho quản trị viên nào!"
+      ]
+    },
+    {
+      "selector": "a[href$='/community']",
+      "text": [
+        "Muốn vào nhóm chơi cùng mọi người không?",
+        "Vào nhóm kiếm bạn cày điểm cùng nào!"
+      ]
+    },
+    {
+      "selector": "a[href^='mailto']",
+      "text": [
+        "Mình sẽ trả lời email sớm nhé!",
+        "Bấm vào là gửi email được nè!"
+      ]
+    },
+    {
+      "selector": "a[href^='http']",
+      "text": [
+        "Muốn ghé xem {text} không?",
+        "Qua {text} dạo một vòng nhé.",
+        "Tới {text} xem thử nào."
+      ]
+    },
+    {
+      "selector": "[role='search'] input, input[type='search']",
+      "text": [
+        "Bạn đang tìm bài nào vậy?",
+        "Nhập tên bài, tên gọi khác hay tên người làm bản phổ đều tìm được nha!"
+      ]
+    },
+    {
+      "selector": "textarea",
+      "text": [
+        "Bạn muốn bình luận gì không?",
+        "Có gì muốn nói không nè?",
+        "Thấy chỗ này hay hay? Để lại lời nhắn đi!"
+      ]
+    },
+    {
+      "selector": "input[type='email']",
+      "text": [
+        "Nhớ để lại email, không là chẳng có ảnh đại diện đâu!",
+        "Nhớ đặt ảnh đại diện Gravatar nhé!",
+        "Để lại email để mình báo tin mới cho bạn nhé!"
+      ]
+    },
+    {
+      "selector": "input",
+      "text": [
+        "Mình nên gọi bạn là gì nhỉ?",
+        "Cho mình xin quý danh nào!"
+      ]
+    }
+  ],
+  "click": [
+    {
+      "selector": "#waifu-canvas",
+      "text": [
+        "C-chắc là bạn lỡ tay thôi nhỉ…",
+        "Lolicon là gì vậy?",
+        "Bạn có thấy gấu bông của mình không?",
+        "Còn chạm nữa là mình gọi cảnh sát đấy! ⌇●﹏●⌇",
+        "A lô, cảnh sát ơi? Có kẻ biến thái cứ sờ mình! (ó﹏ò｡)",
+        "Đừng sờ nữa, mình mách vợ mình cho bạn một trận bây giờ!",
+        "Sao lại chọc mình! Coi chừng mình cắn đấy!",
+        "Đừng sờ mình nữa, có gì hay đâu!"
+      ]
+    },
+    {
+      "selector": "textarea",
+      "text": [
+        "Có gì muốn góp ý không nè?",
+        "Nhớ chịu trách nhiệm về lời mình viết nhé!"
+      ]
+    }
+  ],
+  "seasons": [
+    {
+      "date": "01/01",
+      "text": "Chúc mừng năm mới! Lại bắt đầu một năm mới rồi. Năm nay là {year} đó!"
+    },
+    {
+      "date": "02/14",
+      "text": "Lại đến Valentine rồi! Năm {year} bạn đã tìm được nửa kia chưa?"
+    },
+    {
+      "date": "03/08",
+      "text": "Hôm nay là Quốc tế Phụ nữ!"
+    },
+    {
+      "date": "03/12",
+      "text": "Hôm nay là Ngày Trồng cây ở Trung Quốc. Cùng bảo vệ môi trường nhé!"
+    },
+    {
+      "date": "04/01",
+      "text": "Bật mí nhé… Hôm nay là Cá tháng Tư, coi chừng bị lừa nha!"
+    },
+    {
+      "date": "05/01",
+      "text": "Hôm nay là Quốc tế Lao động 1/5! Bạn định đi đâu dịp nghỉ lễ chưa?"
+    },
+    {
+      "date": "06/01",
+      "text": "Đến Tết Thiếu nhi 1/6 rồi! Tuổi thơ vui quá mà trôi nhanh ghê… Ước gì chẳng phải lớn lên."
+    },
+    {
+      "date": "09/03",
+      "text": "Ngày kỷ niệm chiến thắng của nhân dân Trung Quốc trong cuộc kháng chiến chống Nhật. Ghi nhớ lịch sử, tưởng niệm những người đã ngã xuống, trân trọng hòa bình và dựng xây tương lai."
+    },
+    {
+      "date": "09/10",
+      "text": "Hôm nay là Ngày Nhà giáo Trung Quốc! Gặp thầy cô ở trường thì nhớ chào nhé!"
+    },
+    {
+      "date": "10/01",
+      "text": "Đến Quốc khánh Trung Quốc rồi! Chúc mừng sinh nhật đất nước nhé!"
+    },
+    {
+      "date": "11/05-11/12",
+      "text": "Năm nay bạn đón lễ mua sắm 11.11 của Trung Quốc cùng ai thế?"
+    },
+    {
+      "date": "12/20-12/31",
+      "text": "Dịp Giáng sinh rồi, chắc bạn lại sắm đồ thả ga chứ gì!"
+    }
+  ],
+  "time": [
+    {
+      "hour": "6-7",
+      "text": "Chào buổi sáng! Khởi đầu tốt thì cả ngày vui. Một ngày đẹp trời đang chờ bạn đó!"
+    },
+    {
+      "hour": "8-11",
+      "text": "Chào buổi sáng! Công việc suôn sẻ chứ? Đừng ngồi lâu quá, đứng dậy đi lại chút nha!"
+    },
+    {
+      "hour": "12-13",
+      "text": "Trưa rồi! Làm việc cả buổi sáng, giờ ăn trưa thôi!"
+    },
+    {
+      "hour": "14-17",
+      "text": "Đầu giờ chiều dễ buồn ngủ ghê. Bạn đã đạt mục tiêu vận động hôm nay chưa?"
+    },
+    {
+      "hour": "18-19",
+      "text": "Chiều tà rồi! Ngó ra cửa sổ đi, chẳng gì đẹp bằng sắc đỏ của hoàng hôn!"
+    },
+    {
+      "hour": "20-21",
+      "text": "Chào buổi tối! Hôm nay bạn thế nào?"
+    },
+    {
+      "hour": "22-23",
+      "text": [
+        "Khuya lắm rồi, nghỉ sớm nha. Chúc ngủ ngon!",
+        "Thức khuya thì nhớ cho mắt nghỉ ngơi nhé!"
+      ]
+    },
+    {
+      "hour": "0-5",
+      "text": "Bạn là cú đêm à? Muộn thế còn chưa ngủ, mai có dậy nổi không?"
+    }
+  ],
+  "message": {
+    "default": [
+      "Lâu rồi không gặp, thời gian trôi nhanh ghê…",
+      "Đồ đáng ghét! Bạn bơ mình bao lâu rồi hả? Hu hu…",
+      "Chào bạn! Lại đây chơi với mình nào!",
+      "Mình đấm yêu bạn bằng nắm tay bé xíu này nhé!",
+      "Nhớ đánh dấu trang căn nhà nhỏ này nha!",
+      "Hôm nay cũng chơi nhạc thật vui nhé!",
+      "Cày điểm mệt thì nghỉ một lát nha!"
+    ],
+    "console": "Ha ha, bạn mở bảng điều khiển rồi kìa. Muốn xem bí mật nho nhỏ của mình à?",
+    "copy": "Bạn vừa sao chép gì thế? Đăng lại thì nhớ ghi nguồn nha!",
+    "visibilitychange": "Oa, cuối cùng bạn cũng quay lại rồi!"
+  },
+  "speech": {
+    "welcome": "Chào mừng bạn đến với “{title}”!",
+    "referredWelcome": "Chào vị khách đến từ {source}! {welcome}",
+    "modelSwitchFailed": "Hu… không tải được bộ đồ mới rồi. Lát nữa thử lại nha.",
+    "singleCostume": "Mình chưa có bộ đồ nào khác hết!",
+    "costumeChanged": "Bộ đồ mới của mình đẹp không?",
+    "modelChanged": "Bạn mới tới rồi nè!",
+    "photoFailed": "Hình như máy ảnh trục trặc rồi…",
+    "photoTaken": "Tách! Trông dễ thương không nè?",
+    "asteroidsAlreadyPlaying": "Đang chơi rồi mà! Muốn thoát thì bấm Esc nhé.",
+    "asteroidsInstructions": "Sẵn sàng chưa? Bấm phím mũi tên để di chuyển, phím cách để bắn, Esc để thoát!",
+    "quotes": [
+      "Nốt trượt qua rồi, nhịp sau vẫn còn.",
+      "Nghỉ một nhịp cũng là giữ nhịp.",
+      "Tay cứ tập, điểm sẽ theo sau.",
+      "Bài khó mấy cũng bắt đầu bằng một nốt."
+    ]
+  }
+}

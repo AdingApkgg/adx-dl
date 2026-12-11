@@ -1,7 +1,6 @@
 import type { Locale } from "@/lib/i18n";
 
-// The mascot's speech (public/live2d/waifu-tips.json and hitokoto) is part of
-// the character and stays Chinese; only the controls around her are localized.
+// Page and control labels. Speech is loaded separately when the mascot mounts.
 export type Live2DCopy = {
   toolbar: string;
   tools: {
@@ -94,7 +93,7 @@ const copies: Record<Locale, Live2DCopy> = {
       loading: "She's on her way…",
       failed:
         "The mascot couldn't appear. The model CDN (npmmirror) may be unreachable, or this browser lacks WebGL.",
-      tapHint: "Tap her and she'll move. Her lines are in Chinese.",
+      tapHint: "Tap her and she'll move.",
       actionsTitle: "Play",
       cornerTitle: "In the corner of other pages",
       credits:
@@ -128,7 +127,7 @@ const copies: Record<Locale, Live2DCopy> = {
       loading: "看板娘が向かっています…",
       failed:
         "看板娘を表示できませんでした。モデルの CDN（npmmirror）に接続できないか、ブラウザが WebGL に対応していない可能性があります。",
-      tapHint: "タップすると動きます。セリフは中国語です。",
+      tapHint: "タップすると動きます。",
       actionsTitle: "あそぶ",
       cornerTitle: "ほかのページの右下",
       credits:
@@ -159,7 +158,7 @@ const copies: Record<Locale, Live2DCopy> = {
       description: "來和本站的 Live2D 看板娘玩吧：幫她換裝、切換角色、聽一句隨機語錄，或給她拍張照。在手機和觸控裝置上也能在這裡見到她。",
       loading: "看板娘正在趕來…",
       failed: "無法顯示看板娘。可能是無法連線至模型 CDN（npmmirror），或瀏覽器不支援 WebGL。",
-      tapHint: "點一下她，她就會動。台詞維持原文。",
+      tapHint: "點一下她，她就會動。",
       actionsTitle: "互動",
       cornerTitle: "其他頁面的右下角",
       credits: "模型來自 AdingApkgg/live2d-api（weblive2d），以 Live2D Cubism 2 Core（© Live2D Inc.）渲染。",
@@ -189,7 +188,7 @@ const copies: Record<Locale, Live2DCopy> = {
       description: "Temui maskot Live2D situs ini. Ganti pakaiannya, pilih karakter lain, dengarkan kutipan acak, atau ambil fotonya. Halaman ini juga bisa dibuka di ponsel dan layar sentuh.",
       loading: "Maskot sedang dalam perjalanan…",
       failed: "Maskot tidak bisa ditampilkan. CDN model (npmmirror) mungkin tidak dapat dijangkau, atau browser tidak mendukung WebGL.",
-      tapHint: "Ketuk dia agar bergerak. Dialognya berbahasa Mandarin.",
+      tapHint: "Ketuk dia agar bergerak.",
       actionsTitle: "Interaksi",
       cornerTitle: "Di sudut kanan bawah halaman lain",
       credits: "Model dari AdingApkgg/live2d-api (weblive2d), dirender dengan Live2D Cubism 2 Core (© Live2D Inc.).",
@@ -219,7 +218,7 @@ const copies: Record<Locale, Live2DCopy> = {
       description: "Gặp linh vật Live2D của trang: thay trang phục, đổi nhân vật, nghe một câu nói ngẫu nhiên hoặc chụp ảnh. Bạn cũng có thể gặp cô ấy ở đây trên điện thoại và thiết bị cảm ứng.",
       loading: "Linh vật đang đến…",
       failed: "Không thể hiển thị linh vật. Có thể không kết nối được với CDN của mô hình (npmmirror) hoặc trình duyệt không hỗ trợ WebGL.",
-      tapHint: "Chạm vào cô ấy để xem chuyển động. Lời thoại bằng tiếng Trung.",
+      tapHint: "Chạm vào cô ấy để xem chuyển động.",
       actionsTitle: "Tương tác",
       cornerTitle: "Ở góc dưới bên phải các trang khác",
       credits: "Mô hình từ AdingApkgg/live2d-api (weblive2d), hiển thị bằng Live2D Cubism 2 Core (© Live2D Inc.).",
@@ -249,7 +248,7 @@ const copies: Record<Locale, Live2DCopy> = {
       description: "사이트의 Live2D 마스코트를 만나 보세요. 의상을 바꾸거나, 다른 캐릭터로 바꾸거나, 무작위 한마디를 듣거나, 사진을 찍을 수 있어요. 휴대전화와 터치스크린에서도 이 페이지를 열 수 있습니다.",
       loading: "마스코트가 오고 있어요…",
       failed: "마스코트를 표시할 수 없습니다. 모델 CDN(npmmirror)에 연결할 수 없거나 브라우저가 WebGL을 지원하지 않을 수 있습니다.",
-      tapHint: "마스코트를 누르면 움직여요. 대사는 중국어입니다.",
+      tapHint: "마스코트를 누르면 움직여요.",
       actionsTitle: "상호작용",
       cornerTitle: "다른 페이지의 오른쪽 아래",
       credits: "AdingApkgg/live2d-api(weblive2d)의 모델을 Live2D Cubism 2 Core(© Live2D Inc.)로 렌더링합니다.",
@@ -279,7 +278,7 @@ const copies: Record<Locale, Live2DCopy> = {
       description: "Luangkan masa bersama maskot Live2D laman ini. Tukar pakaiannya, pilih watak lain, dengar petikan rawak atau ambil gambarnya. Telefon dan skrin sentuh juga boleh membuka halaman ini.",
       loading: "Maskot sedang dalam perjalanan…",
       failed: "Maskot tidak dapat dipaparkan. CDN model (npmmirror) mungkin tidak dapat dicapai, atau pelayar tidak menyokong WebGL.",
-      tapHint: "Ketik maskot untuk melihatnya bergerak. Dialognya dalam bahasa Cina.",
+      tapHint: "Ketik maskot untuk melihatnya bergerak.",
       actionsTitle: "Interaksi",
       cornerTitle: "Di sudut kanan bawah halaman lain",
       credits: "Model daripada AdingApkgg/live2d-api (weblive2d), dipaparkan menggunakan Live2D Cubism 2 Core (© Live2D Inc.).",
@@ -309,7 +308,7 @@ const copies: Record<Locale, Live2DCopy> = {
       description: "Kilalanin ang Live2D mascot ng site. Palitan ang damit o karakter, makinig sa random na quote, o kunan siya ng litrato. Makikita rin siya rito sa phone at touchscreen.",
       loading: "Papunta na ang mascot…",
       failed: "Hindi maipakita ang mascot. Baka hindi maabot ang CDN ng modelo (npmmirror) o hindi suportado ng browser ang WebGL.",
-      tapHint: "I-tap siya para gumalaw. Nasa wikang Chinese ang mga linya niya.",
+      tapHint: "I-tap siya para gumalaw.",
       actionsTitle: "Makipaglaro",
       cornerTitle: "Sa ibabang kanang sulok ng ibang page",
       credits: "Mga modelo mula sa AdingApkgg/live2d-api (weblive2d), na-render gamit ang Live2D Cubism 2 Core (© Live2D Inc.).",

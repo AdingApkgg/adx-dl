@@ -17,9 +17,9 @@ import type { MascotPlacement } from "@/lib/live2d/mascot-page";
 import { setMascotHidden } from "@/lib/live2d/mascot-preference";
 import { isMediaActive, subscribeMediaActivity } from "@/lib/media-coordination";
 import {
-  fetchHitokoto,
   fetchModelList,
   fetchTips,
+  fetchWaifuQuote,
   groupCostumes,
   idlePool,
   type ModelList,
@@ -147,7 +147,7 @@ export default function Live2DMascot({ locale, placement, className }: Live2DMas
     };
   }, []);
 
-  // ---- 初始化：拉 model_list + tips，恢复上次的换人/换装 ----
+  // ---- 初始化模型列表，恢复上次的换人/换装 ----
   React.useEffect(() => {
     void fetchModelList()
       .then((l) => {
@@ -161,8 +161,13 @@ export default function Live2DMascot({ locale, placement, className }: Live2DMas
         setList(l);
       })
       .catch(() => setMascotStatus("failed"));
-    void fetchTips()
+  }, []);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    void fetchTips(locale)
       .then((t) => {
+        if (cancelled) return;
         tipsRef.current = t;
         // 参考实现语义：首页时段问候；其它页欢迎来到标题；外站 referrer 来源问候
         showTip(
@@ -171,13 +176,18 @@ export default function Live2DMascot({ locale, placement, className }: Live2DMas
             title: document.title,
             referrer: document.referrer,
             hostname: window.location.hostname,
+            locale,
           }),
           7000,
           2
         );
       })
       .catch(() => {});
-  }, [showTip]);
+    return () => {
+      cancelled = true;
+      tipsRef.current = null;
+    };
+  }, [locale, showTip]);
 
   // ---- 引擎生命周期 ----
   React.useEffect(() => {
@@ -332,7 +342,7 @@ export default function Live2DMascot({ locale, placement, className }: Live2DMas
       } catch (e) {
         // The engine keeps the current model when a switch fails.
         console.warn("[waifu] model switch failed:", e);
-        showTip("呜…新衣服没能拿过来，过会儿再试试吧", 4000, 2);
+        showTip(tipsRef.current?.speech.modelSwitchFailed, 4000, 2);
       } finally {
         switching.current = false;
       }
@@ -344,30 +354,31 @@ export default function Live2DMascot({ locale, placement, className }: Live2DMas
     if (!list) return;
     const n = groupCostumes(list, group).length;
     if (n <= 1) {
-      showTip("我还没有其他衣服呢～", 4000, 2);
+      showTip(tipsRef.current?.speech.singleCostume, 4000, 2);
       return;
     }
-    void applyModel(group, (costume + 1) % n, "我的新衣服好看嘛？");
+    void applyModel(group, (costume + 1) % n, tipsRef.current?.speech.costumeChanged);
   }, [list, group, costume, applyModel, showTip]);
 
   const switchGroup = React.useCallback(() => {
     if (!list) return;
     const g = (group + 1) % list.models.length;
-    void applyModel(g, 0, list.messages[g] ?? "新朋友来啦～");
-  }, [list, group, applyModel]);
+    const fallback = tipsRef.current?.speech.modelChanged;
+    void applyModel(g, 0, locale === "zh" ? (list.messages[g] ?? fallback) : fallback);
+  }, [list, group, locale, applyModel]);
 
   // ---- 拍照 ----
   const takePhoto = React.useCallback(async () => {
     const url = await engineRef.current?.takePhoto();
     if (!url) {
-      showTip("相机好像出了点问题…", 4000, 2);
+      showTip(tipsRef.current?.speech.photoFailed, 4000, 2);
       return;
     }
     const a = document.createElement("a");
     a.href = url;
     a.download = "waifu.png";
     a.click();
-    showTip("照好了嘛，是不是很可爱呢？", 5000, 2);
+    showTip(tipsRef.current?.speech.photoTaken, 5000, 2);
   }, [showTip]);
 
   // ---- 打飞机彩蛋 ----
@@ -376,7 +387,7 @@ export default function Live2DMascot({ locale, placement, className }: Live2DMas
     // One game at a time: every extra instance added another ship and
     // another set of key handlers.
     if (w.ASTEROIDSPLAYERS?.length) {
-      showTip("已经在玩啦，按 Esc 可以退出哦", 4000, 2);
+      showTip(tipsRef.current?.speech.asteroidsAlreadyPlaying, 4000, 2);
       return;
     }
     if (w.Asteroids) {
@@ -387,12 +398,12 @@ export default function Live2DMascot({ locale, placement, className }: Live2DMas
       s.src = "/live2d/asteroids.js";
       document.body.appendChild(s);
     }
-    showTip("准备好了吗？方向键移动，空格发射！Esc 退出", 5000, 2);
+    showTip(tipsRef.current?.speech.asteroidsInstructions, 5000, 2);
   }, [showTip]);
 
-  // ---- 一言（正文 + 出处补充两连）----
+  // ---- 随机语录（简中一言附出处）----
   const showHitokoto = React.useCallback(async () => {
-    const h = await fetchHitokoto();
+    const h = await fetchWaifuQuote(locale, tipsRef.current);
     if (!h) return;
     showTip(h.text, 6000, 1);
     if (h.followup) {
@@ -400,7 +411,7 @@ export default function Live2DMascot({ locale, placement, className }: Live2DMas
       if (followupTimer.current) clearTimeout(followupTimer.current);
       followupTimer.current = setTimeout(() => showTip(followup, 4000, 1), 6000);
     }
-  }, [showTip]);
+  }, [locale, showTip]);
 
   // ---- 给看板娘页的按钮用 ----
   React.useEffect(() => {
@@ -478,14 +489,14 @@ export default function Live2DMascot({ locale, placement, className }: Live2DMas
         return "color: #888";
       },
     };
-    console.log("%c(｡･ω･｡) 看板娘在这里看着你哦", trap);
+    console.log(`%c(｡･ω･｡) ${copy.settings.title}`, trap);
     return () => {
       document.removeEventListener("mouseover", onOver);
       document.removeEventListener("click", onClick);
       document.removeEventListener("copy", onCopy);
       document.removeEventListener("visibilitychange", onVis);
     };
-  }, [showTip]);
+  }, [copy.settings.title, showTip]);
 
   const tools: { id: string; icon: React.ReactNode; label: string; onClick: () => void }[] = [
     { id: "hitokoto", icon: <QuoteIcon />, label: copy.tools.hitokoto, onClick: () => void showHitokoto() },
