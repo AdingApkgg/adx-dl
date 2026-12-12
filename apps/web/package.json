@@ -18,7 +18,7 @@
     "@astrodx/content-schema": "workspace:*",
     "@astrodx/ui": "workspace:*",
     "@lxns-network/maimai-chart-engine": "workspace:*",
-    "@zip.js/zip.js": "2.25.0",
+    "@zip.js/zip.js": "2.25.1",
     "fflate": "^0.8.3",
     "framer-motion": "^14.0.0",
     "fuse.js": "^7.5.0",
