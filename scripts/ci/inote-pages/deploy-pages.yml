@@ -2,35 +2,41 @@ name: Verify or deploy inote Pages
 
 # Template: copy into the target's .github/workflows/ along with the companion
 # bundle.py.
+#
+# A manual run names one exact central build. The daily schedule resolves the
+# newest central build of the commit tagged inote-live in AdingApkgg/adx-dl and
+# publishes it once; the deploy job then announces the site URLs to IndexNow.
 on:
   workflow_dispatch:
     inputs:
       source_run_id:
         description: Source build run ID (not the target run ID)
         type: string
-        required: true
       source_run_attempt:
-        description: Source run attempt (must be 1)
+        description: Source build attempt (must be 1)
         type: string
-        required: true
         default: '1'
       source_sha:
         description: Full source commit SHA from the source run summary
         type: string
-        required: true
       snapshot_sha256:
         description: Catalog snapshot SHA-256 from the same source run summary
         type: string
-        required: true
       deploy:
         description: Publish to this repository's Pages after verification
         type: boolean
         default: false
       deploy_wait_minutes:
         description: Minutes to wait for the Pages file sync before cancelling
-          (10 = official action limit, max 60)
+          (10 = official action limit, max 60; automatic runs use 45)
         type: string
         default: '10'
+      auto_source:
+        description: Resolve the newest inote-live build instead of the inputs
+        type: boolean
+        default: false
+  schedule:
+    - cron: '30 20 * * *'  # 04:30 Asia/Shanghai; the source builds at 20:00
 
 permissions: {}
 
@@ -41,17 +47,16 @@ concurrency:
 jobs:
   prepare:
     runs-on: ubuntu-26.04
-    timeout-minutes: 20
+    timeout-minutes: ${{ github.event_name == 'schedule' && 160 || 20 }}
     outputs:
       artifact_id: ${{ steps.upload.outputs.artifact-id }}
       deploy_timeout: ${{ steps.validate_wait.outputs.deploy_timeout }}
+      wait_minutes: ${{ steps.validate_wait.outputs.wait }}
+      deploy: ${{ steps.resolve.outputs.deploy }}
+      indexnow: ${{ steps.publication.outputs.indexnow }}
     permissions:
       contents: read
     env:
-      INOTE_SOURCE_SHA: ${{ inputs.source_sha }}
-      INOTE_SOURCE_RUN_ID: ${{ inputs.source_run_id }}
-      INOTE_SOURCE_RUN_ATTEMPT: ${{ inputs.source_run_attempt }}
-      INOTE_SNAPSHOT_SHA256: ${{ inputs.snapshot_sha256 }}
       INOTE_SITE_URL: ${{ vars.INOTE_SITE_URL }}
     steps:
       - name: Require the target's main branch
@@ -61,18 +66,28 @@ jobs:
             exit 1
           fi
 
-      - name: Validate the Pages wait budget
-        id: validate_wait
-        env:
-          WAIT_MINUTES: ${{ inputs.deploy_wait_minutes }}
+      - name: Wait for the daily source build and this site's turn
+        if: github.event_name == 'schedule'
         run: |
-          wait="${WAIT_MINUTES:-10}"
-          if [[ ! "$wait" =~ ^[1-9][0-9]?$ ]] ||
-             (( wait < 10 || wait > 60 )); then
-            echo '::error::deploy_wait_minutes must be an integer, 10 to 60.'
-            exit 1
-          fi
-          printf 'deploy_timeout=%s\n' "$((wait + 10))" >> "$GITHUB_OUTPUT"
+          # One site at a time: a site starts only after the previous one has
+          # had four minutes to finish its Pages file sync.
+          case "$INOTE_SITE_URL" in
+            https://adxdls.saop.cc) turn=0 ;;
+            https://adxdls-zht.saop.cc) turn=1 ;;
+            https://adxdls-ja.saop.cc) turn=2 ;;
+            https://adxdls-en.saop.cc) turn=3 ;;
+            https://adxdls-ko.saop.cc) turn=4 ;;
+            https://adxdls-id.saop.cc) turn=5 ;;
+            https://adxdls-vi.saop.cc) turn=6 ;;
+            https://adxdls-ms.saop.cc) turn=7 ;;
+            https://adxdls-fil.saop.cc) turn=8 ;;
+            *)
+              echo "::error::Unknown INOTE_SITE_URL: $INOTE_SITE_URL"
+              exit 1
+              ;;
+          esac
+          echo "This site starts $((turn * 4)) minutes after the schedule."
+          sleep "$((turn * 4 * 60))"
 
       - name: Checkout the target's verifier (never the source build tree)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -80,29 +95,156 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
+      - name: Resolve the exact central build
+        id: resolve
+        env:
+          GH_TOKEN: ${{ secrets.INOTE_SOURCE_ACTIONS_READ || github.token }}
+          INOTE_AUTO: >-
+            ${{ github.event_name == 'schedule' || inputs.auto_source }}
+          INOTE_DEPLOY: ${{ inputs.deploy }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+          SOURCE_RUN_ATTEMPT: ${{ inputs.source_run_attempt }}
+          SNAPSHOT_SHA256: ${{ inputs.snapshot_sha256 }}
+        run: |
+          set -euo pipefail
+          tool=scripts/ci/inote-pages/bundle.py
+          record="$RUNNER_TEMP/inote-publication"
+          mkdir "$record"
+          if [[ "$INOTE_AUTO" != true ]]; then
+            [[ "$SOURCE_RUN_ID" =~ ^[1-9][0-9]*$ ]] ||
+              { echo '::error::source_run_id must be a run ID.'; exit 1; }
+            [[ "$SOURCE_RUN_ATTEMPT" == 1 ]] ||
+              { echo '::error::source_run_attempt must be 1.'; exit 1; }
+            [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]] ||
+              { echo '::error::source_sha must be a full commit SHA.'; exit 1; }
+            [[ "$SNAPSHOT_SHA256" =~ ^[0-9a-f]{64}$ ]] ||
+              { echo '::error::snapshot_sha256 must be a SHA-256.'; exit 1; }
+            jq -n --arg sha "$SOURCE_SHA" --arg id "$SOURCE_RUN_ID" \
+              --arg attempt "$SOURCE_RUN_ATTEMPT" \
+              --arg digest "$SNAPSHOT_SHA256" \
+              '{source_sha:$sha, run_id:$id, run_attempt:$attempt,
+                snapshot_sha256:$digest}' > "$record/source.json"
+            {
+              printf 'source_sha=%s\n' "$SOURCE_SHA"
+              printf 'run_id=%s\n' "$SOURCE_RUN_ID"
+              printf 'run_attempt=%s\n' "$SOURCE_RUN_ATTEMPT"
+              printf 'snapshot_sha256=%s\n' "$SNAPSHOT_SHA256"
+              if [[ "$INOTE_DEPLOY" == true ]]; then
+                echo 'deploy=1'
+              else
+                echo 'deploy=0'
+              fi
+            } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Automatic: only a build of the released commit, published at most
+          # once. The daily schedule waits for the build that started at 20:00.
+          live="$(python3 "$tool" live-commit)"
+          status="$(gh api "repos/AdingApkgg/adx-dl/compare/main...$live" \
+            --jq .status)"
+          if [[ "$status" != behind && "$status" != identical ]]; then
+            echo "::error::inote-live must be on main (compare: $status)."
+            exit 1
+          fi
+          wait=0
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            wait=100
+          fi
+          last="$(gh run list --repo "$GITHUB_REPOSITORY" \
+            --workflow deploy-pages.yml --status success --limit 1 \
+            --json databaseId --jq '.[0].databaseId // empty')"
+          previous="$RUNNER_TEMP/inote-published/source.json"
+          if [[ -n "$last" ]]; then
+            mkdir "$RUNNER_TEMP/inote-published"
+            gh run download "$last" --repo "$GITHUB_REPOSITORY" -n publication \
+              -D "$RUNNER_TEMP/inote-published" 2> /dev/null ||
+              echo 'The last successful run left no publication record.'
+          fi
+          [[ -f "$previous" ]] || previous=""
+          extra=()
+          if [[ -n "$previous" ]]; then
+            extra=(--published "$previous")
+          fi
+          code=0
+          python3 "$tool" auto-source --live-sha "$live" \
+            --wait-minutes "$wait" "${extra[@]}" \
+            > "$record/source.json" || code=$?
+          if (( code == 3 )); then
+            echo '::warning::No new inote-live build to deploy.'
+            rm -r "$record"
+            echo 'deploy=0' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if (( code != 0 )); then
+            exit "$code"
+          fi
+          # Automatic publications wait longer for the Pages file sync than
+          # the manual default, because nobody is watching a retry.
+          python3 - "$record/source.json" <<'PY' >> "$GITHUB_OUTPUT"
+          import json, sys
+          with open(sys.argv[1], encoding="utf-8") as handle:
+              build = json.load(handle)
+          for key in ("source_sha", "run_id", "run_attempt", "snapshot_sha256"):
+              print(f"{key}={build[key]}")
+          print("deploy=1")
+          print("wait_minutes=45")
+          PY
+          {
+            echo '### Automatic build selection'
+            echo '```json'
+            cat "$record/source.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Validate the Pages wait budget
+        id: validate_wait
+        env:
+          WAIT_MINUTES: ${{ inputs.deploy_wait_minutes }}
+          WAIT_OVERRIDE: ${{ steps.resolve.outputs.wait_minutes }}
+        run: |
+          wait="${WAIT_OVERRIDE:-${WAIT_MINUTES:-10}}"
+          if [[ ! "$wait" =~ ^[1-9][0-9]?$ ]] ||
+             (( wait < 10 || wait > 60 )); then
+            echo '::error::deploy_wait_minutes must be an integer, 10 to 60.'
+            exit 1
+          fi
+          printf 'wait=%s\n' "$wait" >> "$GITHUB_OUTPUT"
+          printf 'deploy_timeout=%s\n' "$((wait + 10))" >> "$GITHUB_OUTPUT"
+
       - name: Check the exact central build attempt succeeded
         id: source
         env:
           GH_TOKEN: ${{ secrets.INOTE_SOURCE_ACTIONS_READ || github.token }}
+          INOTE_SOURCE_SHA: ${{ steps.resolve.outputs.source_sha }}
+          INOTE_SOURCE_RUN_ID: ${{ steps.resolve.outputs.run_id }}
+          INOTE_SOURCE_RUN_ATTEMPT: ${{ steps.resolve.outputs.run_attempt }}
+          INOTE_SNAPSHOT_SHA256: ${{ steps.resolve.outputs.snapshot_sha256 }}
         run: |
           tool=scripts/ci/inote-pages/bundle.py
           name="$(python3 "$tool" artifact-name "$GITHUB_REPOSITORY")"
           source_run="repos/AdingApkgg/adx-dl/actions/runs/$INOTE_SOURCE_RUN_ID"
           gh api "$source_run/attempts/$INOTE_SOURCE_RUN_ATTEMPT" \
             > "$RUNNER_TEMP/inote-source-run.json"
-          python3 "$tool" verify-run "$RUNNER_TEMP/inote-source-run.json"
+          python3 "$tool" verify-run "$RUNNER_TEMP/inote-source-run.json" \
+            --events workflow_dispatch,schedule
           printf 'artifact_name=%s\n' "$name" >> "$GITHUB_OUTPUT"
 
       - name: Fetch the exact locale bundle from the central run
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           repository: AdingApkgg/adx-dl
-          run-id: ${{ inputs.source_run_id }}
+          run-id: ${{ steps.resolve.outputs.run_id }}
           name: ${{ steps.source.outputs.artifact_name }}
           github-token: ${{ secrets.INOTE_SOURCE_ACTIONS_READ || github.token }}
           path: ${{ runner.temp }}/inote-bundle
 
       - name: Verify the manifest, tar and root pages
+        env:
+          INOTE_SOURCE_SHA: ${{ steps.resolve.outputs.source_sha }}
+          INOTE_SOURCE_RUN_ID: ${{ steps.resolve.outputs.run_id }}
+          INOTE_SOURCE_RUN_ATTEMPT: ${{ steps.resolve.outputs.run_attempt }}
+          INOTE_SNAPSHOT_SHA256: ${{ steps.resolve.outputs.snapshot_sha256 }}
         run: |
           python3 scripts/ci/inote-pages/bundle.py verify-bundle \
             "$GITHUB_REPOSITORY" "$RUNNER_TEMP/inote-bundle" \
@@ -115,7 +257,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload only the tar as this run's local Pages artifact
-        if: inputs.deploy
+        if: steps.resolve.outputs.deploy == '1'
         id: upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
@@ -125,22 +267,66 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+      - name: Keep the IndexNow payload of this publication
+        if: steps.resolve.outputs.deploy == '1'
+        id: publication
+        env:
+          BUNDLE: ${{ runner.temp }}/inote-bundle
+          PUBLICATION: ${{ runner.temp }}/inote-publication
+          PREVIOUS: ${{ runner.temp }}/inote-published
+        run: |
+          set -euo pipefail
+          if [[ ! -f "$BUNDLE/indexnow.json" ]]; then
+            echo 'This build carries no IndexNow payload.'
+            exit 0
+          fi
+          if [[ -f "$PREVIOUS/indexnow.json" ]] &&
+             cmp -s "$PREVIOUS/indexnow.json" "$BUNDLE/indexnow.json"; then
+            echo 'The URL list is unchanged since the last publication.'
+          else
+            echo 'indexnow=1' >> "$GITHUB_OUTPUT"
+          fi
+          cp "$BUNDLE/indexnow.json" "$PUBLICATION/indexnow.json"
+          # What went out last time decides whether only new URLs are announced.
+          if [[ -f "$PREVIOUS/indexnow.json" &&
+                 -f "$PREVIOUS/source.json" ]]; then
+            mkdir "$PUBLICATION/previous"
+            cp "$PREVIOUS/indexnow.json" "$PREVIOUS/source.json" \
+              "$PUBLICATION/previous/"
+          fi
+
+      - name: Upload the publication records of this run
+        if: steps.resolve.outputs.deploy == '1'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: publication
+          path: ${{ runner.temp }}/inote-publication
+          if-no-files-found: error
+          retention-days: 1
+
   deploy:
-    if: inputs.deploy
+    if: needs.prepare.outputs.deploy == '1'
     needs: prepare
     runs-on: ubuntu-26.04
     timeout-minutes: ${{ fromJson(needs.prepare.outputs.deploy_timeout) }}
     permissions:
       pages: write
       id-token: write
+      contents: read
     environment:
       name: github-pages
       url: >-
         ${{ steps.deployment.outputs.page_url ||
         steps.long_deployment.outputs.page_url }}
     steps:
+      - name: Checkout the target's verifier (for the IndexNow submission)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
       - name: Deploy this repository's Pages artifact
-        if: ${{ fromJson(inputs.deploy_wait_minutes || '10') <= 10 }}
+        if: ${{ fromJson(needs.prepare.outputs.wait_minutes) <= 10 }}
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346
 
@@ -148,12 +334,12 @@ jobs:
       # without its fixed 10-minute limit: a slow file sync is left to finish
       # instead of cancelled.
       - name: Deploy this repository's Pages artifact and keep waiting
-        if: ${{ fromJson(inputs.deploy_wait_minutes || '10') > 10 }}
+        if: ${{ fromJson(needs.prepare.outputs.wait_minutes) > 10 }}
         id: long_deployment
         env:
           GH_TOKEN: ${{ github.token }}
           ARTIFACT_ID: ${{ needs.prepare.outputs.artifact_id }}
-          WAIT_MINUTES: ${{ inputs.deploy_wait_minutes }}
+          WAIT_MINUTES: ${{ needs.prepare.outputs.wait_minutes }}
         run: |
           set -euo pipefail
           repo=$GITHUB_REPOSITORY
@@ -226,3 +412,22 @@ jobs:
               exit 1
             fi
           done
+
+      # Best effort: a rejected or unreachable IndexNow never fails the deploy.
+      - name: Announce the published URLs to IndexNow
+        if: >-
+          needs.prepare.outputs.indexnow == '1' &&
+          (steps.deployment.outputs.status == 'succeed' ||
+          steps.long_deployment.outputs.status == 'succeed')
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INOTE_SITE_URL: ${{ vars.INOTE_SITE_URL }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/inote-publication"
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            -n publication -D "$RUNNER_TEMP/inote-publication"
+          python3 scripts/ci/inote-pages/bundle.py submit-indexnow \
+            "$RUNNER_TEMP/inote-publication" \
+            --previous "$RUNNER_TEMP/inote-publication/previous"

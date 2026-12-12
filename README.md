@@ -50,7 +50,7 @@ bun run test:catalog   # 构建器测试(python unittest,运行于 pipeline)
 
 [源码仓](https://github.com/AdingApkgg/adx-dl)统一维护站点和目录；分站分别发布到 `inote-zh`、`inote-zht`、`inote-ja`、`inote-en`、`inote-id`、`inote-vi`、`inote-ko`、`inote-ms`、`inote-fil`。页面语言由域名决定，每个站都直接使用 `/guide`、`/charts/...` 等路径。`zht` 是仓库和构建代码，页面语言标签仍是 `zh-Hant`。
 
-[分站构建工作流](.github/workflows/build-inote-pages.yml)从同一份目录快照生成九个独立 Pages 包；发布仓不提交生成文件，通过 Actions 验包和发布。配置、验证和回滚见[发布手册](scripts/ci/inote-pages/README.md)。简中主站 `adxdls.saop.cc` 也由 `inote-zh` 按这条流程发布;旧的整站流程 `deploy-gh-pages.yml` 和 `pages-live` 标签已停用,发布只走手动 dispatch,没有定时任务。
+[分站构建工作流](.github/workflows/build-inote-pages.yml)从同一份目录快照生成九个独立 Pages 包；发布仓不提交生成文件，通过 Actions 验包和发布。配置、验证和回滚见[发布手册](scripts/ci/inote-pages/README.md)。简中主站 `adxdls.saop.cc` 也由 `inote-zh` 按这条流程发布；旧的整站流程 `deploy-gh-pages.yml` 和 `pages-live` 标签已停用。发布走各发布仓的 Actions：手动 dispatch 指定一次已成功的源构建；每天北京时间 04:00 源仓定时重建 `inote-live` 标签指向的已发布代码，04:30 起九个发布仓依次自动部署，首页精选和目录数据因此每天更新一次。
 
 ## 索引来源
 

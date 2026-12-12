@@ -1,20 +1,28 @@
 # inote 分语言 Pages：构建与发布手册
 
-源仓 `AdingApkgg/adx-dl` 只构建。九个发布仓 `AdingApkgg/inote-<locale>` 各自部署本站，语言固定为仓库名后缀：`zh`、`zht`、`ja`、`en`、`id`、`vi`、`ko`、`ms`、`fil`。每站都直接使用自己的根路径，如 `/`、`/charts`、`/charts/<shortid>`；不是 `/en/charts`，首页也不是转跳页。此流程不提交 IndexNow，也不改 DNS、自定义域名或 Pages 设置。简中主站 `adxdls.saop.cc` 同样由 `inote-zh` 发布；旧的整站流程 `deploy-gh-pages.yml` 和 `pages-live` 标签已停用，不要再按它们操作。
+源仓 `AdingApkgg/adx-dl` 只构建。九个发布仓 `AdingApkgg/inote-<locale>` 各自部署本站，语言固定为仓库名后缀：`zh`、`zht`、`ja`、`en`、`id`、`vi`、`ko`、`ms`、`fil`。每站都直接使用自己的根路径，如 `/`、`/charts`、`/charts/<shortid>`；不是 `/en/charts`，首页也不是转跳页。此流程不改 DNS、自定义域名或 Pages 设置；每站发布成功后由发布仓把本站 URL 提交给 IndexNow（尽力而为，失败只告警）。简中主站 `adxdls.saop.cc` 同样由 `inote-zh` 发布；旧的整站流程 `deploy-gh-pages.yml` 和 `pages-live` 标签已停用，不要再按它们操作。
 
 ## 源仓构建
 
 - 源仓 Actions 仓库变量 `NEXT_PUBLIC_INOTE_SITE_URLS` 必须是包含以上九个键的 JSON 对象。如 `{"zh":"https://zh.example.test","zht":"https://zht.example.test", ...}`（示意，`...` 不可作为实际输入）。值是互不相同的 HTTPS origin，使用小写 ASCII 域名（IDN 用 Punycode），可带一个结尾 `/`，不能带路径、账号、查询串或片段。没有默认值，错误配置在构建目录前失败。
 - 在源仓 `main` 手动运行 `.github/workflows/build-inote-pages.yml`。默认 `scope=all` 构建九站；首次繁中试发可用 `scope=zht`，只产出繁中包。触发时的完整 SHA 固定，以**整轮成功**为发布门槛。目录生成和 enrichment 只跑一次；目录、调色板、随仓 LXNS 快照及覆盖、存在时的隐藏 LXNS 区域缓存一起封包。本轮的每个构建校验同一个包的 SHA-256，再执行 `apps/web` 的 `bun run build:locale`。上游不可达时沿用 `ci_build_catalog` 的已提交目录回退，不保证数据是最新的。
 - 如果任何构建失败，从 `main` **发起新 run**，不要使用 GitHub 的 Re-run。只接受源 attempt `1`，不允许拼接不同 run/attempt 的产物。取源 run 摘要中的 `source_run_id`、`source_run_attempt`、`source_sha` 和 `snapshot_sha256`。同批九个目标使用同一组值；发布前确认成功状态和所需 bundle 仍在。
+- 每个语言包是 `artifact.tar`（站点根目录，含公钥文件 `indexnow-<key>.txt`）、`manifest.json` 和 `indexnow.json`（本站 URL 列表，取自导出的 sitemap，不含旧的语言前缀路径）。快照 artifact `inote-catalog-1` 里除了 `catalog.tar` 还有 `source.json`：源 SHA、run ID、attempt、事件和快照 SHA-256，发布仓的定时任务靠它认出「这是哪个构建」。
+
+## 每日发布
+
+- 源仓每天 20:00 UTC（北京时间 04:00）定时运行 `build-inote-pages.yml`，构建的是 **`inote-live` 标签指向的提交**，不是未发布的 `main`。手动运行默认仍构建 `main`；选 `source=inote-live` 可以走同一条路径演练。解析 job 要求标签提交在 `main` 上或与 `main` 相同，且带有本流程依赖的工具（`.github/actions/setup-site` 和含 `auto-source` 的 `bundle.py`），否则直接失败，不会发布旧代码。
+- 一批发布验收后，把标签移到这次发布的源提交：`git tag -f inote-live <sha> && git push -f origin refs/tags/inote-live`。移动标签等于授权定时任务发布这次代码，按发布审批执行。标签可以落后于 `main`；`main` 上未发布的代码永远不会被定时任务发布。
+- 九个发布仓每天 20:30 UTC（北京时间 04:30）起运行自己的 `deploy-pages.yml`，按 `zh`、`zht`、`ja`、`en`、`ko`、`id`、`vi`、`ms`、`fil` 的顺序每隔 4 分钟开始一个，给前一个站留出 Pages 同步时间。每站解析最新一次 `inote-live` 构建（定时任务最多等 100 分钟），再对照自己上一次成功发布留下的 `publication` 记录：同一个构建已经发布过就跳过，否则验包、以 45 分钟同步窗口部署，成功后把 `indexnow.json` 提交到 IndexNow。提交规则和旧整站流程一致：换了代码（标签移动后的第一次发布）提交整份列表；同一份代码的每日重建只提交上次发布之后新出现的 URL，没有新 URL 就不发请求。提交失败只告警，不影响部署。
+- 定时任务只重建和发布已验收的代码，首页精选和上游目录数据因此每天更新一次。手动发布（下一节）仍是指定某一次源 run 的方式。
 
 ## 目标仓模板与手动传递
 
 在另行获准配置目标仓后，每仓复制本目录的 `deploy-pages.yml` 至 `.github/workflows/deploy-pages.yml`，复制 `bundle.py` 至 `scripts/ci/inote-pages/bundle.py`。这两个文件一起审查、一起更新，目标仓无需 web 源码、Bun 或构建依赖。工作流需在目标仓默认分支 `main`，目标的 `INOTE_SITE_URL` 仓库变量须与本批源仓配置中该语言的 origin 一致。实际发布前，目标的 Pages Source 必须设为 **GitHub Actions**，按发布策略保护 `github-pages` 环境，并单独确认域名已获准使用。如无正确的根域名，`github.io/<repo>/` 不是等价预览环境：站点没有为项目子路径构建。
 
-1. 在目标仓 `main` 手动运行工作流，输入同一组源 run 标识，先保持 `deploy=false`（默认）。准备 job 核对固定源仓、工作流路径、事件、分支、SHA、run ID、attempt 和成功状态；只下载 `inote-pages-1-<locale>`。缺包、过期、权限不足或 API 行为不符即失败，不回退到最新产物。
+1. 在目标仓 `main` 手动运行工作流，输入同一组源 run 标识，先保持 `deploy=false`（默认）。准备 job 核对固定源仓、工作流路径、事件、分支、SHA、run ID、attempt 和成功状态；只下载 `inote-pages-1-<locale>`。缺包、过期、权限不足或 API 行为不符即失败，不回退到最新产物。勾选 `auto_source` 时忽略四个源 run 输入，改由发布仓按「每日发布」的规则自己解析最新的 `inote-live` 构建；手动触发的自动解析不等待正在进行的构建。
 2. 检查目标工作流摘要的 manifest：目标仓、locale、origin、源 SHA/attempt、快照 SHA-256、tar SHA-256。校验器也检查 tar 结构、根路由、首页与一个谱面详情的 `lang` 和 canonical。摘要说明产物通过闸门，不说明任何 Pages 已上线；摘要和 SHA-256 绑定到受信源 `main` 及 GitHub run，不是独立的签名证明。
-3. 获准发布后，同一组标识重跑目标的手动 dispatch，这次明确选 `deploy=true`。准备 job 重新验包，只把 `artifact.tar` 上传为**本仓本次 run** 的 `github-pages` artifact；独立 deploy job 调 `actions/deploy-pages`。没有自动 fan-out，也没有跨仓写令牌。九个站点不是原子发布；若某仓失败，用同一原始包补发。
+3. 获准发布后，同一组标识重跑目标的手动 dispatch，这次明确选 `deploy=true`。准备 job 重新验包，只把 `artifact.tar` 上传为**本仓本次 run** 的 `github-pages` artifact；独立 deploy job 调 `actions/deploy-pages`，成功后提交 IndexNow。`auto_source` 解析到新构建时总会部署，解析不到或已发布过则什么都不做。没有跨仓写令牌，九个站点也不是原子发布；若某仓失败，用同一原始包补发。
 4. 回滚时用上一个已知正常且还在保留期的源 run 和原快照，重新走校验与审批。源包请求保留 14 天，目标运行内的 `github-pages` 包请求保留 1 天，实际受 GitHub 策略与删除影响。过期后不能从同一 SHA 重新抓目录来冒充原包。
 
 ### 等待 Pages 同步
@@ -25,7 +33,7 @@
 
 ### 跨仓权限和实测门槛
 
-- `prepare` 的本仓 `GITHUB_TOKEN` 仅有 `contents: read`，用于读取本仓校验器；模板也用它作为未配置源读取凭证时的尝试值。**未验证**它能否在公开源仓跨仓查询指定 attempt 和下载 Actions artifact，尤其不要假设能跨私有仓。先在获准的沙盒跑 `deploy=false`；如果两条读取路径任一被拒，停止。经批准才配置 `INOTE_SOURCE_ACTIONS_READ`，最小权限为仅源仓 `AdingApkgg/adx-dl` 的 `Actions: read`（例如短期 fine-grained PAT），不要授任何跨仓写权限。源凭证只传给校验 API 和下载步骤。目标只有独立的 deploy job 拿本仓 `pages: write` / `id-token: write`。
+- `prepare` 的本仓 `GITHUB_TOKEN` 仅有 `contents: read`，用于读取本仓校验器、本仓上一次的发布记录，并在未配置源读取凭证时尝试读取公开源仓的 run 和 artifact；九站的历次实际发布都用的是这个默认令牌。模板不假定它能读私有仓。如果两条读取路径任一被拒，停止。经批准才配置 `INOTE_SOURCE_ACTIONS_READ`，最小权限为仅源仓 `AdingApkgg/adx-dl` 的 `Actions: read`（例如短期 fine-grained PAT），不要授任何跨仓写权限。源凭证只传给校验 API 和下载步骤。目标只有独立的 deploy job 拿本仓 `pages: write` / `id-token: write`。
 - 本地归档夹具不等于 GitHub 托管构建、跨仓读取或 Pages/OIDC 已验证。首次用获准的非生产目标跑完整构建、只读取包，再单独试部署。测每个 locale 的 tar、压缩体积与耗时：校验器的 10 GB 是归档格式门槛，不代替 Pages 的站点配额或 GitHub runner/Artifacts 的容量、时限。不要用以前的多语言整站大小推断现在的九个包。
 - 部署冒烟：访问站点 `/`、`/charts`、`/charts/<shortid>`，确认刷新和客户端导航都通，HTML `lang` 正确（`zh-CN` / `zh-Hant` 等），canonical 与 sitemap 指向本站根路径，hreflang 与语言切换指向对应站点的同一路径。确认 `/<locale>/charts` 没有可用的重复页面，robots 引用本站 sitemap，未知路径返回正确的 404；静态资源与 RSC 请求用本站根路径。域名、TLS 与上述 URL 的业务验收另做，不以一次 deploy 成功替代。
 
@@ -36,8 +44,11 @@
 ```bash
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts/ci/inote-pages -v
 actionlint .github/workflows/build-inote-pages.yml scripts/ci/inote-pages/deploy-pages.yml
+python3 scripts/ci/inote-pages/workflow_harness.py .   # 需要 PyYAML
 ```
+
+`workflow_harness.py` 用桩 `gh`、`sleep` 和本地 HTTP 服务把两个工作流里新增的 `run` 脚本真跑一遍（解析构建、错峰、等待上限、IndexNow 记录与提交、源仓的标签解析），不访问 GitHub。
 
 ## 可放入各目标仓 README 的简介
 
-> 此仓仅发布 inote 的 `<locale>` 语言站。站点为 `<该语言已批准的 HTTPS origin>`，路径从 `/` 开始。源码、目录数据及署名/授权信息见 [AdingApkgg/adx-dl](https://github.com/AdingApkgg/adx-dl) 的 README、`LICENSE` 与 `LICENSE-DATA`。发布从该源仓一次已成功的 `main` 构建取本站包，通过本仓 Actions 手动选择 `deploy`；默认只验包。回滚使用仍未过期的上一个已知正常源 run（连同原 SHA、attempt 与快照摘要），不重新抓取数据。
+> 此仓仅发布 inote 的 `<locale>` 语言站。站点为 `<该语言已批准的 HTTPS origin>`，路径从 `/` 开始。源码、目录数据及署名/授权信息见 [AdingApkgg/adx-dl](https://github.com/AdingApkgg/adx-dl) 的 README、`LICENSE` 与 `LICENSE-DATA`。发布从该源仓一次已成功的 `main` 构建取本站包，通过本仓 Actions 手动选择 `deploy`；默认只验包。每天北京时间 04:30 起本仓 Actions 自动检查源仓 `inote-live` 标签的最新构建，有新构建才部署，并向 IndexNow 提交本站 URL。回滚使用仍未过期的上一个已知正常源 run（连同原 SHA、attempt 与快照摘要），不重新抓取数据。
