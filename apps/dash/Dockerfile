@@ -12,7 +12,7 @@
 #    while prerendering your SPA Fallback HTML file."
 # 换成这个阶段里的真 Node 二进制就能跑通。这个阶段本身不装依赖、不跑构建，
 # 只是拿来源文件用的，不会拖慢关心层缓存的其它步骤。
-FROM node:22-slim AS realnode
+FROM node:26-slim AS realnode
 
 FROM oven/bun:1.4.5 AS builder
 WORKDIR /repo
