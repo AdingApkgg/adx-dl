@@ -13,7 +13,8 @@
 
 - 源仓每天 20:00 UTC（北京时间 04:00）定时运行 `build-inote-pages.yml`，构建的是 **`inote-live` 标签指向的提交**，不是未发布的 `main`。手动运行默认仍构建 `main`；选 `source=inote-live` 可以走同一条路径演练。解析 job 要求标签提交在 `main` 上或与 `main` 相同，且带有本流程依赖的工具（`.github/actions/setup-site` 和含 `auto-source` 的 `bundle.py`），否则直接失败，不会发布旧代码。
 - 一批发布验收后，把标签移到这次发布的源提交：`git tag -f inote-live <sha> && git push --force-with-lease=refs/tags/inote-live:<旧提交> origin refs/tags/inote-live`。移动标签等于授权定时任务发布这次代码，按发布审批执行。标签可以落后于 `main`；`main` 上未发布的代码永远不会被定时任务发布。
-- 九个发布仓每天 20:30 UTC（北京时间 04:30）起运行自己的 `deploy-pages.yml`，按 `zh`、`zht`、`ja`、`en`、`ko`、`id`、`vi`、`ms`、`fil` 的顺序每隔 4 分钟开始一个，给前一个站留出 Pages 同步时间。每站解析最新一次 `inote-live` 构建（定时任务最多等 100 分钟），再对照自己上一次成功发布留下的 `publication` 记录：同一个构建已经发布过就跳过，否则验包、以 45 分钟同步窗口部署，成功后把 `indexnow.json` 提交到 IndexNow。提交规则和旧整站流程一致：换了代码（标签移动后的第一次发布）提交整份列表；同一份代码的每日重建只提交上次发布之后新出现的 URL，没有新 URL 就不发请求。提交失败只告警，不影响部署。
+- 九个发布仓每天 20:30 UTC（北京时间 04:30）起运行自己的 `deploy-pages.yml`，按 `zh`、`zht`、`ja`、`en`、`ko`、`id`、`vi`、`ms`、`fil` 的顺序每隔 4 分钟开始一个，给前一个站留出 Pages 同步时间。每站解析最新一次 `inote-live` 构建（定时任务最多等 100 分钟），再对照自己最近一次真正发布过的 run 留下的 `publication` 记录：同一个构建已经发布过就跳过，否则验包、以 45 分钟同步窗口部署，成功后把 `indexnow.json` 提交到 IndexNow。提交规则和旧整站流程一致：换了代码（标签移动后的第一次发布）提交整份列表；同一份代码的每日重建只提交上次发布之后新出现的 URL，没有新 URL 就不发请求。提交失败只告警，不影响部署。
+- `publication` 记录和 `announced` 标记各保留 7 天：只有 IndexNow 接受了这次提交（或这次本来没有要提交的 URL），deploy job 才留下 `announced`；下一次发布发现上一次没被接受，就重新提交整份列表。新域名第一次提交时 IndexNow 通常返回 `403 SiteVerificationNotCompleted`（它要先抓到站点根目录的 key 文件），按上面的规则等下一天重试，不用人工补发。
 - 定时任务只重建和发布已验收的代码，首页精选和上游目录数据因此每天更新一次。手动发布（下一节）仍是指定某一次源 run 的方式。
 
 ## 目标仓模板与手动传递

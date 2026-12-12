@@ -151,15 +151,32 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
             wait=100
           fi
-          last="$(gh run list --repo "$GITHUB_REPOSITORY" \
-            --workflow deploy-pages.yml --status success --limit 1 \
-            --json databaseId --jq '.[0].databaseId // empty')"
+          # The newest successful run that really published holds the
+          # record; runs that found nothing to deploy do not upload one.
+          last=""
+          for run in $(gh run list --repo "$GITHUB_REPOSITORY" \
+            --workflow deploy-pages.yml --status success --limit 5 \
+            --json databaseId --jq '.[].databaseId'); do
+            names="$(gh api \
+              "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" \
+              --jq '.artifacts[] | select(.expired == false) | .name')"
+            if grep -qx publication <<< "$names"; then
+              last="$run"
+              break
+            fi
+          done
           previous="$RUNNER_TEMP/inote-published/source.json"
           if [[ -n "$last" ]]; then
             mkdir "$RUNNER_TEMP/inote-published"
-            gh run download "$last" --repo "$GITHUB_REPOSITORY" -n publication \
-              -D "$RUNNER_TEMP/inote-published" 2> /dev/null ||
-              echo 'The last successful run left no publication record.'
+            gh run download "$last" --repo "$GITHUB_REPOSITORY" \
+              -n publication -D "$RUNNER_TEMP/inote-published"
+            # A list IndexNow never accepted is announced in full next time.
+            if ! grep -qx announced <<< "$names"; then
+              rm -f "$RUNNER_TEMP/inote-published/indexnow.json"
+              echo 'The last publication was never announced to IndexNow.'
+            fi
+          else
+            echo 'No earlier publication record was found.'
           fi
           [[ -f "$previous" ]] || previous=""
           extra=()
@@ -302,7 +319,7 @@ jobs:
           name: publication
           path: ${{ runner.temp }}/inote-publication
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
 
   deploy:
     if: needs.prepare.outputs.deploy == '1'
@@ -420,6 +437,7 @@ jobs:
           (steps.deployment.outputs.status == 'succeed' ||
           steps.long_deployment.outputs.status == 'succeed')
         continue-on-error: true
+        id: announce
         env:
           GH_TOKEN: ${{ github.token }}
           INOTE_SITE_URL: ${{ vars.INOTE_SITE_URL }}
@@ -431,3 +449,24 @@ jobs:
           python3 scripts/ci/inote-pages/bundle.py submit-indexnow \
             "$RUNNER_TEMP/inote-publication" \
             --previous "$RUNNER_TEMP/inote-publication/previous"
+
+      # The next publication narrows its announcement to new URLs only when
+      # IndexNow accepted this one, or there was nothing to announce.
+      - name: Write the announcement marker
+        if: >-
+          (needs.prepare.outputs.indexnow != '1') ||
+          (steps.announce.outcome == 'success')
+        run: |
+          mkdir "$RUNNER_TEMP/inote-announced"
+          printf 'IndexNow accepted this publication.\n' \
+            > "$RUNNER_TEMP/inote-announced/announced.txt"
+
+      - name: Keep the announcement marker with this run
+        if: >-
+          (needs.prepare.outputs.indexnow != '1') ||
+          (steps.announce.outcome == 'success')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: announced
+          path: ${{ runner.temp }}/inote-announced
+          retention-days: 7

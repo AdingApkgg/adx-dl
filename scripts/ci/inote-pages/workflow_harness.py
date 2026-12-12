@@ -6,6 +6,7 @@ stub gh/sleep/python3 on PATH and fixtures for the central build artifacts.
 Nothing here talks to GitHub.  Usage: workflow_harness.py [<worktree>]
 """
 import base64
+import contextlib
 import hashlib
 import json
 import os
@@ -31,8 +32,8 @@ REAL_PYTHON = shutil.which("python3")
 LIVE, OTHER, HEAD = "b" * 40, "c" * 40, "e" * 40
 KEY = "b736ff0ebfd4421d37c455504f5d1178"
 SITE = "https://adxdls-zht.saop.cc"
-SITES = ["https://adxdls.saop.cc"] + [f"https://adxdls-{l}.saop.cc" for l in
-                                       ["zht", "ja", "en", "ko", "id", "vi", "ms", "fil"]]
+SITES = ["https://adxdls.saop.cc"] + [
+    f"https://adxdls-{code}.saop.cc" for code in ["zht", "ja", "en", "ko", "id", "vi", "ms", "fil"]]
 results = []
 
 
@@ -64,6 +65,12 @@ case "$1" in
       repos/AdingApkgg/adx-dl/contents/*) printf '%s' "$CONTENTS" ;;
       'repos/AdingApkgg/adx-dl/actions/workflows/build-inote-pages.yml/runs?branch=main&per_page=30')
         cat "$LISTS/1.json" ;;
+      repos/*/actions/runs/*/artifacts)
+        run_id="$(printf '%s' "$2" | cut -d/ -f6)"
+        case " $NO_PUBLICATION_RUNS " in
+          *" $run_id "*) printf 'github-pages\n' ;;
+          *) printf '%s\n' "$ARTIFACTS" ;;
+        esac ;;
       *) echo "unexpected api: $2" >&2; exit 2 ;;
     esac ;;
   run)
@@ -179,6 +186,7 @@ def exercise(workflow, job, name, root, *, event="workflow_dispatch", inputs=Non
         "TAG_REF": str(root / "tag-ref.json"), "TAG_OBJ": str(root / "tag-obj.json"),
         "CONTENTS": base64.b64encode(b"x auto-source y").decode(), "LISTS": str(root / "lists"),
         "FIXTURES": str(root / "fixtures"), "PUBLISHED": str(root / "published"),
+        "ARTIFACTS": "publication\nannounced", "NO_PUBLICATION_RUNS": "",
     }
     if annotated:
         (root / "tag-ref.json").write_text(json.dumps({"object": {"type": "tag", "sha": "d" * 40}}))
@@ -256,9 +264,25 @@ check("a build this site published already is skipped", p.returncode == 0 and p.
 p = case("resolve", inputs={"auto_source": True}, published={"source.json": json.dumps({"run_id": "111"})},
          extra_env={"LAST_SUCCESS": "777"})
 check("an older publication does not block", p.returncode == 0 and p.outputs.get("deploy") == "1")
-p = case("resolve", inputs={"auto_source": True}, extra_env={"LAST_SUCCESS": "777"})
+p = case("resolve", inputs={"auto_source": True},
+         extra_env={"LAST_SUCCESS": "777", "NO_PUBLICATION_RUNS": "777"})
 check("a run without a publication record does not block", p.returncode == 0
-      and p.outputs.get("deploy") == "1" and "left no publication record" in p.stdout, p.stderr)
+      and p.outputs.get("deploy") == "1" and "No earlier publication record" in p.stdout, p.stderr)
+p = case("resolve", inputs={"auto_source": True},
+         published={"source.json": json.dumps({"run_id": "111"})},
+         extra_env={"LAST_SUCCESS": "777", "ARTIFACTS": "publication"})
+check("an unannounced publication is announced in full next time",
+      p.returncode == 0 and p.outputs.get("deploy") == "1" and "never announced" in p.stdout
+      and not (p.root / "inote-published/indexnow.json").exists(), f"rc={p.returncode}")
+p = case("resolve", inputs={"auto_source": True},
+         published={"source.json": json.dumps({"run_id": "111"}),
+                    "indexnow.json": json.dumps({"host": "adxdls-zht.saop.cc"})},
+         extra_env={"LAST_SUCCESS": "888\n777", "NO_PUBLICATION_RUNS": "888"})
+check("a run that skipped does not hide the earlier publication record",
+      p.returncode == 0 and p.outputs.get("deploy") == "1"
+      and (p.root / "inote-published/indexnow.json").exists()
+      and "never announced" not in p.stdout and "run download 777 " in p.logs["gh.log"],
+      f"rc={p.returncode} gh={p.logs['gh.log']} err={p.stderr}")
 p = case("resolve", inputs={"auto_source": True}, extra_env={"COMPARE_STATUS": "ahead"})
 check("inote-live ahead of main is refused", p.returncode == 1 and "must be on main" in p.stdout)
 p = case("resolve", inputs={"auto_source": True}, event="schedule")
@@ -407,6 +431,18 @@ server.shutdown()
 check("a rejected submission fails the step (continue-on-error)",
       proc.returncode != 0 and "403" in proc.stdout + proc.stderr, f"rc={proc.returncode}")
 
+marker = [step for step in TEMPLATE["jobs"]["deploy"]["steps"]
+          if "announcement marker" in step.get("name", "")]
+check("both marker steps share one condition",
+      len(marker) == 2 and marker[0]["if"] == marker[1]["if"]
+      and "steps.announce.outcome == 'success'" in marker[0]["if"]
+      and "indexnow != '1'" in marker[0]["if"], str([m.get("if") for m in marker]))
+root = Path(tempfile.mkdtemp(prefix="inote-harness-"))
+proc, _, _ = exercise(TEMPLATE, "deploy", "Write the announcement marker", root, site=SITE)
+check("the announcement marker is a small text record", proc.returncode == 0
+      and (root / "inote-announced/announced.txt").read_text() == "IndexNow accepted this publication.\n",
+      f"rc={proc.returncode} err={proc.stderr}")
+
 # --- source workflow: the frozen build identity ------------------------------
 root = Path(tempfile.mkdtemp(prefix="inote-harness-tree-"))
 tree = root / "tree"
@@ -418,10 +454,8 @@ proc, outputs, logs = exercise(
     SOURCE, "snapshot", "Freeze the shared catalog snapshot", root, cwd=tree,
     values={"needs.resolve.outputs.source_sha": LIVE})
 identity = None
-try:
+with contextlib.suppress(OSError, ValueError):
     identity = json.loads((root / "catalog/source.json").read_text(encoding="utf-8"))
-except (OSError, ValueError):
-    pass
 check("the frozen snapshot carries a machine-readable build identity",
       proc.returncode == 0 and identity == {
           "source_sha": LIVE, "run_id": "999", "run_attempt": "1",
