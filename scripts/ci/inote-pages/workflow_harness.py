@@ -62,7 +62,8 @@ case "$1" in
       repos/AdingApkgg/adx-dl/git/ref/tags/*) cat "$TAG_REF" ;;
       repos/AdingApkgg/adx-dl/git/tags/*) cat "$TAG_OBJ" ;;
       repos/AdingApkgg/adx-dl/contents/*) printf '%s' "$CONTENTS" ;;
-      repos/AdingApkgg/adx-dl/actions/workflows/*) cat "$LISTS/1.json" ;;
+      'repos/AdingApkgg/adx-dl/actions/workflows/build-inote-pages.yml/runs?branch=main&per_page=30')
+        cat "$LISTS/1.json" ;;
       *) echo "unexpected api: $2" >&2; exit 2 ;;
     esac ;;
   run)

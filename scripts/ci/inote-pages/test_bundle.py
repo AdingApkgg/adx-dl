@@ -454,6 +454,12 @@ class BundleTest(unittest.TestCase):
 set -eu
 case "$1" in
   api)
+    # GitHub's API takes the workflow file name or its id, never its path.
+    expected="repos/AdingApkgg/adx-dl/actions/workflows/build-inote-pages.yml"
+    if [ "$2" != "$expected/runs?branch=main&per_page=30" ]; then
+      echo "unexpected gh api call: $2" >&2
+      exit 2
+    fi
     n="$(cat "$COUNTER" 2> /dev/null || echo 0)"
     echo $((n + 1)) > "$COUNTER"
     cat "$LISTS/$n.json"

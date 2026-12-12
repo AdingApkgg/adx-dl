@@ -456,7 +456,9 @@ def auto_source(live_sha, *, within_minutes=180, wait_minutes=0, poll=60, publis
     published = published_identity(published)
     while True:
         not_before = now() - within_minutes * 60
-        listing = parse_json(gh("api", f"repos/{SOURCE}/actions/workflows/{WORKFLOW}/runs?branch=main&per_page=30"))
+        # The runs API takes the workflow file name or id, never its path.
+        name = WORKFLOW.rsplit("/", 1)[-1]
+        listing = parse_json(gh("api", f"repos/{SOURCE}/actions/workflows/{name}/runs?branch=main&per_page=30"))
         runs = listing.get("workflow_runs") if isinstance(listing, dict) else None
         if not isinstance(runs, list):
             raise ValueError("Expected a list of source workflow runs")
