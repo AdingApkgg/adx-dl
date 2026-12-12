@@ -25,7 +25,7 @@
     "@astrodx/tsconfig": "workspace:*",
     "@aws-sdk/client-s3": "3.1149.0",
     "@aws-sdk/s3-request-presigner": "3.1149.0",
-    "@hono/node-server": "2.1.9",
+    "@hono/node-server": "2.1.11",
     "@cloudflare/kumo": "2.20.0",
     "@phosphor-icons/react": "2.1.10",
     "@better-auth/passkey": "1.7.29",
