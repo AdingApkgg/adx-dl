@@ -131,7 +131,7 @@ def fixtures(root, runs, published=None):
 
 
 def exercise(workflow, job, name, root, *, event="workflow_dispatch", inputs=None, site=SITE,
-             values=None, resolve_outputs=None, extra_env=None, annotated=True):
+             values=None, resolve_outputs=None, extra_env=None, annotated=True, cwd=None):
     candidate = step(workflow, job, name)
     bin_dir = root / "bin"
     bin_dir.mkdir(exist_ok=True)
@@ -172,6 +172,7 @@ def exercise(workflow, job, name, root, *, event="workflow_dispatch", inputs=Non
         "GITHUB_STEP_SUMMARY": str(root / "summary"), "RUNNER_TEMP": str(root),
         "GITHUB_REPOSITORY": "AdingApkgg/inote-zht", "GITHUB_EVENT_NAME": event,
         "GITHUB_REF": "refs/heads/main", "GITHUB_SHA": HEAD, "GITHUB_RUN_ID": "999",
+        "GITHUB_RUN_ATTEMPT": "1",
         "GH_LOG": str(root / "gh.log"), "SLEEP_LOG": str(root / "sleep.log"),
         "PY_LOG": str(root / "py.log"), "COMPARE_STATUS": "behind", "LAST_SUCCESS": "",
         "TAG_REF": str(root / "tag-ref.json"), "TAG_OBJ": str(root / "tag-obj.json"),
@@ -188,7 +189,7 @@ def exercise(workflow, job, name, root, *, event="workflow_dispatch", inputs=Non
     env.update(extra_env or {})
     for log in ("gh.log", "sleep.log", "py.log", "out", "summary"):
         (root / log).write_text("")
-    proc = subprocess.run(["bash", "-c", candidate["run"]], env=env, cwd=ROOT,
+    proc = subprocess.run(["bash", "-c", candidate["run"]], env=env, cwd=cwd or ROOT,
                           capture_output=True, text=True, stdin=subprocess.DEVNULL, check=False)
     outputs = dict(line.split("=", 1) for line in (root / "out").read_text().splitlines() if "=" in line)
     logs = {log: (root / log).read_text() for log in ("gh.log", "sleep.log", "py.log", "summary")}
@@ -404,6 +405,29 @@ proc, _, _ = exercise(
 server.shutdown()
 check("a rejected submission fails the step (continue-on-error)",
       proc.returncode != 0 and "403" in proc.stdout + proc.stderr, f"rc={proc.returncode}")
+
+# --- source workflow: the frozen build identity ------------------------------
+root = Path(tempfile.mkdtemp(prefix="inote-harness-tree-"))
+tree = root / "tree"
+(tree / "scripts/ci/inote-pages").mkdir(parents=True)
+(tree / "scripts/ci/inote-pages/bundle.py").write_text('print("c" * 64)\n', encoding="utf-8")
+(tree / "data/catalog").mkdir(parents=True)
+(tree / "data/catalog/index.json").write_text("{}", encoding="utf-8")
+proc, outputs, logs = exercise(
+    SOURCE, "snapshot", "Freeze the shared catalog snapshot", root, cwd=tree,
+    values={"needs.resolve.outputs.source_sha": LIVE})
+identity = None
+try:
+    identity = json.loads((root / "catalog/source.json").read_text(encoding="utf-8"))
+except (OSError, ValueError):
+    pass
+check("the frozen snapshot carries a machine-readable build identity",
+      proc.returncode == 0 and identity == {
+          "source_sha": LIVE, "run_id": "999", "run_attempt": "1",
+          "event": "workflow_dispatch", "snapshot_sha256": "c" * 64}
+      and outputs.get("sha256") == "c" * 64
+      and f"| `source_sha` | `{LIVE}` |" in logs["summary"],
+      f"rc={proc.returncode} identity={identity} outputs={outputs} err={proc.stderr}")
 
 # --- source workflow: resolve job -------------------------------------------
 NAME, JOB = "Resolve the released commit", "resolve"

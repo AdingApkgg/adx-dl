@@ -119,10 +119,11 @@ jobs:
             data/catalog "$catalog/catalog.tar")"
           printf 'sha256=%s\n' "$digest" >> "$GITHUB_OUTPUT"
           # The identity a target repository re-checks before a daily deploy.
-          printf '{"source_sha":"%s","run_id":"%s","run_attempt":"%s",' \
-            '"event":"%s","snapshot_sha256":"%s"}\n' \
-            "$SOURCE_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
-            "$GITHUB_EVENT_NAME" "$digest" > "$catalog/source.json"
+          jq -n --arg sha "$SOURCE_SHA" --arg id "$GITHUB_RUN_ID" \
+            --arg attempt "$GITHUB_RUN_ATTEMPT" \
+            --arg event "$GITHUB_EVENT_NAME" --arg digest "$digest" \
+            '{source_sha:$sha, run_id:$id, run_attempt:$attempt, event:$event,
+              snapshot_sha256:$digest}' > "$catalog/source.json"
           {
             echo '### Transfer identity (requires successful run)'
             printf '\n| Input | Value |\n| --- | --- |\n'
