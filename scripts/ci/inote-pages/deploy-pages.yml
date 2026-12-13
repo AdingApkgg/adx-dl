@@ -204,6 +204,7 @@ jobs:
               build = json.load(handle)
           for key in ("source_sha", "run_id", "run_attempt", "snapshot_sha256"):
               print(f"{key}={build[key]}")
+          print(f"source_head_sha={build.get('head_sha', '')}")
           print("deploy=1")
           print("wait_minutes=45")
           PY
@@ -237,14 +238,21 @@ jobs:
           INOTE_SOURCE_RUN_ID: ${{ steps.resolve.outputs.run_id }}
           INOTE_SOURCE_RUN_ATTEMPT: ${{ steps.resolve.outputs.run_attempt }}
           INOTE_SNAPSHOT_SHA256: ${{ steps.resolve.outputs.snapshot_sha256 }}
+          INOTE_SOURCE_HEAD_SHA: ${{ steps.resolve.outputs.source_head_sha }}
         run: |
           tool=scripts/ci/inote-pages/bundle.py
           name="$(python3 "$tool" artifact-name "$GITHUB_REPOSITORY")"
           source_run="repos/AdingApkgg/adx-dl/actions/runs/$INOTE_SOURCE_RUN_ID"
           gh api "$source_run/attempts/$INOTE_SOURCE_RUN_ATTEMPT" \
             > "$RUNNER_TEMP/inote-source-run.json"
+          # A scheduled or inote-live build runs on main but builds the tagged
+          # commit, so its run head differs from the build. Only an automatic
+          # selection may carry that head; a manual run must name a build whose
+          # head is the commit it built. The manifest is checked against the
+          # build identity again once the bundle is in hand.
           python3 "$tool" verify-run "$RUNNER_TEMP/inote-source-run.json" \
-            --events workflow_dispatch,schedule
+            --events workflow_dispatch,schedule \
+            --head-sha "${INOTE_SOURCE_HEAD_SHA:-$INOTE_SOURCE_SHA}"
           printf 'artifact_name=%s\n' "$name" >> "$GITHUB_OUTPUT"
 
       - name: Fetch the exact locale bundle from the central run
