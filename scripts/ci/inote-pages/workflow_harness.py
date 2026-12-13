@@ -535,6 +535,16 @@ check(
     p.stdout + p.stderr,
 )
 
+# Every prepare step after the selection is skipped when nothing is deployed.
+names = [st.get("name") for st in TEMPLATE["jobs"]["prepare"]["steps"]]
+after = names[names.index("Resolve the exact central build") + 2 :]
+gated = [st for st in TEMPLATE["jobs"]["prepare"]["steps"] if st.get("name") in after]
+check(
+    "nothing to deploy skips the rest of the prepare job",
+    all(st.get("if") == "steps.resolve.outputs.deploy == '1'" for st in gated),
+    str([(st.get("name"), st.get("if")) for st in gated]),
+)
+
 # --- target template: stagger step -----------------------------------------
 ok, sleeps = True, []
 for index, site in enumerate(SITES):
