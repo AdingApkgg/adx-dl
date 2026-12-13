@@ -38,6 +38,14 @@
 - 本地归档夹具不等于 GitHub 托管构建、跨仓读取或 Pages/OIDC 已验证。首次用获准的非生产目标跑完整构建、只读取包，再单独试部署。测每个 locale 的 tar、压缩体积与耗时：校验器的 10 GB 是归档格式门槛，不代替 Pages 的站点配额或 GitHub runner/Artifacts 的容量、时限。不要用以前的多语言整站大小推断现在的九个包。
 - 部署冒烟：访问站点 `/`、`/charts`、`/charts/<shortid>`，确认刷新和客户端导航都通，HTML `lang` 正确（`zh-CN` / `zh-Hant` 等），canonical 与 sitemap 指向本站根路径，hreflang 与语言切换指向对应站点的同一路径。确认 `/<locale>/charts` 没有可用的重复页面，robots 引用本站 sitemap，未知路径返回正确的 404；静态资源与 RSC 请求用本站根路径。域名、TLS 与上述 URL 的业务验收另做，不以一次 deploy 成功替代。
 
+### 新 origin 上线前
+
+- 站点用新的 origin 提供服务之前（加语言站、换域名），先把这个 origin 加进按 Origin 放行的两处，再开始发布。已经上线再补，就要多清一次缓存（见下一条）：
+  - R2 桶 `astrodx-charts` 的 CORS 允许列表（`cf r2 buckets cors get astrodx-charts` 查看，`cors update` 修改）。谱面封面、音频和视频从 `astrodx-charts.saop.cc` 以 CORS 模式加载，浏览器按请求的 `Origin` 精确匹配；不在列表里的 origin 拿不到 `Access-Control-Allow-Origin`，谱面页试玩、导出和封面绘制都会失败。
+  - Artalk 服务端的 `trusted_domains`（改完要重启才生效），否则评论和留言板读不到配置。
+- Cloudflare 对这些媒体按请求 `Origin` 分变体缓存 30 天。origin 还没放行时，访客的请求会留下不带 CORS 头的变体，事后加进列表也不会立刻生效：按 URL 清缓存清不掉这类变体，要带上请求头清——`{"url": "https://astrodx-charts.saop.cc/<路径>", "headers": {"Origin": "https://<origin>"}}`——或者 Purge Everything。2026-12-14 八个语言站的谱面媒体就是这样修复的。
+- 验证用 GET，HEAD 不经过缓存：`curl -sS -D - -o /dev/null -r 0-0 -H 'Origin: https://adxdls-en.saop.cc' https://astrodx-charts.saop.cc/0/10/track.mp3` 应返回 `access-control-allow-origin: https://adxdls-en.saop.cc`。
+
 ## 本地夹具
 
 在源仓根目录运行：
