@@ -1,10 +1,10 @@
 {
-  "generated_at": "2026-10-29T18:51:20.213515+00:00",
+  "generated_at": "2026-12-22T22:26:07.613739+00:00",
   "source": "https://adxdls.saop.cc",
   "license": "CC-BY-4.0",
   "license_url": "https://adxdls.saop.cc/license",
   "attribution": "Catalog data from ADX 谱面资源 (https://adxdls.saop.cc), licensed CC BY 4.0. Reuse freely with attribution and a link back to the source.",
-  "total_entries": 1941,
+  "total_entries": 1962,
   "categories": {
     "Remote": [
       "maimai",
@@ -43287,6 +43287,94 @@
       }
     },
     {
+      "id": "111667",
+      "remote_dir_name": "にっこり^^調査隊のテーマ",
+      "title": "[音]にっこり^^調査隊のテーマ",
+      "title_en": "",
+      "artist": "ワンダフル☆オポチュニティ！ / ワンダーランズ×ショウタイム × 初音ミク「プロジェクトセカイ カラフルステージ！ feat. 初音ミク」",
+      "artist_en": "",
+      "category": "Remote",
+      "subcategory": "maimai DX MAGiCAL",
+      "source_archive": "",
+      "source_folder": "27/111667",
+      "version": "maimai DX MAGiCAL",
+      "versionid": 27,
+      "genre": "宴会場",
+      "genreid": 107,
+      "cabinet": "音",
+      "short_id": "111667",
+      "aliases": [
+        "にっこり^^調査隊のテーマ",
+        "微笑调查队",
+        "调查队",
+        "微笑^^调查队",
+        "汪大吼",
+        "大调查",
+        "wonderhoy",
+        "千客万来",
+        "姆二箱"
+      ],
+      "offset": 0,
+      "bpm": 180,
+      "difficulties": [
+        {
+          "slot": 2,
+          "name": "Utage",
+          "level": "14",
+          "designer": "",
+          "notes": {
+            "tap": 654,
+            "hold": 34,
+            "slide": 64,
+            "touch": 38,
+            "touch_hold": 6,
+            "break": 146,
+            "total": 942
+          },
+          "duration_ms": 123333
+        }
+      ],
+      "download_mode": "onsite",
+      "download_url": "",
+      "source_url": "https://astrodx-charts.saop.cc/27/111667/",
+      "page_url": "https://adxdls.saop.cc/charts/111667",
+      "license_note": "Catalog metadata: CC BY 4.0, credit https://adxdls.saop.cc. Chart files, cover art, audio and PV remain with their original rights holders.",
+      "files": {
+        "maidata": "https://astrodx-charts-alice.saop.cc/27/111667/maidata.txt",
+        "maidata_dx": "",
+        "audio": "https://astrodx-charts.saop.cc/27/111667/track.mp3",
+        "background": "https://astrodx-charts.saop.cc/27/111667/bg.png",
+        "pv": ""
+      },
+      "assets": {
+        "has_audio": true,
+        "has_background": true,
+        "has_pv": false,
+        "has_dx_chart": false
+      },
+      "media": {
+        "entry_base_url": "https://astrodx-charts.saop.cc/27/111667/",
+        "cover_url": "https://astrodx-charts.saop.cc/27/111667/bg.png",
+        "cover_avif": "https://astrodx-charts.saop.cc/27/111667/bg.avif",
+        "cover_webp": "https://astrodx-charts.saop.cc/27/111667/bg.webp",
+        "audio_url": "https://astrodx-charts.saop.cc/27/111667/track.mp3",
+        "pv_url": ""
+      },
+      "imported_at": "2026-12-22T22:26:07.613739+00:00",
+      "added_at": "2026-12-22T21:59:20.530420+00:00",
+      "slug": "111667",
+      "duration_ms": 123333,
+      "bpm_min": 180,
+      "bpm_max": 180,
+      "title_romaji": "[音]nikkori^^調査隊noteema",
+      "artist_romaji": "wandafuru☆opochuniti! / wandaaranzu×shoutaimu × 初音miku「purojekutosekai karafurusuteeji! feat. 初音miku」",
+      "file_bytes": {
+        "maidata": 3828,
+        "audio": 5002604,
+        "background": 241545
+      }
+    },
+    {
       "id": "11167-birth",
       "remote_dir_name": "BIRTH",
       "title": "BIRTH",
@@ -48834,6 +48922,100 @@
         "background": 290112,
         "audio": 4699503,
         "pv": 21046657
+      }
+    },
+    {
+      "id": "111983-t",
+      "remote_dir_name": "T氏の話を信じるな",
+      "title": "[奏]T氏の話を信じるな",
+      "title_en": "",
+      "artist": "ピノキオピー",
+      "artist_en": "",
+      "category": "Remote",
+      "subcategory": "maimai DX MAGiCAL",
+      "source_archive": "",
+      "source_folder": "27/111983",
+      "version": "maimai DX MAGiCAL",
+      "versionid": 27,
+      "genre": "宴会場",
+      "genreid": 107,
+      "cabinet": "奏",
+      "short_id": "111983",
+      "aliases": [],
+      "offset": 0,
+      "bpm": 143,
+      "difficulties": [
+        {
+          "slot": 5,
+          "name": "Utage",
+          "level": "13",
+          "designer": "",
+          "notes": {
+            "tap": 488,
+            "hold": 37,
+            "slide": 90,
+            "touch": 62,
+            "touch_hold": 28,
+            "break": 28,
+            "total": 733
+          },
+          "duration_ms": 162797
+        },
+        {
+          "slot": 6,
+          "name": "Utage",
+          "level": "13",
+          "designer": "",
+          "notes": {
+            "tap": 685,
+            "hold": 25,
+            "slide": 89,
+            "touch": 74,
+            "touch_hold": 64,
+            "break": 25,
+            "total": 962
+          },
+          "duration_ms": 162797
+        }
+      ],
+      "download_mode": "onsite",
+      "download_url": "",
+      "source_url": "https://astrodx-charts.saop.cc/27/111983/",
+      "page_url": "https://adxdls.saop.cc/charts/111983",
+      "license_note": "Catalog metadata: CC BY 4.0, credit https://adxdls.saop.cc. Chart files, cover art, audio and PV remain with their original rights holders.",
+      "files": {
+        "maidata": "https://astrodx-charts-alice.saop.cc/27/111983/maidata.txt",
+        "maidata_dx": "",
+        "audio": "https://astrodx-charts.saop.cc/27/111983/track.mp3",
+        "background": "https://astrodx-charts.saop.cc/27/111983/bg.png",
+        "pv": ""
+      },
+      "assets": {
+        "has_audio": true,
+        "has_background": true,
+        "has_pv": false,
+        "has_dx_chart": false
+      },
+      "media": {
+        "entry_base_url": "https://astrodx-charts.saop.cc/27/111983/",
+        "cover_url": "https://astrodx-charts.saop.cc/27/111983/bg.png",
+        "cover_avif": "https://astrodx-charts.saop.cc/27/111983/bg.avif",
+        "cover_webp": "https://astrodx-charts.saop.cc/27/111983/bg.webp",
+        "audio_url": "https://astrodx-charts.saop.cc/27/111983/track.mp3",
+        "pv_url": ""
+      },
+      "imported_at": "2026-12-22T22:26:07.613739+00:00",
+      "added_at": "2026-12-22T21:59:20.530420+00:00",
+      "slug": "111983",
+      "duration_ms": 162797,
+      "bpm_min": 143,
+      "bpm_max": 143,
+      "title_romaji": "[奏]T氏no話wo信jiruna",
+      "artist_romaji": "pinokiopii",
+      "file_bytes": {
+        "maidata": 12454,
+        "audio": 6548204,
+        "background": 170978
       }
     },
     {
@@ -156436,6 +156618,757 @@
       "title_romaji": "魔法仕掛kenofantajia"
     },
     {
+      "id": "12026",
+      "remote_dir_name": "ルミネイション",
+      "title": "ルミネイション",
+      "title_en": "",
+      "artist": "Room97 feat.藍来いあ.",
+      "artist_en": "",
+      "category": "Remote",
+      "subcategory": "maimai DX MAGiCAL",
+      "source_archive": "",
+      "source_folder": "27/12026",
+      "version": "maimai DX MAGiCAL",
+      "versionid": 27,
+      "genre": "maimai",
+      "genreid": 105,
+      "cabinet": "DX",
+      "short_id": "12026",
+      "aliases": [],
+      "offset": 0,
+      "bpm": 85,
+      "difficulties": [
+        {
+          "slot": 2,
+          "name": "Basic",
+          "level": "3",
+          "designer": "-",
+          "notes": {
+            "tap": 151,
+            "hold": 10,
+            "slide": 4,
+            "touch": 8,
+            "touch_hold": 0,
+            "break": 4,
+            "total": 177
+          },
+          "duration_ms": 143294
+        },
+        {
+          "slot": 3,
+          "name": "Advanced",
+          "level": "6.5",
+          "designer": "-",
+          "notes": {
+            "tap": 186,
+            "hold": 14,
+            "slide": 6,
+            "touch": 14,
+            "touch_hold": 1,
+            "break": 4,
+            "total": 225
+          },
+          "duration_ms": 143824
+        },
+        {
+          "slot": 4,
+          "name": "Expert",
+          "level": "11.9",
+          "designer": "Jack",
+          "notes": {
+            "tap": 265,
+            "hold": 45,
+            "slide": 40,
+            "touch": 14,
+            "touch_hold": 0,
+            "break": 5,
+            "total": 369
+          },
+          "duration_ms": 143824
+        },
+        {
+          "slot": 5,
+          "name": "Master",
+          "level": "13.7",
+          "designer": "サファ太",
+          "notes": {
+            "tap": 180,
+            "hold": 25,
+            "slide": 87,
+            "touch": 4,
+            "touch_hold": 9,
+            "break": 11,
+            "total": 316
+          },
+          "duration_ms": 144000
+        }
+      ],
+      "download_mode": "onsite",
+      "download_url": "",
+      "source_url": "https://astrodx-charts.saop.cc/27/12026/",
+      "page_url": "https://adxdls.saop.cc/charts/12026",
+      "license_note": "Catalog metadata: CC BY 4.0, credit https://adxdls.saop.cc. Chart files, cover art, audio and PV remain with their original rights holders.",
+      "files": {
+        "maidata": "https://astrodx-charts-alice.saop.cc/27/12026/maidata.txt",
+        "maidata_dx": "",
+        "audio": "https://astrodx-charts.saop.cc/27/12026/track.mp3",
+        "background": "https://astrodx-charts.saop.cc/27/12026/bg.png",
+        "pv": "https://astrodx-charts.saop.cc/27/12026/pv.mp4"
+      },
+      "assets": {
+        "has_audio": true,
+        "has_background": true,
+        "has_pv": true,
+        "has_dx_chart": true
+      },
+      "media": {
+        "entry_base_url": "https://astrodx-charts.saop.cc/27/12026/",
+        "cover_url": "https://astrodx-charts.saop.cc/27/12026/bg.png",
+        "cover_avif": "https://astrodx-charts.saop.cc/27/12026/bg.avif",
+        "cover_webp": "https://astrodx-charts.saop.cc/27/12026/bg.webp",
+        "audio_url": "https://astrodx-charts.saop.cc/27/12026/track.mp3",
+        "pv_url": "https://astrodx-charts.saop.cc/27/12026/pv.mp4"
+      },
+      "imported_at": "2026-12-22T22:26:07.613739+00:00",
+      "added_at": "2026-12-22T21:59:20.530420+00:00",
+      "slug": "12026",
+      "duration_ms": 144000,
+      "bpm_min": 85,
+      "bpm_max": 85,
+      "title_romaji": "rumineishon",
+      "artist_romaji": "Room97 feat.藍来ia.",
+      "file_bytes": {
+        "maidata": 5893,
+        "audio": 5762924,
+        "background": 343179,
+        "pv": 5007162
+      }
+    },
+    {
+      "id": "12027-flare",
+      "remote_dir_name": "Flare",
+      "title": "Flare",
+      "title_en": "",
+      "artist": "Aut0＆ILusMin feat.羊羊",
+      "artist_en": "",
+      "category": "Remote",
+      "subcategory": "maimai DX MAGiCAL",
+      "source_archive": "",
+      "source_folder": "27/12027",
+      "version": "maimai DX MAGiCAL",
+      "versionid": 27,
+      "genre": "maimai",
+      "genreid": 105,
+      "cabinet": "DX",
+      "short_id": "12027",
+      "aliases": [],
+      "offset": 0,
+      "bpm": 83,
+      "difficulties": [
+        {
+          "slot": 2,
+          "name": "Basic",
+          "level": "3",
+          "designer": "-",
+          "notes": {
+            "tap": 120,
+            "hold": 12,
+            "slide": 3,
+            "touch": 11,
+            "touch_hold": 1,
+            "break": 4,
+            "total": 151
+          },
+          "duration_ms": 135542
+        },
+        {
+          "slot": 3,
+          "name": "Advanced",
+          "level": "7.8",
+          "designer": "-",
+          "notes": {
+            "tap": 243,
+            "hold": 8,
+            "slide": 12,
+            "touch": 13,
+            "touch_hold": 0,
+            "break": 2,
+            "total": 278
+          },
+          "duration_ms": 138434
+        },
+        {
+          "slot": 4,
+          "name": "Expert",
+          "level": "10.5",
+          "designer": "けんけん法師",
+          "notes": {
+            "tap": 215,
+            "hold": 26,
+            "slide": 23,
+            "touch": 7,
+            "touch_hold": 2,
+            "break": 10,
+            "total": 283
+          },
+          "duration_ms": 138434
+        },
+        {
+          "slot": 5,
+          "name": "Master",
+          "level": "13.7",
+          "designer": "はっぴー",
+          "notes": {
+            "tap": 97,
+            "hold": 12,
+            "slide": 101,
+            "touch": 3,
+            "touch_hold": 2,
+            "break": 13,
+            "total": 228
+          },
+          "duration_ms": 138795
+        }
+      ],
+      "download_mode": "onsite",
+      "download_url": "",
+      "source_url": "https://astrodx-charts.saop.cc/27/12027/",
+      "page_url": "https://adxdls.saop.cc/charts/12027",
+      "license_note": "Catalog metadata: CC BY 4.0, credit https://adxdls.saop.cc. Chart files, cover art, audio and PV remain with their original rights holders.",
+      "files": {
+        "maidata": "https://astrodx-charts-alice.saop.cc/27/12027/maidata.txt",
+        "maidata_dx": "",
+        "audio": "https://astrodx-charts.saop.cc/27/12027/track.mp3",
+        "background": "https://astrodx-charts.saop.cc/27/12027/bg.png",
+        "pv": "https://astrodx-charts.saop.cc/27/12027/pv.mp4"
+      },
+      "assets": {
+        "has_audio": true,
+        "has_background": true,
+        "has_pv": true,
+        "has_dx_chart": true
+      },
+      "media": {
+        "entry_base_url": "https://astrodx-charts.saop.cc/27/12027/",
+        "cover_url": "https://astrodx-charts.saop.cc/27/12027/bg.png",
+        "cover_avif": "https://astrodx-charts.saop.cc/27/12027/bg.avif",
+        "cover_webp": "https://astrodx-charts.saop.cc/27/12027/bg.webp",
+        "audio_url": "https://astrodx-charts.saop.cc/27/12027/track.mp3",
+        "pv_url": "https://astrodx-charts.saop.cc/27/12027/pv.mp4"
+      },
+      "imported_at": "2026-12-22T22:26:07.613739+00:00",
+      "added_at": "2026-12-22T21:59:20.530420+00:00",
+      "slug": "12027",
+      "duration_ms": 138795,
+      "bpm_min": 83,
+      "bpm_max": 83,
+      "file_bytes": {
+        "maidata": 5174,
+        "audio": 5626604,
+        "background": 245346,
+        "pv": 3487042
+      }
+    },
+    {
+      "id": "12028-asthenosphere",
+      "remote_dir_name": "Asthenosphere",
+      "title": "Asthenosphere",
+      "title_en": "",
+      "artist": "溝口ゆうま（Yuma.Mizo） feat. 大瀬良あい",
+      "artist_en": "",
+      "category": "Remote",
+      "subcategory": "maimai DX MAGiCAL",
+      "source_archive": "",
+      "source_folder": "27/12028",
+      "version": "maimai DX MAGiCAL",
+      "versionid": 27,
+      "genre": "maimai",
+      "genreid": 105,
+      "cabinet": "DX",
+      "short_id": "12028",
+      "aliases": [],
+      "offset": 0,
+      "bpm": 184,
+      "difficulties": [
+        {
+          "slot": 2,
+          "name": "Basic",
+          "level": "4",
+          "designer": "-",
+          "notes": {
+            "tap": 174,
+            "hold": 16,
+            "slide": 4,
+            "touch": 7,
+            "touch_hold": 1,
+            "break": 7,
+            "total": 209
+          },
+          "duration_ms": 136793
+        },
+        {
+          "slot": 3,
+          "name": "Advanced",
+          "level": "8",
+          "designer": "-",
+          "notes": {
+            "tap": 278,
+            "hold": 16,
+            "slide": 11,
+            "touch": 23,
+            "touch_hold": 1,
+            "break": 4,
+            "total": 333
+          },
+          "duration_ms": 136793
+        },
+        {
+          "slot": 4,
+          "name": "Expert",
+          "level": "11.8",
+          "designer": "せめんともり",
+          "notes": {
+            "tap": 359,
+            "hold": 48,
+            "slide": 41,
+            "touch": 17,
+            "touch_hold": 1,
+            "break": 54,
+            "total": 520
+          },
+          "duration_ms": 136793
+        },
+        {
+          "slot": 5,
+          "name": "Master",
+          "level": "13.9",
+          "designer": "発光ビーバー",
+          "notes": {
+            "tap": 468,
+            "hold": 27,
+            "slide": 87,
+            "touch": 50,
+            "touch_hold": 1,
+            "break": 37,
+            "total": 670
+          },
+          "duration_ms": 136685
+        }
+      ],
+      "download_mode": "onsite",
+      "download_url": "",
+      "source_url": "https://astrodx-charts.saop.cc/27/12028/",
+      "page_url": "https://adxdls.saop.cc/charts/12028",
+      "license_note": "Catalog metadata: CC BY 4.0, credit https://adxdls.saop.cc. Chart files, cover art, audio and PV remain with their original rights holders.",
+      "files": {
+        "maidata": "https://astrodx-charts-alice.saop.cc/27/12028/maidata.txt",
+        "maidata_dx": "",
+        "audio": "https://astrodx-charts.saop.cc/27/12028/track.mp3",
+        "background": "https://astrodx-charts.saop.cc/27/12028/bg.png",
+        "pv": "https://astrodx-charts.saop.cc/27/12028/pv.mp4"
+      },
+      "assets": {
+        "has_audio": true,
+        "has_background": true,
+        "has_pv": true,
+        "has_dx_chart": true
+      },
+      "media": {
+        "entry_base_url": "https://astrodx-charts.saop.cc/27/12028/",
+        "cover_url": "https://astrodx-charts.saop.cc/27/12028/bg.png",
+        "cover_avif": "https://astrodx-charts.saop.cc/27/12028/bg.avif",
+        "cover_webp": "https://astrodx-charts.saop.cc/27/12028/bg.webp",
+        "audio_url": "https://astrodx-charts.saop.cc/27/12028/track.mp3",
+        "pv_url": "https://astrodx-charts.saop.cc/27/12028/pv.mp4"
+      },
+      "imported_at": "2026-12-22T22:26:07.613739+00:00",
+      "added_at": "2026-12-22T21:59:20.530420+00:00",
+      "slug": "12028",
+      "duration_ms": 136793,
+      "bpm_min": 184,
+      "bpm_max": 184,
+      "artist_romaji": "溝口yuuma(Yuma.Mizo) feat. 大瀬良ai",
+      "file_bytes": {
+        "maidata": 8288,
+        "audio": 5676524,
+        "background": 333761,
+        "pv": 5611762
+      }
+    },
+    {
+      "id": "12029-unfollow",
+      "remote_dir_name": "Unfollow",
+      "title": "Unfollow",
+      "title_en": "",
+      "artist": "Maozon feat. MOMONADY",
+      "artist_en": "",
+      "category": "Remote",
+      "subcategory": "maimai DX MAGiCAL",
+      "source_archive": "",
+      "source_folder": "27/12029",
+      "version": "maimai DX MAGiCAL",
+      "versionid": 27,
+      "genre": "maimai",
+      "genreid": 105,
+      "cabinet": "DX",
+      "short_id": "12029",
+      "aliases": [],
+      "offset": 0,
+      "bpm": 174,
+      "difficulties": [
+        {
+          "slot": 2,
+          "name": "Basic",
+          "level": "4",
+          "designer": "-",
+          "notes": {
+            "tap": 166,
+            "hold": 8,
+            "slide": 6,
+            "touch": 14,
+            "touch_hold": 0,
+            "break": 8,
+            "total": 202
+          },
+          "duration_ms": 129655
+        },
+        {
+          "slot": 3,
+          "name": "Advanced",
+          "level": "8",
+          "designer": "-",
+          "notes": {
+            "tap": 272,
+            "hold": 14,
+            "slide": 7,
+            "touch": 22,
+            "touch_hold": 2,
+            "break": 4,
+            "total": 321
+          },
+          "duration_ms": 129655
+        },
+        {
+          "slot": 4,
+          "name": "Expert",
+          "level": "12",
+          "designer": "サファ太",
+          "notes": {
+            "tap": 259,
+            "hold": 52,
+            "slide": 41,
+            "touch": 21,
+            "touch_hold": 11,
+            "break": 20,
+            "total": 404
+          },
+          "duration_ms": 129828
+        },
+        {
+          "slot": 5,
+          "name": "Master",
+          "level": "14.2",
+          "designer": "Luxizhel",
+          "notes": {
+            "tap": 445,
+            "hold": 76,
+            "slide": 104,
+            "touch": 64,
+            "touch_hold": 0,
+            "break": 26,
+            "total": 715
+          },
+          "duration_ms": 129828
+        }
+      ],
+      "download_mode": "onsite",
+      "download_url": "",
+      "source_url": "https://astrodx-charts.saop.cc/27/12029/",
+      "page_url": "https://adxdls.saop.cc/charts/12029",
+      "license_note": "Catalog metadata: CC BY 4.0, credit https://adxdls.saop.cc. Chart files, cover art, audio and PV remain with their original rights holders.",
+      "files": {
+        "maidata": "https://astrodx-charts-alice.saop.cc/27/12029/maidata.txt",
+        "maidata_dx": "",
+        "audio": "https://astrodx-charts.saop.cc/27/12029/track.mp3",
+        "background": "https://astrodx-charts.saop.cc/27/12029/bg.png",
+        "pv": "https://astrodx-charts.saop.cc/27/12029/pv.mp4"
+      },
+      "assets": {
+        "has_audio": true,
+        "has_background": true,
+        "has_pv": true,
+        "has_dx_chart": true
+      },
+      "media": {
+        "entry_base_url": "https://astrodx-charts.saop.cc/27/12029/",
+        "cover_url": "https://astrodx-charts.saop.cc/27/12029/bg.png",
+        "cover_avif": "https://astrodx-charts.saop.cc/27/12029/bg.avif",
+        "cover_webp": "https://astrodx-charts.saop.cc/27/12029/bg.webp",
+        "audio_url": "https://astrodx-charts.saop.cc/27/12029/track.mp3",
+        "pv_url": "https://astrodx-charts.saop.cc/27/12029/pv.mp4"
+      },
+      "imported_at": "2026-12-22T22:26:07.613739+00:00",
+      "added_at": "2026-12-22T21:59:20.530420+00:00",
+      "slug": "12029",
+      "duration_ms": 129828,
+      "bpm_min": 174,
+      "bpm_max": 174,
+      "file_bytes": {
+        "maidata": 7638,
+        "audio": 5312684,
+        "background": 358407,
+        "pv": 17339197
+      }
+    },
+    {
+      "id": "12030-lunatic-vibes-reku-mochizuki-remix",
+      "remote_dir_name": "Lunatic Vibes (Reku Mochizuki Remix)",
+      "title": "Lunatic Vibes (Reku Mochizuki Remix)",
+      "title_en": "",
+      "artist": "K-forest remixed by Reku Mochizuki",
+      "artist_en": "",
+      "category": "Remote",
+      "subcategory": "maimai DX MAGiCAL",
+      "source_archive": "",
+      "source_folder": "27/12030",
+      "version": "maimai DX MAGiCAL",
+      "versionid": 27,
+      "genre": "maimai",
+      "genreid": 105,
+      "cabinet": "DX",
+      "short_id": "12030",
+      "aliases": [],
+      "offset": 0,
+      "bpm": 205,
+      "difficulties": [
+        {
+          "slot": 2,
+          "name": "Basic",
+          "level": "4",
+          "designer": "-",
+          "notes": {
+            "tap": 187,
+            "hold": 12,
+            "slide": 8,
+            "touch": 12,
+            "touch_hold": 0,
+            "break": 5,
+            "total": 224
+          },
+          "duration_ms": 127610
+        },
+        {
+          "slot": 3,
+          "name": "Advanced",
+          "level": "8.3",
+          "designer": "-",
+          "notes": {
+            "tap": 282,
+            "hold": 18,
+            "slide": 10,
+            "touch": 13,
+            "touch_hold": 0,
+            "break": 6,
+            "total": 329
+          },
+          "duration_ms": 127610
+        },
+        {
+          "slot": 4,
+          "name": "Expert",
+          "level": "12.2",
+          "designer": "Luxizhel",
+          "notes": {
+            "tap": 443,
+            "hold": 60,
+            "slide": 42,
+            "touch": 16,
+            "touch_hold": 4,
+            "break": 17,
+            "total": 582
+          },
+          "duration_ms": 127756
+        },
+        {
+          "slot": 5,
+          "name": "Master",
+          "level": "14",
+          "designer": "サファ太",
+          "notes": {
+            "tap": 490,
+            "hold": 43,
+            "slide": 129,
+            "touch": 59,
+            "touch_hold": 8,
+            "break": 68,
+            "total": 797
+          },
+          "duration_ms": 127756
+        }
+      ],
+      "download_mode": "onsite",
+      "download_url": "",
+      "source_url": "https://astrodx-charts.saop.cc/27/12030/",
+      "page_url": "https://adxdls.saop.cc/charts/12030",
+      "license_note": "Catalog metadata: CC BY 4.0, credit https://adxdls.saop.cc. Chart files, cover art, audio and PV remain with their original rights holders.",
+      "files": {
+        "maidata": "https://astrodx-charts-alice.saop.cc/27/12030/maidata.txt",
+        "maidata_dx": "",
+        "audio": "https://astrodx-charts.saop.cc/27/12030/track.mp3",
+        "background": "https://astrodx-charts.saop.cc/27/12030/bg.png",
+        "pv": ""
+      },
+      "assets": {
+        "has_audio": true,
+        "has_background": true,
+        "has_pv": false,
+        "has_dx_chart": true
+      },
+      "media": {
+        "entry_base_url": "https://astrodx-charts.saop.cc/27/12030/",
+        "cover_url": "https://astrodx-charts.saop.cc/27/12030/bg.png",
+        "cover_avif": "https://astrodx-charts.saop.cc/27/12030/bg.avif",
+        "cover_webp": "https://astrodx-charts.saop.cc/27/12030/bg.webp",
+        "audio_url": "https://astrodx-charts.saop.cc/27/12030/track.mp3",
+        "pv_url": ""
+      },
+      "imported_at": "2026-12-22T22:26:07.613739+00:00",
+      "added_at": "2026-12-22T21:59:20.530420+00:00",
+      "slug": "12030",
+      "duration_ms": 127756,
+      "bpm_min": 205,
+      "bpm_max": 205,
+      "file_bytes": {
+        "maidata": 9186,
+        "audio": 5258924,
+        "background": 327981
+      }
+    },
+    {
+      "id": "12031-colorfull-encounter-k-forest-remix",
+      "remote_dir_name": "Colorfull:Encounter (K-forest Remix)",
+      "title": "Colorfull:Encounter (K-forest Remix)",
+      "title_en": "",
+      "artist": "Reku Mochizuki remixed by K-forest",
+      "artist_en": "",
+      "category": "Remote",
+      "subcategory": "maimai DX MAGiCAL",
+      "source_archive": "",
+      "source_folder": "27/12031",
+      "version": "maimai DX MAGiCAL",
+      "versionid": 27,
+      "genre": "maimai",
+      "genreid": 105,
+      "cabinet": "DX",
+      "short_id": "12031",
+      "aliases": [],
+      "offset": 0,
+      "bpm": 185,
+      "difficulties": [
+        {
+          "slot": 2,
+          "name": "Basic",
+          "level": "4",
+          "designer": "-",
+          "notes": {
+            "tap": 221,
+            "hold": 8,
+            "slide": 8,
+            "touch": 8,
+            "touch_hold": 0,
+            "break": 5,
+            "total": 250
+          },
+          "duration_ms": 149189
+        },
+        {
+          "slot": 3,
+          "name": "Advanced",
+          "level": "8.5",
+          "designer": "-",
+          "notes": {
+            "tap": 337,
+            "hold": 18,
+            "slide": 8,
+            "touch": 24,
+            "touch_hold": 0,
+            "break": 8,
+            "total": 395
+          },
+          "duration_ms": 149189
+        },
+        {
+          "slot": 4,
+          "name": "Expert",
+          "level": "11.7",
+          "designer": "けんけん法師",
+          "notes": {
+            "tap": 416,
+            "hold": 69,
+            "slide": 61,
+            "touch": 20,
+            "touch_hold": 3,
+            "break": 26,
+            "total": 595
+          },
+          "duration_ms": 149189
+        },
+        {
+          "slot": 5,
+          "name": "Master",
+          "level": "14",
+          "designer": "Luxizhel",
+          "notes": {
+            "tap": 561,
+            "hold": 96,
+            "slide": 131,
+            "touch": 34,
+            "touch_hold": 0,
+            "break": 18,
+            "total": 840
+          },
+          "duration_ms": 149351
+        }
+      ],
+      "download_mode": "onsite",
+      "download_url": "",
+      "source_url": "https://astrodx-charts.saop.cc/27/12031/",
+      "page_url": "https://adxdls.saop.cc/charts/12031",
+      "license_note": "Catalog metadata: CC BY 4.0, credit https://adxdls.saop.cc. Chart files, cover art, audio and PV remain with their original rights holders.",
+      "files": {
+        "maidata": "https://astrodx-charts-alice.saop.cc/27/12031/maidata.txt",
+        "maidata_dx": "",
+        "audio": "https://astrodx-charts.saop.cc/27/12031/track.mp3",
+        "background": "https://astrodx-charts.saop.cc/27/12031/bg.png",
+        "pv": ""
+      },
+      "assets": {
+        "has_audio": true,
+        "has_background": true,
+        "has_pv": false,
+        "has_dx_chart": true
+      },
+      "media": {
+        "entry_base_url": "https://astrodx-charts.saop.cc/27/12031/",
+        "cover_url": "https://astrodx-charts.saop.cc/27/12031/bg.png",
+        "cover_avif": "https://astrodx-charts.saop.cc/27/12031/bg.avif",
+        "cover_webp": "https://astrodx-charts.saop.cc/27/12031/bg.webp",
+        "audio_url": "https://astrodx-charts.saop.cc/27/12031/track.mp3",
+        "pv_url": ""
+      },
+      "imported_at": "2026-12-22T22:26:07.613739+00:00",
+      "added_at": "2026-12-22T21:59:20.530420+00:00",
+      "slug": "12031",
+      "duration_ms": 149351,
+      "bpm_min": 185,
+      "bpm_max": 185,
+      "file_bytes": {
+        "maidata": 9562,
+        "audio": 6164204,
+        "background": 368980
+      }
+    },
+    {
       "id": "12040-impact",
       "remote_dir_name": "IMPACT",
       "title": "IMPACT",
@@ -156686,6 +157619,132 @@
       }
     },
     {
+      "id": "12042",
+      "remote_dir_name": "メッちゅう殴打",
+      "title": "メッちゅう殴打",
+      "title_en": "",
+      "artist": "STEAKA feat.山田じぇみ子",
+      "artist_en": "",
+      "category": "Remote",
+      "subcategory": "maimai DX MAGiCAL",
+      "source_archive": "",
+      "source_folder": "27/12042",
+      "version": "maimai DX MAGiCAL",
+      "versionid": 27,
+      "genre": "オンゲキCHUNITHM",
+      "genreid": 106,
+      "cabinet": "DX",
+      "short_id": "12042",
+      "aliases": [],
+      "offset": 0,
+      "bpm": 178,
+      "difficulties": [
+        {
+          "slot": 2,
+          "name": "Basic",
+          "level": "3",
+          "designer": "-",
+          "notes": {
+            "tap": 146,
+            "hold": 8,
+            "slide": 8,
+            "touch": 14,
+            "touch_hold": 0,
+            "break": 6,
+            "total": 182
+          },
+          "duration_ms": 127753
+        },
+        {
+          "slot": 3,
+          "name": "Advanced",
+          "level": "6.8",
+          "designer": "-",
+          "notes": {
+            "tap": 266,
+            "hold": 12,
+            "slide": 10,
+            "touch": 24,
+            "touch_hold": 0,
+            "break": 4,
+            "total": 316
+          },
+          "duration_ms": 127753
+        },
+        {
+          "slot": 4,
+          "name": "Expert",
+          "level": "11",
+          "designer": "サファ太",
+          "notes": {
+            "tap": 358,
+            "hold": 72,
+            "slide": 41,
+            "touch": 14,
+            "touch_hold": 2,
+            "break": 54,
+            "total": 541
+          },
+          "duration_ms": 128006
+        },
+        {
+          "slot": 5,
+          "name": "Master",
+          "level": "13.7",
+          "designer": "アマリリス",
+          "notes": {
+            "tap": 683,
+            "hold": 51,
+            "slide": 86,
+            "touch": 36,
+            "touch_hold": 11,
+            "break": 30,
+            "total": 897
+          },
+          "duration_ms": 128090
+        }
+      ],
+      "download_mode": "onsite",
+      "download_url": "",
+      "source_url": "https://astrodx-charts.saop.cc/27/12042/",
+      "page_url": "https://adxdls.saop.cc/charts/12042",
+      "license_note": "Catalog metadata: CC BY 4.0, credit https://adxdls.saop.cc. Chart files, cover art, audio and PV remain with their original rights holders.",
+      "files": {
+        "maidata": "https://astrodx-charts-alice.saop.cc/27/12042/maidata.txt",
+        "maidata_dx": "",
+        "audio": "https://astrodx-charts.saop.cc/27/12042/track.mp3",
+        "background": "https://astrodx-charts.saop.cc/27/12042/bg.png",
+        "pv": ""
+      },
+      "assets": {
+        "has_audio": true,
+        "has_background": true,
+        "has_pv": false,
+        "has_dx_chart": true
+      },
+      "media": {
+        "entry_base_url": "https://astrodx-charts.saop.cc/27/12042/",
+        "cover_url": "https://astrodx-charts.saop.cc/27/12042/bg.png",
+        "cover_avif": "https://astrodx-charts.saop.cc/27/12042/bg.avif",
+        "cover_webp": "https://astrodx-charts.saop.cc/27/12042/bg.webp",
+        "audio_url": "https://astrodx-charts.saop.cc/27/12042/track.mp3",
+        "pv_url": ""
+      },
+      "imported_at": "2026-12-22T22:26:07.613739+00:00",
+      "added_at": "2026-12-22T21:59:20.530420+00:00",
+      "slug": "12042",
+      "duration_ms": 128090,
+      "bpm_min": 178,
+      "bpm_max": 178,
+      "title_romaji": "metchuu殴打",
+      "artist_romaji": "STEAKA feat.山田jemi子",
+      "file_bytes": {
+        "maidata": 8594,
+        "audio": 5123564,
+        "background": 298659
+      }
+    },
+    {
       "id": "120429-wonderland-wars",
       "remote_dir_name": "Wonderland Wars　オープニング",
       "title": "[宴]Wonderland Wars　オープニング",
@@ -156762,6 +157821,380 @@
         "audio": 2315661,
         "pv": 21096080,
         "background": 383836
+      }
+    },
+    {
+      "id": "12043-elusive-enforcer",
+      "remote_dir_name": "Elusive Enforcer",
+      "title": "Elusive Enforcer",
+      "title_en": "",
+      "artist": "K-forest vs. Reku Mochizuki",
+      "artist_en": "",
+      "category": "Remote",
+      "subcategory": "maimai DX MAGiCAL",
+      "source_archive": "",
+      "source_folder": "27/12043",
+      "version": "maimai DX MAGiCAL",
+      "versionid": 27,
+      "genre": "オンゲキCHUNITHM",
+      "genreid": 106,
+      "cabinet": "DX",
+      "short_id": "12043",
+      "aliases": [],
+      "offset": 0,
+      "bpm": 185,
+      "difficulties": [
+        {
+          "slot": 2,
+          "name": "Basic",
+          "level": "4",
+          "designer": "-",
+          "notes": {
+            "tap": 188,
+            "hold": 18,
+            "slide": 4,
+            "touch": 11,
+            "touch_hold": 1,
+            "break": 4,
+            "total": 226
+          },
+          "duration_ms": 138649
+        },
+        {
+          "slot": 3,
+          "name": "Advanced",
+          "level": "8",
+          "designer": "-",
+          "notes": {
+            "tap": 337,
+            "hold": 16,
+            "slide": 8,
+            "touch": 24,
+            "touch_hold": 0,
+            "break": 6,
+            "total": 391
+          },
+          "duration_ms": 138649
+        },
+        {
+          "slot": 4,
+          "name": "Expert",
+          "level": "11.8",
+          "designer": "サファ太",
+          "notes": {
+            "tap": 350,
+            "hold": 48,
+            "slide": 45,
+            "touch": 22,
+            "touch_hold": 2,
+            "break": 36,
+            "total": 503
+          },
+          "duration_ms": 138811
+        },
+        {
+          "slot": 5,
+          "name": "Master",
+          "level": "13.9",
+          "designer": "Jack",
+          "notes": {
+            "tap": 514,
+            "hold": 84,
+            "slide": 134,
+            "touch": 93,
+            "touch_hold": 2,
+            "break": 43,
+            "total": 870
+          },
+          "duration_ms": 138811
+        }
+      ],
+      "download_mode": "onsite",
+      "download_url": "",
+      "source_url": "https://astrodx-charts.saop.cc/27/12043/",
+      "page_url": "https://adxdls.saop.cc/charts/12043",
+      "license_note": "Catalog metadata: CC BY 4.0, credit https://adxdls.saop.cc. Chart files, cover art, audio and PV remain with their original rights holders.",
+      "files": {
+        "maidata": "https://astrodx-charts-alice.saop.cc/27/12043/maidata.txt",
+        "maidata_dx": "",
+        "audio": "https://astrodx-charts.saop.cc/27/12043/track.mp3",
+        "background": "https://astrodx-charts.saop.cc/27/12043/bg.png",
+        "pv": ""
+      },
+      "assets": {
+        "has_audio": true,
+        "has_background": true,
+        "has_pv": false,
+        "has_dx_chart": true
+      },
+      "media": {
+        "entry_base_url": "https://astrodx-charts.saop.cc/27/12043/",
+        "cover_url": "https://astrodx-charts.saop.cc/27/12043/bg.png",
+        "cover_avif": "https://astrodx-charts.saop.cc/27/12043/bg.avif",
+        "cover_webp": "https://astrodx-charts.saop.cc/27/12043/bg.webp",
+        "audio_url": "https://astrodx-charts.saop.cc/27/12043/track.mp3",
+        "pv_url": ""
+      },
+      "imported_at": "2026-12-22T22:26:07.613739+00:00",
+      "added_at": "2026-12-22T21:59:20.530420+00:00",
+      "slug": "12043",
+      "duration_ms": 138811,
+      "bpm_min": 185,
+      "bpm_max": 185,
+      "file_bytes": {
+        "maidata": 9132,
+        "audio": 5705324,
+        "background": 354956
+      }
+    },
+    {
+      "id": "12044",
+      "remote_dir_name": "うたかたのせかいで",
+      "title": "うたかたのせかいで",
+      "title_en": "",
+      "artist": "DJ Raisei vs. Setca. feat.nayuta",
+      "artist_en": "",
+      "category": "Remote",
+      "subcategory": "maimai DX MAGiCAL",
+      "source_archive": "",
+      "source_folder": "27/12044",
+      "version": "maimai DX MAGiCAL",
+      "versionid": 27,
+      "genre": "オンゲキCHUNITHM",
+      "genreid": 106,
+      "cabinet": "DX",
+      "short_id": "12044",
+      "aliases": [],
+      "offset": 0,
+      "bpm": 216,
+      "difficulties": [
+        {
+          "slot": 2,
+          "name": "Basic",
+          "level": "5",
+          "designer": "-",
+          "notes": {
+            "tap": 231,
+            "hold": 12,
+            "slide": 11,
+            "touch": 15,
+            "touch_hold": 1,
+            "break": 5,
+            "total": 275
+          },
+          "duration_ms": 160210
+        },
+        {
+          "slot": 3,
+          "name": "Advanced",
+          "level": "8.8",
+          "designer": "-",
+          "notes": {
+            "tap": 388,
+            "hold": 16,
+            "slide": 17,
+            "touch": 27,
+            "touch_hold": 1,
+            "break": 4,
+            "total": 453
+          },
+          "duration_ms": 160210
+        },
+        {
+          "slot": 4,
+          "name": "Expert",
+          "level": "12.4",
+          "designer": "けんけん法師",
+          "notes": {
+            "tap": 459,
+            "hold": 54,
+            "slide": 55,
+            "touch": 34,
+            "touch_hold": 3,
+            "break": 31,
+            "total": 636
+          },
+          "duration_ms": 160598
+        },
+        {
+          "slot": 5,
+          "name": "Master",
+          "level": "14.1",
+          "designer": "発光ビーバー",
+          "notes": {
+            "tap": 467,
+            "hold": 53,
+            "slide": 133,
+            "touch": 98,
+            "touch_hold": 7,
+            "break": 51,
+            "total": 809
+          },
+          "duration_ms": 162533
+        }
+      ],
+      "download_mode": "onsite",
+      "download_url": "",
+      "source_url": "https://astrodx-charts.saop.cc/27/12044/",
+      "page_url": "https://adxdls.saop.cc/charts/12044",
+      "license_note": "Catalog metadata: CC BY 4.0, credit https://adxdls.saop.cc. Chart files, cover art, audio and PV remain with their original rights holders.",
+      "files": {
+        "maidata": "https://astrodx-charts-alice.saop.cc/27/12044/maidata.txt",
+        "maidata_dx": "",
+        "audio": "https://astrodx-charts.saop.cc/27/12044/track.mp3",
+        "background": "https://astrodx-charts.saop.cc/27/12044/bg.png",
+        "pv": ""
+      },
+      "assets": {
+        "has_audio": true,
+        "has_background": true,
+        "has_pv": false,
+        "has_dx_chart": true
+      },
+      "media": {
+        "entry_base_url": "https://astrodx-charts.saop.cc/27/12044/",
+        "cover_url": "https://astrodx-charts.saop.cc/27/12044/bg.png",
+        "cover_avif": "https://astrodx-charts.saop.cc/27/12044/bg.avif",
+        "cover_webp": "https://astrodx-charts.saop.cc/27/12044/bg.webp",
+        "audio_url": "https://astrodx-charts.saop.cc/27/12044/track.mp3",
+        "pv_url": ""
+      },
+      "imported_at": "2026-12-22T22:26:07.613739+00:00",
+      "added_at": "2026-12-22T21:59:20.530420+00:00",
+      "slug": "12044",
+      "duration_ms": 162533,
+      "bpm_min": 155,
+      "bpm_max": 216,
+      "title_romaji": "utakatanosekaide",
+      "file_bytes": {
+        "maidata": 10183,
+        "audio": 6552044,
+        "background": 382136
+      }
+    },
+    {
+      "id": "12045",
+      "remote_dir_name": "ガチ恋ラビリンス",
+      "title": "ガチ恋ラビリンス",
+      "title_en": "",
+      "artist": "森羅万象",
+      "artist_en": "",
+      "category": "Remote",
+      "subcategory": "maimai DX MAGiCAL",
+      "source_archive": "",
+      "source_folder": "27/12045",
+      "version": "maimai DX MAGiCAL",
+      "versionid": 27,
+      "genre": "オンゲキCHUNITHM",
+      "genreid": 106,
+      "cabinet": "DX",
+      "short_id": "12045",
+      "aliases": [],
+      "offset": 0,
+      "bpm": 213,
+      "difficulties": [
+        {
+          "slot": 2,
+          "name": "Basic",
+          "level": "4",
+          "designer": "-",
+          "notes": {
+            "tap": 195,
+            "hold": 22,
+            "slide": 6,
+            "touch": 7,
+            "touch_hold": 0,
+            "break": 14,
+            "total": 244
+          },
+          "duration_ms": 145634
+        },
+        {
+          "slot": 3,
+          "name": "Advanced",
+          "level": "7.5",
+          "designer": "-",
+          "notes": {
+            "tap": 334,
+            "hold": 18,
+            "slide": 5,
+            "touch": 26,
+            "touch_hold": 0,
+            "break": 16,
+            "total": 399
+          },
+          "duration_ms": 145634
+        },
+        {
+          "slot": 4,
+          "name": "Expert",
+          "level": "11.9",
+          "designer": "サファ太",
+          "notes": {
+            "tap": 438,
+            "hold": 65,
+            "slide": 33,
+            "touch": 27,
+            "touch_hold": 17,
+            "break": 44,
+            "total": 624
+          },
+          "duration_ms": 145634
+        },
+        {
+          "slot": 5,
+          "name": "Master",
+          "level": "13.8",
+          "designer": "けんけん法師",
+          "notes": {
+            "tap": 460,
+            "hold": 51,
+            "slide": 138,
+            "touch": 63,
+            "touch_hold": 6,
+            "break": 55,
+            "total": 773
+          },
+          "duration_ms": 145775
+        }
+      ],
+      "download_mode": "onsite",
+      "download_url": "",
+      "source_url": "https://astrodx-charts.saop.cc/27/12045/",
+      "page_url": "https://adxdls.saop.cc/charts/12045",
+      "license_note": "Catalog metadata: CC BY 4.0, credit https://adxdls.saop.cc. Chart files, cover art, audio and PV remain with their original rights holders.",
+      "files": {
+        "maidata": "https://astrodx-charts-alice.saop.cc/27/12045/maidata.txt",
+        "maidata_dx": "",
+        "audio": "https://astrodx-charts.saop.cc/27/12045/track.mp3",
+        "background": "https://astrodx-charts.saop.cc/27/12045/bg.png",
+        "pv": ""
+      },
+      "assets": {
+        "has_audio": true,
+        "has_background": true,
+        "has_pv": false,
+        "has_dx_chart": true
+      },
+      "media": {
+        "entry_base_url": "https://astrodx-charts.saop.cc/27/12045/",
+        "cover_url": "https://astrodx-charts.saop.cc/27/12045/bg.png",
+        "cover_avif": "https://astrodx-charts.saop.cc/27/12045/bg.avif",
+        "cover_webp": "https://astrodx-charts.saop.cc/27/12045/bg.webp",
+        "audio_url": "https://astrodx-charts.saop.cc/27/12045/track.mp3",
+        "pv_url": ""
+      },
+      "imported_at": "2026-12-22T22:26:07.613739+00:00",
+      "added_at": "2026-12-22T21:59:20.530420+00:00",
+      "slug": "12045",
+      "duration_ms": 145775,
+      "bpm_min": 213,
+      "bpm_max": 213,
+      "title_romaji": "gachi恋rabirinsu",
+      "file_bytes": {
+        "maidata": 9574,
+        "audio": 5906924,
+        "background": 250900
       }
     },
     {
@@ -158700,6 +160133,510 @@
       }
     },
     {
+      "id": "12062",
+      "remote_dir_name": "物語たる迄",
+      "title": "物語たる迄",
+      "title_en": "",
+      "artist": "Mono. feat. るる",
+      "artist_en": "",
+      "category": "Remote",
+      "subcategory": "maimai DX MAGiCAL",
+      "source_archive": "",
+      "source_folder": "27/12062",
+      "version": "maimai DX MAGiCAL",
+      "versionid": 27,
+      "genre": "niconicoボーカロイド",
+      "genreid": 102,
+      "cabinet": "DX",
+      "short_id": "12062",
+      "aliases": [],
+      "offset": 0,
+      "bpm": 204,
+      "difficulties": [
+        {
+          "slot": 2,
+          "name": "Basic",
+          "level": "4",
+          "designer": "-",
+          "notes": {
+            "tap": 221,
+            "hold": 10,
+            "slide": 4,
+            "touch": 12,
+            "touch_hold": 0,
+            "break": 4,
+            "total": 251
+          },
+          "duration_ms": 150588
+        },
+        {
+          "slot": 3,
+          "name": "Advanced",
+          "level": "8",
+          "designer": "-",
+          "notes": {
+            "tap": 339,
+            "hold": 25,
+            "slide": 6,
+            "touch": 13,
+            "touch_hold": 0,
+            "break": 5,
+            "total": 388
+          },
+          "duration_ms": 151029
+        },
+        {
+          "slot": 4,
+          "name": "Expert",
+          "level": "11.5",
+          "designer": "Jack",
+          "notes": {
+            "tap": 290,
+            "hold": 71,
+            "slide": 86,
+            "touch": 24,
+            "touch_hold": 2,
+            "break": 19,
+            "total": 492
+          },
+          "duration_ms": 151029
+        },
+        {
+          "slot": 5,
+          "name": "Master",
+          "level": "13.7",
+          "designer": "発光ビーバー",
+          "notes": {
+            "tap": 438,
+            "hold": 36,
+            "slide": 112,
+            "touch": 86,
+            "touch_hold": 5,
+            "break": 26,
+            "total": 703
+          },
+          "duration_ms": 151250
+        }
+      ],
+      "download_mode": "onsite",
+      "download_url": "",
+      "source_url": "https://astrodx-charts.saop.cc/27/12062/",
+      "page_url": "https://adxdls.saop.cc/charts/12062",
+      "license_note": "Catalog metadata: CC BY 4.0, credit https://adxdls.saop.cc. Chart files, cover art, audio and PV remain with their original rights holders.",
+      "files": {
+        "maidata": "https://astrodx-charts-alice.saop.cc/27/12062/maidata.txt",
+        "maidata_dx": "",
+        "audio": "https://astrodx-charts.saop.cc/27/12062/track.mp3",
+        "background": "https://astrodx-charts.saop.cc/27/12062/bg.png",
+        "pv": "https://astrodx-charts.saop.cc/27/12062/pv.mp4"
+      },
+      "assets": {
+        "has_audio": true,
+        "has_background": true,
+        "has_pv": true,
+        "has_dx_chart": true
+      },
+      "media": {
+        "entry_base_url": "https://astrodx-charts.saop.cc/27/12062/",
+        "cover_url": "https://astrodx-charts.saop.cc/27/12062/bg.png",
+        "cover_avif": "https://astrodx-charts.saop.cc/27/12062/bg.avif",
+        "cover_webp": "https://astrodx-charts.saop.cc/27/12062/bg.webp",
+        "audio_url": "https://astrodx-charts.saop.cc/27/12062/track.mp3",
+        "pv_url": "https://astrodx-charts.saop.cc/27/12062/pv.mp4"
+      },
+      "imported_at": "2026-12-22T22:26:07.613739+00:00",
+      "added_at": "2026-12-22T21:59:20.530420+00:00",
+      "slug": "12062",
+      "duration_ms": 151250,
+      "bpm_min": 204,
+      "bpm_max": 204,
+      "title_romaji": "物語taru迄",
+      "artist_romaji": "Mono. feat. ruru",
+      "file_bytes": {
+        "maidata": 9018,
+        "audio": 6049964,
+        "background": 317561,
+        "pv": 8332123
+      }
+    },
+    {
+      "id": "12063-nefilim",
+      "remote_dir_name": "Nefilim",
+      "title": "Nefilim",
+      "title_en": "",
+      "artist": "MokoP",
+      "artist_en": "",
+      "category": "Remote",
+      "subcategory": "maimai DX MAGiCAL",
+      "source_archive": "",
+      "source_folder": "27/12063",
+      "version": "maimai DX MAGiCAL",
+      "versionid": 27,
+      "genre": "niconicoボーカロイド",
+      "genreid": 102,
+      "cabinet": "DX",
+      "short_id": "12063",
+      "aliases": [],
+      "offset": 0,
+      "bpm": 126,
+      "difficulties": [
+        {
+          "slot": 2,
+          "name": "Basic",
+          "level": "2",
+          "designer": "-",
+          "notes": {
+            "tap": 127,
+            "hold": 10,
+            "slide": 4,
+            "touch": 8,
+            "touch_hold": 0,
+            "break": 4,
+            "total": 153
+          },
+          "duration_ms": 137143
+        },
+        {
+          "slot": 3,
+          "name": "Advanced",
+          "level": "6",
+          "designer": "-",
+          "notes": {
+            "tap": 187,
+            "hold": 12,
+            "slide": 6,
+            "touch": 24,
+            "touch_hold": 0,
+            "break": 12,
+            "total": 241
+          },
+          "duration_ms": 137143
+        },
+        {
+          "slot": 4,
+          "name": "Expert",
+          "level": "10.5",
+          "designer": "サファ太",
+          "notes": {
+            "tap": 223,
+            "hold": 80,
+            "slide": 27,
+            "touch": 47,
+            "touch_hold": 0,
+            "break": 26,
+            "total": 403
+          },
+          "duration_ms": 137381
+        },
+        {
+          "slot": 5,
+          "name": "Master",
+          "level": "13.2",
+          "designer": "Luxizhel",
+          "notes": {
+            "tap": 431,
+            "hold": 41,
+            "slide": 99,
+            "touch": 17,
+            "touch_hold": 0,
+            "break": 37,
+            "total": 625
+          },
+          "duration_ms": 137143
+        }
+      ],
+      "download_mode": "onsite",
+      "download_url": "",
+      "source_url": "https://astrodx-charts.saop.cc/27/12063/",
+      "page_url": "https://adxdls.saop.cc/charts/12063",
+      "license_note": "Catalog metadata: CC BY 4.0, credit https://adxdls.saop.cc. Chart files, cover art, audio and PV remain with their original rights holders.",
+      "files": {
+        "maidata": "https://astrodx-charts-alice.saop.cc/27/12063/maidata.txt",
+        "maidata_dx": "",
+        "audio": "https://astrodx-charts.saop.cc/27/12063/track.mp3",
+        "background": "https://astrodx-charts.saop.cc/27/12063/bg.png",
+        "pv": "https://astrodx-charts.saop.cc/27/12063/pv.mp4"
+      },
+      "assets": {
+        "has_audio": true,
+        "has_background": true,
+        "has_pv": true,
+        "has_dx_chart": true
+      },
+      "media": {
+        "entry_base_url": "https://astrodx-charts.saop.cc/27/12063/",
+        "cover_url": "https://astrodx-charts.saop.cc/27/12063/bg.png",
+        "cover_avif": "https://astrodx-charts.saop.cc/27/12063/bg.avif",
+        "cover_webp": "https://astrodx-charts.saop.cc/27/12063/bg.webp",
+        "audio_url": "https://astrodx-charts.saop.cc/27/12063/track.mp3",
+        "pv_url": "https://astrodx-charts.saop.cc/27/12063/pv.mp4"
+      },
+      "imported_at": "2026-12-22T22:26:07.613739+00:00",
+      "added_at": "2026-12-22T21:59:20.530420+00:00",
+      "slug": "12063",
+      "duration_ms": 137381,
+      "bpm_min": 126,
+      "bpm_max": 126,
+      "file_bytes": {
+        "maidata": 6989,
+        "audio": 5641004,
+        "background": 196315,
+        "pv": 10041532
+      }
+    },
+    {
+      "id": "12064-light-year-feat-sea-otter-club",
+      "remote_dir_name": "Light year (feat.Sea otter club)",
+      "title": "Light year (feat.Sea otter club)",
+      "title_en": "",
+      "artist": "N",
+      "artist_en": "",
+      "category": "Remote",
+      "subcategory": "maimai DX MAGiCAL",
+      "source_archive": "",
+      "source_folder": "27/12064",
+      "version": "maimai DX MAGiCAL",
+      "versionid": 27,
+      "genre": "niconicoボーカロイド",
+      "genreid": 102,
+      "cabinet": "DX",
+      "short_id": "12064",
+      "aliases": [],
+      "offset": 0,
+      "bpm": 172,
+      "difficulties": [
+        {
+          "slot": 2,
+          "name": "Basic",
+          "level": "3",
+          "designer": "-",
+          "notes": {
+            "tap": 172,
+            "hold": 10,
+            "slide": 4,
+            "touch": 12,
+            "touch_hold": 0,
+            "break": 4,
+            "total": 202
+          },
+          "duration_ms": 149302
+        },
+        {
+          "slot": 3,
+          "name": "Advanced",
+          "level": "7",
+          "designer": "-",
+          "notes": {
+            "tap": 290,
+            "hold": 16,
+            "slide": 6,
+            "touch": 11,
+            "touch_hold": 0,
+            "break": 6,
+            "total": 329
+          },
+          "duration_ms": 149302
+        },
+        {
+          "slot": 4,
+          "name": "Expert",
+          "level": "10",
+          "designer": "はっぴー",
+          "notes": {
+            "tap": 297,
+            "hold": 26,
+            "slide": 48,
+            "touch": 24,
+            "touch_hold": 0,
+            "break": 6,
+            "total": 401
+          },
+          "duration_ms": 150233
+        },
+        {
+          "slot": 5,
+          "name": "Master",
+          "level": "13.2",
+          "designer": "けんけん法師",
+          "notes": {
+            "tap": 302,
+            "hold": 79,
+            "slide": 82,
+            "touch": 84,
+            "touch_hold": 1,
+            "break": 24,
+            "total": 572
+          },
+          "duration_ms": 149535
+        }
+      ],
+      "download_mode": "onsite",
+      "download_url": "",
+      "source_url": "https://astrodx-charts.saop.cc/27/12064/",
+      "page_url": "https://adxdls.saop.cc/charts/12064",
+      "license_note": "Catalog metadata: CC BY 4.0, credit https://adxdls.saop.cc. Chart files, cover art, audio and PV remain with their original rights holders.",
+      "files": {
+        "maidata": "https://astrodx-charts-alice.saop.cc/27/12064/maidata.txt",
+        "maidata_dx": "",
+        "audio": "https://astrodx-charts.saop.cc/27/12064/track.mp3",
+        "background": "https://astrodx-charts.saop.cc/27/12064/bg.png",
+        "pv": "https://astrodx-charts.saop.cc/27/12064/pv.mp4"
+      },
+      "assets": {
+        "has_audio": true,
+        "has_background": true,
+        "has_pv": true,
+        "has_dx_chart": true
+      },
+      "media": {
+        "entry_base_url": "https://astrodx-charts.saop.cc/27/12064/",
+        "cover_url": "https://astrodx-charts.saop.cc/27/12064/bg.png",
+        "cover_avif": "https://astrodx-charts.saop.cc/27/12064/bg.avif",
+        "cover_webp": "https://astrodx-charts.saop.cc/27/12064/bg.webp",
+        "audio_url": "https://astrodx-charts.saop.cc/27/12064/track.mp3",
+        "pv_url": "https://astrodx-charts.saop.cc/27/12064/pv.mp4"
+      },
+      "imported_at": "2026-12-22T22:26:07.613739+00:00",
+      "added_at": "2026-12-22T21:59:20.530420+00:00",
+      "slug": "12064",
+      "duration_ms": 150233,
+      "bpm_min": 129,
+      "bpm_max": 172,
+      "file_bytes": {
+        "maidata": 7121,
+        "audio": 6011564,
+        "background": 221008,
+        "pv": 4488176
+      }
+    },
+    {
+      "id": "12065-feat",
+      "remote_dir_name": "＼ﾕｰﾓｱ／ feat. 結月ゆかり",
+      "title": "＼ﾕｰﾓｱ／ feat. 結月ゆかり",
+      "title_en": "",
+      "artist": "背面８回宙返り",
+      "artist_en": "",
+      "category": "Remote",
+      "subcategory": "maimai DX MAGiCAL",
+      "source_archive": "",
+      "source_folder": "27/12065",
+      "version": "maimai DX MAGiCAL",
+      "versionid": 27,
+      "genre": "niconicoボーカロイド",
+      "genreid": 102,
+      "cabinet": "DX",
+      "short_id": "12065",
+      "aliases": [],
+      "offset": 0,
+      "bpm": 142,
+      "difficulties": [
+        {
+          "slot": 2,
+          "name": "Basic",
+          "level": "4",
+          "designer": "-",
+          "notes": {
+            "tap": 172,
+            "hold": 18,
+            "slide": 4,
+            "touch": 12,
+            "touch_hold": 0,
+            "break": 4,
+            "total": 210
+          },
+          "duration_ms": 160563
+        },
+        {
+          "slot": 3,
+          "name": "Advanced",
+          "level": "7.8",
+          "designer": "-",
+          "notes": {
+            "tap": 264,
+            "hold": 18,
+            "slide": 6,
+            "touch": 26,
+            "touch_hold": 0,
+            "break": 6,
+            "total": 320
+          },
+          "duration_ms": 160563
+        },
+        {
+          "slot": 4,
+          "name": "Expert",
+          "level": "11.7",
+          "designer": "発光ビーバー",
+          "notes": {
+            "tap": 319,
+            "hold": 48,
+            "slide": 46,
+            "touch": 46,
+            "touch_hold": 2,
+            "break": 32,
+            "total": 493
+          },
+          "duration_ms": 160986
+        },
+        {
+          "slot": 5,
+          "name": "Master",
+          "level": "14.3",
+          "designer": "はっぴー",
+          "notes": {
+            "tap": 689,
+            "hold": 36,
+            "slide": 118,
+            "touch": 83,
+            "touch_hold": 9,
+            "break": 48,
+            "total": 983
+          },
+          "duration_ms": 160775
+        }
+      ],
+      "download_mode": "onsite",
+      "download_url": "",
+      "source_url": "https://astrodx-charts.saop.cc/27/12065/",
+      "page_url": "https://adxdls.saop.cc/charts/12065",
+      "license_note": "Catalog metadata: CC BY 4.0, credit https://adxdls.saop.cc. Chart files, cover art, audio and PV remain with their original rights holders.",
+      "files": {
+        "maidata": "https://astrodx-charts-alice.saop.cc/27/12065/maidata.txt",
+        "maidata_dx": "",
+        "audio": "https://astrodx-charts.saop.cc/27/12065/track.mp3",
+        "background": "https://astrodx-charts.saop.cc/27/12065/bg.png",
+        "pv": "https://astrodx-charts.saop.cc/27/12065/pv.mp4"
+      },
+      "assets": {
+        "has_audio": true,
+        "has_background": true,
+        "has_pv": true,
+        "has_dx_chart": true
+      },
+      "media": {
+        "entry_base_url": "https://astrodx-charts.saop.cc/27/12065/",
+        "cover_url": "https://astrodx-charts.saop.cc/27/12065/bg.png",
+        "cover_avif": "https://astrodx-charts.saop.cc/27/12065/bg.avif",
+        "cover_webp": "https://astrodx-charts.saop.cc/27/12065/bg.webp",
+        "audio_url": "https://astrodx-charts.saop.cc/27/12065/track.mp3",
+        "pv_url": "https://astrodx-charts.saop.cc/27/12065/pv.mp4"
+      },
+      "imported_at": "2026-12-22T22:26:07.613739+00:00",
+      "added_at": "2026-12-22T21:59:20.530420+00:00",
+      "slug": "12065",
+      "duration_ms": 160986,
+      "bpm_min": 142,
+      "bpm_max": 142,
+      "title_romaji": "\\yuumoa/ feat. 結月yukari",
+      "artist_romaji": "背面8回宙返ri",
+      "file_bytes": {
+        "maidata": 9540,
+        "audio": 6425324,
+        "background": 35059,
+        "pv": 8905857
+      }
+    },
+    {
       "id": "12066-chaosblue",
       "remote_dir_name": "ChaosBlue",
       "title": "ChaosBlue",
@@ -158971,9 +160908,41 @@
       "bpm": 120,
       "difficulties": [
         {
+          "slot": 2,
+          "name": "Basic",
+          "level": "2",
+          "designer": "-",
+          "notes": {
+            "tap": 111,
+            "hold": 8,
+            "slide": 4,
+            "touch": 8,
+            "touch_hold": 0,
+            "break": 8,
+            "total": 139
+          },
+          "duration_ms": 135000
+        },
+        {
+          "slot": 3,
+          "name": "Advanced",
+          "level": "5.8",
+          "designer": "-",
+          "notes": {
+            "tap": 208,
+            "hold": 8,
+            "slide": 6,
+            "touch": 11,
+            "touch_hold": 0,
+            "break": 6,
+            "total": 239
+          },
+          "duration_ms": 135500
+        },
+        {
           "slot": 4,
           "name": "Expert",
-          "level": "9+",
+          "level": "9.8",
           "designer": "けんけん法師",
           "notes": {
             "tap": 185,
@@ -158989,7 +160958,7 @@
         {
           "slot": 5,
           "name": "Master",
-          "level": "13",
+          "level": "13.5",
           "designer": "はっぴー",
           "notes": {
             "tap": 210,
@@ -159029,16 +160998,17 @@
         "audio_url": "https://astrodx-charts.saop.cc/27/12068/track.mp3",
         "pv_url": "https://astrodx-charts.saop.cc/27/12068/pv.mp4"
       },
-      "imported_at": "2026-11-29T15:55:44.010788+00:00",
+      "imported_at": "2026-12-22T22:26:07.613739+00:00",
       "added_at": "2026-11-29T15:55:44.010788+00:00",
       "slug": "12068",
       "duration_ms": 135500,
       "bpm_min": 120,
       "bpm_max": 120,
+      "artist_romaji": "Junky feat. 鏡音rin",
       "file_bytes": {
-        "maidata": 3932,
-        "audio": 5117479,
-        "background": 507033,
+        "maidata": 5565,
+        "audio": 5762924,
+        "background": 288143,
         "pv": 34465965
       }
     },
@@ -159536,6 +161506,511 @@
         "maidata": 9117,
         "audio": 6599626,
         "background": 1456991
+      }
+    },
+    {
+      "id": "12073",
+      "remote_dir_name": "チェリーポップ",
+      "title": "チェリーポップ",
+      "title_en": "",
+      "artist": "DECO*27",
+      "artist_en": "",
+      "category": "Remote",
+      "subcategory": "maimai DX MAGiCAL",
+      "source_archive": "",
+      "source_folder": "27/12073",
+      "version": "maimai DX MAGiCAL",
+      "versionid": 27,
+      "genre": "niconicoボーカロイド",
+      "genreid": 102,
+      "cabinet": "DX",
+      "short_id": "12073",
+      "aliases": [],
+      "offset": 0,
+      "bpm": 192,
+      "difficulties": [
+        {
+          "slot": 2,
+          "name": "Basic",
+          "level": "4",
+          "designer": "-",
+          "notes": {
+            "tap": 186,
+            "hold": 10,
+            "slide": 5,
+            "touch": 8,
+            "touch_hold": 0,
+            "break": 6,
+            "total": 215
+          },
+          "duration_ms": 140000
+        },
+        {
+          "slot": 3,
+          "name": "Advanced",
+          "level": "7.7",
+          "designer": "-",
+          "notes": {
+            "tap": 310,
+            "hold": 12,
+            "slide": 5,
+            "touch": 15,
+            "touch_hold": 0,
+            "break": 18,
+            "total": 360
+          },
+          "duration_ms": 140000
+        },
+        {
+          "slot": 4,
+          "name": "Expert",
+          "level": "10.8",
+          "designer": "Luxizhel",
+          "notes": {
+            "tap": 334,
+            "hold": 58,
+            "slide": 54,
+            "touch": 44,
+            "touch_hold": 0,
+            "break": 52,
+            "total": 542
+          },
+          "duration_ms": 140156
+        },
+        {
+          "slot": 5,
+          "name": "Master",
+          "level": "13.2",
+          "designer": "サファ太",
+          "notes": {
+            "tap": 346,
+            "hold": 73,
+            "slide": 101,
+            "touch": 60,
+            "touch_hold": 11,
+            "break": 57,
+            "total": 648
+          },
+          "duration_ms": 140156
+        }
+      ],
+      "download_mode": "onsite",
+      "download_url": "",
+      "source_url": "https://astrodx-charts.saop.cc/27/12073/",
+      "page_url": "https://adxdls.saop.cc/charts/12073",
+      "license_note": "Catalog metadata: CC BY 4.0, credit https://adxdls.saop.cc. Chart files, cover art, audio and PV remain with their original rights holders.",
+      "files": {
+        "maidata": "https://astrodx-charts-alice.saop.cc/27/12073/maidata.txt",
+        "maidata_dx": "",
+        "audio": "https://astrodx-charts.saop.cc/27/12073/track.mp3",
+        "background": "https://astrodx-charts.saop.cc/27/12073/bg.png",
+        "pv": "https://astrodx-charts.saop.cc/27/12073/pv.mp4"
+      },
+      "assets": {
+        "has_audio": true,
+        "has_background": true,
+        "has_pv": true,
+        "has_dx_chart": true
+      },
+      "media": {
+        "entry_base_url": "https://astrodx-charts.saop.cc/27/12073/",
+        "cover_url": "https://astrodx-charts.saop.cc/27/12073/bg.png",
+        "cover_avif": "https://astrodx-charts.saop.cc/27/12073/bg.avif",
+        "cover_webp": "https://astrodx-charts.saop.cc/27/12073/bg.webp",
+        "audio_url": "https://astrodx-charts.saop.cc/27/12073/track.mp3",
+        "pv_url": "https://astrodx-charts.saop.cc/27/12073/pv.mp4"
+      },
+      "imported_at": "2026-12-22T22:26:07.613739+00:00",
+      "added_at": "2026-12-22T21:59:20.530420+00:00",
+      "slug": "12073",
+      "duration_ms": 140156,
+      "bpm_min": 192,
+      "bpm_max": 192,
+      "title_romaji": "cheriipoppu",
+      "file_bytes": {
+        "maidata": 8280,
+        "audio": 5640044,
+        "background": 295021,
+        "pv": 7970728
+      }
+    },
+    {
+      "id": "12074-best-friend-remix",
+      "remote_dir_name": "モニタリング (Best Friend Remix)",
+      "title": "モニタリング (Best Friend Remix)",
+      "title_en": "",
+      "artist": "DECO*27",
+      "artist_en": "",
+      "category": "Remote",
+      "subcategory": "maimai DX MAGiCAL",
+      "source_archive": "",
+      "source_folder": "27/12074",
+      "version": "maimai DX MAGiCAL",
+      "versionid": 27,
+      "genre": "niconicoボーカロイド",
+      "genreid": 102,
+      "cabinet": "DX",
+      "short_id": "12074",
+      "aliases": [],
+      "offset": 0,
+      "bpm": 132,
+      "difficulties": [
+        {
+          "slot": 2,
+          "name": "Basic",
+          "level": "2",
+          "designer": "-",
+          "notes": {
+            "tap": 116,
+            "hold": 10,
+            "slide": 4,
+            "touch": 9,
+            "touch_hold": 0,
+            "break": 7,
+            "total": 146
+          },
+          "duration_ms": 137955
+        },
+        {
+          "slot": 3,
+          "name": "Advanced",
+          "level": "6.5",
+          "designer": "-",
+          "notes": {
+            "tap": 188,
+            "hold": 14,
+            "slide": 8,
+            "touch": 26,
+            "touch_hold": 0,
+            "break": 3,
+            "total": 239
+          },
+          "duration_ms": 138182
+        },
+        {
+          "slot": 4,
+          "name": "Expert",
+          "level": "9.7",
+          "designer": "発光ビーバー",
+          "notes": {
+            "tap": 254,
+            "hold": 29,
+            "slide": 32,
+            "touch": 16,
+            "touch_hold": 1,
+            "break": 8,
+            "total": 340
+          },
+          "duration_ms": 137955
+        },
+        {
+          "slot": 5,
+          "name": "Master",
+          "level": "13.3",
+          "designer": "けんけん法師",
+          "notes": {
+            "tap": 401,
+            "hold": 22,
+            "slide": 114,
+            "touch": 17,
+            "touch_hold": 2,
+            "break": 29,
+            "total": 585
+          },
+          "duration_ms": 137955
+        }
+      ],
+      "download_mode": "onsite",
+      "download_url": "",
+      "source_url": "https://astrodx-charts.saop.cc/27/12074/",
+      "page_url": "https://adxdls.saop.cc/charts/12074",
+      "license_note": "Catalog metadata: CC BY 4.0, credit https://adxdls.saop.cc. Chart files, cover art, audio and PV remain with their original rights holders.",
+      "files": {
+        "maidata": "https://astrodx-charts-alice.saop.cc/27/12074/maidata.txt",
+        "maidata_dx": "",
+        "audio": "https://astrodx-charts.saop.cc/27/12074/track.mp3",
+        "background": "https://astrodx-charts.saop.cc/27/12074/bg.png",
+        "pv": "https://astrodx-charts.saop.cc/27/12074/pv.mp4"
+      },
+      "assets": {
+        "has_audio": true,
+        "has_background": true,
+        "has_pv": true,
+        "has_dx_chart": true
+      },
+      "media": {
+        "entry_base_url": "https://astrodx-charts.saop.cc/27/12074/",
+        "cover_url": "https://astrodx-charts.saop.cc/27/12074/bg.png",
+        "cover_avif": "https://astrodx-charts.saop.cc/27/12074/bg.avif",
+        "cover_webp": "https://astrodx-charts.saop.cc/27/12074/bg.webp",
+        "audio_url": "https://astrodx-charts.saop.cc/27/12074/track.mp3",
+        "pv_url": "https://astrodx-charts.saop.cc/27/12074/pv.mp4"
+      },
+      "imported_at": "2026-12-22T22:26:07.613739+00:00",
+      "added_at": "2026-12-22T21:59:20.530420+00:00",
+      "slug": "12074",
+      "duration_ms": 138182,
+      "bpm_min": 132,
+      "bpm_max": 132,
+      "title_romaji": "monitaringu (Best Friend Remix)",
+      "file_bytes": {
+        "maidata": 6303,
+        "audio": 5529644,
+        "background": 257939,
+        "pv": 6068574
+      }
+    },
+    {
+      "id": "12075",
+      "remote_dir_name": "三不粘をエロい目で見るな",
+      "title": "三不粘をエロい目で見るな",
+      "title_en": "",
+      "artist": "山本",
+      "artist_en": "",
+      "category": "Remote",
+      "subcategory": "maimai DX MAGiCAL",
+      "source_archive": "",
+      "source_folder": "27/12075",
+      "version": "maimai DX MAGiCAL",
+      "versionid": 27,
+      "genre": "niconicoボーカロイド",
+      "genreid": 102,
+      "cabinet": "DX",
+      "short_id": "12075",
+      "aliases": [],
+      "offset": 0,
+      "bpm": 120,
+      "difficulties": [
+        {
+          "slot": 2,
+          "name": "Basic",
+          "level": "2",
+          "designer": "-",
+          "notes": {
+            "tap": 113,
+            "hold": 10,
+            "slide": 4,
+            "touch": 12,
+            "touch_hold": 0,
+            "break": 4,
+            "total": 143
+          },
+          "duration_ms": 150000
+        },
+        {
+          "slot": 3,
+          "name": "Advanced",
+          "level": "6",
+          "designer": "-",
+          "notes": {
+            "tap": 179,
+            "hold": 15,
+            "slide": 6,
+            "touch": 24,
+            "touch_hold": 0,
+            "break": 3,
+            "total": 227
+          },
+          "duration_ms": 150000
+        },
+        {
+          "slot": 4,
+          "name": "Expert",
+          "level": "10",
+          "designer": "サファ太",
+          "notes": {
+            "tap": 211,
+            "hold": 63,
+            "slide": 39,
+            "touch": 45,
+            "touch_hold": 4,
+            "break": 35,
+            "total": 397
+          },
+          "duration_ms": 150500
+        },
+        {
+          "slot": 5,
+          "name": "Master",
+          "level": "13.4",
+          "designer": "はっぴー",
+          "notes": {
+            "tap": 397,
+            "hold": 54,
+            "slide": 90,
+            "touch": 73,
+            "touch_hold": 1,
+            "break": 43,
+            "total": 658
+          },
+          "duration_ms": 150250
+        }
+      ],
+      "download_mode": "onsite",
+      "download_url": "",
+      "source_url": "https://astrodx-charts.saop.cc/27/12075/",
+      "page_url": "https://adxdls.saop.cc/charts/12075",
+      "license_note": "Catalog metadata: CC BY 4.0, credit https://adxdls.saop.cc. Chart files, cover art, audio and PV remain with their original rights holders.",
+      "files": {
+        "maidata": "https://astrodx-charts-alice.saop.cc/27/12075/maidata.txt",
+        "maidata_dx": "",
+        "audio": "https://astrodx-charts.saop.cc/27/12075/track.mp3",
+        "background": "https://astrodx-charts.saop.cc/27/12075/bg.png",
+        "pv": "https://astrodx-charts.saop.cc/27/12075/pv.mp4"
+      },
+      "assets": {
+        "has_audio": true,
+        "has_background": true,
+        "has_pv": true,
+        "has_dx_chart": true
+      },
+      "media": {
+        "entry_base_url": "https://astrodx-charts.saop.cc/27/12075/",
+        "cover_url": "https://astrodx-charts.saop.cc/27/12075/bg.png",
+        "cover_avif": "https://astrodx-charts.saop.cc/27/12075/bg.avif",
+        "cover_webp": "https://astrodx-charts.saop.cc/27/12075/bg.webp",
+        "audio_url": "https://astrodx-charts.saop.cc/27/12075/track.mp3",
+        "pv_url": "https://astrodx-charts.saop.cc/27/12075/pv.mp4"
+      },
+      "imported_at": "2026-12-22T22:26:07.613739+00:00",
+      "added_at": "2026-12-22T21:59:20.530420+00:00",
+      "slug": "12075",
+      "duration_ms": 150500,
+      "bpm_min": 120,
+      "bpm_max": 120,
+      "title_romaji": "三不粘woeroi目de見runa",
+      "file_bytes": {
+        "maidata": 7475,
+        "audio": 6001964,
+        "background": 222018,
+        "pv": 10215219
+      }
+    },
+    {
+      "id": "12076",
+      "remote_dir_name": "終わってる料理番組",
+      "title": "終わってる料理番組",
+      "title_en": "",
+      "artist": "かてらざわ",
+      "artist_en": "",
+      "category": "Remote",
+      "subcategory": "maimai DX MAGiCAL",
+      "source_archive": "",
+      "source_folder": "27/12076",
+      "version": "maimai DX MAGiCAL",
+      "versionid": 27,
+      "genre": "niconicoボーカロイド",
+      "genreid": 102,
+      "cabinet": "DX",
+      "short_id": "12076",
+      "aliases": [],
+      "offset": 0,
+      "bpm": 152,
+      "difficulties": [
+        {
+          "slot": 2,
+          "name": "Basic",
+          "level": "2",
+          "designer": "-",
+          "notes": {
+            "tap": 140,
+            "hold": 10,
+            "slide": 4,
+            "touch": 8,
+            "touch_hold": 0,
+            "break": 6,
+            "total": 168
+          },
+          "duration_ms": 146053
+        },
+        {
+          "slot": 3,
+          "name": "Advanced",
+          "level": "7",
+          "designer": "-",
+          "notes": {
+            "tap": 235,
+            "hold": 14,
+            "slide": 6,
+            "touch": 25,
+            "touch_hold": 1,
+            "break": 6,
+            "total": 287
+          },
+          "duration_ms": 146053
+        },
+        {
+          "slot": 4,
+          "name": "Expert",
+          "level": "10.7",
+          "designer": "けんけん法師",
+          "notes": {
+            "tap": 358,
+            "hold": 70,
+            "slide": 43,
+            "touch": 13,
+            "touch_hold": 4,
+            "break": 7,
+            "total": 495
+          },
+          "duration_ms": 146151
+        },
+        {
+          "slot": 5,
+          "name": "Master",
+          "level": "13.3",
+          "designer": "発光ビーバー",
+          "notes": {
+            "tap": 341,
+            "hold": 108,
+            "slide": 85,
+            "touch": 55,
+            "touch_hold": 2,
+            "break": 31,
+            "total": 622
+          },
+          "duration_ms": 146053
+        }
+      ],
+      "download_mode": "onsite",
+      "download_url": "",
+      "source_url": "https://astrodx-charts.saop.cc/27/12076/",
+      "page_url": "https://adxdls.saop.cc/charts/12076",
+      "license_note": "Catalog metadata: CC BY 4.0, credit https://adxdls.saop.cc. Chart files, cover art, audio and PV remain with their original rights holders.",
+      "files": {
+        "maidata": "https://astrodx-charts-alice.saop.cc/27/12076/maidata.txt",
+        "maidata_dx": "",
+        "audio": "https://astrodx-charts.saop.cc/27/12076/track.mp3",
+        "background": "https://astrodx-charts.saop.cc/27/12076/bg.png",
+        "pv": "https://astrodx-charts.saop.cc/27/12076/pv.mp4"
+      },
+      "assets": {
+        "has_audio": true,
+        "has_background": true,
+        "has_pv": true,
+        "has_dx_chart": true
+      },
+      "media": {
+        "entry_base_url": "https://astrodx-charts.saop.cc/27/12076/",
+        "cover_url": "https://astrodx-charts.saop.cc/27/12076/bg.png",
+        "cover_avif": "https://astrodx-charts.saop.cc/27/12076/bg.avif",
+        "cover_webp": "https://astrodx-charts.saop.cc/27/12076/bg.webp",
+        "audio_url": "https://astrodx-charts.saop.cc/27/12076/track.mp3",
+        "pv_url": "https://astrodx-charts.saop.cc/27/12076/pv.mp4"
+      },
+      "imported_at": "2026-12-22T22:26:07.613739+00:00",
+      "added_at": "2026-12-22T21:59:20.530420+00:00",
+      "slug": "12076",
+      "duration_ms": 146151,
+      "bpm_min": 152,
+      "bpm_max": 152,
+      "title_romaji": "終watteru料理番組",
+      "artist_romaji": "katerazawa",
+      "file_bytes": {
+        "maidata": 7718,
+        "audio": 5859884,
+        "background": 60446,
+        "pv": 3353722
       }
     },
     {
@@ -170574,6 +173049,147 @@
         "pv": 20660876,
         "audio": 2897528,
         "background": 261682
+      }
+    },
+    {
+      "id": "2086-can-do",
+      "remote_dir_name": "Can Do",
+      "title": "Can Do",
+      "title_en": "",
+      "artist": "GRANRODEO",
+      "artist_en": "",
+      "category": "Remote",
+      "subcategory": "maimai DX MAGiCAL",
+      "source_archive": "",
+      "source_folder": "27/2086",
+      "version": "maimai DX MAGiCAL",
+      "versionid": 27,
+      "genre": "POPSアニメ",
+      "genreid": 101,
+      "cabinet": "SD",
+      "short_id": "2086",
+      "aliases": [],
+      "offset": 0,
+      "bpm": 200,
+      "difficulties": [
+        {
+          "slot": 2,
+          "name": "Basic",
+          "level": "4",
+          "designer": "",
+          "notes": {
+            "tap": 142,
+            "hold": 8,
+            "slide": 4,
+            "touch": 0,
+            "touch_hold": 0,
+            "break": 4,
+            "total": 158
+          },
+          "duration_ms": 94800
+        },
+        {
+          "slot": 3,
+          "name": "Advanced",
+          "level": "7.7",
+          "designer": "",
+          "notes": {
+            "tap": 193,
+            "hold": 22,
+            "slide": 6,
+            "touch": 0,
+            "touch_hold": 0,
+            "break": 6,
+            "total": 227
+          },
+          "duration_ms": 94800
+        },
+        {
+          "slot": 4,
+          "name": "Expert",
+          "level": "10.8",
+          "designer": "はっぴー",
+          "notes": {
+            "tap": 312,
+            "hold": 33,
+            "slide": 25,
+            "touch": 0,
+            "touch_hold": 0,
+            "break": 20,
+            "total": 390
+          },
+          "duration_ms": 94800
+        },
+        {
+          "slot": 5,
+          "name": "Master",
+          "level": "13.4",
+          "designer": "mai-Star",
+          "notes": {
+            "tap": 382,
+            "hold": 37,
+            "slide": 64,
+            "touch": 0,
+            "touch_hold": 0,
+            "break": 34,
+            "total": 517
+          },
+          "duration_ms": 96000
+        },
+        {
+          "slot": 6,
+          "name": "Re:Master",
+          "level": "13.7",
+          "designer": "Luxizhel",
+          "notes": {
+            "tap": 349,
+            "hold": 19,
+            "slide": 106,
+            "touch": 0,
+            "touch_hold": 0,
+            "break": 41,
+            "total": 515
+          },
+          "duration_ms": 94800
+        }
+      ],
+      "download_mode": "onsite",
+      "download_url": "",
+      "source_url": "https://astrodx-charts.saop.cc/27/2086/",
+      "page_url": "https://adxdls.saop.cc/charts/2086",
+      "license_note": "Catalog metadata: CC BY 4.0, credit https://adxdls.saop.cc. Chart files, cover art, audio and PV remain with their original rights holders.",
+      "files": {
+        "maidata": "https://astrodx-charts-alice.saop.cc/27/2086/maidata.txt",
+        "maidata_dx": "",
+        "audio": "https://astrodx-charts.saop.cc/27/2086/track.mp3",
+        "background": "https://astrodx-charts.saop.cc/27/2086/bg.png",
+        "pv": "https://astrodx-charts.saop.cc/27/2086/pv.mp4"
+      },
+      "assets": {
+        "has_audio": true,
+        "has_background": true,
+        "has_pv": true,
+        "has_dx_chart": false
+      },
+      "media": {
+        "entry_base_url": "https://astrodx-charts.saop.cc/27/2086/",
+        "cover_url": "https://astrodx-charts.saop.cc/27/2086/bg.png",
+        "cover_avif": "https://astrodx-charts.saop.cc/27/2086/bg.avif",
+        "cover_webp": "https://astrodx-charts.saop.cc/27/2086/bg.webp",
+        "audio_url": "https://astrodx-charts.saop.cc/27/2086/track.mp3",
+        "pv_url": "https://astrodx-charts.saop.cc/27/2086/pv.mp4"
+      },
+      "imported_at": "2026-12-22T22:26:07.613739+00:00",
+      "added_at": "2026-12-22T21:59:20.530420+00:00",
+      "slug": "2086",
+      "duration_ms": 96000,
+      "bpm_min": 200,
+      "bpm_max": 200,
+      "file_bytes": {
+        "maidata": 7824,
+        "audio": 3970604,
+        "background": 382304,
+        "pv": 12754189
       }
     },
     {

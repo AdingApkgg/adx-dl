@@ -1,0 +1,671 @@
+{
+  "source": "https://simaihub.dev/",
+  "retrieved": "2026-12-23",
+  "member": "maidata.txt",
+  "files": 22,
+  "slots": 84,
+  "charts": [
+    {
+      "id": 2086,
+      "title": "Can Do",
+      "file": "simaihub/2086/maidata.txt",
+      "bytes": 7824,
+      "sha256": "36e1d7c3aed513b56612d74e629d9fb1cd5d4d5b862725c9c5f78b22f8756641",
+      "base_zip_sha256": "6541258688cf03b897131bb44c94ac4273c73a88a1b6e38b69288c7702d67280",
+      "catalog_txt_sha256": "36e1d7c3aed513b56612d74e629d9fb1cd5d4d5b862725c9c5f78b22f8756641",
+      "slots": [
+        {
+          "source_slot": 2,
+          "catalog_slot": 2,
+          "level": "4"
+        },
+        {
+          "source_slot": 3,
+          "catalog_slot": 3,
+          "level": "7.7"
+        },
+        {
+          "source_slot": 4,
+          "catalog_slot": 4,
+          "level": "10.8"
+        },
+        {
+          "source_slot": 5,
+          "catalog_slot": 5,
+          "level": "13.4"
+        },
+        {
+          "source_slot": 6,
+          "catalog_slot": 6,
+          "level": "13.7"
+        }
+      ]
+    },
+    {
+      "id": 12026,
+      "title": "ルミネイション",
+      "file": "simaihub/12026/maidata.txt",
+      "bytes": 5893,
+      "sha256": "aa0896f1e761e4709c5288953e088ba05de97488fdc53e17db10cc913f7db034",
+      "base_zip_sha256": "a949ca3e77033504e3d98a21c9e00e7e90266ae0c68ebadb0a3ac07425aa059a",
+      "catalog_txt_sha256": "aa0896f1e761e4709c5288953e088ba05de97488fdc53e17db10cc913f7db034",
+      "slots": [
+        {
+          "source_slot": 2,
+          "catalog_slot": 2,
+          "level": "3"
+        },
+        {
+          "source_slot": 3,
+          "catalog_slot": 3,
+          "level": "6.5"
+        },
+        {
+          "source_slot": 4,
+          "catalog_slot": 4,
+          "level": "11.9"
+        },
+        {
+          "source_slot": 5,
+          "catalog_slot": 5,
+          "level": "13.7"
+        }
+      ]
+    },
+    {
+      "id": 12027,
+      "title": "Flare",
+      "file": "simaihub/12027/maidata.txt",
+      "bytes": 5174,
+      "sha256": "fac8ae03a1f98062db9b164d72007d691fd108c20d5c71b2438eba545be123ef",
+      "base_zip_sha256": "8356584c968afbbdf654564732d32fb614924616786a08d08e78da35abc0b5c5",
+      "catalog_txt_sha256": "fac8ae03a1f98062db9b164d72007d691fd108c20d5c71b2438eba545be123ef",
+      "slots": [
+        {
+          "source_slot": 2,
+          "catalog_slot": 2,
+          "level": "3"
+        },
+        {
+          "source_slot": 3,
+          "catalog_slot": 3,
+          "level": "7.8"
+        },
+        {
+          "source_slot": 4,
+          "catalog_slot": 4,
+          "level": "10.5"
+        },
+        {
+          "source_slot": 5,
+          "catalog_slot": 5,
+          "level": "13.7"
+        }
+      ]
+    },
+    {
+      "id": 12028,
+      "title": "Asthenosphere",
+      "file": "simaihub/12028/maidata.txt",
+      "bytes": 8288,
+      "sha256": "f321d0ada277450f23d5ade19c948aa3475c07d74e8f42f934dfba5b072ecbce",
+      "base_zip_sha256": "7fd22575bfae7c2a08281d695b586c9a54cf70a7fd43827e93ccea38d775b4b7",
+      "catalog_txt_sha256": "f321d0ada277450f23d5ade19c948aa3475c07d74e8f42f934dfba5b072ecbce",
+      "slots": [
+        {
+          "source_slot": 2,
+          "catalog_slot": 2,
+          "level": "4"
+        },
+        {
+          "source_slot": 3,
+          "catalog_slot": 3,
+          "level": "8"
+        },
+        {
+          "source_slot": 4,
+          "catalog_slot": 4,
+          "level": "11.8"
+        },
+        {
+          "source_slot": 5,
+          "catalog_slot": 5,
+          "level": "13.9"
+        }
+      ]
+    },
+    {
+      "id": 12029,
+      "title": "Unfollow",
+      "file": "simaihub/12029/maidata.txt",
+      "bytes": 7638,
+      "sha256": "94570964d8a3ab312c9e088487f425c14621d12ce633069d6540cdb54ee1dc83",
+      "base_zip_sha256": "e850af3c3d816419db7343b50b35271cc784c8003b03d03c73212b2e0c6a9af2",
+      "catalog_txt_sha256": "94570964d8a3ab312c9e088487f425c14621d12ce633069d6540cdb54ee1dc83",
+      "slots": [
+        {
+          "source_slot": 2,
+          "catalog_slot": 2,
+          "level": "4"
+        },
+        {
+          "source_slot": 3,
+          "catalog_slot": 3,
+          "level": "8"
+        },
+        {
+          "source_slot": 4,
+          "catalog_slot": 4,
+          "level": "12"
+        },
+        {
+          "source_slot": 5,
+          "catalog_slot": 5,
+          "level": "14.2"
+        }
+      ]
+    },
+    {
+      "id": 12030,
+      "title": "Lunatic Vibes (Reku Mochizuki Remix)",
+      "file": "simaihub/12030/maidata.txt",
+      "bytes": 9186,
+      "sha256": "67a518795cca34738b7b8c58a4bfdd953da49163c1572fe75273431042f793a0",
+      "base_zip_sha256": "939039316e350337f217d1d12c95f93dc7d4eb78a77f49db6d7b8674b7ad770d",
+      "catalog_txt_sha256": "67a518795cca34738b7b8c58a4bfdd953da49163c1572fe75273431042f793a0",
+      "slots": [
+        {
+          "source_slot": 2,
+          "catalog_slot": 2,
+          "level": "4"
+        },
+        {
+          "source_slot": 3,
+          "catalog_slot": 3,
+          "level": "8.3"
+        },
+        {
+          "source_slot": 4,
+          "catalog_slot": 4,
+          "level": "12.2"
+        },
+        {
+          "source_slot": 5,
+          "catalog_slot": 5,
+          "level": "14"
+        }
+      ]
+    },
+    {
+      "id": 12031,
+      "title": "Colorfull:Encounter (K-forest Remix)",
+      "file": "simaihub/12031/maidata.txt",
+      "bytes": 9562,
+      "sha256": "6bcb0927ba02148d28d73b57271d8e5f41d037af530155a7c0cd44532f66621d",
+      "base_zip_sha256": "7f4201634c7c7cf4c5c2b2481aa948128aed965ab899c9547aa96764ceda92d4",
+      "catalog_txt_sha256": "6bcb0927ba02148d28d73b57271d8e5f41d037af530155a7c0cd44532f66621d",
+      "slots": [
+        {
+          "source_slot": 2,
+          "catalog_slot": 2,
+          "level": "4"
+        },
+        {
+          "source_slot": 3,
+          "catalog_slot": 3,
+          "level": "8.5"
+        },
+        {
+          "source_slot": 4,
+          "catalog_slot": 4,
+          "level": "11.7"
+        },
+        {
+          "source_slot": 5,
+          "catalog_slot": 5,
+          "level": "14"
+        }
+      ]
+    },
+    {
+      "id": 12042,
+      "title": "メッちゅう殴打",
+      "file": "simaihub/12042/maidata.txt",
+      "bytes": 8594,
+      "sha256": "d81263aafc80fb26a5f972207bf099a8b997b9acdf68f0e110f751ee462a67bf",
+      "base_zip_sha256": "8bbb3b817525ea4933d5e784e03b7ccd24d81767ef8ca37f6cdea370cc6a2463",
+      "catalog_txt_sha256": "d81263aafc80fb26a5f972207bf099a8b997b9acdf68f0e110f751ee462a67bf",
+      "slots": [
+        {
+          "source_slot": 2,
+          "catalog_slot": 2,
+          "level": "3"
+        },
+        {
+          "source_slot": 3,
+          "catalog_slot": 3,
+          "level": "6.8"
+        },
+        {
+          "source_slot": 4,
+          "catalog_slot": 4,
+          "level": "11"
+        },
+        {
+          "source_slot": 5,
+          "catalog_slot": 5,
+          "level": "13.7"
+        }
+      ]
+    },
+    {
+      "id": 12043,
+      "title": "Elusive Enforcer",
+      "file": "simaihub/12043/maidata.txt",
+      "bytes": 9132,
+      "sha256": "4527fb601143fe86f626cce4c9d48fe7fe1939ce6b01318fc00dc39befc108f2",
+      "base_zip_sha256": "efe67b7544aacc6e7f093ff99d78ed3fa319f7dd4a343f2931312f31b7e92cfe",
+      "catalog_txt_sha256": "4527fb601143fe86f626cce4c9d48fe7fe1939ce6b01318fc00dc39befc108f2",
+      "slots": [
+        {
+          "source_slot": 2,
+          "catalog_slot": 2,
+          "level": "4"
+        },
+        {
+          "source_slot": 3,
+          "catalog_slot": 3,
+          "level": "8"
+        },
+        {
+          "source_slot": 4,
+          "catalog_slot": 4,
+          "level": "11.8"
+        },
+        {
+          "source_slot": 5,
+          "catalog_slot": 5,
+          "level": "13.9"
+        }
+      ]
+    },
+    {
+      "id": 12044,
+      "title": "うたかたのせかいで",
+      "file": "simaihub/12044/maidata.txt",
+      "bytes": 10183,
+      "sha256": "b58c5a6c3b82e4686cec32249879949793a8f220e0a422e88e14823683e17d5e",
+      "base_zip_sha256": "0b2aa8f9fda2064279d0c4e4a3e3062afd800d0d73515f4fa183243a15d454c4",
+      "catalog_txt_sha256": "b58c5a6c3b82e4686cec32249879949793a8f220e0a422e88e14823683e17d5e",
+      "slots": [
+        {
+          "source_slot": 2,
+          "catalog_slot": 2,
+          "level": "5"
+        },
+        {
+          "source_slot": 3,
+          "catalog_slot": 3,
+          "level": "8.8"
+        },
+        {
+          "source_slot": 4,
+          "catalog_slot": 4,
+          "level": "12.4"
+        },
+        {
+          "source_slot": 5,
+          "catalog_slot": 5,
+          "level": "14.1"
+        }
+      ]
+    },
+    {
+      "id": 12045,
+      "title": "ガチ恋ラビリンス",
+      "file": "simaihub/12045/maidata.txt",
+      "bytes": 9574,
+      "sha256": "10405d6be3d9783a3d6c086da55941bab4ee174a896f80dc877ec6d4217ab508",
+      "base_zip_sha256": "6561fdcc9c70c339211aedd1c2b5a63e35f11ed156ae9a14d2320419bc80bc08",
+      "catalog_txt_sha256": "10405d6be3d9783a3d6c086da55941bab4ee174a896f80dc877ec6d4217ab508",
+      "slots": [
+        {
+          "source_slot": 2,
+          "catalog_slot": 2,
+          "level": "4"
+        },
+        {
+          "source_slot": 3,
+          "catalog_slot": 3,
+          "level": "7.5"
+        },
+        {
+          "source_slot": 4,
+          "catalog_slot": 4,
+          "level": "11.9"
+        },
+        {
+          "source_slot": 5,
+          "catalog_slot": 5,
+          "level": "13.8"
+        }
+      ]
+    },
+    {
+      "id": 12062,
+      "title": "物語たる迄",
+      "file": "simaihub/12062/maidata.txt",
+      "bytes": 9018,
+      "sha256": "f5e33d2bc8d07b4a5855d9fbc0e1b0d2c28af5bc642fa2fb59ac24ffa63fa5f1",
+      "base_zip_sha256": "263133d8b944d47d71c7f7aa2701244f6fbcb5c100fb780895b96b8469bf2073",
+      "catalog_txt_sha256": "f5e33d2bc8d07b4a5855d9fbc0e1b0d2c28af5bc642fa2fb59ac24ffa63fa5f1",
+      "slots": [
+        {
+          "source_slot": 2,
+          "catalog_slot": 2,
+          "level": "4"
+        },
+        {
+          "source_slot": 3,
+          "catalog_slot": 3,
+          "level": "8"
+        },
+        {
+          "source_slot": 4,
+          "catalog_slot": 4,
+          "level": "11.5"
+        },
+        {
+          "source_slot": 5,
+          "catalog_slot": 5,
+          "level": "13.7"
+        }
+      ]
+    },
+    {
+      "id": 12063,
+      "title": "Nefilim",
+      "file": "simaihub/12063/maidata.txt",
+      "bytes": 6989,
+      "sha256": "05058e378d404bf485aae29e72bfeb3e41a451f0d611b85f973529599610ab1a",
+      "base_zip_sha256": "71fc757960e84ad35511e9e56e9f25239d60791fb91fe87d7429282dbdc9a5d7",
+      "catalog_txt_sha256": "05058e378d404bf485aae29e72bfeb3e41a451f0d611b85f973529599610ab1a",
+      "slots": [
+        {
+          "source_slot": 2,
+          "catalog_slot": 2,
+          "level": "2"
+        },
+        {
+          "source_slot": 3,
+          "catalog_slot": 3,
+          "level": "6"
+        },
+        {
+          "source_slot": 4,
+          "catalog_slot": 4,
+          "level": "10.5"
+        },
+        {
+          "source_slot": 5,
+          "catalog_slot": 5,
+          "level": "13.2"
+        }
+      ]
+    },
+    {
+      "id": 12064,
+      "title": "Light year (feat.Sea otter club)",
+      "file": "simaihub/12064/maidata.txt",
+      "bytes": 7121,
+      "sha256": "4de46497124de85724ce8a2eab8bab8652df9f81eb1de6907be77f5762792f31",
+      "base_zip_sha256": "04d92147d85b4cac61cbdf090a34cc2cdca824202e50f7b60a6d2554490dcc08",
+      "catalog_txt_sha256": "4de46497124de85724ce8a2eab8bab8652df9f81eb1de6907be77f5762792f31",
+      "slots": [
+        {
+          "source_slot": 2,
+          "catalog_slot": 2,
+          "level": "3"
+        },
+        {
+          "source_slot": 3,
+          "catalog_slot": 3,
+          "level": "7"
+        },
+        {
+          "source_slot": 4,
+          "catalog_slot": 4,
+          "level": "10"
+        },
+        {
+          "source_slot": 5,
+          "catalog_slot": 5,
+          "level": "13.2"
+        }
+      ]
+    },
+    {
+      "id": 12065,
+      "title": "＼ﾕｰﾓｱ／ feat. 結月ゆかり",
+      "file": "simaihub/12065/maidata.txt",
+      "bytes": 9540,
+      "sha256": "f365e53b3e695bc194c58affa02ee6c25109183eed2c85912f190220ad9e9cf6",
+      "base_zip_sha256": "36ebd3ccfd389f31042080fc1d042b09567e6e70aabca8b24b9a46128272011f",
+      "catalog_txt_sha256": "f365e53b3e695bc194c58affa02ee6c25109183eed2c85912f190220ad9e9cf6",
+      "slots": [
+        {
+          "source_slot": 2,
+          "catalog_slot": 2,
+          "level": "4"
+        },
+        {
+          "source_slot": 3,
+          "catalog_slot": 3,
+          "level": "7.8"
+        },
+        {
+          "source_slot": 4,
+          "catalog_slot": 4,
+          "level": "11.7"
+        },
+        {
+          "source_slot": 5,
+          "catalog_slot": 5,
+          "level": "14.3"
+        }
+      ]
+    },
+    {
+      "id": 12068,
+      "title": "Happy Halloween",
+      "file": "simaihub/12068/maidata.txt",
+      "bytes": 5565,
+      "sha256": "e50406fde0dfea62a7e9e4f3b7a5548639d3c6bd554a01cdfd78e96519ff1670",
+      "base_zip_sha256": "d57a6754d850bec0b9ff15233912ff983c1967a2b5c99fa5ca294c076a3b2f8c",
+      "catalog_txt_sha256": "e50406fde0dfea62a7e9e4f3b7a5548639d3c6bd554a01cdfd78e96519ff1670",
+      "slots": [
+        {
+          "source_slot": 2,
+          "catalog_slot": 2,
+          "level": "2"
+        },
+        {
+          "source_slot": 3,
+          "catalog_slot": 3,
+          "level": "5.8"
+        },
+        {
+          "source_slot": 4,
+          "catalog_slot": 4,
+          "level": "9.8"
+        },
+        {
+          "source_slot": 5,
+          "catalog_slot": 5,
+          "level": "13.5"
+        }
+      ]
+    },
+    {
+      "id": 12073,
+      "title": "チェリーポップ",
+      "file": "simaihub/12073/maidata.txt",
+      "bytes": 8280,
+      "sha256": "ecaccd39e1a8a5dbfa4e49073dd6913985fa26819602191bc5be4562a0724833",
+      "base_zip_sha256": "4f2ba8543acdecd58df69d93e72209c76ef95e374c58d8aac033fae03d18b0a2",
+      "catalog_txt_sha256": "ecaccd39e1a8a5dbfa4e49073dd6913985fa26819602191bc5be4562a0724833",
+      "slots": [
+        {
+          "source_slot": 2,
+          "catalog_slot": 2,
+          "level": "4"
+        },
+        {
+          "source_slot": 3,
+          "catalog_slot": 3,
+          "level": "7.7"
+        },
+        {
+          "source_slot": 4,
+          "catalog_slot": 4,
+          "level": "10.8"
+        },
+        {
+          "source_slot": 5,
+          "catalog_slot": 5,
+          "level": "13.2"
+        }
+      ]
+    },
+    {
+      "id": 12074,
+      "title": "モニタリング (Best Friend Remix)",
+      "file": "simaihub/12074/maidata.txt",
+      "bytes": 6303,
+      "sha256": "be3f37a3aca324b018bfe4bece5dfe2d7acb491370d7e80778d2cbf059ac37ec",
+      "base_zip_sha256": "d90dc357f2cc6162c018943e8e6b841fb054f911c48ad8a5009c3162febd77b7",
+      "catalog_txt_sha256": "be3f37a3aca324b018bfe4bece5dfe2d7acb491370d7e80778d2cbf059ac37ec",
+      "slots": [
+        {
+          "source_slot": 2,
+          "catalog_slot": 2,
+          "level": "2"
+        },
+        {
+          "source_slot": 3,
+          "catalog_slot": 3,
+          "level": "6.5"
+        },
+        {
+          "source_slot": 4,
+          "catalog_slot": 4,
+          "level": "9.7"
+        },
+        {
+          "source_slot": 5,
+          "catalog_slot": 5,
+          "level": "13.3"
+        }
+      ]
+    },
+    {
+      "id": 12075,
+      "title": "三不粘をエロい目で見るな",
+      "file": "simaihub/12075/maidata.txt",
+      "bytes": 7475,
+      "sha256": "6a896dc48de8e0f86e062bfeeb63d6c8afed931837ee3db2929282f521b08c4e",
+      "base_zip_sha256": "8dae6edf7441c09c8b0c92399e763cfade36c9eb78f4d6216ad327c4344748a3",
+      "catalog_txt_sha256": "6a896dc48de8e0f86e062bfeeb63d6c8afed931837ee3db2929282f521b08c4e",
+      "slots": [
+        {
+          "source_slot": 2,
+          "catalog_slot": 2,
+          "level": "2"
+        },
+        {
+          "source_slot": 3,
+          "catalog_slot": 3,
+          "level": "6"
+        },
+        {
+          "source_slot": 4,
+          "catalog_slot": 4,
+          "level": "10"
+        },
+        {
+          "source_slot": 5,
+          "catalog_slot": 5,
+          "level": "13.4"
+        }
+      ]
+    },
+    {
+      "id": 12076,
+      "title": "終わってる料理番組",
+      "file": "simaihub/12076/maidata.txt",
+      "bytes": 7718,
+      "sha256": "4beb6e54234b670f4de43718ae42be0304923cd8e55a566bc99964ded1c89822",
+      "base_zip_sha256": "a1a95a01d05d5844ef8dc5dabf9e60a6abc09fb0f20b7b4e41d73bda1aeffd92",
+      "catalog_txt_sha256": "4beb6e54234b670f4de43718ae42be0304923cd8e55a566bc99964ded1c89822",
+      "slots": [
+        {
+          "source_slot": 2,
+          "catalog_slot": 2,
+          "level": "2"
+        },
+        {
+          "source_slot": 3,
+          "catalog_slot": 3,
+          "level": "7"
+        },
+        {
+          "source_slot": 4,
+          "catalog_slot": 4,
+          "level": "10.7"
+        },
+        {
+          "source_slot": 5,
+          "catalog_slot": 5,
+          "level": "13.3"
+        }
+      ]
+    },
+    {
+      "id": 111667,
+      "title": "[音]にっこり^^調査隊のテーマ",
+      "file": "simaihub/111667/maidata.txt",
+      "bytes": 3828,
+      "sha256": "883eb09f2fbc5fe648e4c17e46c6bc9b78587a47883bdbdac76780f9e7917eef",
+      "base_zip_sha256": "606e3d7f2ae87743c1b62c461936bc95aa44f2158cfeba2743247e14b4ed3e1b",
+      "catalog_txt_sha256": "883eb09f2fbc5fe648e4c17e46c6bc9b78587a47883bdbdac76780f9e7917eef",
+      "slots": [
+        {
+          "source_slot": 2,
+          "catalog_slot": 2,
+          "level": "14"
+        }
+      ]
+    },
+    {
+      "id": 111983,
+      "title": "[奏]T氏の話を信じるな",
+      "file": "simaihub/111983/maidata.txt",
+      "bytes": 12454,
+      "sha256": "ec3122c6bc5b0c4d89ae9f4aef9c327839a5895157a584808bc0f02bfb0c3191",
+      "base_zip_sha256": "77aeeda6890c8bdfcd9a56dd0c0386ee9ae5ae9670674933ba1e05f97083d6d7",
+      "catalog_txt_sha256": "ec3122c6bc5b0c4d89ae9f4aef9c327839a5895157a584808bc0f02bfb0c3191",
+      "slots": [
+        {
+          "source_slot": 5,
+          "catalog_slot": 5,
+          "level": "13"
+        },
+        {
+          "source_slot": 6,
+          "catalog_slot": 6,
+          "level": "13"
+        }
+      ]
+    }
+  ]
+}

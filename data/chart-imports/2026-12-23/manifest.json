@@ -1,0 +1,1245 @@
+{
+  "source": "https://simaihub.dev/",
+  "retrieved": "2026-12-23",
+  "validator": "MuConvert 0.5.0+4613d8f",
+  "sega_sha256": "406c1d96eaeea30e8a94fd1c8ff7b76c5f727072c70b04bc5cd6dbefdaca59db",
+  "catalog_before": {
+    "bytes": 7406695,
+    "sha256": "7b2e7485eb62bd8ea51eb29820e75e249221f3b7eeee61760fe8df48af63b227"
+  },
+  "catalog_after": {
+    "bytes": 7484478,
+    "sha256": "054d03475204637f12961b4612ef9daf84a6a87fd050e52011bb0235e34e6d6a"
+  },
+  "archive": {
+    "file": "SimaiHub-MAGiCAL-20261223-HD.adx",
+    "bytes": 269716723,
+    "sha256": "0ad1d0b7e5b04147f713012b3e170d0876b3f0586343d54036040cc2a606d847"
+  },
+  "charts": [
+    {
+      "id": 2086,
+      "title": "Can Do",
+      "source_package_sha256": "6541258688cf03b897131bb44c94ac4273c73a88a1b6e38b69288c7702d67280",
+      "pv_source": "SimaiHub",
+      "files": {
+        "maidata.txt": {
+          "bytes": 7824,
+          "sha256": "36e1d7c3aed513b56612d74e629d9fb1cd5d4d5b862725c9c5f78b22f8756641"
+        },
+        "track.mp3": {
+          "bytes": 3970604,
+          "sha256": "0a541a7172325fb3afd47d3b62aa30d5d24fa4878f4b5ed3da308279c3e495d5"
+        },
+        "bg.png": {
+          "bytes": 382304,
+          "sha256": "82e2743375c45b9a617266cb3d320bed3476d2bb3e48602d4720ef7fddd873fe"
+        },
+        "bg.avif": {
+          "bytes": 52137,
+          "sha256": "d270ed03e3be509c38bf286b3ef61f8a1c3206497a4a21807cf0e042b13fdd58"
+        },
+        "bg.webp": {
+          "bytes": 49182,
+          "sha256": "a71ba3175e7e25cd63a25ba1b974f25c96c8d3f0bb90a66ff29900b4d14230bd"
+        },
+        "pv.mp4": {
+          "bytes": 12754189,
+          "sha256": "6708c75128b2c7dc56d0494b6d9eeb695825f9e8478644803a9e1491a11d1ad5"
+        }
+      },
+      "last_judgement_ms": 94800,
+      "preview_duration_ms": 96000,
+      "audio_ms": 99206,
+      "video_ms": 98433,
+      "slots": [
+        {
+          "slot": 2,
+          "level": "4",
+          "ma2_notes": 162
+        },
+        {
+          "slot": 3,
+          "level": "7.7",
+          "ma2_notes": 233
+        },
+        {
+          "slot": 4,
+          "level": "10.8",
+          "ma2_notes": 415
+        },
+        {
+          "slot": 5,
+          "level": "13.4",
+          "ma2_notes": 581
+        },
+        {
+          "slot": 6,
+          "level": "13.7",
+          "ma2_notes": 614
+        }
+      ]
+    },
+    {
+      "id": 12026,
+      "title": "ルミネイション",
+      "source_package_sha256": "a949ca3e77033504e3d98a21c9e00e7e90266ae0c68ebadb0a3ac07425aa059a",
+      "pv_source": "SimaiHub",
+      "files": {
+        "maidata.txt": {
+          "bytes": 5893,
+          "sha256": "aa0896f1e761e4709c5288953e088ba05de97488fdc53e17db10cc913f7db034"
+        },
+        "track.mp3": {
+          "bytes": 5762924,
+          "sha256": "ff95719756c1ab2a92f9ee01624278d19ef2faf7bfb0c38c5750863c0afbaf38"
+        },
+        "bg.png": {
+          "bytes": 343179,
+          "sha256": "c18faf187ba881c7eed961002010579ce97a3a31b34f8fdaeece1ac9d6cb1ba5"
+        },
+        "bg.avif": {
+          "bytes": 43157,
+          "sha256": "5f65269ba7a3d7e588a3581533983323a38b57f6a0bbfe63b10a31eb2775840e"
+        },
+        "bg.webp": {
+          "bytes": 37276,
+          "sha256": "8b8ebe486d1e1958a728945c6c0d03ef6f12fb7c5b473b3147f374b81227342b"
+        },
+        "pv.mp4": {
+          "bytes": 5007162,
+          "sha256": "fed0230b9f864b570c2c137a95ac83b662b58d67286002e074f7726b672bc64c"
+        }
+      },
+      "last_judgement_ms": 141177,
+      "preview_duration_ms": 144000,
+      "audio_ms": 144001,
+      "video_ms": 143033,
+      "slots": [
+        {
+          "slot": 2,
+          "level": "3",
+          "ma2_notes": 181
+        },
+        {
+          "slot": 3,
+          "level": "6.5",
+          "ma2_notes": 231
+        },
+        {
+          "slot": 4,
+          "level": "11.9",
+          "ma2_notes": 409
+        },
+        {
+          "slot": 5,
+          "level": "13.7",
+          "ma2_notes": 389
+        }
+      ]
+    },
+    {
+      "id": 12027,
+      "title": "Flare",
+      "source_package_sha256": "8356584c968afbbdf654564732d32fb614924616786a08d08e78da35abc0b5c5",
+      "pv_source": "SimaiHub",
+      "files": {
+        "maidata.txt": {
+          "bytes": 5174,
+          "sha256": "fac8ae03a1f98062db9b164d72007d691fd108c20d5c71b2438eba545be123ef"
+        },
+        "track.mp3": {
+          "bytes": 5626604,
+          "sha256": "a5284ab8f632352c7b7ea9634bd057bbe6e2e5c24479cdd6910f3e5be7601ada"
+        },
+        "bg.png": {
+          "bytes": 245346,
+          "sha256": "7486a21920b811add994bf62ff8efc34f93df08b818924ec12d5490d5ab8b292"
+        },
+        "bg.avif": {
+          "bytes": 22868,
+          "sha256": "ba7eaecde12ae951ef21d8b61e15e543279240ce240672062cf71e8910619c22"
+        },
+        "bg.webp": {
+          "bytes": 16996,
+          "sha256": "446c511bba52068220e5ec36719596797e33080757147811133b72549bed9df2"
+        },
+        "pv.mp4": {
+          "bytes": 3487042,
+          "sha256": "43846dca017524c59ac2e123117b8e48ed33640d2c44ef33a6a5e00e28a2322b"
+        }
+      },
+      "last_judgement_ms": 135904,
+      "preview_duration_ms": 138795,
+      "audio_ms": 140602,
+      "video_ms": 138667,
+      "slots": [
+        {
+          "slot": 2,
+          "level": "3",
+          "ma2_notes": 154
+        },
+        {
+          "slot": 3,
+          "level": "7.8",
+          "ma2_notes": 290
+        },
+        {
+          "slot": 4,
+          "level": "10.5",
+          "ma2_notes": 305
+        },
+        {
+          "slot": 5,
+          "level": "13.7",
+          "ma2_notes": 320
+        }
+      ]
+    },
+    {
+      "id": 12028,
+      "title": "Asthenosphere",
+      "source_package_sha256": "7fd22575bfae7c2a08281d695b586c9a54cf70a7fd43827e93ccea38d775b4b7",
+      "pv_source": "SimaiHub",
+      "files": {
+        "maidata.txt": {
+          "bytes": 8288,
+          "sha256": "f321d0ada277450f23d5ade19c948aa3475c07d74e8f42f934dfba5b072ecbce"
+        },
+        "track.mp3": {
+          "bytes": 5676524,
+          "sha256": "64cb621c723e6d70e097aad30adcf0dd928e6006da33d77aeac6efaa8ba16bf1"
+        },
+        "bg.png": {
+          "bytes": 333761,
+          "sha256": "5a03e2a6f67e39d32e9519d410d336c6cd58a14324ca177b8f71392955167487"
+        },
+        "bg.avif": {
+          "bytes": 38413,
+          "sha256": "614fd8c438774ac03caddeb3cd46622bf2f140139d9d719c841bde7580140df2"
+        },
+        "bg.webp": {
+          "bytes": 34080,
+          "sha256": "f9401a22296dcc2c15b49142ee7e1345570c968b05fe8fa476fca23423909b04"
+        },
+        "pv.mp4": {
+          "bytes": 5611762,
+          "sha256": "f68450ad75328198fc65a9a00c820d2edc8dbce72eeca9f4c874860358a7822b"
+        }
+      },
+      "last_judgement_ms": 135490,
+      "preview_duration_ms": 136793,
+      "audio_ms": 141848,
+      "video_ms": 140733,
+      "slots": [
+        {
+          "slot": 2,
+          "level": "4",
+          "ma2_notes": 213
+        },
+        {
+          "slot": 3,
+          "level": "8",
+          "ma2_notes": 344
+        },
+        {
+          "slot": 4,
+          "level": "11.8",
+          "ma2_notes": 560
+        },
+        {
+          "slot": 5,
+          "level": "13.9",
+          "ma2_notes": 755
+        }
+      ]
+    },
+    {
+      "id": 12029,
+      "title": "Unfollow",
+      "source_package_sha256": "e850af3c3d816419db7343b50b35271cc784c8003b03d03c73212b2e0c6a9af2",
+      "pv_source": "SimaiHub",
+      "files": {
+        "maidata.txt": {
+          "bytes": 7638,
+          "sha256": "94570964d8a3ab312c9e088487f425c14621d12ce633069d6540cdb54ee1dc83"
+        },
+        "track.mp3": {
+          "bytes": 5312684,
+          "sha256": "82d88a98266ba302e8350a7c71e028c1bb0a1c29df1760adf21b4736dc71853f"
+        },
+        "bg.png": {
+          "bytes": 358407,
+          "sha256": "1e65ca47904c2535249a63cf144bf66aae27e09f489e8f10c008b2ed684ca45d"
+        },
+        "bg.avif": {
+          "bytes": 40774,
+          "sha256": "bda5b9de9898c637023c74a406e560c049dfe5d235470d7c79b22f9c1612197d"
+        },
+        "bg.webp": {
+          "bytes": 34620,
+          "sha256": "22a137b73d28681c420b8b1b6af06140cfdb1277dbfb80e6162d387865468d9c"
+        },
+        "pv.mp4": {
+          "bytes": 17339197,
+          "sha256": "6f11dfff4e8eba7274dffd0c6a81a0d699d86d6f440239c0561eb01fbd6b8b8f"
+        }
+      },
+      "last_judgement_ms": 128449,
+      "preview_duration_ms": 129828,
+      "audio_ms": 132759,
+      "video_ms": 131700,
+      "slots": [
+        {
+          "slot": 2,
+          "level": "4",
+          "ma2_notes": 208
+        },
+        {
+          "slot": 3,
+          "level": "8",
+          "ma2_notes": 328
+        },
+        {
+          "slot": 4,
+          "level": "12",
+          "ma2_notes": 445
+        },
+        {
+          "slot": 5,
+          "level": "14.2",
+          "ma2_notes": 816
+        }
+      ]
+    },
+    {
+      "id": 12030,
+      "title": "Lunatic Vibes (Reku Mochizuki Remix)",
+      "source_package_sha256": "939039316e350337f217d1d12c95f93dc7d4eb78a77f49db6d7b8674b7ad770d",
+      "pv_source": null,
+      "files": {
+        "maidata.txt": {
+          "bytes": 9186,
+          "sha256": "67a518795cca34738b7b8c58a4bfdd953da49163c1572fe75273431042f793a0"
+        },
+        "track.mp3": {
+          "bytes": 5258924,
+          "sha256": "9cfaf0d7e318bc018c7707439861a90dc72eb07d51e45d13ceab46b8164e6faa"
+        },
+        "bg.png": {
+          "bytes": 327981,
+          "sha256": "4036a476bdce4d06832499bc9f13453437dfd698f554163b6951d95857ec0bed"
+        },
+        "bg.avif": {
+          "bytes": 36258,
+          "sha256": "e0efacdd300e7af711a27957fa2eee4b0cb9a282c543add3b0f03bf162bf2c05"
+        },
+        "bg.webp": {
+          "bytes": 33404,
+          "sha256": "15a0c9665497329f3c1b9c003e25e6c6fd522a344a4d198344b40d7a78e79e4a"
+        }
+      },
+      "last_judgement_ms": 126586,
+      "preview_duration_ms": 127756,
+      "audio_ms": 131415,
+      "video_ms": null,
+      "slots": [
+        {
+          "slot": 2,
+          "level": "4",
+          "ma2_notes": 232
+        },
+        {
+          "slot": 3,
+          "level": "8.3",
+          "ma2_notes": 339
+        },
+        {
+          "slot": 4,
+          "level": "12.2",
+          "ma2_notes": 623
+        },
+        {
+          "slot": 5,
+          "level": "14",
+          "ma2_notes": 925
+        }
+      ]
+    },
+    {
+      "id": 12031,
+      "title": "Colorfull:Encounter (K-forest Remix)",
+      "source_package_sha256": "7f4201634c7c7cf4c5c2b2481aa948128aed965ab899c9547aa96764ceda92d4",
+      "pv_source": null,
+      "files": {
+        "maidata.txt": {
+          "bytes": 9562,
+          "sha256": "6bcb0927ba02148d28d73b57271d8e5f41d037af530155a7c0cd44532f66621d"
+        },
+        "track.mp3": {
+          "bytes": 6164204,
+          "sha256": "73d025b3e17f3c18119984ca8c0442962119d24f483fd7b7ee6ba5189a6917e1"
+        },
+        "bg.png": {
+          "bytes": 368980,
+          "sha256": "c68a79cfb48a8529e079e57ef68c789eb342540252831401d1d0534ece478da8"
+        },
+        "bg.avif": {
+          "bytes": 54040,
+          "sha256": "3d62c5ebc3bfaaff97b3b215c6fe25bbc364d0fc225f3e183adc72d625629296"
+        },
+        "bg.webp": {
+          "bytes": 47702,
+          "sha256": "82767c7b1e1269a56562db3b46ebc55df30be85aee2e68048bf1f02b96625957"
+        }
+      },
+      "last_judgement_ms": 148055,
+      "preview_duration_ms": 149351,
+      "audio_ms": 154054,
+      "video_ms": null,
+      "slots": [
+        {
+          "slot": 2,
+          "level": "4",
+          "ma2_notes": 258
+        },
+        {
+          "slot": 3,
+          "level": "8.5",
+          "ma2_notes": 403
+        },
+        {
+          "slot": 4,
+          "level": "11.7",
+          "ma2_notes": 655
+        },
+        {
+          "slot": 5,
+          "level": "14",
+          "ma2_notes": 968
+        }
+      ]
+    },
+    {
+      "id": 12042,
+      "title": "メッちゅう殴打",
+      "source_package_sha256": "8bbb3b817525ea4933d5e784e03b7ccd24d81767ef8ca37f6cdea370cc6a2463",
+      "pv_source": null,
+      "files": {
+        "maidata.txt": {
+          "bytes": 8594,
+          "sha256": "d81263aafc80fb26a5f972207bf099a8b997b9acdf68f0e110f751ee462a67bf"
+        },
+        "track.mp3": {
+          "bytes": 5123564,
+          "sha256": "68ce9678c7bffa1301b7967fd79ef93cb2595b6020c8aa97a1dfa40695f1045d"
+        },
+        "bg.png": {
+          "bytes": 298659,
+          "sha256": "eda32b0642f294763a3e70c18524e68d67ba1b214f345dc57e8f2ba98ae782ae"
+        },
+        "bg.avif": {
+          "bytes": 39462,
+          "sha256": "b6baa08bb7f131b06e4d58c7b2812a47fb21e341b5f0477f05f2edb7fe75b299"
+        },
+        "bg.webp": {
+          "bytes": 36424,
+          "sha256": "0bea12eeef05cdb75d97e831431791cb3517f06070d04573e6ffa6e07e2d878a"
+        }
+      },
+      "last_judgement_ms": 126742,
+      "preview_duration_ms": 128090,
+      "audio_ms": 128032,
+      "video_ms": null,
+      "slots": [
+        {
+          "slot": 2,
+          "level": "3",
+          "ma2_notes": 190
+        },
+        {
+          "slot": 3,
+          "level": "6.8",
+          "ma2_notes": 326
+        },
+        {
+          "slot": 4,
+          "level": "11",
+          "ma2_notes": 582
+        },
+        {
+          "slot": 5,
+          "level": "13.7",
+          "ma2_notes": 979
+        }
+      ]
+    },
+    {
+      "id": 12043,
+      "title": "Elusive Enforcer",
+      "source_package_sha256": "efe67b7544aacc6e7f093ff99d78ed3fa319f7dd4a343f2931312f31b7e92cfe",
+      "pv_source": null,
+      "files": {
+        "maidata.txt": {
+          "bytes": 9132,
+          "sha256": "4527fb601143fe86f626cce4c9d48fe7fe1939ce6b01318fc00dc39befc108f2"
+        },
+        "track.mp3": {
+          "bytes": 5705324,
+          "sha256": "a263857acf37035d314aa146e0f3fe8e75cd9542a736285f551c9bf31fd3df3a"
+        },
+        "bg.png": {
+          "bytes": 354956,
+          "sha256": "d6e9fec373f2235e084d14aa72d9cf05aa86e8e6211bb0fe09fba2eef624006f"
+        },
+        "bg.avif": {
+          "bytes": 48530,
+          "sha256": "df67b5349db056a2818ae18c8396eef843a20e6442b24517a3c61e125e7b61e0"
+        },
+        "bg.webp": {
+          "bytes": 43702,
+          "sha256": "d68c6b907ec96f0f597776313edc21199c41d36d33522292263903bddcd081a1"
+        }
+      },
+      "last_judgement_ms": 137514,
+      "preview_duration_ms": 138811,
+      "audio_ms": 142581,
+      "video_ms": null,
+      "slots": [
+        {
+          "slot": 2,
+          "level": "4",
+          "ma2_notes": 230
+        },
+        {
+          "slot": 3,
+          "level": "8",
+          "ma2_notes": 399
+        },
+        {
+          "slot": 4,
+          "level": "11.8",
+          "ma2_notes": 547
+        },
+        {
+          "slot": 5,
+          "level": "13.9",
+          "ma2_notes": 999
+        }
+      ]
+    },
+    {
+      "id": 12044,
+      "title": "うたかたのせかいで",
+      "source_package_sha256": "0b2aa8f9fda2064279d0c4e4a3e3062afd800d0d73515f4fa183243a15d454c4",
+      "pv_source": null,
+      "files": {
+        "maidata.txt": {
+          "bytes": 10183,
+          "sha256": "b58c5a6c3b82e4686cec32249879949793a8f220e0a422e88e14823683e17d5e"
+        },
+        "track.mp3": {
+          "bytes": 6552044,
+          "sha256": "dbbe06b38bda07646488eb4760981e567fca19a8d579c770345206dd23d82909"
+        },
+        "bg.png": {
+          "bytes": 382136,
+          "sha256": "48396d8ad8ba62e319c6ca04e0bb16ca05e66dfad28e6d6612acd1a6718702e5"
+        },
+        "bg.avif": {
+          "bytes": 43423,
+          "sha256": "4b60bd71717334a61c567a876801290055818eb3fd46731474b47b0c8755dd6a"
+        },
+        "bg.webp": {
+          "bytes": 38578,
+          "sha256": "6d9bb463145d2ff02cc666590a8a5c01be03ba93e18ce633b5bc6ef600b89f70"
+        }
+      },
+      "last_judgement_ms": 161423,
+      "preview_duration_ms": 162533,
+      "audio_ms": 163745,
+      "video_ms": null,
+      "slots": [
+        {
+          "slot": 2,
+          "level": "5",
+          "ma2_notes": 286
+        },
+        {
+          "slot": 3,
+          "level": "8.8",
+          "ma2_notes": 470
+        },
+        {
+          "slot": 4,
+          "level": "12.4",
+          "ma2_notes": 689
+        },
+        {
+          "slot": 5,
+          "level": "14.1",
+          "ma2_notes": 939
+        }
+      ]
+    },
+    {
+      "id": 12045,
+      "title": "ガチ恋ラビリンス",
+      "source_package_sha256": "6561fdcc9c70c339211aedd1c2b5a63e35f11ed156ae9a14d2320419bc80bc08",
+      "pv_source": null,
+      "files": {
+        "maidata.txt": {
+          "bytes": 9574,
+          "sha256": "10405d6be3d9783a3d6c086da55941bab4ee174a896f80dc877ec6d4217ab508"
+        },
+        "track.mp3": {
+          "bytes": 5906924,
+          "sha256": "c3a9e1fe8d95fcde38fed2cf268d64b403a02b192a1633cacf3310b7523d251c"
+        },
+        "bg.png": {
+          "bytes": 250900,
+          "sha256": "6a6e1988213125dca884dfebfd946e1ca24359249f065d5c9bc14417bb6e3b58"
+        },
+        "bg.avif": {
+          "bytes": 41205,
+          "sha256": "54244825de30df4f0f370e2f7b9bc6f779331604adf31c0eb33676ce3b06a22e"
+        },
+        "bg.webp": {
+          "bytes": 37770,
+          "sha256": "9c52c2bb09842d8b19ab9c9c6242ee98be4867f2941a8ced79ca1a2fca21be4b"
+        }
+      },
+      "last_judgement_ms": 144648,
+      "preview_duration_ms": 145775,
+      "audio_ms": 147606,
+      "video_ms": null,
+      "slots": [
+        {
+          "slot": 2,
+          "level": "4",
+          "ma2_notes": 250
+        },
+        {
+          "slot": 3,
+          "level": "7.5",
+          "ma2_notes": 404
+        },
+        {
+          "slot": 4,
+          "level": "11.9",
+          "ma2_notes": 656
+        },
+        {
+          "slot": 5,
+          "level": "13.8",
+          "ma2_notes": 905
+        }
+      ]
+    },
+    {
+      "id": 12062,
+      "title": "物語たる迄",
+      "source_package_sha256": "263133d8b944d47d71c7f7aa2701244f6fbcb5c100fb780895b96b8469bf2073",
+      "pv_source": "SimaiHub",
+      "files": {
+        "maidata.txt": {
+          "bytes": 9018,
+          "sha256": "f5e33d2bc8d07b4a5855d9fbc0e1b0d2c28af5bc642fa2fb59ac24ffa63fa5f1"
+        },
+        "track.mp3": {
+          "bytes": 6049964,
+          "sha256": "cd9c527b5d62d6be8638daac1e3e40624d4390f69d5456a9e319f3ccafd528c8"
+        },
+        "bg.png": {
+          "bytes": 317561,
+          "sha256": "6c72329afc55962a50579fc4f880c1a4e5ff5551081cc85371655394cbc3cd02"
+        },
+        "bg.avif": {
+          "bytes": 35665,
+          "sha256": "a1d37faf56f5faf221c3b9ce92fbccb108a0fc696fd82267ab237a938099b9ea"
+        },
+        "bg.webp": {
+          "bytes": 31636,
+          "sha256": "3322d055b9600900002522fa4ae907c025470c9837d20e73a13f0a2c73efd62c"
+        },
+        "pv.mp4": {
+          "bytes": 8332123,
+          "sha256": "167aa87a18af8b1bd7eb01f077266896d41abf728f91669587d9a9f7638e1945"
+        }
+      },
+      "last_judgement_ms": 150074,
+      "preview_duration_ms": 151250,
+      "audio_ms": 151177,
+      "video_ms": 151208,
+      "slots": [
+        {
+          "slot": 2,
+          "level": "4",
+          "ma2_notes": 255
+        },
+        {
+          "slot": 3,
+          "level": "8",
+          "ma2_notes": 394
+        },
+        {
+          "slot": 4,
+          "level": "11.5",
+          "ma2_notes": 576
+        },
+        {
+          "slot": 5,
+          "level": "13.7",
+          "ma2_notes": 812
+        }
+      ]
+    },
+    {
+      "id": 12063,
+      "title": "Nefilim",
+      "source_package_sha256": "71fc757960e84ad35511e9e56e9f25239d60791fb91fe87d7429282dbdc9a5d7",
+      "pv_source": "SimaiHub",
+      "files": {
+        "maidata.txt": {
+          "bytes": 6989,
+          "sha256": "05058e378d404bf485aae29e72bfeb3e41a451f0d611b85f973529599610ab1a"
+        },
+        "track.mp3": {
+          "bytes": 5641004,
+          "sha256": "8d9c58f61cc6e79e427c44a2b07a261d7a1593270ad0087abc2057c7297e9637"
+        },
+        "bg.png": {
+          "bytes": 196315,
+          "sha256": "3f245a1816b55d87c9d00750f7a0fbffaf7fea2984c915ffb3f20f64e079566f"
+        },
+        "bg.avif": {
+          "bytes": 14699,
+          "sha256": "1e836fccd7ffa085626b362ca7d1289e15bb9d80d403111e1ecd7037efadeda1"
+        },
+        "bg.webp": {
+          "bytes": 11040,
+          "sha256": "46ec03d56d2ab961b3b3fde187dd667038737be103f39ae7bd68406047c665a4"
+        },
+        "pv.mp4": {
+          "bytes": 10041532,
+          "sha256": "fc2d88c0d0dc282def2cf928a34f167483209f8fd43a82d92d5e66e20ee644ec"
+        }
+      },
+      "last_judgement_ms": 135477,
+      "preview_duration_ms": 137381,
+      "audio_ms": 140953,
+      "video_ms": 140967,
+      "slots": [
+        {
+          "slot": 2,
+          "level": "2",
+          "ma2_notes": 157
+        },
+        {
+          "slot": 3,
+          "level": "6",
+          "ma2_notes": 247
+        },
+        {
+          "slot": 4,
+          "level": "10.5",
+          "ma2_notes": 430
+        },
+        {
+          "slot": 5,
+          "level": "13.2",
+          "ma2_notes": 720
+        }
+      ]
+    },
+    {
+      "id": 12064,
+      "title": "Light year (feat.Sea otter club)",
+      "source_package_sha256": "04d92147d85b4cac61cbdf090a34cc2cdca824202e50f7b60a6d2554490dcc08",
+      "pv_source": "SimaiHub",
+      "files": {
+        "maidata.txt": {
+          "bytes": 7121,
+          "sha256": "4de46497124de85724ce8a2eab8bab8652df9f81eb1de6907be77f5762792f31"
+        },
+        "track.mp3": {
+          "bytes": 6011564,
+          "sha256": "dd19aafe457b23f783a48e4dd384a1b3f7eb03f7442548c15b913abaede565e9"
+        },
+        "bg.png": {
+          "bytes": 221008,
+          "sha256": "b0a366c2d2d2e5d7fe3cccc1ba4c267d1757c6d0ece3fdbc986ead8ba4c676dd"
+        },
+        "bg.avif": {
+          "bytes": 18648,
+          "sha256": "27353f7a713938c216401725f69ef5f59f147ee5339b5d9429e5acb47838b4da"
+        },
+        "bg.webp": {
+          "bytes": 12516,
+          "sha256": "71d662261f47a5127fc430aff103ad54589ef4b8777afb7bd3364e743612d753"
+        },
+        "pv.mp4": {
+          "bytes": 4488176,
+          "sha256": "1da7313dee0781120df719e25612efbb8ad6dfe04f3e0056294e105ea0c23ad6"
+        }
+      },
+      "last_judgement_ms": 148838,
+      "preview_duration_ms": 150233,
+      "audio_ms": 150233,
+      "video_ms": 150250,
+      "slots": [
+        {
+          "slot": 2,
+          "level": "3",
+          "ma2_notes": 206
+        },
+        {
+          "slot": 3,
+          "level": "7",
+          "ma2_notes": 335
+        },
+        {
+          "slot": 4,
+          "level": "10",
+          "ma2_notes": 449
+        },
+        {
+          "slot": 5,
+          "level": "13.2",
+          "ma2_notes": 651
+        }
+      ]
+    },
+    {
+      "id": 12065,
+      "title": "＼ﾕｰﾓｱ／ feat. 結月ゆかり",
+      "source_package_sha256": "36ebd3ccfd389f31042080fc1d042b09567e6e70aabca8b24b9a46128272011f",
+      "pv_source": "SimaiHub",
+      "files": {
+        "maidata.txt": {
+          "bytes": 9540,
+          "sha256": "f365e53b3e695bc194c58affa02ee6c25109183eed2c85912f190220ad9e9cf6"
+        },
+        "track.mp3": {
+          "bytes": 6425324,
+          "sha256": "3205906b43fb3b92eadcac7afbd62f922e02164de08dc953b149c46c4cd427f7"
+        },
+        "bg.png": {
+          "bytes": 35059,
+          "sha256": "cda046849d0cf0fb2a35dae531a929c62742260d600c145840569f4e9f310d2d"
+        },
+        "bg.avif": {
+          "bytes": 10735,
+          "sha256": "e0774a3b61856c8a9eece7cb1cac900a185e473b510cd1738f8063c5fb8664ee"
+        },
+        "bg.webp": {
+          "bytes": 10908,
+          "sha256": "25098d939c45d49a2f79d7a3b051ac8fe11b71dfc567967a79e435700b6498e0"
+        },
+        "pv.mp4": {
+          "bytes": 8905857,
+          "sha256": "3a7e935d1ecdcb0f5ce261a63c3393cf9033e5e6ec9687b1342b8314d371b454"
+        }
+      },
+      "last_judgement_ms": 159296,
+      "preview_duration_ms": 160986,
+      "audio_ms": 160563,
+      "video_ms": 160583,
+      "slots": [
+        {
+          "slot": 2,
+          "level": "4",
+          "ma2_notes": 214
+        },
+        {
+          "slot": 3,
+          "level": "7.8",
+          "ma2_notes": 326
+        },
+        {
+          "slot": 4,
+          "level": "11.7",
+          "ma2_notes": 537
+        },
+        {
+          "slot": 5,
+          "level": "14.3",
+          "ma2_notes": 1093
+        }
+      ]
+    },
+    {
+      "id": 12068,
+      "title": "Happy Halloween",
+      "source_package_sha256": "d57a6754d850bec0b9ff15233912ff983c1967a2b5c99fa5ca294c076a3b2f8c",
+      "pv_source": "original/27/12068/pv.mp4",
+      "files": {
+        "maidata.txt": {
+          "bytes": 5565,
+          "sha256": "e50406fde0dfea62a7e9e4f3b7a5548639d3c6bd554a01cdfd78e96519ff1670"
+        },
+        "track.mp3": {
+          "bytes": 5762924,
+          "sha256": "59e7fa2508993b3fa43a38c9eb3032979ba3094e0a64f2397f4c19c28ce971fd"
+        },
+        "bg.png": {
+          "bytes": 288143,
+          "sha256": "333d176a76f9d32f65a6ddf0db9d8f23ed17b805a8df7609701462bdf91d5abd"
+        },
+        "bg.avif": {
+          "bytes": 30871,
+          "sha256": "eafd9b6fb6ddb45df1aca8213826627e71deaf76e4840ca4738d31081158d5c5"
+        },
+        "bg.webp": {
+          "bytes": 25912,
+          "sha256": "820af852c70605d4860497982df8ff7fa5b2c5373aab9337c7f79c02bf37752a"
+        },
+        "pv.mp4": {
+          "bytes": 34465965,
+          "sha256": "76d965b4da93b31b917719f5743a49540be0f712bf978aa338aa139fa6f9e274"
+        }
+      },
+      "last_judgement_ms": 133500,
+      "preview_duration_ms": 135500,
+      "audio_ms": 144001,
+      "video_ms": 144000,
+      "slots": [
+        {
+          "slot": 2,
+          "level": "2",
+          "ma2_notes": 143
+        },
+        {
+          "slot": 3,
+          "level": "5.8",
+          "ma2_notes": 245
+        },
+        {
+          "slot": 4,
+          "level": "9.8",
+          "ma2_notes": 363
+        },
+        {
+          "slot": 5,
+          "level": "13.5",
+          "ma2_notes": 417
+        }
+      ]
+    },
+    {
+      "id": 12073,
+      "title": "チェリーポップ",
+      "source_package_sha256": "4f2ba8543acdecd58df69d93e72209c76ef95e374c58d8aac033fae03d18b0a2",
+      "pv_source": "SimaiHub",
+      "files": {
+        "maidata.txt": {
+          "bytes": 8280,
+          "sha256": "ecaccd39e1a8a5dbfa4e49073dd6913985fa26819602191bc5be4562a0724833"
+        },
+        "track.mp3": {
+          "bytes": 5640044,
+          "sha256": "fa76344cf47a785bbedabc42dc16e4e104a6d78dc53174d3aef7d5971b13e8fd"
+        },
+        "bg.png": {
+          "bytes": 295021,
+          "sha256": "2cacc79c87f5b52ae48b83defcefd45ae913e154516af2b38a7821deb70f2514"
+        },
+        "bg.avif": {
+          "bytes": 40519,
+          "sha256": "3195f61781018581a6fbcc3689620d1f9cb05bea1e4fe42f5991c815279c77f9"
+        },
+        "bg.webp": {
+          "bytes": 39568,
+          "sha256": "190609377904c4cb30a998ca481e539e8f4198bc41e77d63e6b9a63d64d1de97"
+        },
+        "pv.mp4": {
+          "bytes": 7970728,
+          "sha256": "17c9da9fced95db3ba826e18e76d8dea4157f2767d0184d94db269bbc8f3e647"
+        }
+      },
+      "last_judgement_ms": 138907,
+      "preview_duration_ms": 140156,
+      "audio_ms": 140938,
+      "video_ms": 142000,
+      "slots": [
+        {
+          "slot": 2,
+          "level": "4",
+          "ma2_notes": 220
+        },
+        {
+          "slot": 3,
+          "level": "7.7",
+          "ma2_notes": 365
+        },
+        {
+          "slot": 4,
+          "level": "10.8",
+          "ma2_notes": 595
+        },
+        {
+          "slot": 5,
+          "level": "13.2",
+          "ma2_notes": 746
+        }
+      ]
+    },
+    {
+      "id": 12074,
+      "title": "モニタリング (Best Friend Remix)",
+      "source_package_sha256": "d90dc357f2cc6162c018943e8e6b841fb054f911c48ad8a5009c3162febd77b7",
+      "pv_source": "SimaiHub",
+      "files": {
+        "maidata.txt": {
+          "bytes": 6303,
+          "sha256": "be3f37a3aca324b018bfe4bece5dfe2d7acb491370d7e80778d2cbf059ac37ec"
+        },
+        "track.mp3": {
+          "bytes": 5529644,
+          "sha256": "099801f8206e80fe66382ba6b29b627d92673eae594445b8d442c7bd075c2f0a"
+        },
+        "bg.png": {
+          "bytes": 257939,
+          "sha256": "44ac88c4851aaadf00184ec02e76524871f6d3fdfd702f5383bb5fa3e6d74759"
+        },
+        "bg.avif": {
+          "bytes": 23496,
+          "sha256": "8db5ec1cb4d34f3825c89a57830d5231e1bbc889d54bc994953104696e31d518"
+        },
+        "bg.webp": {
+          "bytes": 15926,
+          "sha256": "4c73473049b031003aed158adda333a872e9dea698ff711df987783f7fd9802e"
+        },
+        "pv.mp4": {
+          "bytes": 6068574,
+          "sha256": "cce9a0146f5db85e540dbdfbeb852ece6bdc25a9d861834f0af8729db0171f85"
+        }
+      },
+      "last_judgement_ms": 136364,
+      "preview_duration_ms": 138182,
+      "audio_ms": 138182,
+      "video_ms": 138542,
+      "slots": [
+        {
+          "slot": 2,
+          "level": "2",
+          "ma2_notes": 150
+        },
+        {
+          "slot": 3,
+          "level": "6.5",
+          "ma2_notes": 247
+        },
+        {
+          "slot": 4,
+          "level": "9.7",
+          "ma2_notes": 368
+        },
+        {
+          "slot": 5,
+          "level": "13.3",
+          "ma2_notes": 686
+        }
+      ]
+    },
+    {
+      "id": 12075,
+      "title": "三不粘をエロい目で見るな",
+      "source_package_sha256": "8dae6edf7441c09c8b0c92399e763cfade36c9eb78f4d6216ad327c4344748a3",
+      "pv_source": "SimaiHub",
+      "files": {
+        "maidata.txt": {
+          "bytes": 7475,
+          "sha256": "6a896dc48de8e0f86e062bfeeb63d6c8afed931837ee3db2929282f521b08c4e"
+        },
+        "track.mp3": {
+          "bytes": 6001964,
+          "sha256": "dc39e7815e9f30498ed6c3abd16cd7faa935a4d953cf260e2af72c61136636e7"
+        },
+        "bg.png": {
+          "bytes": 222018,
+          "sha256": "aedbf42ec529530bda1f89b9b22ed0db145ee2c4ee882b8907bfe2d39f3d1520"
+        },
+        "bg.avif": {
+          "bytes": 23018,
+          "sha256": "b09e05767f7b65e28793d965fe32673d0454f8d0e5ee23ed5f105db8d09082b1"
+        },
+        "bg.webp": {
+          "bytes": 18506,
+          "sha256": "c53a2934e40b0747ded98b72b8bea7a65a6459b87cadf8b714edb4857fd299da"
+        },
+        "pv.mp4": {
+          "bytes": 10215219,
+          "sha256": "9b573e516cf90a892fd30e3054bd19836fed3a7fae04543702e0cce76c88274c"
+        }
+      },
+      "last_judgement_ms": 148500,
+      "preview_duration_ms": 150500,
+      "audio_ms": 150000,
+      "video_ms": 150000,
+      "slots": [
+        {
+          "slot": 2,
+          "level": "2",
+          "ma2_notes": 147
+        },
+        {
+          "slot": 3,
+          "level": "6",
+          "ma2_notes": 233
+        },
+        {
+          "slot": 4,
+          "level": "10",
+          "ma2_notes": 436
+        },
+        {
+          "slot": 5,
+          "level": "13.4",
+          "ma2_notes": 747
+        }
+      ]
+    },
+    {
+      "id": 12076,
+      "title": "終わってる料理番組",
+      "source_package_sha256": "a1a95a01d05d5844ef8dc5dabf9e60a6abc09fb0f20b7b4e41d73bda1aeffd92",
+      "pv_source": "SimaiHub",
+      "files": {
+        "maidata.txt": {
+          "bytes": 7718,
+          "sha256": "4beb6e54234b670f4de43718ae42be0304923cd8e55a566bc99964ded1c89822"
+        },
+        "track.mp3": {
+          "bytes": 5859884,
+          "sha256": "87a97d49e14fee2f9739c1056b58f83d2d03d5098c4635dbeb19f63086858173"
+        },
+        "bg.png": {
+          "bytes": 60446,
+          "sha256": "8beba354162c86047c793c69a82837da5e758a98c5678740628c2b543c10b0bf"
+        },
+        "bg.avif": {
+          "bytes": 11585,
+          "sha256": "32690695493c6dc0dda35dbc5e314a1d65a41394e9782fa7714c837b7faf3538"
+        },
+        "bg.webp": {
+          "bytes": 10356,
+          "sha256": "59695e1efc6769d4b213d96349bd9fa6f1e8d3d8a16aa1a3c3c80b74954342a4"
+        },
+        "pv.mp4": {
+          "bytes": 3353722,
+          "sha256": "70fed0c74890a81108d9f99ba93a4e2f9dcc08cc1a1ab63465e5af344afe1646"
+        }
+      },
+      "last_judgement_ms": 144573,
+      "preview_duration_ms": 146151,
+      "audio_ms": 146447,
+      "video_ms": 146433,
+      "slots": [
+        {
+          "slot": 2,
+          "level": "2",
+          "ma2_notes": 172
+        },
+        {
+          "slot": 3,
+          "level": "7",
+          "ma2_notes": 293
+        },
+        {
+          "slot": 4,
+          "level": "10.7",
+          "ma2_notes": 537
+        },
+        {
+          "slot": 5,
+          "level": "13.3",
+          "ma2_notes": 705
+        }
+      ]
+    },
+    {
+      "id": 111667,
+      "title": "[音]にっこり^^調査隊のテーマ",
+      "source_package_sha256": "606e3d7f2ae87743c1b62c461936bc95aa44f2158cfeba2743247e14b4ed3e1b",
+      "pv_source": null,
+      "files": {
+        "maidata.txt": {
+          "bytes": 3828,
+          "sha256": "883eb09f2fbc5fe648e4c17e46c6bc9b78587a47883bdbdac76780f9e7917eef"
+        },
+        "track.mp3": {
+          "bytes": 5002604,
+          "sha256": "4eb272e013027b04ad9bbf2fec15e6278df01dcf2ca74c05c103a3f6b03d305e"
+        },
+        "bg.png": {
+          "bytes": 241545,
+          "sha256": "7fd78a54611db349ac8810e2dabf08ae9ecc20c79f1e9b1c95ece78431c2cda0"
+        },
+        "bg.avif": {
+          "bytes": 34730,
+          "sha256": "cf7cb22cce1d7ceac4875a23a43dafce83c69cee25abe3ff629f9f341e52f35c"
+        },
+        "bg.webp": {
+          "bytes": 33540,
+          "sha256": "8dbb7be740be45ecedff36f91f1f2a077e452080180a8280f06cba82ec4e376e"
+        }
+      },
+      "last_judgement_ms": 122001,
+      "preview_duration_ms": 123333,
+      "audio_ms": 125000,
+      "video_ms": null,
+      "slots": [
+        {
+          "slot": 2,
+          "level": "14",
+          "ma2_notes": 1006
+        }
+      ]
+    },
+    {
+      "id": 111983,
+      "title": "[奏]T氏の話を信じるな",
+      "source_package_sha256": "77aeeda6890c8bdfcd9a56dd0c0386ee9ae5ae9670674933ba1e05f97083d6d7",
+      "pv_source": null,
+      "files": {
+        "maidata.txt": {
+          "bytes": 12454,
+          "sha256": "ec3122c6bc5b0c4d89ae9f4aef9c327839a5895157a584808bc0f02bfb0c3191"
+        },
+        "track.mp3": {
+          "bytes": 6548204,
+          "sha256": "59940efeea65c7a0d30712cf1155a997c48522cb7a2d03516b8cc3f9dbfe71bc"
+        },
+        "bg.png": {
+          "bytes": 170978,
+          "sha256": "2615705878bf41333851112fdc8b28e46526213b3cf94f46216bdaecfd9bf4a4"
+        },
+        "bg.avif": {
+          "bytes": 32136,
+          "sha256": "4be61530556686d2da6f6c0df8143939568d5e07437308a17163e2377c0b719f"
+        },
+        "bg.webp": {
+          "bytes": 32626,
+          "sha256": "b00c150e27d9eed3136fbc490e7c94558294f24392a632557d11fba8d4e94857"
+        }
+      },
+      "last_judgement_ms": 161119,
+      "preview_duration_ms": 162797,
+      "audio_ms": 163636,
+      "video_ms": null,
+      "slots": [
+        {
+          "slot": 5,
+          "level": "13",
+          "ma2_notes": 814
+        },
+        {
+          "slot": 6,
+          "level": "13",
+          "ma2_notes": 1042
+        }
+      ]
+    }
+  ]
+}
