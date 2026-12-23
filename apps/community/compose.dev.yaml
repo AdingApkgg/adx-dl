@@ -3,7 +3,7 @@ name: astrodx-community-dev
 
 services:
   postgres:
-    image: postgres:18
+    image: postgres:19
     environment:
       POSTGRES_USER: community
       POSTGRES_PASSWORD: community
