@@ -1,7 +1,7 @@
 import { Alert } from "@/client/components/ui/alert";
 import { Button } from "@/client/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/client/components/ui/tabs";
-import { GoogleLogoIcon } from "@phosphor-icons/react";
+import { EnvelopeSimpleIcon, GoogleLogoIcon } from "@phosphor-icons/react";
 import { dehydrate, HydrationBoundary, useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, redirect, useLocation, useSearchParams } from "react-router";
@@ -38,7 +38,7 @@ export async function loader({ context, url }: Route.LoaderArgs) {
   if (me && url.searchParams.get("reauth") !== "1" && !url.searchParams.get("error")) {
     throw redirect(safeNextPath(url.searchParams.get("next"), localizeHref("/")));
   }
-  return { dehydratedState: dehydrate(queryClient) };
+  return { dehydratedState: dehydrate(queryClient), signedIn: Boolean(me) };
 }
 
 export function meta({ matches, location }: Route.MetaArgs) {
@@ -55,7 +55,7 @@ export function meta({ matches, location }: Route.MetaArgs) {
 export default function Login({ loaderData }: Route.ComponentProps) {
   return (
     <HydrationBoundary state={loaderData.dehydratedState}>
-      <LoginContent />
+      <LoginContent signedIn={loaderData.signedIn} />
     </HydrationBoundary>
   );
 }
@@ -63,11 +63,12 @@ export default function Login({ loaderData }: Route.ComponentProps) {
 const loginMethods = ["password", "qq", "email", "totp"] as const;
 type FormLoginMethod = typeof loginMethods[number];
 
-function LoginContent() {
+function LoginContent({ signedIn }: { signedIn: boolean }) {
   const { data: options, refetch: refreshOptions, isFetching: refreshingOptions, isRefetchError } = useQuery(loginOptionsQuery(getRenderApi()));
   const [params] = useSearchParams();
   const { hash } = useLocation();
   const [preferredMethod, setPreferredMethod] = useState<FormLoginMethod>("password");
+  const forms = useRef<HTMLDivElement>(null);
   const [passkeyError, setPasskeyError] = useState<string | null>(null);
   useEffect(() => {
     setPreferredMethod(loginMethods.find(method => hash === `#login-${method}`) ?? "password");
@@ -99,8 +100,14 @@ function LoginContent() {
   ];
   const method = methods.some(item => item.id === preferredMethod) ? preferredMethod : "password";
 
-  return (
-    <main className="community-auth-page community-auth-layout">
+  // 注册和登录共用同一份验证码表单。只切换并聚焦，用户完成验证后才能发码。
+  function selectCodeMethod(value: "qq" | "email") {
+    setPreferredMethod(value);
+    requestAnimationFrame(() => forms.current?.querySelector<HTMLInputElement>(`input[name="${value}"]`)?.focus());
+  }
+
+  const signIn = (
+    <div ref={forms} className="community-auth-layout">
       <PageTitle description={reauth ? m.login_reauth_notice() : undefined}>{m.login_title()}</PageTitle>
       {callbackMessage ? <Alert role="alert" variant="destructive">{callbackMessage}</Alert> : null}
 
@@ -168,11 +175,37 @@ function LoginContent() {
         <Link to={localizeHref("/help")}>{m.site_help()}</Link>
         <Link to={localizeHref("/privacy")}>{m.privacy_link()}</Link>
       </footer>
+    </div>
+  );
+
+  return (
+    <main className="community-auth-page">
+      {!reauth && !signedIn ? (
+        <section className="community-signup" aria-labelledby="signup-title">
+          <h2 id="signup-title">{m.signup_title()}</h2>
+          <p className="text-muted-foreground">{m.signup_hint()}</p>
+          <div className="community-signup-methods">
+            <SocialSignIn next={next} reauth={false} signup />
+            <SocialSignIn next={next} reauth={false} provider="awmc" signup disabled={!options.awmc?.available} />
+            <Button type="button" variant="outline" disabled={!options.qq.available} onClick={() => selectCodeMethod("qq")}>
+              <img src="/login-icons/qq.png" alt="" width={16} height={16} className="shrink-0" />
+              {m.signup_qq()}
+            </Button>
+            <Button type="button" variant="outline" disabled={!options.email?.available} onClick={() => selectCodeMethod("email")}>
+              <EnvelopeSimpleIcon size={16} aria-hidden="true" />
+              {m.signup_email()}
+            </Button>
+          </div>
+        </section>
+      ) : null}
+      {signIn}
     </main>
   );
 }
 
-function SocialSignIn({ next, reauth, provider = "google" }: { next: string; reauth: boolean; provider?: "google" | "awmc" }) {
+function SocialSignIn({ next, reauth, provider = "google", signup, disabled }: {
+  next: string; reauth: boolean; provider?: "google" | "awmc"; signup?: boolean; disabled?: boolean;
+}) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -187,13 +220,14 @@ function SocialSignIn({ next, reauth, provider = "google" }: { next: string; rea
     } catch (failure) { setPending(false); setError(errorMessage(failure)); }
   }
 
+  const label = provider === "awmc" ? (signup ? "AWMC" : m.login_awmc()) : (signup ? "Google" : m.login_google());
   return (
     <div className="min-w-0 space-y-3">
-        <Button type="button" variant="outline" className="w-full" disabled={pending} onClick={signIn}>
+        <Button type="button" variant="outline" className="w-full" disabled={disabled || pending} onClick={signIn}>
           {provider === "awmc"
             ? <img src="/login-icons/awmc.png" alt="" width={16} height={16} className="shrink-0" />
             : <GoogleLogoIcon size={16} aria-hidden="true" />}
-          {pending ? m.login_working() : provider === "awmc" ? m.login_awmc() : m.login_google()}
+          {pending ? m.login_working() : label}
         </Button>
         {error ? <Alert variant="destructive">{error}</Alert> : null}
     </div>

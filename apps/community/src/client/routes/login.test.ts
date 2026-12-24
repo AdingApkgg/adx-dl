@@ -166,9 +166,17 @@ function expectQQTabAvailable(html: string) {
 }
 
 describe("登录页渲染", () => {
-  test("未登录：默认渲染密码表单；保留折叠区里的其他登录方式，不显示注册入口", async () => {
+  test("未登录：注册入口在折叠区外，默认渲染密码表单并保留其他登录方式", async () => {
     const html = await renderLogin(false);
 
+    const signup = html.match(/<section\b[^>]*aria-labelledby="signup-title"[^>]*>([\s\S]*?)<\/section>/)?.[1];
+    expect(signup).toContain(m.signup_title());
+    expect(signup).toContain(m.signup_qq());
+    expect(signup).toContain(m.signup_email());
+    expect(signup).toContain("Google");
+    expect(signup).toContain("AWMC");
+    expect(signup).not.toContain("<form");
+    expect(html.indexOf('id="signup-title"')).toBeLessThan(html.indexOf('id="login-password"'));
     const alternatives = html.match(/<details\b([^>]*\bid="login-social"[^>]*)>([\s\S]*?)<\/details>/);
     expect(alternatives?.[1]).not.toMatch(/\sopen(?:\s|=|$)/);
     expect(alternatives?.[2]).toContain(m.ui_login_quick_methods());
@@ -187,6 +195,7 @@ describe("登录页渲染", () => {
     const html = await renderLogin(true, "?reauth=1&next=%2Fsettings%2Faccount");
 
     expect(html).toContain(m.login_reauth_notice());
+    expect(html).not.toContain('id="signup-title"');
     expect(html).toContain('id="login-passkey"');
     expect(html).toContain(m.login_passkey_sign_in());
     expect(html).not.toContain('name="nickname"');
@@ -204,6 +213,7 @@ describe("登录页渲染", () => {
   test("已登录、没有 reauth、Google 出错回来（全局的 errorURL）：错误提示也看得到", async () => {
     const html = await renderLogin(true, "?error=state_mismatch");
 
+    expect(html).not.toContain('id="signup-title"');
     expect(html).toContain(m.error_social_failed());
   });
 });

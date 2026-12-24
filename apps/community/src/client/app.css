@@ -228,6 +228,12 @@
 .community-shell.is-login .community-layout { padding-block:clamp(1.5rem,6vh,3.5rem) 1.5rem; }
 .community-shell.is-login .community-content [id] { scroll-margin-top:.5rem; }
 html:has(.community-shell.is-login) { scroll-padding:.5rem 0; }
+.community-auth-page { display:grid; align-items:start; gap:1.5rem; }
+.community-signup { width:100%; max-width:26rem; margin-inline:auto; min-width:0; padding:1rem; border-radius:.5rem; background:color-mix(in srgb,var(--primary) 6%,var(--card)); }
+.community-signup h2 { font-size:1.25rem; line-height:1.4; font-weight:600; }
+.community-signup p { margin-block:.25rem 1rem; font-size:.875rem; line-height:1.5; }
+.community-signup-methods { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:.5rem; }
+.community-signup-methods [data-slot="button"] { width:100%; min-width:0; padding-inline:.5rem; overflow-wrap:anywhere; justify-content:center; }
 .community-auth-layout { width:100%; max-width:26rem; min-width:0; margin-inline:auto; display:grid; gap:1rem; }
 .community-auth-page :where([data-slot="button"],[data-slot="input"]) { min-height:2.75rem; }
 .community-auth-page [data-slot="button"] { height:auto; white-space:normal; }
@@ -246,8 +252,16 @@ html:has(.community-shell.is-login) { scroll-padding:.5rem 0; }
 .community-login-footer a { display:inline-flex; align-items:center; min-height:2.75rem; }
 .community-login-footer a:hover { text-decoration:underline; }
 
+@media (min-width:48rem) {
+  .community-auth-page:has(.community-signup) { grid-template-columns:minmax(0,1fr) minmax(0,1.2fr); gap:2rem; }
+  .community-signup-methods { grid-template-columns:minmax(0,1fr); }
+}
 @media (orientation:landscape) and (max-height:30rem) {
   .community-shell.is-login .community-layout { padding-block:.75rem 1rem; }
+  .community-auth-page:has(.community-signup) { grid-template-columns:minmax(10rem,1fr) minmax(0,2.6fr); gap:.75rem; }
+  .community-signup { display:grid; gap:.375rem; padding:.5rem; }
+  .community-signup p { order:1; margin:0; line-height:1.4; }
+  .community-signup-methods { grid-template-columns:minmax(0,1fr); gap:.25rem; }
   .community-auth-layout { max-width:32rem; gap:.5rem; }
   .community-login-methods[data-slot="tabs"] { gap:.625rem; }
   .community-login-fields { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:end; }
@@ -257,6 +271,11 @@ html:has(.community-shell.is-login) { scroll-padding:.5rem 0; }
   /* Let the submit button wrap before narrowing the standard verification widget. */
   .community-login-verification > div { flex:0 1 300px; min-width:0; }
   .community-login-verification > button { inline-size:auto; flex:1 0 8rem; max-width:100%; }
+}
+@media (orientation:landscape) and (max-height:22rem) {
+  .community-auth-page:has(.community-signup) { grid-template-columns:minmax(0,2fr) minmax(0,3fr); }
+  .community-signup-methods { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .community-signup-methods [data-slot="button"] { flex-direction:column; gap:.125rem; padding:.25rem; }
 }
 
 /* Account and administration use task-oriented form groups. */

@@ -35,6 +35,22 @@ export async function exerciseLoginLayout({ page, origin }) {
     const widget = main.locator('[data-test-challenge="normal"]');
     await widget.waitFor();
     assert.equal(await page.getByRole("navigation", { name: "Quick navigation", exact: true }).count(), 0, "sign-in has no fixed site navigation");
+    const firstScreen = async locator => locator.evaluate(element => {
+      const { left, right, top, bottom } = element.getBoundingClientRect();
+      return top >= 0 && bottom <= innerHeight && left >= 0 && right <= innerWidth &&
+        element.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2));
+    });
+    const signup = main.getByRole("region", { name: "Sign up" });
+    for (const [width, height] of [[320, 568], [390, 844], [568, 320], [1280, 800], [667, 375]]) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      assert.ok(await firstScreen(signup.getByRole("heading")), `signup heading visible at ${width}×${height}`);
+      for (const name of ["Google", "AWMC", "QQ code", "Email code"]) {
+        const button = signup.getByRole("button", { name, exact: true });
+        assert.ok(await firstScreen(button), `${name} visible at ${width}×${height}`);
+        assert.ok(await button.evaluate(element => element.getBoundingClientRect().height >= 44));
+      }
+    }
     for (const label of ["Open settings", "More navigation"]) {
       const trigger = page.getByRole("button", { name: label, exact: true });
       await trigger.click();
@@ -42,6 +58,8 @@ export async function exerciseLoginLayout({ page, origin }) {
       await dialog.waitFor();
       await page.keyboard.press("Escape");
       await dialog.waitFor({ state: "hidden" });
+      // The dialog leaves the accessibility tree before its closing backdrop stops intercepting clicks.
+      await page.locator('[data-slot="sheet-backdrop"]').first().waitFor({ state: "hidden" });
       const button = await trigger.elementHandle();
       await page.waitForFunction(element => document.activeElement === element, button);
     }
@@ -49,11 +67,6 @@ export async function exerciseLoginLayout({ page, origin }) {
     const google = main.getByRole("button", { name: "Sign in with Google", exact: true });
     assert.equal(await google.count(), 0, "secondary methods are not exposed until opened");
     assert.equal(await submit.isDisabled(), true, "no sign-in without a challenge token");
-    const firstScreen = async locator => locator.evaluate(element => {
-      const { left, right, top, bottom } = element.getBoundingClientRect();
-      return top >= 0 && bottom <= innerHeight && left >= 0 && right <= innerWidth &&
-        element.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2));
-    });
     for (const [label, target] of [["login methods", tabs], ["username", username], ["password", password], ["verification widget", widget], ["sign in", submit], ["other ways to sign in", alternatives]]) {
       assert.ok(await firstScreen(target), `${label} is visible and unobstructed in the first 667×375 screen`);
     }

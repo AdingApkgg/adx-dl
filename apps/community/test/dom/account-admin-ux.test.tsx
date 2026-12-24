@@ -90,6 +90,45 @@ function openAlternativeSignIn() {
   return details;
 }
 
+test("signup exposes four methods and reuses the code forms without sending anything", async () => {
+  const { client } = view("login", "/login?next=%2Fcharts%2F1", null);
+  const signup = within(screen.getByRole("region", { name: m.signup_title() }));
+  expect(signup.getAllByRole("button")).toHaveLength(4);
+  for (const name of [m.signup_qq(), m.signup_email()]) {
+    expect((signup.getByRole("button", { name }) as HTMLButtonElement).disabled).toBe(true);
+  }
+  await act(async () => {
+    client.setQueryData(["login-options"], { ...OPTIONS, qq: { available: true, botQq: "10001" }, email: { available: true } });
+  });
+  for (const [name, label, send] of [
+    [m.signup_qq(), m.login_qq_number(), m.login_qq_send()],
+    [m.signup_email(), m.login_email_address(), m.login_email_send()],
+  ] as const) {
+    const button = signup.getByRole("button", { name });
+    await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(button);
+    const panel = within(screen.getByRole("tabpanel"));
+    await waitFor(() => expect(document.activeElement).toBe(panel.getByLabelText(label)));
+    expect(panel.getByRole("button", { name: send })).toBeTruthy();
+    expect(screen.queryByLabelText(m.login_password_username())).toBeNull();
+  }
+  expect(requests.filter(request => request.method !== "GET")).toEqual([]);
+  expect(actions.social).not.toHaveBeenCalled();
+});
+
+test.each(["Google", "AWMC"])("%s signup preserves the destination and onboards new accounts only", async name => {
+  actions.social.mockResolvedValueOnce({ error: { code: "invalid_code" } });
+  view("login", "/login?next=%2Fcharts%2F1", null);
+  const signup = within(screen.getByRole("region", { name: m.signup_title() }));
+  fireEvent.click(signup.getByRole("button", { name }));
+  const provider = name.toLowerCase();
+  await waitFor(() => expect(actions.social).toHaveBeenCalledWith({
+    provider, callbackURL: `/charts/1#login=${provider}`,
+    newUserCallbackURL: `/onboarding?next=%2Fcharts%2F1#login=${provider}`,
+    errorCallbackURL: "/login?next=%2Fcharts%2F1",
+  }));
+});
+
 test.each([
   ["QQ", "tab", () => "QQ"],
   ["Google", "button", m.login_google],
@@ -119,6 +158,7 @@ test("unsafe login destination is never sent to the authorization provider", asy
 });
 test("login mounts only the chosen form and honors existing method links", async () => {
   view("login", "/login?reauth=1#login-qq", null);
+  expect(screen.queryByRole("region", { name: m.signup_title() })).toBeNull();
   const tabs = screen.getByRole("tablist", { name: m.ui_auth_navigation() });
   const qq = within(tabs).getByRole("tab", { name: "QQ" });
   const password = within(tabs).getByRole("tab", { name: m.login_password_label() });
