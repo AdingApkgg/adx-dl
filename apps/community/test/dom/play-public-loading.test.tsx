@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { type ComponentProps, StrictMode } from "react";
 import { MemoryRouter } from "react-router";
 import { beforeEach, expect, test, vi } from "vitest";
@@ -113,7 +113,7 @@ test("guest Restart checks the version again and hands the decoded audio to a fr
   fireEvent.click(screen.getByRole("button", { name: m.play_pause() }));
   fireEvent.click(screen.getByRole("button", { name: m.play_restart() }));
   const start = await screen.findByRole("button", { name: m.play_start() });
-  expect(document.activeElement).toBe(start);
+  await waitFor(() => expect(document.activeElement).toBe(start));
   expect(player).toHaveBeenCalledTimes(2);
   expect(dispose).toHaveBeenCalledTimes(1);
   expect(decodeAudioData).toHaveBeenCalledTimes(1);
