@@ -1,0 +1,4 @@
+hydrated after 262 ms
+form wraps input: false
+post-hydration search on https://adxdls.saop.cc OK, cards: 2
+control passed
