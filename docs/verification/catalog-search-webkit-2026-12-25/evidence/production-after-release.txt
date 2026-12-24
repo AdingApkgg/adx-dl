@@ -1,0 +1,10 @@
+PANDORA 2
+潘多拉 2
+no-such-chart-7c493d 0
+东方 24
+PANDORA 2
+潘多拉 2
+cleared 24
+catalog search passed
+home search passed
+WebKit 27.2 catalog search checks passed
