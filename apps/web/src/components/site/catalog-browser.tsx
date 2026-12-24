@@ -1269,7 +1269,7 @@ export function CatalogBrowser({
       <div role="search" aria-label={dictionary.searchLabel} className="relative min-w-0 flex-1">
         <SearchIcon
           aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+          className="pointer-events-none absolute top-1/2 left-3 size-6 -translate-y-1/2 text-muted-foreground"
         />
         <Input
           ref={searchInputRef}
@@ -1279,9 +1279,7 @@ export function CatalogBrowser({
           // The header's search icon focuses this box directly when the browse
           // route is already mounted (no navigation to hang the ?focus= param on).
           data-catalog-search=""
-          // Solid card fill + shadow so the box reads clearly against the page's
-          // tinted gradient (a transparent input blends into it).
-          className={cn("h-11 border-border bg-background pl-9", inputValue && "pr-12")}
+          className={cn("pl-12", inputValue && "pr-12")}
           placeholder={dictionary.searchPlaceholder}
           value={inputValue}
           onChange={(event) => {
@@ -1305,9 +1303,9 @@ export function CatalogBrowser({
             type="button"
             aria-label={dictionary.clearSearch}
             onClick={clearSearch}
-            className="absolute top-1/2 right-0 inline-flex size-11 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="absolute top-1/2 right-1 inline-flex size-12 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
-            <XIcon className="size-4" />
+            <XIcon className="size-6" />
           </button>
         ) : null}
       </div>
@@ -1318,7 +1316,7 @@ export function CatalogBrowser({
         locale={locale}
         label={dictionary.randomChart}
         iconOnly
-        className="size-11 shadow-none"
+        className="size-12 shadow-none"
         pool={randomPool}
       />
       </div>
@@ -1330,7 +1328,7 @@ export function CatalogBrowser({
         onClick={() => setFiltersOpen((open) => !open)}
         aria-expanded={filtersOpen}
         aria-controls={filtersPanelId}
-        className="flex min-h-11 w-fit items-center gap-2 rounded-lg px-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        className="flex min-h-12 w-fit items-center gap-2 rounded-md px-2 text-sm font-medium text-primary transition-colors hover:bg-primary/5 focus-visible:bg-primary/12"
       >
         <ListFilterIcon className="size-4" />
         {dictionary.advancedFilters}
@@ -1504,7 +1502,6 @@ export function CatalogBrowser({
               min={levelBounds[0]}
               max={levelBounds[1]}
               step={1}
-              minStepsBetweenThumbs={0}
               onValueChange={commitLevelRange}
               gradient={levelGradient}
               reversed
@@ -1618,7 +1615,6 @@ export function CatalogBrowser({
               min={bpmBounds[0]}
               max={bpmBounds[1]}
               step={5}
-              minStepsBetweenThumbs={0}
               onValueChange={commitBpmRange}
               gradient={BPM_GRADIENT}
               reversed
@@ -1884,12 +1880,13 @@ export function CatalogBrowser({
           className="pointer-events-none absolute -inset-x-3 -inset-y-2 -z-10 rounded-xl border border-border/60 bg-background/95 shadow-md"
         />
         <div className="flex flex-wrap items-center gap-2">
-          {/* Radix's trigger is a <button>, so the label is tied by id rather
+          {/* The sort trigger is a <button>, so the label is tied by id rather
               than wrapped in a <label>. */}
           <span id={sortLabelId} className="sr-only">
             {dictionary.sortLabel}
           </span>
           <Select
+            items={dictionary.sortOptions}
             value={sort}
             onValueChange={(value) => {
               setSort(parseCatalogSortId(value) ?? DEFAULT_CATALOG_SORT);
@@ -1901,11 +1898,7 @@ export function CatalogBrowser({
                 aria-hidden="true"
                 className="size-3.5 text-muted-foreground"
               />
-              {/* Explicit children, not Radix's implicit value text: that text
-                  is portalled out of the selected <SelectItem>, which only
-                  exists while the dropdown is open — so the trigger would render
-                  blank in the static HTML and until the first open. */}
-              <SelectValue>{dictionary.sortOptions[sort]}</SelectValue>
+              <SelectValue />
             </SelectTrigger>
             <SelectContent>
               {CATALOG_SORT_IDS.map((id) => (

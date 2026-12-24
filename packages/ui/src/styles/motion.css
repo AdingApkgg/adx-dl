@@ -1,6 +1,6 @@
 @import "./motion-tokens.css";
 
-/* CSS adapters approximate the spatial springs for finite Radix surfaces.
+/* CSS adapters approximate the spatial springs for Base UI surfaces.
    Motion owns interactive springs; no element has two transform owners. */
 [data-motion-surface] {
   --adx-surface-x: 0px;
@@ -25,37 +25,29 @@
   --adx-surface-x: var(--adx-motion-distance-lg);
   --adx-surface-y: 0px;
 }
-/* Transitions preserve the current presentation when opening is reversed.
-   The invisible presence animation only lets Radix retain a closing node. */
+/* Base UI keeps the popup mounted for its exit transition. Its resting
+   state must also be visible when reduced motion skips the entry frame. */
 [data-motion-surface] {
-  opacity: 0;
+  opacity: 1;
   transform: translate(0, 0) scale(1);
   transition-property: opacity, transform;
   transition-duration: var(--adx-surface-duration);
   transition-timing-function: var(--adx-motion-easing-enter);
 }
-[data-motion-surface][data-state="open"],
-[data-motion-surface][data-state="delayed-open"],
-[data-motion-surface][data-state="instant-open"] {
-  opacity: 1;
-  animation: adx-presence-enter 1ms;
+[data-motion-surface][data-starting-style] {
+  opacity: 0;
+  transform: translate(var(--adx-surface-x), var(--adx-surface-y)) scale(var(--adx-surface-scale));
 }
-@starting-style {
-  [data-motion-surface][data-state="open"],
-  [data-motion-surface][data-state="delayed-open"],
-  [data-motion-surface][data-state="instant-open"] {
-    opacity: 0;
-    transform: translate(var(--adx-surface-x), var(--adx-surface-y)) scale(var(--adx-surface-scale));
-  }
-}
-[data-motion-surface][data-state="closed"] {
+[data-motion-surface][data-ending-style] {
   opacity: 0;
   transition-duration: var(--adx-motion-duration-fast);
   transition-timing-function: var(--adx-motion-easing-exit);
-  animation: adx-presence-exit var(--adx-motion-duration-fast);
 }
-@keyframes adx-presence-enter { from { --adx-motion-presence: 0; } to { --adx-motion-presence: 1; } }
-@keyframes adx-presence-exit { from { --adx-motion-presence: 1; } to { --adx-motion-presence: 0; } }
+/* Item-aligned selects must stay under the pointer during measurement. */
+[data-motion-surface][data-motion-instant] {
+  transition: none;
+  transform: none;
+}
 
 [data-slot="button"], [data-slot="tabs-trigger"] {
   transition-duration: var(--adx-motion-duration-fast);
@@ -77,6 +69,7 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     animation-delay: 0s !important;
+    transition-property: none !important;
     transition-duration: 0s !important;
     transition-delay: 0s !important;
     scroll-behavior: auto !important;
@@ -84,19 +77,18 @@
   html:not([data-motion="on"]) [data-motion-press="css"]:active { scale: none; }
   html:not([data-motion="on"]) .shimmer-sweep { animation: none !important; }
 }
-/* The effective attribute also covers the temporary compatibility override. */
+/* Removing the property cancels transitions that started on the same click
+   as the preference change. Duration alone only affects new transitions. */
 html[data-reduced-motion] *,
 html[data-reduced-motion] *::before,
 html[data-reduced-motion] *::after {
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
   animation-delay: 0s !important;
+  transition-property: none !important;
   transition-duration: 0s !important;
   transition-delay: 0s !important;
   scroll-behavior: auto !important;
 }
 html[data-reduced-motion] [data-motion-press="css"]:active { scale: none; }
 html[data-reduced-motion] .shimmer-sweep { animation: none !important; }
-
-/* Radix item-aligned selects position the selected row under the trigger. */
-[data-motion-surface][data-align-trigger="true"] { animation: none; transition: none; }

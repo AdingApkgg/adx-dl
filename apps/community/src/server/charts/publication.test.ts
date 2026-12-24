@@ -1793,7 +1793,7 @@ test('live discovery matches aliases, same-slot dimensions and removes corrupted
  const {updateChart}=await import('./service');const {publishChart,withdrawChart}=await import('./publication');
  const {searchPublic,suggestPublic}=await import('../discovery/search');const {parseDiscoveryInput}=await import('@/shared/discovery-search');
  const owner=await readyOwner(fixture.ctx);let c=await createChart(fixture.ctx,owner,(await chartFile(owner,{title:'Discovery controlled source',designer:'OneSlot'})).file.id);
- const token='Alias'+crypto.randomUUID();c=await updateChart(fixture.ctx,owner,c.id,{expectedRevision:c.revision,aliases:[token]});
+ const token=`Alias${crypto.randomUUID()}`;c=await updateChart(fixture.ctx,owner,c.id,{expectedRevision:c.revision,aliases:[token]});
  const search=(extra:Record<string,string>={})=>searchPublic(fixture.ctx,parseDiscoveryInput(new URLSearchParams({q:token,type:'charts',...extra})));
  expect((await search()).groups.charts.total).toBe(0);
  c=await publishChart(fixture.ctx,owner,c.id,{expectedRevision:c.revision,versionId:c.currentVersionId,confirmOriginalArchive:true});
@@ -1805,8 +1805,17 @@ test('live discovery matches aliases, same-slot dimensions and removes corrupted
  const [v]=await fixture.ctx.db.select().from(chartVersions).where(eq(chartVersions.id,c.currentVersionId));
  const [d]=await fixture.ctx.db.select().from(blobDerivatives).where(eq(blobDerivatives.id,v.previewDerivativeId!));
  const [o]=await fixture.ctx.db.select().from(derivedObjects).where(eq(derivedObjects.id,d.derivedObjectId!));
- await fixture.ctx.db.update(derivedObjects).set({properties:{chartPreview:{...o.properties.chartPreview as object,unknown:true}}}).where(eq(derivedObjects.id,o.id));
- expect((await search()).groups.charts.total).toBe(0);expect(await suggestPublic(fixture.ctx,token)).toEqual([]);
- await fixture.ctx.db.update(derivedObjects).set({properties:o.properties}).where(eq(derivedObjects.id,o.id));
+ for(const invalid of [
+   {mime:'application/octet-stream',properties:o.properties},
+   {mime:o.mime,properties:{chartPreview:{...o.properties.chartPreview as object,unknown:true}}},
+ ]){
+   await fixture.ctx.db.update(derivedObjects).set(invalid).where(eq(derivedObjects.id,o.id));
+   const hidden=await search();
+   expect(hidden.groups.charts.total).toBe(0);
+   expect(hidden.facets).toEqual({tags:[],levels:[],designers:[]});
+   expect(await suggestPublic(fixture.ctx,token)).toEqual([]);
+ }
+ await fixture.ctx.db.update(derivedObjects).set({mime:o.mime,properties:o.properties}).where(eq(derivedObjects.id,o.id));
+ expect((await search()).groups.charts.total).toBe(1);
  await withdrawChart(fixture.ctx,owner,c.id,c.revision);expect((await search()).groups.charts.total).toBe(0);
 });

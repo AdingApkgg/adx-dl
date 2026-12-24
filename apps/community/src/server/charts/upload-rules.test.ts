@@ -32,11 +32,18 @@ const input = (size: number, purpose: "avatar"|"chart-source" = "chart-source") 
   purpose, name: purpose === "avatar" ? "photo.png" : "chart.zip", size,
   sha256:createHash("sha256").update(crypto.randomUUID()).digest("hex"),
 });
-async function readyFile(ownerId: string, purpose: "avatar"|"chart-source", size: number) {
-  const sha256 = createHash("sha256").update(crypto.randomUUID()).digest("hex");
-  const [blob] = await ctx.db.insert(blobs).values({sha256,size,policyId,key:`objects/${sha256}`,state:"ready",verifiedAt:new Date(),detectedMime:"application/zip"}).returning();
-  await ctx.db.insert(files).values({ownerId,blobId:blob.id,size,purpose,originalName:"history.zip",state:"ready"});
-  await ctx.db.insert(storageUsage).values({userId:ownerId,usedBytes:size});
+async function readyCharts(ownerId: string, usedBytes: number) {
+  // Account for an almost-full quota using valid individual chart sizes.
+  const rows = Array.from({ length: Math.ceil(usedBytes / chartUploadRule.maxSize) }, (_, index) => {
+    const sha256 = createHash("sha256").update(crypto.randomUUID()).digest("hex");
+    const size = Math.min(chartUploadRule.maxSize, usedBytes - index * chartUploadRule.maxSize);
+    return { sha256, size, policyId, key: `objects/${sha256}`, state: "ready" as const, verifiedAt: new Date(), detectedMime: "application/zip" };
+  });
+  const originals = await ctx.db.insert(blobs).values(rows).returning({ id: blobs.id, size: blobs.size });
+  await ctx.db.insert(files).values(originals.map(blob => ({
+    ownerId, blobId: blob.id, size: blob.size, purpose: "chart-source" as const, originalName: "history.zip", state: "ready" as const,
+  })));
+  await ctx.db.insert(storageUsage).values({ userId: ownerId, usedBytes });
 }
 test("chart limits reject oversize before sessions or physical IO",async()=>{
   const id = await owner();
@@ -45,7 +52,7 @@ test("chart limits reject oversize before sessions or physical IO",async()=>{
 });
 test("purpose quotas count ready originals and reservations independently; active cap remains shared",async()=>{
   const id = await owner();
-  await readyFile(id,"chart-source",chartUploadRule.quota-64);
+  await readyCharts(id, chartUploadRule.quota - 64);
   const avatar = await initUpload(ctx,id,input(8_388_608,"avatar"),crypto.randomUUID());
   const chart = await initUpload(ctx,id,input(64),crypto.randomUUID());
   await expect(initUpload(ctx,id,input(1),crypto.randomUUID())).rejects.toMatchObject({code:"QUOTA_EXCEEDED"});

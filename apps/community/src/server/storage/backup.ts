@@ -25,7 +25,7 @@ import { objectKey } from "./keys";
 import { processAvatar } from "../../media-worker/avatar";
 import { RECIPE_BUILD } from "../../media-worker/image-child";
 import { processChart } from "../../media-worker/chart-child";
-import { currentChartRecipeBuild, CHART_PREVIEW_MIME } from "../charts/recipe";
+import { AVATAR_RECIPE_BUILD, nativeRecipeBuilds, CHART_PREVIEW_MIME } from "../charts/recipe";
 import { chartManifestBytes, validateChartPreviewManifest } from "../charts/artifact";
 import { assertStorageNamespace } from "../../worker/storage-delete";
 import {
@@ -249,17 +249,16 @@ async function releaseUnwrittenRebuild(ctx: StorageContext, claim: RebuildClaim)
     await tx.update(derivedObjects).set({ leaseUntil: null, properties: { ...output.properties, rebuild: marker } }).where(eq(derivedObjects.id, output.id));
   });
 }
-/** Independent of upload_sessions. Only current verified source/recipe/physical identities can repair bytes. */
+/** Independent of upload_sessions. Only verified source/recipe/physical identities can repair bytes. */
 export async function rebuildDerivedIntent(
   ctx: StorageContext,
   intent: DerivedRebuildIntent,
 ): Promise<boolean> {
-  if (
-    ctx.config.role !== "media" ||
-    ctx.config.recipeBuild !== RECIPE_BUILD ||
-    (intent.recipe === "avatar-v1" ? intent.recipeBuild !== RECIPE_BUILD : intent.recipeBuild !== currentChartRecipeBuild())
-  )
+  const [current, previous] = nativeRecipeBuilds(intent.recipe === "avatar-v1" ? "avatar" : "chart-source");
+  if (ctx.config.role !== "media" || ctx.config.recipeBuild !== RECIPE_BUILD || RECIPE_BUILD !== AVATAR_RECIPE_BUILD ||
+    (intent.recipeBuild !== current && intent.recipeBuild !== previous))
     throw fail();
+  const runtime = intent.recipeBuild === previous ? "legacy" : "current";
   const [snapshot] = await ctx.db
     .select()
     .from(derivedObjects)
@@ -302,15 +301,14 @@ export async function rebuildDerivedIntent(
       signal,
     );
     const outputPath = join(directory, "output");
+    const trackChild = (state: "started" | "reaped") => { childUnreaped = state === "started"; };
     let result: { hash:string;size:number;mime:string };
     if(intent.recipe === "chart-preview-v1") {
-      const inspection = await processChart(original.path,outputPath,signal);
+      const inspection = await processChart(original.path, outputPath, signal, trackChild, undefined, runtime);
       const expected = validateChartPreviewManifest(claim.output.properties.chartPreview,claim.output.size);
       if(!chartManifestBytes(expected).equals(chartManifestBytes(inspection.manifest))) throw fail();
       result = {hash:inspection.artifact.sha256,size:inspection.artifact.size,mime:CHART_PREVIEW_MIME};
-    } else result = await processAvatar(original.path, outputPath, signal, (state) => {
-      childUnreaped = state === "started";
-    });
+    } else result = await processAvatar(original.path, outputPath, signal, trackChild, runtime);
     if (result.hash !== claim.output.outputSha256) {
       // Private chart summaries/assets are immutable; a missing recorded build stays closed.
       if(intent.recipe === "chart-preview-v1") throw fail();

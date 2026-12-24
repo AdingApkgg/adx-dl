@@ -12,7 +12,7 @@ import {
 import type { DbTransaction, StorageContext } from "../server/storage/contracts";
 import { StorageError } from "../server/storage/errors";
 import { objectKey } from "../server/storage/keys";
-import { recipeBuildFor } from "../server/charts/recipe";
+import { compatibleRecipeBuilds, recipeBuildFor } from "../server/charts/recipe";
 import { withStorageTransaction } from "../server/storage/transactions";
 import { settleSuccessfulQuarantineDelete, withPurgeTransaction, type PurgeBudget } from "../server/storage/publication";
 import { assertStorageNamespace, storageNamespaceCandidate } from "./storage-delete";
@@ -462,7 +462,10 @@ export async function requestMissingDerivedRebuild(
       // Content-addressed outputs may be shared by historical and current builds.
       // Prefer a build this deployment can reproduce without changing the recorded output.
       .orderBy(sql`case when (${blobDerivatives.recipe}='chart-preview-v1' and ${blobDerivatives.recipeBuild}=${recipeBuildFor(ctx, "chart-source")})
-        or (${blobDerivatives.recipe}='avatar-v1' and ${blobDerivatives.recipeBuild}=${recipeBuildFor(ctx, "avatar")}) then 0 else 1 end`, blobDerivatives.id)
+        or (${blobDerivatives.recipe}='avatar-v1' and ${blobDerivatives.recipeBuild}=${recipeBuildFor(ctx, "avatar")}) then 0
+        when (${blobDerivatives.recipe}='chart-preview-v1' and ${inArray(blobDerivatives.recipeBuild, compatibleRecipeBuilds(ctx, "chart-source"))})
+        or (${blobDerivatives.recipe}='avatar-v1' and ${inArray(blobDerivatives.recipeBuild, compatibleRecipeBuilds(ctx, "avatar"))}) then 1
+        else 2 end`, blobDerivatives.id)
       .limit(1);
   const [source] = budget ? await withPurgeTransaction(ctx.db, budget, query) : await query(ctx.db);
   if (!source) return false;

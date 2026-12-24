@@ -276,7 +276,7 @@ test.skipIf(!process.env.STORAGE_TEST_FIXTURE_PATH)(
           const id = crypto.randomUUID();
           await f.ctx.db
             .insert(uploadAttempts)
-            .values({ ...attempt, id, tempKey: attempt.tempKey + "-replacement" });
+            .values({ ...attempt, id, tempKey: `${attempt.tempKey}-replacement` });
           await f.ctx.db
             .update(storageBudget)
             .set({

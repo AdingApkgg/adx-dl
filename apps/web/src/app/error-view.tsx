@@ -97,11 +97,11 @@ export function ErrorView({ error, reset, locale: fixedLocale }: ErrorViewProps)
       </RevealItem>
       <RevealItem delay={0.3} className="mt-2 flex flex-wrap items-center justify-center gap-2">
         <Button onClick={reset}>{copy.retry}</Button>
-        <Button variant="outline" asChild>
-          <Link href={buildLocalePath("/", locale)}>{copy.backHome}</Link>
+        <Button variant="outline" nativeButton={false} role="link" render={<Link href={buildLocalePath("/", locale)} />}>
+          {copy.backHome}
         </Button>
-        <Button variant="outline" asChild>
-          <Link href={buildLocalePath("/charts", locale)}>{copy.browseCharts}</Link>
+        <Button variant="outline" nativeButton={false} role="link" render={<Link href={buildLocalePath("/charts", locale)} />}>
+          {copy.browseCharts}
         </Button>
       </RevealItem>
       {error.digest ? (

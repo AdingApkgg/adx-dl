@@ -1,5 +1,5 @@
 import type { ChartDifficulty, PublicChartDto } from "./charts";
-import { parsePublicChartFilters, publicChartFiltersFromParams, publicChartSearchParams, type PublicChartFilters } from "./public-chart-search";
+import { publicChartFiltersFromParams, publicChartSearchParams, type PublicChartFilters } from "./public-chart-search";
 export const SEARCH_TYPES = ["charts", "authors", "lists", "topics"] as const;
 export type SearchType = typeof SEARCH_TYPES[number];
 export type SearchKind = "all" | SearchType;

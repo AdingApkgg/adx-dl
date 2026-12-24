@@ -54,7 +54,7 @@ x-storage-env: &storage-env
   STORAGE_S3_ENDPOINT: http://seaweedfs:8333
   STORAGE_TEMP_DIR: /storage-capacity
   STORAGE_CAPACITY_DIR: /storage-capacity
-  STORAGE_RECIPE_BUILD: avatar-v1.sharp-0.35.5.vips-8.18.7.rotate-srgb-cover512-centre-white-jpeg85-baseline-strip.container-v1
+  STORAGE_RECIPE_BUILD: avatar-v1.sharp-0.35.6.vips-8.18.8.rotate-srgb-cover512-centre-white-jpeg85-baseline-strip.container-v1
   STORAGE_RESTORE_STATE_DIR: /storage-state
   NO_PROXY: seaweedfs,postgres,redis,web,localhost,127.0.0.1
 

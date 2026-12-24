@@ -8,6 +8,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "./motion.css";
+@import "./material.css";
 
 /* Tailwind only scans the app's own directory, so the package points it at
    its own source. The path is relative to this file: apps need not know where
@@ -66,13 +67,6 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
 :root {
@@ -84,23 +78,23 @@
      zh tree) could otherwise pick Japanese glyph forms for unified Han. */
   --site-font-sans: "Noto Sans Variable", ui-sans-serif, system-ui, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
   --site-font-mono: "SFMono-Regular", "Menlo", "Monaco", "Consolas", "Liberation Mono", monospace;
-  --background: oklch(0.99 0.01 260);
-  --foreground: oklch(0.22 0.03 264);
-  --card: oklch(1 0.01 260);
-  --card-foreground: oklch(0.22 0.03 264);
-  --popover: oklch(1 0.01 260);
-  --popover-foreground: oklch(0.22 0.03 264);
-  --primary: oklch(0.58 0.19 263);
-  --primary-foreground: oklch(0.98 0.01 260);
-  --secondary: oklch(0.95 0.03 255);
-  --secondary-foreground: oklch(0.26 0.04 264);
-  --muted: oklch(0.96 0.02 255);
-  --muted-foreground: oklch(0.49 0.03 257);
-  --accent: oklch(0.95 0.04 248);
-  --accent-foreground: oklch(0.28 0.04 264);
+  --background: oklch(0.9851 0 0);
+  --foreground: oklch(0.24776 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: var(--foreground);
+  --popover: oklch(1 0 0);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.4828 0.14302 271.07);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.93902 0.01628 278.5);
+  --secondary-foreground: oklch(0.35599 0.09841 269.58);
+  --muted: oklch(0.97015 0 0);
+  --muted-foreground: oklch(0.49261 0 0);
+  --accent: oklch(0.95274 0.01379 272.69);
+  --accent-foreground: oklch(0.35599 0.09841 269.58);
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.89 0.02 255);
-  --input: oklch(0.89 0.02 255);
+  --border: rgb(0 0 0 / 12%);
+  --input: rgb(0 0 0 / 42%);
   /* Focus indicators must clear 3:1 against the adjacent surface (WCAG 2.2
      1.4.11). The former 0.72 L only reached 2.4:1 on the near-white light
      background; the dark theme keeps its own lighter value below. */
@@ -110,14 +104,14 @@
   --chart-3: oklch(0.61 0.12 285);
   --chart-4: oklch(0.56 0.1 240);
   --chart-5: oklch(0.49 0.08 220);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.98 0.01 255);
-  --sidebar-foreground: oklch(0.22 0.03 264);
-  --sidebar-primary: oklch(0.58 0.19 263);
-  --sidebar-primary-foreground: oklch(0.98 0.01 260);
+  --radius: 0.25rem;
+  --sidebar: var(--card);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
   --sidebar-accent: oklch(0.95 0.03 255);
   --sidebar-accent-foreground: oklch(0.26 0.04 264);
-  --sidebar-border: oklch(0.89 0.02 255);
+  --sidebar-border: var(--border);
   --sidebar-ring: oklch(0.52 0.15 259);
   color-scheme: light;
 }
@@ -133,36 +127,36 @@
 }
 
 .dark {
-  --background: oklch(0.18 0.03 264);
-  --foreground: oklch(0.97 0.01 260);
-  --card: oklch(0.23 0.03 262);
-  --card-foreground: oklch(0.97 0.01 260);
-  --popover: oklch(0.23 0.03 262);
-  --popover-foreground: oklch(0.97 0.01 260);
-  --primary: oklch(0.74 0.17 252);
-  --primary-foreground: oklch(0.16 0.03 264);
-  --secondary: oklch(0.28 0.03 262);
-  --secondary-foreground: oklch(0.97 0.01 260);
-  --muted: oklch(0.27 0.03 262);
-  --muted-foreground: oklch(0.76 0.03 255);
-  --accent: oklch(0.3 0.04 250);
-  --accent-foreground: oklch(0.97 0.01 260);
+  --background: oklch(0.1822 0 0);
+  --foreground: oklch(0.97015 0 0);
+  --card: oklch(0.23503 0 0);
+  --card-foreground: var(--foreground);
+  --popover: oklch(0.30118 0 0);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.83172 0.08397 275.5);
+  --primary-foreground: oklch(0.29474 0.10299 268.79);
+  --secondary: oklch(0.33522 0.04294 274.8);
+  --secondary-foreground: oklch(0.93413 0.03158 276.01);
+  --muted: oklch(0.26448 0 0);
+  --muted-foreground: oklch(0.79837 0 0);
+  --accent: oklch(0.32427 0.03283 272.42);
+  --accent-foreground: oklch(0.93413 0.03158 276.01);
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 10%);
+  --border: rgb(255 255 255 / 12%);
+  --input: rgb(255 255 255 / 50%);
   --ring: oklch(0.72 0.11 259);
   --chart-1: oklch(0.74 0.17 252);
   --chart-2: oklch(0.68 0.14 220);
   --chart-3: oklch(0.63 0.13 285);
   --chart-4: oklch(0.58 0.11 240);
   --chart-5: oklch(0.52 0.09 220);
-  --sidebar: oklch(0.21 0.03 264);
-  --sidebar-foreground: oklch(0.97 0.01 260);
-  --sidebar-primary: oklch(0.74 0.17 252);
-  --sidebar-primary-foreground: oklch(0.16 0.03 264);
+  --sidebar: var(--card);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
   --sidebar-accent: oklch(0.28 0.03 262);
   --sidebar-accent-foreground: oklch(0.97 0.01 260);
-  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-border: var(--border);
   --sidebar-ring: oklch(0.72 0.11 259);
   color-scheme: dark;
 }
@@ -170,10 +164,10 @@
 /* User-selectable interface accents. Neutral surfaces remain stable so each
    preset keeps the same contrast and only the interactive brand color moves. */
 :root[data-accent="violet"] {
-  --primary: oklch(0.57 0.22 294);
+  --primary: oklch(0.53 0.21 294);
   --primary-foreground: oklch(0.98 0.01 290);
   --ring: oklch(0.52 0.19 294);
-  --sidebar-primary: oklch(0.57 0.22 294);
+  --sidebar-primary: oklch(0.53 0.21 294);
   --sidebar-primary-foreground: oklch(0.98 0.01 290);
 }
 .dark[data-accent="violet"] {
@@ -184,10 +178,10 @@
   --sidebar-primary-foreground: oklch(0.17 0.03 290);
 }
 :root[data-accent="teal"] {
-  --primary: oklch(0.55 0.15 180);
+  --primary: oklch(0.48 0.105 180);
   --primary-foreground: oklch(0.98 0.01 180);
   --ring: oklch(0.5 0.12 180);
-  --sidebar-primary: oklch(0.55 0.15 180);
+  --sidebar-primary: oklch(0.48 0.105 180);
   --sidebar-primary-foreground: oklch(0.98 0.01 180);
 }
 .dark[data-accent="teal"] {
@@ -198,10 +192,10 @@
   --sidebar-primary-foreground: oklch(0.16 0.03 180);
 }
 :root[data-accent="orange"] {
-  --primary: oklch(0.62 0.18 52);
+  --primary: oklch(0.515 0.14 49);
   --primary-foreground: oklch(0.99 0.01 70);
   --ring: oklch(0.53 0.14 58);
-  --sidebar-primary: oklch(0.62 0.18 52);
+  --sidebar-primary: oklch(0.515 0.14 49);
   --sidebar-primary-foreground: oklch(0.99 0.01 70);
 }
 .dark[data-accent="orange"] {
@@ -212,10 +206,10 @@
   --sidebar-primary-foreground: oklch(0.18 0.03 55);
 }
 :root[data-accent="rose"] {
-  --primary: oklch(0.58 0.2 15);
+  --primary: oklch(0.534 0.2 15);
   --primary-foreground: oklch(0.99 0.01 15);
   --ring: oklch(0.53 0.17 15);
-  --sidebar-primary: oklch(0.58 0.2 15);
+  --sidebar-primary: oklch(0.534 0.2 15);
   --sidebar-primary-foreground: oklch(0.99 0.01 15);
 }
 .dark[data-accent="rose"] {
@@ -255,15 +249,15 @@
 /* Layout foundation v0.1. Opt-in classes keep existing app density unchanged.
    See docs/design-system/README.md for the pilot's component and layout rules. */
 :root {
-  --layout-page-max: 80rem;
+  --layout-page-max: 75rem;
   --layout-reading-max: 48rem;
   --layout-gutter: clamp(1rem, 3vw, 1.5rem);
   --layout-page-padding: clamp(1.5rem, 4vw, 2.5rem);
   --layout-section-gap: clamp(1.5rem, 3vw, 2rem);
-  --surface-radius: calc(var(--radius) * 1.8);
-  --surface-padding: clamp(1rem, 2vw, 1.5rem);
-  --type-page-title: clamp(1.75rem, 3vw, 2.25rem);
-  --type-section-title: 1.125rem;
+  --surface-radius: var(--radius);
+  --surface-padding: 1rem;
+  --type-page-title: 2.125rem;
+  --type-section-title: 1.25rem;
 }
 
 @layer components {
@@ -286,13 +280,13 @@
   .ui-page-title {
     overflow-wrap: anywhere;
     font-size: var(--type-page-title);
-    font-weight: 650;
-    line-height: 1.15;
-    letter-spacing: -0.02em;
+    font-weight: 400;
+    line-height: 1.2;
+    letter-spacing: 0.25px;
   }
   .ui-section-title {
     font-size: var(--type-section-title);
-    font-weight: 600;
+    font-weight: 500;
     line-height: 1.4;
   }
   .ui-surface {

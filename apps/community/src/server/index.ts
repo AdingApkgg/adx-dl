@@ -1,5 +1,6 @@
-import { serve, type ServerType } from "@hono/node-server";
-import type { Context, MiddlewareHandler } from "hono";
+import { serve, type ServerType, upgradeWebSocket } from "@hono/node-server";
+import { serveStatic } from "@hono/node-server/serve-static";
+import type { Context } from "hono";
 import type { Socket } from "node:net";
 import { createStorageContext } from "./storage/runtime";
 import { assertLegacyStorageCanStop } from "./storage/legacy-offline";
@@ -10,8 +11,8 @@ import { superviseStorageRole } from "./storage/process-supervision";
 import { createMediaDrain } from "./storage/drain";
 import { STORAGE_QUEUES } from "./jobs/queues";
 import { assertNormalStorageStartup } from "../../ops/backup/restore";
-import { RouterContextProvider } from "react-router";
-import { createHonoServer } from "react-router-hono-server/node";
+import { createRequestHandler, RouterContextProvider } from "react-router";
+import { WebSocketServer } from "ws";
 
 import { describeError } from "@/shared/describe-error";
 import { createLogger } from "@/shared/log";
@@ -29,6 +30,7 @@ import { createConsoleSender } from "./auth/qq/sender";
 import { createTurnstileVerifier } from "./auth/turnstile";
 import { getDb, pingDb } from "./db/client";
 import { parseEnv } from "./env";
+import { createPublicServer } from "./http-server";
 import { createInProcessApi } from "./in-process-api";
 import { createIpCountryLookup } from "./location/ip-country";
 import { assertQueueExists, getSender, stopSender } from "./jobs/boss";
@@ -49,6 +51,12 @@ import { chatRealtime } from "./chat/realtime";
 import { createRoomBus } from "./room/bus";
 import { createRoomLive } from "./room/live";
 import { currentAuth } from "./auth/mount";
+
+// 开发时每个请求从 Vite 取最新的路由模块，生产构建只初始化一次。
+const loadBuild = () => import("virtual:react-router/server-build");
+const render = import.meta.env.DEV
+  ? createRequestHandler(loadBuild, "development")
+  : createRequestHandler(await loadBuild(), "production");
 
 await assertNormalStorageStartup();
 const env = parseEnv(process.env);
@@ -111,18 +119,15 @@ if (storage.legacyOffline) {
 if(storage.config.role!=="web") throw new Error("STORAGE_WEB_REQUIRED");
 const mediaDrain = createMediaDrain({db,secret:storage.config.internalMediaSecret});
 const role = await startStorageRole({databaseUrl:env.databaseUrl,role:"web",tracker});
-let publicServer: ServerType | undefined;
 let internalServer: ServerType | undefined;
 let chatHeartbeat: ReturnType<typeof setInterval> | undefined;
-let chatUpgrade: MiddlewareHandler<AppEnv>;
 let roomHeartbeat: ReturnType<typeof setInterval> | undefined;
-let roomUpgrade: MiddlewareHandler<AppEnv>;
 const sockets = new Set<Socket>();
 const observe = (server: ServerType) => {
  server.on("connection",socket=>{sockets.add(socket);socket.once("close",()=>sockets.delete(socket));});
 };
 let stopping: Promise<void> | undefined;
-function shutdown(): Promise<void> {
+export function shutdown(): Promise<void> {
  if (stopping) return stopping;
  stopping = (async () => {
  tracker.pause();controller.abort();mediaDrain.shutdown();
@@ -145,8 +150,8 @@ superviseStorageRole(role.failure, shutdown, 35000);
 
 const app = createApp({
   mediaDrain,
-  chatUpgrade: (c, next) => chatUpgrade(c, next),
-  roomUpgrade: (c, next) => roomUpgrade(c, next),
+  chatUpgrade: upgradeWebSocket(c => chatLiveEvents(currentAuth(c as Context<AppEnv>), db)),
+  roomUpgrade: upgradeWebSocket(c => roomLive.events(currentAuth(c as Context<AppEnv>))),
   log,
   isProduction: env.nodeEnv === "production",
   publicOrigin: env.publicOrigin,
@@ -192,65 +197,68 @@ const app = createApp({
   },
 });
 
-// Node owns the public listener. Never default-export Hono.fetch to the Bun CLI.
-const honoApp = await createHonoServer<AppEnv>({
-  app,
-  defaultLogger: false,
-  port: env.port,
+// 开发时 Vite 先处理静态资源。只给实际命中的文件设置公共缓存，避免覆盖页面、跳转或 .data 的缓存策略。
+if (import.meta.env.PROD) {
+  const staticFiles = serveStatic<AppEnv>({ root: "./build/client" });
+  app.use("*", async (c, next) => {
+    if (c.req.method !== "GET" && c.req.method !== "HEAD") return next();
+    const response = await staticFiles(c, next);
+    if (response?.ok) {
+      const hashed = /^\/assets\/[^/]+-[A-Za-z0-9_-]+\.[A-Za-z0-9]+$/.test(c.req.path);
+      response.headers.set("Cache-Control", hashed ? "public, max-age=31536000, immutable" : "public, max-age=3600");
+    }
+    return response;
+  });
+}
+
+// 必须返回 RouterContextProvider：React Router 8 用 instanceof 检查。
+// 在我们的中间件都跑过之后才调用，所以请求 ID、nonce、访客 IP 都已经有了。
+function getLoadContext(c: Context<AppEnv>) {
+  const requestId = c.get("requestId");
+  const context = new RouterContextProvider();
+  context.set(requestMetaContext, {
+    requestId,
+    nonce: c.get("secureHeadersNonce"),
+    origin: env.publicOrigin,
+    umamiWebsiteId: env.umami?.websiteId ?? null,
+    publicContactEmail: env.publicContactEmail,
+  });
+  // 进程内请求收到的 Set-Cookie（会话续期）先收在这里，createApp 里的中间件再补到页面响应上。
+  const setCookies: string[] = [];
+  c.set("inProcessSetCookies", setCookies);
+  context.set(
+    apiContext,
+    createInProcessApi(
+      app,
+      c.req.raw,
+      { origin: env.publicOrigin, requestId, clientIp: c.get("clientIp") },
+      (cookie) => setCookies.push(cookie)
+    )
+  );
+  context.set(queryClientContext, makeQueryClient());
+  return context;
+}
+app.all("*", (c) => render(c.req.raw, getLoadContext(c)));
+
+// 开发时 Vite 把请求交给同一个 Node 适配器，不再开第二个对外端口。
+// 不要默认导出 app.fetch，否则 Bun CLI 也会启动监听。
+export const publicServer = createPublicServer(app.fetch, {
+  server: new WebSocketServer({ noServer: true, maxPayload: 1024, perMessageDeflate: false }),
+});
+if (import.meta.env.PROD) {
+  observe(publicServer);
+  publicServer.listen(env.port, env.host);
+}
+chatHeartbeat = setInterval(() => { void chatRealtime.heartbeat(); }, CHAT_HEARTBEAT_MS);
+chatHeartbeat.unref();
+roomHeartbeat = setInterval(roomLive.heartbeat, ROOM_HEARTBEAT_MS);
+roomHeartbeat.unref();
+internalServer = serve({
   hostname: env.host,
+  port: Number(process.env.STORAGE_INTERNAL_PORT ?? 3001),
   overrideGlobalObjects: false,
-  useWebSocket: true,
-  configure(_server, { upgradeWebSocket, wss }) {
-    wss.options.maxPayload = 1024;
-    wss.options.perMessageDeflate = false;
-    chatUpgrade = upgradeWebSocket(c => chatLiveEvents(currentAuth(c as Context<AppEnv>), db));
-    roomUpgrade = upgradeWebSocket(c => roomLive.events(currentAuth(c as Context<AppEnv>)));
-  },
-  onServe(server) {
-    publicServer=server; observe(server);
-    chatHeartbeat = setInterval(() => { void chatRealtime.heartbeat(); }, CHAT_HEARTBEAT_MS);
-    chatHeartbeat.unref();
-    roomHeartbeat = setInterval(roomLive.heartbeat, ROOM_HEARTBEAT_MS);
-    roomHeartbeat.unref();
-    internalServer=serve({hostname:env.host,port:Number(process.env.STORAGE_INTERNAL_PORT ?? 3001),overrideGlobalObjects:false,fetch:request=>mediaDrain.handle(request)});
-    observe(internalServer);
-  },
-  beforeAll(server) {
-    // Run after the adapter's static middleware has materialized its final response.
-    server.use("/assets/*", async (c, next) => {
-      await next();
-      if (c.res.status === 200 && /\/[^/]+-[A-Za-z0-9_-]+\.[A-Za-z0-9]+$/.test(c.req.path))
-        c.res.headers.set("Cache-Control", "public, max-age=31536000, immutable");
-    });
-  },
-  // 必须返回 RouterContextProvider：React Router 8 用 instanceof 检查。
-  // 它在我们的中间件都跑过之后才调用，所以请求 ID、nonce、访客 IP 都已经有了。
-  getLoadContext(c) {
-    const requestId = c.get("requestId");
-    const context = new RouterContextProvider();
-    context.set(requestMetaContext, {
-      requestId,
-      nonce: c.get("secureHeadersNonce"),
-      origin: env.publicOrigin,
-      umamiWebsiteId: env.umami?.websiteId ?? null,
-      publicContactEmail: env.publicContactEmail,
-    });
-    // 进程内请求收到的 Set-Cookie（会话续期）先收在这里，createApp 里的中间件再补到页面响应上。
-    const setCookies: string[] = [];
-    c.set("inProcessSetCookies", setCookies);
-    context.set(
-      apiContext,
-      createInProcessApi(
-        app,
-        c.req.raw,
-        { origin: env.publicOrigin, requestId, clientIp: c.get("clientIp") },
-        (cookie) => setCookies.push(cookie)
-      )
-    );
-    context.set(queryClientContext, makeQueryClient());
-    return context;
-  },
- });
+  fetch: request => mediaDrain.handle(request),
+});
+observe(internalServer);
 process.once("SIGTERM",()=>void shutdown());
 process.once("SIGINT",()=>void shutdown());
-export default import.meta.env.DEV ? honoApp : undefined;

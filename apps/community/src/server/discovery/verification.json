@@ -1,7 +1,7 @@
 {
   "status": "passed",
-  "checkedAt": "2026-10-19T11:54:14.078Z",
-  "p95Ms": 1177,
+  "checkedAt": "2026-12-24T02:10:23.345Z",
+  "p95Ms": 592,
   "samples": 24,
   "fixtures": {
     "charts": 5000,

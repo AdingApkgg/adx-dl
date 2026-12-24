@@ -21,7 +21,7 @@ test("translated license text preserves attribution and uses supported deed lang
     expect(html).toContain(`${title}</h1>`);
     expect(html).toContain(copy.intro);
     expect(html.match(/<h2\b/g)).toHaveLength(6);
-    expect(html).toContain("INOTE 谱面资源 — https://adxdls.saop.cc");
+    expect(html).toContain("iNote 谱面资源 — https://adxdls.saop.cc");
     for (const channel of contactChannels) {
       expect(html).toContain(`href="${channel.url}"`);
     }

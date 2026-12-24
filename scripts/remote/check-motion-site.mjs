@@ -157,8 +157,8 @@ try {
   });
   await step("player audio survives collapse, expansion and route navigation", async () => {
     await page.getByRole("button", { name: "展开播放器", exact: true }).click();
-    const region = page.getByRole("region", { name: "音乐播放器", exact: true });
-    await region.getByRole("button", { name: "播放", exact: true }).click();
+    const player = page.getByRole("dialog", { name: "播放器与队列", exact: true });
+    await player.getByRole("button", { name: "播放", exact: true }).click();
     await page.waitForFunction(() => {
       const audio = document.getElementById("astrodx-global-music-player-audio");
       return audio && !audio.paused && audio.currentTime > 0.1;
@@ -168,8 +168,8 @@ try {
       audio.dataset.motionIdentity = "persistent";
       return { time: audio.currentTime, document: window.__motionDocument };
     });
-    await region.getByRole("button", { name: "收起播放器", exact: true }).click();
-    await page.waitForTimeout(220);
+    await player.getByRole("button", { name: "关闭播放器面板", exact: true }).click();
+    await player.waitFor({ state: "hidden" });
     const disc = page.locator('[data-motion-loop="disc"]');
     assert.equal(await disc.evaluate((el) => getComputedStyle(el).animationPlayState), "running");
     assert.equal(await disc.evaluate((el) => getComputedStyle(el).animationName), "adx-ambient-disc");
@@ -177,11 +177,13 @@ try {
     await page.waitForTimeout(40);
     assert.equal(await disc.evaluate((el) => getComputedStyle(el).animationPlayState), "paused");
     await page.getByRole("button", { name: "展开播放器", exact: true }).click();
-    await page.waitForTimeout(50);
-    await page.getByRole("button", { name: "打开版本歌单", exact: true }).click();
-    await page.getByRole("dialog", { name: "版本歌单", exact: true }).waitFor();
+    const queue = player.getByRole("button", { name: "打开队列与歌单", exact: true });
+    await queue.click();
+    await player.locator(`[id="${await queue.getAttribute("aria-controls")}"]`).waitFor();
+    assert.equal(await queue.getAttribute("aria-expanded"), "true");
     await save("player-reduced");
     await page.keyboard.press("Escape");
+    await player.waitFor({ state: "hidden" });
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.locator('header').getByRole("link", { name: "首页", exact: true }).first().click();
     await page.waitForURL(origin + "/");
@@ -193,14 +195,19 @@ try {
     assert.equal(after.identity, "persistent");
     assert.equal(after.paused, false);
     assert.ok(after.time >= token.time);
-    await page.getByRole("region", { name: "音乐播放器", exact: true }).getByRole("button", { name: "暂停", exact: true }).click();
+    await page.getByRole("button", { name: "展开播放器", exact: true }).click();
+    await player.getByRole("button", { name: "暂停", exact: true }).click();
+    await page.waitForFunction(() => document.getElementById("astrodx-global-music-player-audio")?.paused);
+    await page.keyboard.press("Escape");
+    await player.waitFor({ state: "hidden" });
     await page.waitForFunction(() => window.__motionTransitions.every((t) => t.finished));
     sameDocumentEvents = await page.evaluate(() => window.__motionTransitions);
     return { sameAudioNode: true, timeAdvanced: after.time >= token.time, externalAudio: "30s silent WAV fixture" };
   });
   await step("dock restores a checkpoint and remains live while collapsing", async () => {
     await page.evaluate(async ({ maidata, bytes }) => {
-      const request = indexedDB.open("astrodx-downloads", 3);
+      // Use the schema created by the actual app on first load.
+      const request = indexedDB.open("astrodx-downloads");
       const db = await new Promise((resolve, reject) => { request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
       const source = "https://astrodx-charts.saop.cc";
       const id = "motion-acceptance";
@@ -213,25 +220,30 @@ try {
     }, { maidata, bytes: fixtureBytes.length });
     await page.reload();
     const dock = page.locator('[data-slot="download-dock"]');
+    const expand = dock.getByRole("button", { name: /^展开下载列表/ });
+    const collapse = dock.getByRole("button", { name: "收起下载列表", exact: true });
+    await expand.click();
     await dock.getByText("Motion acceptance fixture", { exact: true }).waitFor();
-    await dock.getByRole("button", { name: "继续", exact: true }).click();
+    await dock.getByRole("button", { name: "继续下载", exact: true }).click();
     await dock.getByRole("button", { name: "暂停", exact: true }).waitFor();
-    await dock.getByRole("button", { name: "收起下载列表", exact: true }).click();
-    await dock.getByRole("button", { name: "展开下载列表", exact: true }).click();
+    await collapse.click();
+    await expand.waitFor();
+    assert.equal(await expand.evaluate((el) => el === document.activeElement), true);
+    await expand.press("Enter");
+    await collapse.waitFor();
+    assert.equal(await collapse.evaluate((el) => el === document.activeElement), true);
     await dock.getByRole("progressbar").waitFor();
     const percent = Number(await dock.getByRole("progressbar").getAttribute("aria-valuenow"));
     assert.ok(percent >= 0 && percent < 100);
-    await page.waitForTimeout(180);
-    await page.evaluate(() => window.dispatchEvent(new CustomEvent("astrodx:download-started", { detail: { x: 50, y: 50 } })));
-    await page.locator('[data-motion-feedback="download-flight"]').waitFor();
+    const sweep = dock.locator('[data-motion-loop="download-sweep"]');
+    await page.waitForFunction(() => document.querySelector('[data-motion-loop="download-sweep"]')?.style.animationPlayState === "running");
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.locator('[data-motion-feedback="download-flight"]').waitFor({ state: "hidden" });
-    await page.waitForTimeout(35);
-    assert.equal(await dock.locator('[data-motion-loop="download-sweep"]').evaluate((el) => getComputedStyle(el).animationPlayState), "paused");
+    await page.waitForFunction(() => document.querySelector('[data-motion-loop="download-sweep"]')?.style.animationPlayState === "paused");
+    assert.equal(await sweep.evaluate((el) => getComputedStyle(el).animationPlayState), "paused");
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    await page.waitForTimeout(400);
-    assert.equal(await page.locator('[data-motion-feedback="download-flight"]').count(), 0);
-    await dock.getByRole("button", { name: "取消", exact: true }).click();
+    await page.waitForFunction(() => document.querySelector('[data-motion-loop="download-sweep"]')?.style.animationPlayState === "running");
+    const cancel = dock.getByRole("button", { name: "取消下载", exact: true });
+    await cancel.click();
     const armed = dock.getByRole("button", { name: "再点一次将放弃已下载的数据", exact: true });
     await armed.waitFor();
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -239,11 +251,15 @@ try {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.waitForTimeout(40);
     assert.equal(await armed.locator("span.flex").evaluate((el) => getComputedStyle(el).transform), "none", "restoring motion must not replay attention");
-    await dock.getByRole("button", { name: "取消", exact: true }).waitFor();
+    await cancel.waitFor();
     await save("dock-packing");
-    return { checkpoint: true, percentBeforeCompletion: percent, ghostCancelled: true };
+    return { checkpoint: true, percentBeforeCompletion: percent, focusRestored: true, sweepPaused: true };
   });
   await step("real archive completion and no replay after reopening", async () => {
+    const dock = page.locator('[data-slot="download-dock"]');
+    // Desktop initiates the save automatically. Mobile requires a user click.
+    let downloadCount = 0;
+    page.on("download", () => { downloadCount++; });
     const downloadPromise = page.waitForEvent("download");
     releaseFile();
     const download = await downloadPromise;
@@ -254,15 +270,15 @@ try {
     const integrity = JSON.parse(execFileSync("python3", ["-c", "import json,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); print(json.dumps({'bad':z.testzip(),'entries':len(z.namelist())}))", path], { encoding: "utf8" }));
     assert.equal(integrity.bad, null);
     assert.ok(integrity.entries >= 2);
-    const dock = page.locator('[data-slot="download-dock"]');
     await dock.locator('[data-slot="drawn-check"]').waitFor();
     await page.waitForTimeout(400);
     await dock.getByRole("button", { name: "收起下载列表", exact: true }).click();
-    await dock.getByRole("button", { name: "展开下载列表", exact: true }).click();
+    await dock.getByRole("button", { name: /^展开下载列表/ }).click();
     await page.waitForTimeout(40);
-    assert.equal(await dock.locator('[data-slot="drawn-check"] path').getAttribute("stroke-dasharray"), "1 1");
+    assert.match(await dock.locator('[data-slot="drawn-check"] path').getAttribute("stroke-dasharray"), /^1 [01]$/);
     await page.waitForTimeout(650);
     await save("dock-success");
+    assert.equal(downloadCount, 1);
     return { archiveIntegrity: integrity, fixtureGETs: fixtureRequests, successNotReplayed: true };
   });
   await step("same-document navigation tokens and reduced initial load", async () => {
@@ -289,13 +305,11 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
     assert.equal(await page.locator("html").getAttribute("data-reduced-motion"), "");
     await save("mobile-catalog-reduced");
-    const region = page.getByRole("region", { name: "音乐播放器", exact: true });
-    const collapse = region.getByRole("button", { name: "收起播放器", exact: true });
-    if (await collapse.count()) await collapse.click();
     await page.getByRole("button", { name: "展开播放器", exact: true }).click();
-    await page.waitForTimeout(50);
-    const bounds = await page.locator('[data-music-player-surface="expanded"]').evaluate((el) => ({ x: el.getBoundingClientRect().x, right: el.getBoundingClientRect().right }));
-    assert.ok(bounds.x >= 0 && bounds.right <= 391);
+    const player = page.getByRole("dialog", { name: "播放器与队列", exact: true });
+    await player.waitFor();
+    const bounds = await player.evaluate((el) => ({ x: el.getBoundingClientRect().x, right: el.getBoundingClientRect().right, overflow: el.scrollWidth - el.clientWidth }));
+    assert.ok(bounds.x >= 0 && bounds.right <= 391 && bounds.overflow <= 1);
     await save("mobile-player-reduced");
     return bounds;
   });

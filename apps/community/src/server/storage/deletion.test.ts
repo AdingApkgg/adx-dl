@@ -23,6 +23,8 @@ import { readyContext, readyFile, readyOwner } from "../../../test/storage/ready
 import { cleanupStorageFixture, storageFixtureConfig } from "../../../test/storage/fixture";
 import { createS3Driver } from "./s3";
 import { setAvatar } from "./avatars";
+import { RECIPE_BUILD } from "../../media-worker/image-child";
+import { compatibleRecipeBuilds } from "../charts/recipe";
 import { initUpload } from "./uploads";
 import { hasFileReferences, hasPublicRepresentation } from "./references";
 let fixture: Awaited<ReturnType<typeof readyContext>>;
@@ -129,14 +131,17 @@ test("avatar-only prepare is immediately due, suspends the FK and commits durabl
   ).toHaveLength(1);
 });
 
-test("shared output remains public and cancellation restores only avatar, never cancelled upload", async () => {
+test("shared output stays public and cancellation restores the prior build's avatar, never cancelled upload", async () => {
   const { createStorageDeletionHandler } = await handlers(),
-    { ctx, policy } = fixture,
+    { policy } = fixture,
     one = await owner(),
     two = await owner();
-  const a = await readyFile(ctx, policy.id, one),
+  const ctx = { ...fixture.ctx, config: { ...fixture.ctx.config, recipeBuild: RECIPE_BUILD } };
+  const [, previous] = compatibleRecipeBuilds(ctx, "avatar");
+  const legacy = { ...ctx, config: { ...ctx.config, recipeBuild: previous } };
+  const a = await readyFile(legacy, policy.id, one),
     b = await readyFile(ctx, policy.id, two, a.derived);
-  await setAvatar(ctx, one, { fileId: a.file.id, expectedRevision: 0 }, crypto.randomUUID());
+  await setAvatar(legacy, one, { fileId: a.file.id, expectedRevision: 0 }, crypto.randomUUID());
   await setAvatar(ctx, two, { fileId: b.file.id, expectedRevision: 0 }, crypto.randomUUID());
   const upload = await initUpload(
     ctx,

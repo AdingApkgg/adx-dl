@@ -60,7 +60,7 @@ try {
     await handle.db.insert(profiles).values({ userId: id, bio: "Synthetic isolated acceptance account", onboardedAt: new Date() });
     await handle.db.insert(session).values({ userId: id, token, expiresAt: new Date(Date.now() + 86400000) });
     const cookie = `adxc.session_token=${encodeURIComponent(`${token}.${await makeSignature(token, secret)}`)}`;
-    await writeFile(`/acceptance-fixture/${file}`, cookie + "\n", { mode: 0o600 });
+    await writeFile(`/acceptance-fixture/${file}`, `${cookie}\n`, { mode: 0o600 });
     await chown(`/acceptance-fixture/${file}`, owner.uid, owner.gid);
   }
   console.log("SYNTHETIC_ACCEPTANCE_ACCOUNTS_READY");

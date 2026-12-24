@@ -10,7 +10,7 @@ import { getDeploymentLocale, getDictionary } from "@/lib/i18n";
 const metadataLocale = getDeploymentLocale();
 const dictionary = getDictionary(metadataLocale);
 export const metadata: Metadata = {
-  title: metadataLocale ? `${dictionary.offline.title} · ${dictionary.siteName}` : "离线 · INOTE 谱面资源",
+  title: metadataLocale ? `${dictionary.offline.title} · ${dictionary.siteName}` : "离线 · iNote 谱面资源",
   robots: { index: false, follow: false },
 };
 
@@ -26,7 +26,7 @@ export default function OfflinePage() {
     >
       <OfflineVisual />
       {!deploymentLocale ? (
-        <p className="text-sm font-medium uppercase tracking-[0.24em] text-muted-foreground">Offline</p>
+        <p className="text-sm font-medium tracking-[0.24em] text-muted-foreground">Offline</p>
       ) : null}
       <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{copy.title}</h1>
       <p className="max-w-md text-sm text-muted-foreground">{copy.description}</p>

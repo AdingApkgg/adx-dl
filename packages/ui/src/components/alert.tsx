@@ -1,29 +1,15 @@
 import type * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
-
 import { cn } from "../lib/utils"
 
-// shadcn's alert (radix-nova) without the icon grid (has-[>svg]:*, *:[svg]:*),
-// the action slot (AlertAction), the link styling inside the text, and three
-// rules on AlertDescription: the destructive-variant rule that recolours it to
-// the destructive colour at 90% opacity, the balanced/pretty text wrapping, and
-// the margin between its paragraphs. Every class here is one web already
-// generates, so adding this file leaves web's CSS byte-for-byte the same
-// (theme.css scans the whole package for both apps). Restoring any of them
-// grows web's CSS by those rules.
-//
-// Because the recolouring is gone, AlertDescription keeps text-muted-foreground
-// even inside a destructive Alert, so its text renders grey, not in the warning
-// colour. In a destructive Alert put the message directly inside <Alert>, or
-// pass AlertDescription a className with text-destructive (web already
-// generates it, and cn's tailwind-merge lets it override the muted colour).
 const alertVariants = cva(
-  "group/alert relative grid w-full gap-0.5 rounded-lg border px-2.5 py-2 text-left text-sm",
+  "group/alert relative grid w-full gap-1 rounded-lg border px-4 py-3 text-left text-sm leading-5 tracking-[0.018em] has-data-[slot=alert-action]:pr-18 has-[>svg]:grid-cols-[auto_minmax(0,1fr)] has-[>svg]:gap-x-4 *:[svg]:row-span-2 *:[svg]:text-current *:[svg:not([class*='size-'])]:size-5",
   {
     variants: {
       variant: {
-        default: "bg-card text-card-foreground",
-        destructive: "bg-card text-destructive",
+        default: "border-border bg-card text-card-foreground",
+        destructive:
+          "border-destructive/50 bg-card text-destructive *:data-[slot=alert-description]:text-destructive",
       },
     },
     defaultVariants: {
@@ -51,7 +37,10 @@ function AlertTitle({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="alert-title"
-      className={cn("font-medium", className)}
+      className={cn(
+        "font-medium tracking-[0.007em] group-has-[>svg]/alert:col-start-2 [&_a]:underline [&_a]:underline-offset-3 [&_a]:hover:text-foreground",
+        className
+      )}
       {...props}
     />
   )
@@ -64,10 +53,23 @@ function AlertDescription({
   return (
     <div
       data-slot="alert-description"
-      className={cn("text-sm text-muted-foreground", className)}
+      className={cn(
+        "text-sm text-pretty text-muted-foreground group-has-[>svg]/alert:col-start-2 [&_a]:underline [&_a]:underline-offset-3 [&_a]:hover:text-foreground [&_p:not(:last-child)]:mb-4",
+        className
+      )}
       {...props}
     />
   )
 }
 
-export { Alert, AlertTitle, AlertDescription }
+function AlertAction({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="alert-action"
+      className={cn("absolute top-2.5 right-3", className)}
+      {...props}
+    />
+  )
+}
+
+export { Alert, AlertTitle, AlertDescription, AlertAction }

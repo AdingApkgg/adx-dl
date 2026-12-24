@@ -5,7 +5,7 @@ import {enabled,openChartPublicationReview} from './browser-input.mjs';
 export async function exerciseDiscovery({owner,other,anonymous,origin,step,evidenceDirectory,independentSuite}){
  const writer=await other.newPage(),reader=await owner.newPage(),errors=[];for(const p of [writer,reader])p.on('pageerror',e=>errors.push(e.name));const url=p=>new URL(p,origin).href;
  const get=async(context,path)=>{const r=await context.request.get(url(path));assert.equal(r.status(),200,path);return r.json();};
- let chart,alias='Discovery alias '+crypto.randomUUID(),listName='Discovery list '+crypto.randomUUID();
+ let chart,alias=`Discovery alias ${crypto.randomUUID()}`,listName=`Discovery list ${crypto.randomUUID()}`;
  try{
  await step('discovery_alias_draft_explicit_publication_and_current_version_identity',async()=>{
   const workbench=await get(other,'/api/v1/me/charts/workbench');const selected=workbench.items.find(c=>c.publication&&!c.moderated);assert.ok(selected);
@@ -30,7 +30,7 @@ export async function exerciseDiscovery({owner,other,anonymous,origin,step,evide
  await independentSuite('discovery_directories_languages_mobile_and_public_xml',()=>step('discovery_directories_languages_mobile_and_public_xml',async()=>{
   for(const prefix of ['','/en','/ja'])for(const path of ['/discover','/authors','/tags','/search?type=lists','/search?type=topics']){await reader.goto(url(prefix+path));await reader.locator('main h1').waitFor();for(const width of [320,390,1280]){await reader.setViewportSize({width,height:900});assert.equal(await reader.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);}}
   const bucket=((BigInt(chart.publicId)-1n)/1000n).toString();
-  for(const path of ['/sitemap.xml',`/sitemaps/charts-${bucket}.xml`,'/feed.xml']){const r=await anonymous.request.get(url(path));assert.equal(r.status(),200);assert.match(r.headers()['cache-control'],/no-store/);const text=await r.text();if(path.startsWith('/sitemaps/'))assert.ok(text.includes(`<loc>${url(`/charts/${chart.publicId}`)}</loc>`));if(path==='/feed.xml'){let next='/api/v1/charts?sort=collected',expected=[];while(next&&expected.length<30){const p=await get(anonymous,next);expected.push(...p.items.map(c=>url(`/charts/${c.publicId}`)));next=p.nextCursor?'/api/v1/charts?sort=collected&cursor='+encodeURIComponent(p.nextCursor):null;}assert.deepEqual([...text.matchAll(/<guid isPermaLink="true">([^<]+)<\/guid>/g)].map(m=>m[1]),expected.slice(0,30));}}
+  for(const path of ['/sitemap.xml',`/sitemaps/charts-${bucket}.xml`,'/feed.xml']){const r=await anonymous.request.get(url(path));assert.equal(r.status(),200);assert.match(r.headers()['cache-control'],/no-store/);const text=await r.text();if(path.startsWith('/sitemaps/'))assert.ok(text.includes(`<loc>${url(`/charts/${chart.publicId}`)}</loc>`));if(path==='/feed.xml'){let next='/api/v1/charts?sort=collected',expected=[];while(next&&expected.length<30){const p=await get(anonymous,next);expected.push(...p.items.map(c=>url(`/charts/${c.publicId}`)));next=p.nextCursor?`/api/v1/charts?sort=collected&cursor=${encodeURIComponent(p.nextCursor)}`:null;}assert.deepEqual([...text.matchAll(/<guid isPermaLink="true">([^<]+)<\/guid>/g)].map(m=>m[1]),expected.slice(0,30));}}
 
  }));
  await independentSuite('discovery_withdrawal_removes_suggestions_results_counts_and_xml',()=>step('discovery_withdrawal_removes_suggestions_results_counts_and_xml',async()=>{

@@ -20,7 +20,7 @@ import { purgeUser, requestDeletion } from "../services/user-deletion";
 import { replayJournal } from "../../../ops/backup/restore";
 import { chartManifestBytes } from "./artifact";
 import { chartAssetResponse, resolveChartAsset } from "./assets";
-import { recipeBuildFor, CHART_PREVIEW_MIME } from "./recipe";
+import { compatibleRecipeBuilds, recipeBuildFor, CHART_PREVIEW_MIME } from "./recipe";
 import { appendChartVersion, createChart, deleteChart, deleteChartVersion, getChart, listCharts, updateChart } from "./service";
 
 let fixture: Awaited<ReturnType<typeof readyContext>>;
@@ -65,6 +65,29 @@ async function chartFile(ownerId: string, input: { title?: string; build?: strin
     derivedWritten: sql`${storageBudget.derivedWritten}+${output.size}` }).where(eq(storageBudget.id, "global"));
   return { file, blob, output, recipe, summary, artifact, original };
 }
+test("chart preview and first binding agree on the newest compatible ready output", async () => {
+  const { ctx } = fixture, id = await owner();
+  const [current, previous] = compatibleRecipeBuilds(ctx, "chart-source");
+  const old = await chartFile(id, { build: previous, title: "Prior build" });
+  const [pending] = await ctx.db.insert(blobDerivatives).values({
+    sourceBlobId: old.blob.id, recipe: "chart-preview-v1", recipeBuild: current, state: "pending",
+  }).returning();
+  expect((await getFile(ctx, id, old.file.id)).chart).toEqual(old.summary);
+  const chart = await createChart(ctx, id, old.file.id);
+  expect(chart.title).toBe(old.summary.title);
+
+  const latest = await chartFile(id, { title: "Current build" });
+  await ctx.db.update(blobDerivatives).set({ state: "ready", derivedObjectId: latest.output.id })
+    .where(eq(blobDerivatives.id, pending.id));
+  expect((await getFile(ctx, id, old.file.id)).chart).toEqual(latest.summary);
+  expect((await resolveChartAsset(ctx, id, chart.id, chart.currentVersionId, "maidata")).artifactSha256)
+    .toBe(old.output.outputSha256);
+  await ctx.db.insert(blobDerivatives).values({
+    sourceBlobId: latest.blob.id, recipe: "chart-preview-v1", recipeBuild: previous,
+    state: "ready", derivedObjectId: old.output.id,
+  });
+  expect((await createChart(ctx, id, latest.file.id)).title).toBe(latest.summary.title);
+});
 test("private save owns the ready recipe, references it, and retries one logical File without another draft", async () => {
   const { ctx } = fixture, id = await owner(), other = await owner();
   const source = await chartFile(id);

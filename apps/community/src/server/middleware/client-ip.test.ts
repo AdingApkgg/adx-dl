@@ -14,6 +14,14 @@ describe("clientIp", () => {
     expect(await res.text()).toBe("203.0.113.7");
   });
 
+  test("没有 Cloudflare 请求头时使用 Node 或 Bun 的对端地址", async () => {
+    const app = probe();
+    const node = await app.request("/", {}, { incoming: { socket: { remoteAddress: "192.0.2.1" } } });
+    const bun = await app.request("/", {}, { requestIP: () => ({ address: "192.0.2.2", family: "IPv4", port: 1234 }) });
+    expect(await node.text()).toBe("192.0.2.1");
+    expect(await bun.text()).toBe("192.0.2.2");
+  });
+
   // app.request() 这类进程内调用没有真实连接，拿不到对端地址，不能因此报错。
   test("没有这个头、也拿不到连接信息时是 unknown", async () => {
     const res = await probe().request("/");

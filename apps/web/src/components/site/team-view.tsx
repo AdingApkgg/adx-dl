@@ -28,16 +28,14 @@ export function TeamView({ locale }: { locale: Locale }) {
         <h1 className="text-3xl font-semibold">{copy.title}</h1>
         <p className="text-muted-foreground">{copy.intro}</p>
         <nav aria-label={copy.title} className="mt-2 flex flex-wrap gap-2">
-          <Button asChild size="touch">
-            <Link href={buildLocalePath("/community", locale)}>
-              {copy.join}<ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
-            </Link>
+          <Button size="touch" nativeButton={false} role="link" render={<Link href={buildLocalePath("/community", locale)} />}>
+            {copy.join}<ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
           </Button>
-          <Button asChild size="touch" variant="outline">
-            <a href="#members">{copy.members}<ArrowDownIcon data-icon="inline-end" aria-hidden="true" /></a>
+          <Button size="touch" variant="outline" nativeButton={false} role="link" render={<a href="#members" />}>
+            {copy.members}<ArrowDownIcon data-icon="inline-end" aria-hidden="true" />
           </Button>
-          <Button asChild size="touch" variant="outline">
-            <a href="#governance">{copy.governance}<ArrowDownIcon data-icon="inline-end" aria-hidden="true" /></a>
+          <Button size="touch" variant="outline" nativeButton={false} role="link" render={<a href="#governance" />}>
+            {copy.governance}<ArrowDownIcon data-icon="inline-end" aria-hidden="true" />
           </Button>
         </nav>
       </Reveal>
@@ -70,7 +68,7 @@ export function TeamView({ locale }: { locale: Locale }) {
         <h2 id="team-governance-title" className="ui-section-title">{copy.governance}</h2>
         <Card>
           <CardHeader>
-            <CardTitle asChild><h3>{copy.consensus}</h3></CardTitle>
+            <CardTitle render={<h3>{copy.consensus}</h3>} />
           </CardHeader>
           <CardContent className="space-y-3">
             <dl className="flex flex-col gap-4">

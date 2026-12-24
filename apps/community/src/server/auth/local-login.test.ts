@@ -108,6 +108,9 @@ test("TOTP confirms ownership, encrypts enrollment, rejects replays and supports
   const started = await begin();
   expect(started.status).toBe(200);
   expect(started.headers.get("cache-control")).toBe("no-store");
+  const enrollment = new URL(String(started.json.uri));
+  expect(enrollment.pathname).toBe(`/iNote:${publicId}`);
+  expect(enrollment.searchParams.get("issuer")).toBe("iNote");
   const key = String(started.json.setupKey);
   expect(key).toMatch(/^[A-Z2-7]{32}$/);
   const seed = seedFromKey(key);

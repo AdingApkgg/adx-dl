@@ -16,7 +16,7 @@ test("source-suffix constraints allow 1..16 normalized characters and reject mal
     }
     throw rollback;
   }).catch(error => { if (error !== rollback) throw error; });
-  for (const key of ["e".repeat(63)+".txt", `${hash}.`, `${hash}.ABCDEFGHIJKLMNOP`, `${hash}.abcdefghijklmnopq`, `${hash}.x-y`, `${hash}.é`, `${hash}.txt\n`, `${hash}.png/x`]) {
+  for (const key of [`${"e".repeat(63)}.txt`, `${hash}.`, `${hash}.ABCDEFGHIJKLMNOP`, `${hash}.abcdefghijklmnopq`, `${hash}.x-y`, `${hash}.é`, `${hash}.txt\n`, `${hash}.png/x`]) {
     await expect(Promise.resolve(db.execute(sql`insert into public_cas_objects(key,claimed_until) values(${key},now())`))).rejects.toMatchObject({cause:{code:"23514"}});
     await expect(Promise.resolve(db.execute(sql`insert into dash_media_notes(key,note) values(${key},'invalid')`))).rejects.toMatchObject({cause:{code:"23514"}});
   }

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { rm, stat } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { StorageError } from "../server/storage/errors";
 import { withNativeSlot } from "./native-slot";
@@ -37,6 +37,7 @@ async function runAvatarChild<T>(
   readOutputs: () => Promise<T>,
   signal?: AbortSignal,
   onChildState?: (state: "started" | "reaped") => void,
+  runtime: "current" | "legacy" = "current",
 ): Promise<T> {
   return withNativeSlot(async (signal) => {
     let success = false;
@@ -47,8 +48,9 @@ async function runAvatarChild<T>(
     try {
       const source = join(process.cwd(), "src/media-worker/image-child.ts");
       const entry = existsSync(source) ? source : fileURLToPath(new URL("./image-child.ts", import.meta.url));
+      const preload = runtime === "legacy" ? ["--preload", join(dirname(entry), "legacy-sharp.ts")] : [];
       child = Bun.spawn({
-        cmd: [process.execPath, entry, inputPath, ...outputs],
+        cmd: [process.execPath, ...preload, entry, inputPath, ...outputs],
         stdin: "ignore",
         stdout: "ignore",
         stderr: "ignore",
@@ -89,8 +91,9 @@ export async function processAvatar(
   outputPath: string,
   signal?: AbortSignal,
   onChildState?: (state: "started" | "reaped") => void,
+  runtime: "current" | "legacy" = "current",
 ): Promise<AvatarOutput<"image/jpeg">> {
-  return runAvatarChild(inputPath, [outputPath], () => readAvatarOutput(outputPath, "image/jpeg"), signal, onChildState);
+  return runAvatarChild(inputPath, [outputPath], () => readAvatarOutput(outputPath, "image/jpeg"), signal, onChildState, runtime);
 }
 
 export async function processCompactAvatar(

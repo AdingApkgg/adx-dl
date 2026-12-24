@@ -21,7 +21,7 @@ const viewWindow = 30 * 60 * 1000;
 const pendingViews = new Set<string>();
 export async function recordChartView(publicId: string) {
   if (pendingViews.has(publicId)) return;
-  const key = "adxc-chart-view:" + publicId, now = Date.now();
+  const key = `adxc-chart-view:${publicId}`, now = Date.now();
   try {
     if (now - Number(sessionStorage.getItem(key)) < viewWindow) return;
   } catch { /* Storage can be disabled. */ }

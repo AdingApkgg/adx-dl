@@ -21,7 +21,7 @@ set -euo pipefail
 HOST="${ASTRODX_BUILD_HOST:-i@localhost-1.tailac9c6f.ts.net}"
 EXPECT_HOSTNAME="${ASTRODX_BUILD_HOSTNAME:-localhost}"
 PORT="${ASTRODX_DEV_PORT:-3310}"
-IMAGE="oven/bun:1.4.2@sha256:9114c058aeae42162ee16dd5084b95fe9473970bb6bcb5b232ab1630f0546895"
+IMAGE="oven/bun:1.5.0@sha256:01967713f1169462f5d7a800801b3371a1061262bb44b9425a9049cee5d8eed8"
 REMOTE_ROOT="/home/i/astrodx-verify"
 # Optional isolated slot: concurrent tasks must not overwrite one shared tree.
 SLOT="${ASTRODX_DEV_SLOT:-}"
@@ -55,7 +55,10 @@ sync_tree() {
   # remote, so its installed dependencies and dev cache survive every sync.
   # Only changed files transfer, with their mtimes, so hot reload sees just
   # those.
-  "$RSYNC" -a --delete --filter=':- .gitignore' --exclude='/.git/' \
+  # Inlang generates a local .gitignore with "*" then "!settings.json".
+  # rsync's first match wins, so explicitly keep the tracked compiler config.
+  "$RSYNC" -a --delete --include='/apps/community/project.inlang/settings.json' \
+    --filter=':- .gitignore' --exclude='/.git/' \
     -e "ssh ${SSH_OPTS[*]}" ./ "$HOST:$REMOTE_DIR/"
 }
 

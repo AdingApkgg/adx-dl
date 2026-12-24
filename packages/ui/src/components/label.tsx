@@ -1,28 +1,25 @@
-"use client"
-
 import type * as React from "react"
-import { Label as LabelPrimitive } from "radix-ui"
 
 import { cn } from "../lib/utils"
 
-// shadcn's label (radix-nova) without its disabled-state variants
-// (group-data-[disabled=true]:*, peer-disabled:*). Every class here is one web
-// already generates, so adding this file leaves web's CSS byte-for-byte the
-// same: theme.css scans the whole package for both apps. Put a variant back
-// when a disabled control needs it, and expect web's CSS to grow by it.
 function Label({
   className,
+  htmlFor,
+  children,
   ...props
-}: React.ComponentProps<typeof LabelPrimitive.Root>) {
+}: React.ComponentProps<"label">) {
   return (
-    <LabelPrimitive.Root
+    <label
       data-slot="label"
+      htmlFor={htmlFor}
       className={cn(
-        "flex items-center gap-2 text-sm leading-none font-medium select-none",
+        "flex items-center gap-2 text-sm leading-5 font-medium tracking-[0.007em] text-foreground/87 select-none group-data-disabled:pointer-events-none group-data-disabled:text-foreground/38 peer-disabled:cursor-not-allowed peer-disabled:text-foreground/38 has-[+_:focus]:text-primary has-[+_[aria-invalid=true]]:text-destructive",
         className
       )}
       {...props}
-    />
+    >
+      {children}
+    </label>
   )
 }
 

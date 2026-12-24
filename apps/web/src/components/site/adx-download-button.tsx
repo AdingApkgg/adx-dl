@@ -158,17 +158,19 @@ export function AdxDownloadButton({ spec, locale }: AdxDownloadButtonProps) {
             {percent > 0 ? ` · ${percent}%` : null}
           </MotionButton>
           <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                size="touch"
-                aria-label={downloadsDictionary.sourcePicker.switchAndRestart}
-                title={downloadsDictionary.sourcePicker.restartHint}
-              >
-                <ArrowLeftRightIcon data-icon="inline-start" />
-                {downloadsDictionary.sourcePicker.switchAndRestart}
-              </Button>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="touch"
+                  aria-label={downloadsDictionary.sourcePicker.switchAndRestart}
+                  title={downloadsDictionary.sourcePicker.restartHint}
+                />
+              }
+            >
+              <ArrowLeftRightIcon data-icon="inline-start" />
+              {downloadsDictionary.sourcePicker.switchAndRestart}
             </DropdownMenuTrigger>
             <DropdownMenuContent
               collisionPadding={8}
@@ -261,18 +263,20 @@ export function AdxDownloadButton({ spec, locale }: AdxDownloadButtonProps) {
               ) : null}
             </Button>
             <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-touch"
-                  disabled={!canDownload || isBusy || status === "ready"}
-                  aria-label={downloadsDictionary.optionsLabel}
-                  title={downloadsDictionary.optionsLabel}
-                  className="h-auto min-h-11 self-stretch"
-                >
-                  <SlidersHorizontalIcon />
-                </Button>
+              <DropdownMenuTrigger
+                disabled={!canDownload || isBusy || status === "ready"}
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-touch"
+                    aria-label={downloadsDictionary.optionsLabel}
+                    title={downloadsDictionary.optionsLabel}
+                    className="h-auto min-h-11 self-stretch"
+                  />
+                }
+              >
+                <SlidersHorizontalIcon />
               </DropdownMenuTrigger>
               <DropdownMenuContent
                 collisionPadding={8}
@@ -285,12 +289,13 @@ export function AdxDownloadButton({ spec, locale }: AdxDownloadButtonProps) {
                   copy={downloadsDictionary.sourcePicker}
                 />
                 <DropdownMenuSeparator />
-                <DropdownMenuLabel>{detailDictionary.downloadFormatLabel}</DropdownMenuLabel>
                 <DropdownMenuRadioGroup value={preferredFormat} onValueChange={(value) => setPreferredFormat(value as ArchiveFormat)}>
+                  <DropdownMenuLabel>{detailDictionary.downloadFormatLabel}</DropdownMenuLabel>
                   {ARCHIVE_FORMATS.map((format) => (
                     <DropdownMenuRadioItem
                       key={format}
                       value={format}
+                      closeOnClick
                       className="justify-between gap-4"
                     >
                       <span className="font-mono">.{format}</span>

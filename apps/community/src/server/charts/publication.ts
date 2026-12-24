@@ -272,7 +272,16 @@ export function publicChartVisibilityQuery<T extends PgSelect>(selection: T) {
         eq(blobDerivatives.sourceBlobId, blobs.id),
       ),
     )
-    .leftJoin(derivedObjects, eq(derivedObjects.id, blobDerivatives.derivedObjectId));
+    // Match derived_objects_public_chart_integrity_idx on the object side of the join.
+    // Shared previews can be validated once, while native CAS charts need no legacy object.
+    .leftJoin(
+      derivedObjects,
+      and(
+        eq(derivedObjects.id, blobDerivatives.derivedObjectId),
+        eq(derivedObjects.mime, CHART_PREVIEW_MIME),
+        sql`adxc_manifest_valid(${derivedObjects.properties}->'chartPreview', ${derivedObjects.size}, ${derivedObjects.properties}->'chartPreview'->'summary'->>'maidataMd5Base64')`,
+      ),
+    );
 }
 function nativeCasChartAllowed() {
   return and(
@@ -301,12 +310,11 @@ export function publicCasChartAllowed() {
 export function publicChartAllowed() {
   const legacy = and(
     isNull(chartVersions.casManifest),
-    sql`adxc_manifest_valid(${derivedObjects.properties}->'chartPreview', ${derivedObjects.size}, ${derivedObjects.properties}->'chartPreview'->'summary'->>'maidataMd5Base64')`,
     sql`${derivedObjects.properties}->'chartPreview'->'summary'->>'maidataMd5Base64'=${chartVersions.maidataMd5Base64}`,
     sql`${chartVersions.summary}=${derivedObjects.properties}->'chartPreview'->'summary'`,
     isNull(files.deletedAt), eq(files.state, "ready"), eq(files.purpose, "chart-source"),
     eq(blobs.state, "ready"), eq(blobDerivatives.state, "ready"), eq(blobDerivatives.recipe, "chart-preview-v1"),
-    eq(derivedObjects.state, "ready"), eq(derivedObjects.mime, CHART_PREVIEW_MIME),
+    eq(derivedObjects.state, "ready"),
     sql`${files.size}=${blobs.size}`,
     sql`${blobDerivatives.recipeBuild} is not null`,
     sql`${files.ownerId} is not distinct from ${charts.ownerId}`,

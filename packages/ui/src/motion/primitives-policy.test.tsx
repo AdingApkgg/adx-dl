@@ -20,15 +20,16 @@ describe("shared motion content policy", () => {
   test("shows completed success strokes when motion is reduced", () => {
     render(<MotionProvider forceReducedMotion><DrawnCheck /></MotionProvider>);
     const path = document.querySelector("svg path");
-    expect(path?.getAttribute("stroke-dasharray")).not.toBe("0px 1px");
+    // The first dash must cover the whole normalized path, regardless of the trailing gap.
+    expect(path?.getAttribute("pathLength")).toBe("1");
     expect(path?.getAttribute("opacity") ?? path?.getAttribute("style")).not.toContain("opacity: 0");
-    expect(path?.getAttribute("stroke-dasharray")).toBe("1 1");
+    expect(path?.getAttribute("stroke-dasharray")).toMatch(/^1 [01]$/);
   });
 
   test("historical success marks remain complete when explicitly static", async () => {
     render(<DrawnCheck animateOnMount={false} />);
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
-    expect(document.querySelector('[data-slot="drawn-check"] path')?.getAttribute("stroke-dasharray")).toBe("1 1");
+    expect(document.querySelector('[data-slot="drawn-check"] path')?.getAttribute("stroke-dasharray")).toMatch(/^1 [01]$/);
   });
 
   test("updates a standalone numeric readout without requiring a provider", async () => {

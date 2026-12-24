@@ -187,7 +187,7 @@ export function EntryCover({
       )}
     >
       <div className="flex flex-col gap-1">
-        <span className="text-xs uppercase tracking-[0.24em] text-white/70">
+        <span className="text-xs tracking-[0.24em] text-white/70">
           {formatEntrySubcategory(entry)}
         </span>
         <span className="line-clamp-2 text-lg font-semibold">{title}</span>

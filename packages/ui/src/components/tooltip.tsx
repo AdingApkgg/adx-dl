@@ -1,61 +1,61 @@
 "use client"
 
 import type * as React from "react"
-import { Tooltip as TooltipPrimitive } from "radix-ui"
+import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip"
 
-import { cn } from "../lib/utils"
+import { cn, type StyledProps } from "../lib/utils"
 
 function TooltipProvider({
-  delayDuration = 0,
+  delay = 0,
   ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Provider>) {
-  return (
-    <TooltipPrimitive.Provider
-      data-slot="tooltip-provider"
-      delayDuration={delayDuration}
-      {...props}
-    />
-  )
+  return <TooltipPrimitive.Provider delay={delay} {...props} />
 }
 
-function Tooltip({
-  ...props
-}: React.ComponentProps<typeof TooltipPrimitive.Root>) {
-  return <TooltipPrimitive.Root data-slot="tooltip" {...props} />
+function Tooltip(props: React.ComponentProps<typeof TooltipPrimitive.Root>) {
+  return <TooltipPrimitive.Root {...props} />
 }
 
-function TooltipTrigger({
-  ...props
-}: React.ComponentProps<typeof TooltipPrimitive.Trigger>) {
+function TooltipTrigger(props: React.ComponentProps<typeof TooltipPrimitive.Trigger>) {
   return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />
 }
 
 function TooltipContent({
   className,
-  sideOffset = 0,
+  side = "top",
+  sideOffset = 8,
+  align = "center",
+  alignOffset = 0,
   children,
   container,
   ...props
-}: React.ComponentProps<typeof TooltipPrimitive.Content> & {
+}: StyledProps<typeof TooltipPrimitive.Popup> &
+  Pick<TooltipPrimitive.Positioner.Props, "side" | "sideOffset" | "align" | "alignOffset"> & {
   /** Portal target override — required inside a Fullscreen API element, where
    *  the default body portal would render outside the fullscreened subtree. */
   container?: HTMLElement | null
 }) {
   return (
-    <TooltipPrimitive.Portal container={container ?? undefined}>
-      <TooltipPrimitive.Content
-        data-slot="tooltip-content"
-        data-motion-surface="popup"
+    <TooltipPrimitive.Portal container={container ?? undefined} className={container ? "contents" : undefined}>
+      <TooltipPrimitive.Positioner
+        className="isolate z-50"
+        side={side}
         sideOffset={sideOffset}
-        className={cn(
-          "z-50 inline-flex w-fit max-w-xs origin-(--radix-tooltip-content-transform-origin) items-center gap-1.5 rounded-md bg-foreground px-3 py-1.5 text-xs text-background has-data-[slot=kbd]:pr-1.5 **:data-[slot=kbd]:relative **:data-[slot=kbd]:isolate **:data-[slot=kbd]:z-50 **:data-[slot=kbd]:rounded-sm",
-          className
-        )}
-        {...props}
+        align={align}
+        alignOffset={alignOffset}
       >
-        {children}
-        <TooltipPrimitive.Arrow className="z-50 size-2.5 translate-y-[calc(-50%_-_2px)] rotate-45 rounded-[2px] bg-foreground fill-foreground" />
-      </TooltipPrimitive.Content>
+        <TooltipPrimitive.Popup
+          data-slot="tooltip-content"
+          data-motion-surface="popup"
+          className={cn(
+            "z-50 inline-flex min-h-6 w-fit max-w-[min(20rem,calc(100vw-1rem))] origin-(--transform-origin) items-center gap-2 rounded-md bg-[#616161]/95 px-2 py-1 text-xs leading-4 text-white shadow-md2-4 pointer-coarse:min-h-8 pointer-coarse:px-4 pointer-coarse:text-sm",
+            className
+          )}
+          {...props}
+        >
+          {children}
+        </TooltipPrimitive.Popup>
+      </TooltipPrimitive.Positioner>
     </TooltipPrimitive.Portal>
   )
 }

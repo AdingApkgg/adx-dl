@@ -54,7 +54,7 @@ async function privateJson(path: string) {
   return readFile(path, "utf8");
 }
 async function durableJson(directory: string, name: string, value: unknown) {
-  const path = join(directory, name), body = JSON.stringify(value) + "\n";
+  const path = join(directory, name), body = `${JSON.stringify(value)}\n`;
   let handle: Awaited<ReturnType<typeof open>>;
   try { handle = await open(path, "wx", 0o600); }
   catch (error) {

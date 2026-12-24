@@ -1,9 +1,32 @@
-body.adx-site .site-navigation-support:not(:focus-visible) {
-  border-color: var(--border);
+/* One row of 48px icon targets fits inside the 56px app bar. Include the
+   notices wrapper, which uses display: contents on tablets. */
+.adx-site .site-navigation .site-navigation-actions :is(a, button) {
+  width: 3rem;
+  height: 3rem;
+  padding: 0;
+  color: var(--muted-foreground);
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  outline-offset: -2px;
 }
 
-/* Desktop navigation shares the same links and controls as the mobile header.
-   Keep this scoped to the public shell: community pages own their own chrome. */
+.adx-site .site-navigation-actions svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.adx-site .site-navigation .site-navigation-actions :is(a, button):is(:hover, :focus-visible, [aria-expanded="true"], [aria-current="page"]) {
+  color: var(--md-seed);
+  background-color: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.adx-site .site-navigation-brand svg path {
+  stroke: currentColor;
+}
+
+/* The same header becomes a permanent 224px drawer on larger screens.
+   Only the list scrolls, keeping the brand and actions in reach. */
 @media (min-width: 64rem) {
   body.adx-site {
     --site-sidebar-width: 14rem;
@@ -18,118 +41,107 @@ body.adx-site .site-navigation-support:not(:focus-visible) {
     inset: 0 auto 0 0;
     width: var(--site-sidebar-width);
     height: 100dvh;
-    border-right: 1px solid var(--border);
-    border-bottom: 0;
-    background: var(--background);
-    backdrop-filter: none;
+    border-right: 1px solid var(--md-outline);
+    background: var(--md-surface);
   }
 
-  body.adx-site .site-navigation-layout {
+  .adx-site .site-navigation-layout {
     height: 100%;
     flex-direction: column;
     align-items: stretch;
     justify-content: flex-start;
-    gap: 1.25rem;
-    padding: 1.25rem 0.75rem;
+    gap: 0;
+    padding: 0;
   }
 
-  body.adx-site .site-navigation-brand {
+  .adx-site .site-navigation-brand {
     flex-shrink: 0;
+    min-height: 4rem;
+    padding: 0.5rem 1rem;
+    border-bottom: 1px solid var(--md-outline);
   }
 
-  body.adx-site .site-navigation-brand > a {
-    gap: 0.625rem;
-  }
-
-  body.adx-site .site-navigation-brand > a > div > span {
+  .adx-site .site-navigation-brand-title {
     white-space: normal;
-    font-size: 0.8125rem;
+    overflow-wrap: anywhere;
+    font-size: 1.125rem;
+    line-height: 1.5rem;
   }
 
-  body.adx-site .site-navigation-brand > a > div > span + span,
-  body.adx-site .site-navigation-brand > [data-slot="badge"] {
-    display: none;
-  }
-
-  body.adx-site .site-navigation-links {
+  .adx-site .site-navigation-links {
     min-height: 0;
     flex: 1;
     flex-direction: column;
-    align-items: stretch;
-    gap: 0.25rem;
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: thin;
-    padding: 2px;
-    margin: -2px;
+    padding: 0.5rem;
   }
 
-  body.adx-site .site-navigation-links > a,
-  body.adx-site .site-navigation-link {
+  .adx-site .site-navigation-link {
     display: flex;
     flex-shrink: 0;
     align-items: center;
-    justify-content: flex-start;
-    gap: 0.625rem;
-    min-height: 2.75rem;
-    padding: 0.5rem 0.625rem;
-    border-radius: 4px;
-    font-size: 0.8125rem;
+    gap: 1rem;
+    min-height: 3rem;
+    /* Together with list padding, the leading icon is inset 16px. */
+    padding: 0.5rem;
+    border-radius: var(--md-radius);
+    font-size: 0.875rem;
     font-weight: 500;
-    line-height: 1.35;
-    white-space: normal;
+    line-height: 1.25rem;
+    letter-spacing: 0.1px;
+    overflow-wrap: anywhere;
   }
 
-  body.adx-site .site-navigation-link:hover {
-    background: var(--accent);
-    color: var(--accent-foreground);
+  .adx-site .site-navigation-link .site-navigation-icon {
+    color: var(--muted-foreground);
   }
 
-  body.adx-site .site-navigation-link:focus-visible {
+  .adx-site .site-navigation-link:hover {
+    background: color-mix(in srgb, currentColor 4%, transparent);
+  }
+
+  .adx-site .site-navigation-link:focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: -2px;
   }
 
-  body.adx-site .site-navigation-link[aria-current="page"] {
-    background: var(--secondary);
-    color: var(--secondary-foreground);
+  .adx-site .site-navigation-link[aria-current="page"] {
+    color: var(--md-seed);
+    background: color-mix(in srgb, currentColor 12%, transparent);
   }
 
-  body.adx-site .site-navigation-group {
-    display: grid;
-    gap: 0.125rem;
-    margin-top: 0.625rem;
-    padding-top: 0.625rem;
-    border-top: 1px solid var(--border);
+  .adx-site .site-navigation-link[aria-current="page"] .site-navigation-icon {
+    color: inherit;
   }
 
-  body.adx-site .site-navigation-actions {
+  .adx-site .site-navigation-group {
+    margin-top: 0.5rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--md-outline);
+  }
+
+  .adx-site .site-navigation-actions {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     flex-shrink: 0;
-    gap: 0.375rem;
-    border-top: 1px solid var(--border);
-    padding-top: 0.75rem;
+    gap: 0.25rem;
+    border-top: 1px solid var(--md-outline);
+    padding: 0.5rem;
   }
 
-  body.adx-site .site-navigation-actions > a,
-  body.adx-site .site-navigation-actions > button {
+  .adx-site .site-navigation .site-navigation-actions > :is(a, button) {
     width: 100%;
-    min-width: 0;
-    height: 2.75rem;
-    padding-inline: 0.25rem;
+    border-radius: var(--md-radius);
   }
 
-  body.adx-site .site-navigation-actions > :is(a, button):not(:focus-visible) {
-    border-color: var(--border);
-  }
-
-  body.adx-site .site-navigation-actions .xl\:inline,
-  body.adx-site .site-navigation-notices {
+  .adx-site .site-navigation-actions .xl\:inline,
+  .adx-site .site-navigation-notices {
     display: none;
   }
 
-  body.adx-site [data-music-player-root] {
+  .adx-site [data-music-player-root] {
     left: calc(var(--site-sidebar-width) + 1rem);
   }
 }

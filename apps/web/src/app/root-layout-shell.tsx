@@ -12,7 +12,7 @@ import { ServiceWorkerRetirement } from "@/components/site/service-worker-retire
 import { SiteFooter } from "@/components/site/site-footer";
 import { SiteHeader } from "@/components/site/site-header";
 import { SWRProvider } from "@/components/site/swr-provider";
-import { TapRipple } from "@/components/site/tap-ripple";
+import { TapRipple } from "@astrodx/ui/components/tap-ripple";
 import { ThemeProvider, themeBootScript } from "@astrodx/ui/theme";
 import { TooltipProvider } from "@astrodx/ui/components/tooltip";
 import { readCatalog, readVersionGroups } from "@/lib/catalog";

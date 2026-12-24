@@ -1,9 +1,9 @@
 import type { EmailCodeSender } from "./local-login";
 
 const copy = {
-  zh: { subject: "INOTE 登录验证码", text: (code: string) => `你的 INOTE 验证码是 ${code}，5 分钟内有效。请勿把验证码告诉他人。` },
-  en: { subject: "Your INOTE verification code", text: (code: string) => `Your INOTE code is ${code}. It expires in 5 minutes. Do not share it.` },
-  ja: { subject: "INOTE の認証コード", text: (code: string) => `INOTE の認証コードは ${code} です。有効期限は5分です。他の人には教えないでください。` },
+  zh: { subject: "iNote 登录验证码", text: (code: string) => `你的 iNote 验证码是 ${code}，5 分钟内有效。请勿把验证码告诉他人。` },
+  en: { subject: "Your iNote verification code", text: (code: string) => `Your iNote code is ${code}. It expires in 5 minutes. Do not share it.` },
+  ja: { subject: "iNote の認証コード", text: (code: string) => `iNote の認証コードは ${code} です。有効期限は5分です。他の人には教えないでください。` },
 };
 
 export function createEmailCodeSender(config: { apiKey: string; from: string }): EmailCodeSender {

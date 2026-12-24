@@ -124,11 +124,11 @@ export function NotFoundView({
         delay={0.5}
         className="mt-2 flex flex-wrap items-center justify-center gap-2"
       >
-        <Button asChild>
-          <Link href={buildLocalePath("/", locale)}>{notFound.backHome}</Link>
+        <Button nativeButton={false} role="link" render={<Link href={buildLocalePath("/", locale)} />}>
+          {notFound.backHome}
         </Button>
-        <Button variant="outline" asChild>
-          <Link href={buildLocalePath("/charts", locale)}>{notFound.browseCharts}</Link>
+        <Button variant="outline" nativeButton={false} role="link" render={<Link href={buildLocalePath("/charts", locale)} />}>
+          {notFound.browseCharts}
         </Button>
       </RevealItem>
     </main>

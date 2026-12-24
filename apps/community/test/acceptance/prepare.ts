@@ -41,7 +41,8 @@ const common: Record<string, string> = {
 };
 async function env(name: string, values: Record<string, string>) {
   if (Object.values(values).some((value) => /[\r\n]/.test(value))) throw new Error("ACCEPTANCE_ENV_INVALID");
-  await writeFile(`${fixture}/${name}.env`, Object.entries(values).map(([key, value]) => `${key}=${value}`).join("\n") + "\n", { mode: 0o600 });
+  const lines = Object.entries(values).map(([key, value]) => `${key}=${value}`);
+  await writeFile(`${fixture}/${name}.env`, `${lines.join("\n")}\n`, { mode: 0o600 });
   await chown(`${fixture}/${name}.env`, owner.uid, owner.gid);
 }
 await env("web", {

@@ -48,7 +48,7 @@ const datasetId = `${siteUrl}/#chart-catalog-dataset`;
 // Attribution terms in the fields answer engines actually surface: `license`
 // alone states there are terms, `creditText` + `usageInfo` state what they are.
 const dataLicenseUrl = "https://creativecommons.org/licenses/by/4.0/";
-const creditText = `INOTE 谱面资源 (${siteUrl})`;
+const creditText = `iNote 谱面资源 (${siteUrl})`;
 const usageInfo = `${siteUrl}/license`;
 const sourceRepository = "https://github.com/AdingApkgg/adx-dl";
 const maintainerProfile = "https://github.com/AdingApkgg";
@@ -158,7 +158,7 @@ function buildChartCatalogStructuredData(
       alternateName: [
         `${canonicalSiteName} — AstroDX chart catalog`,
         "AstroDX chart catalog",
-        "INOTE chart catalog",
+        "iNote chart catalog",
       ],
       description: pageMetadata.description,
       url: toAbsoluteUrl(homePath),

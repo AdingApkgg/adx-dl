@@ -127,20 +127,22 @@ export function SiteSettingsPanel({
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger asChild>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          aria-label={dictionary.settings.open}
-          title={dictionary.settings.open}
-          className={HEADER_ACTION_CLASS}
-        >
-          <Settings2Icon aria-hidden="true" />
-          {/* The aria-label ("打开设置") stays the accessible name and contains
-              this shorter visible one, so Label-in-Name still holds. */}
-          <span className="hidden xl:inline">{dictionary.settings.title}</span>
-        </Button>
+      <SheetTrigger
+        render={
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-label={dictionary.settings.open}
+            title={dictionary.settings.open}
+            className={HEADER_ACTION_CLASS}
+          />
+        }
+      >
+        <Settings2Icon aria-hidden="true" />
+        {/* The aria-label ("打开设置") stays the accessible name and contains
+            this shorter visible one, so Label-in-Name still holds. */}
+        <span className="hidden xl:inline">{dictionary.settings.title}</span>
       </SheetTrigger>
       <SheetContent closeLabel={dictionary.settings.close}>
         <SiteSettingsContent
@@ -364,7 +366,7 @@ export function SiteSettingsContent({
         >
           <MascotCornerToggle locale={locale} />
           {/* Closes the sheet on the way, or it would cover the page. */}
-          {withinDialog ? <SheetClose asChild>{mascotPageLink}</SheetClose> : mascotPageLink}
+          {withinDialog ? <SheetClose nativeButton={false} role="link" render={mascotPageLink} /> : mascotPageLink}
         </SettingsSection>
 
         <SettingsSection

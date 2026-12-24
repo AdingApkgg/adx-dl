@@ -1,69 +1,70 @@
 "use client"
 
 import type * as React from "react"
-import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui"
+import { Menu as DropdownMenuPrimitive } from "@base-ui/react/menu"
 import { CheckIcon } from "lucide-react"
 
-import { cn } from "../lib/utils"
+import { cn, type StyledProps } from "../lib/utils"
 
-function DropdownMenu({
-  ...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
-  return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} />
-}
+const DropdownMenu = DropdownMenuPrimitive.Root
 
-function DropdownMenuTrigger({
-  ...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.Trigger>) {
-  return (
-    <DropdownMenuPrimitive.Trigger data-slot="dropdown-menu-trigger" {...props} />
-  )
+function DropdownMenuTrigger(props: React.ComponentProps<typeof DropdownMenuPrimitive.Trigger>) {
+  return <DropdownMenuPrimitive.Trigger data-slot="dropdown-menu-trigger" {...props} />
 }
 
 function DropdownMenuContent({
   className,
-  sideOffset = 6,
+  side,
+  sideOffset = 4,
   align = "end",
-  children,
+  alignOffset,
+  collisionPadding,
   container,
   instant = false,
   ...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.Content> & {
-  /** Portal target override — required inside a Fullscreen API element, where
-   *  the default body portal would render outside the fullscreened subtree. */
-  container?: HTMLElement | null;
-  /** Skip the per-item entrance cascade — for small action menus that should
-   *  feel instantaneous (the stagger reads as lag next to a running canvas). */
-  instant?: boolean;
-}) {
-  // High-frequency menus animate the surface once, never queue their rows.
+}: StyledProps<typeof DropdownMenuPrimitive.Popup> &
+  Pick<DropdownMenuPrimitive.Positioner.Props, "side" | "sideOffset" | "align" | "alignOffset" | "collisionPadding"> & {
+    /** Fullscreen API menus must portal into the fullscreened subtree. */
+    container?: DropdownMenuPrimitive.Portal.Props["container"]
+    instant?: boolean
+  }) {
   return (
-    <DropdownMenuPrimitive.Portal container={container ?? undefined}>
-      <DropdownMenuPrimitive.Content
-        data-slot="dropdown-menu-content"
-        data-motion-surface="popup"
-        data-motion-instant={instant || undefined}
+    // The preview container is a grid. Its portal must not add a grid row.
+    <DropdownMenuPrimitive.Portal container={container ?? undefined} className={container ? "contents" : undefined}>
+      <DropdownMenuPrimitive.Positioner
+        className="isolate z-50 outline-none"
+        side={side}
         sideOffset={sideOffset}
         align={align}
-        className={cn(
-          "relative z-50 min-w-36 origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10",
-          className
-        )}
-        {...props}
+        alignOffset={alignOffset}
+        collisionPadding={collisionPadding}
       >
-        {children}
-      </DropdownMenuPrimitive.Content>
+        <DropdownMenuPrimitive.Popup
+          data-slot="dropdown-menu-content"
+          data-motion-surface="popup"
+          data-motion-instant={instant || undefined}
+          className={cn(
+            "relative max-h-(--available-height) max-w-[calc(100vw-1rem)] min-w-28 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-md bg-popover py-2 text-popover-foreground shadow-md2-8 outline-none data-closed:overflow-hidden",
+            className
+          )}
+          {...props}
+        />
+      </DropdownMenuPrimitive.Positioner>
     </DropdownMenuPrimitive.Portal>
   )
 }
 
+function DropdownMenuGroup(props: React.ComponentProps<typeof DropdownMenuPrimitive.Group>) {
+  return <DropdownMenuPrimitive.Group data-slot="dropdown-menu-group" {...props} />
+}
+
 const itemClassName =
-  "relative flex w-full cursor-default items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-hidden transition-colors select-none focus:bg-accent focus:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 data-[state=checked]:font-medium [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+  "relative flex min-h-12 w-full cursor-default items-center gap-4 px-4 py-2 text-base leading-6 outline-hidden transition-colors select-none data-highlighted:bg-foreground/8 data-checked:bg-primary/8 data-checked:font-medium data-checked:data-highlighted:bg-primary/15 data-disabled:pointer-events-none data-disabled:opacity-40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-6"
 
 function DropdownMenuItem({
   className,
   ...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.Item>) {
+}: StyledProps<typeof DropdownMenuPrimitive.Item>) {
   return (
     <DropdownMenuPrimitive.Item
       data-slot="dropdown-menu-item"
@@ -73,57 +74,64 @@ function DropdownMenuItem({
   )
 }
 
+function DropdownMenuLinkItem({
+  className,
+  ...props
+}: StyledProps<typeof DropdownMenuPrimitive.LinkItem>) {
+  return (
+    <DropdownMenuPrimitive.LinkItem
+      data-slot="dropdown-menu-item"
+      closeOnClick
+      className={cn(itemClassName, "aria-[current=page]:font-medium aria-[current=true]:font-medium", className)}
+      {...props}
+    />
+  )
+}
+
 function DropdownMenuCheckboxItem({
   className,
   children,
-  checked,
   ...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.CheckboxItem>) {
+}: StyledProps<typeof DropdownMenuPrimitive.CheckboxItem>) {
   return (
     <DropdownMenuPrimitive.CheckboxItem
       data-slot="dropdown-menu-checkbox-item"
-      className={cn(itemClassName, "pr-8", className)}
-      checked={checked}
+      className={cn(itemClassName, "pr-12", className)}
       {...props}
     >
       {children}
-      <span className="pointer-events-none absolute right-2 flex size-4 items-center justify-center">
-        <DropdownMenuPrimitive.ItemIndicator>
-          <CheckIcon className="size-4" />
-        </DropdownMenuPrimitive.ItemIndicator>
-      </span>
+      <DropdownMenuPrimitive.CheckboxItemIndicator
+        data-slot="dropdown-menu-checkbox-item-indicator"
+        className="pointer-events-none absolute right-4 flex size-5 items-center justify-center text-primary"
+      >
+        <CheckIcon className="size-5" />
+      </DropdownMenuPrimitive.CheckboxItemIndicator>
     </DropdownMenuPrimitive.CheckboxItem>
   )
 }
 
-function DropdownMenuRadioGroup({
-  ...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.RadioGroup>) {
-  return (
-    <DropdownMenuPrimitive.RadioGroup
-      data-slot="dropdown-menu-radio-group"
-      {...props}
-    />
-  )
+function DropdownMenuRadioGroup(props: React.ComponentProps<typeof DropdownMenuPrimitive.RadioGroup>) {
+  return <DropdownMenuPrimitive.RadioGroup data-slot="dropdown-menu-radio-group" {...props} />
 }
 
 function DropdownMenuRadioItem({
   className,
   children,
   ...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.RadioItem>) {
+}: StyledProps<typeof DropdownMenuPrimitive.RadioItem>) {
   return (
     <DropdownMenuPrimitive.RadioItem
       data-slot="dropdown-menu-radio-item"
-      className={cn(itemClassName, "pr-8", className)}
+      className={cn(itemClassName, "pr-12", className)}
       {...props}
     >
       {children}
-      <span className="pointer-events-none absolute right-2 flex size-4 items-center justify-center">
-        <DropdownMenuPrimitive.ItemIndicator>
-          <CheckIcon className="size-4" />
-        </DropdownMenuPrimitive.ItemIndicator>
-      </span>
+      <DropdownMenuPrimitive.RadioItemIndicator
+        data-slot="dropdown-menu-radio-item-indicator"
+        className="pointer-events-none absolute right-4 flex size-5 items-center justify-center text-primary"
+      >
+        <CheckIcon className="size-5" />
+      </DropdownMenuPrimitive.RadioItemIndicator>
     </DropdownMenuPrimitive.RadioItem>
   )
 }
@@ -131,11 +139,11 @@ function DropdownMenuRadioItem({
 function DropdownMenuLabel({
   className,
   ...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.Label>) {
+}: StyledProps<typeof DropdownMenuPrimitive.GroupLabel>) {
   return (
-    <DropdownMenuPrimitive.Label
+    <DropdownMenuPrimitive.GroupLabel
       data-slot="dropdown-menu-label"
-      className={cn("px-2 py-1 text-xs text-muted-foreground", className)}
+      className={cn("px-4 py-2 text-sm font-medium text-muted-foreground", className)}
       {...props}
     />
   )
@@ -144,11 +152,11 @@ function DropdownMenuLabel({
 function DropdownMenuSeparator({
   className,
   ...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.Separator>) {
+}: StyledProps<typeof DropdownMenuPrimitive.Separator>) {
   return (
     <DropdownMenuPrimitive.Separator
       data-slot="dropdown-menu-separator"
-      className={cn("-mx-1 my-1 h-px bg-border", className)}
+      className={cn("my-2 h-px bg-border", className)}
       {...props}
     />
   )
@@ -158,8 +166,10 @@ export {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuLinkItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,

@@ -34,7 +34,7 @@ function packageName(specifier: string): string {
 
 // 打包结果里每条 import、export … from 都单独占一行，写在模块顶层；注释里的示例代码不在行首。
 const STATIC_IMPORT = /^(?:import|export)\b[^\n]*?\bfrom\s*"([^"]+)";?$|^import\s*"([^"]+)";?$/gm;
-// 动态 import 可以出现在任何位置（react-router-hono-server 就在函数里 import("hono/bun")）。
+// 动态 import 可以出现在任何位置。
 const DYNAMIC_IMPORT = /\bimport\(\s*"([^"]+)"\s*\)/g;
 
 // 生产镜像只装 dependencies（Dockerfile 里的 bun install --production）。服务端产物在运行时 import 的包要是不在里面，

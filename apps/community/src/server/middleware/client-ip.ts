@@ -1,6 +1,6 @@
 import { BlockList, isIP } from "node:net";
+import { getConnInfo } from "@hono/bun";
 import type { Context, MiddlewareHandler } from "hono";
-import { getConnInfo } from "hono/bun";
 
 import type { AppEnv } from "../app-env";
 
@@ -16,11 +16,9 @@ tunnelPeers.addSubnet("fc00::", 7, "ipv6");
 export function clientIp({ trustTunnelForLocation = false } = {}): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     const forwarded = c.req.header("cf-connecting-ip")?.trim();
-    const bunPeer = socketAddress(c);
-    c.set("clientIp", forwarded || bunPeer || "unknown");
-
     const incoming = (c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined)?.incoming;
-    const peer = incoming?.socket?.remoteAddress ?? bunPeer;
+    const peer = incoming?.socket?.remoteAddress ?? socketAddress(c);
+    c.set("clientIp", forwarded || peer || "unknown");
     const family = peer ? isIP(peer) : 0;
     const trustedPeer = trustTunnelForLocation && peer && family !== 0
       && tunnelPeers.check(peer, family === 6 ? "ipv6" : "ipv4");

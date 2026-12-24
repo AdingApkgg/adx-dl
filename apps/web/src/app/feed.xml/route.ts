@@ -54,21 +54,23 @@ export async function GET() {
   // Shared with the homepage's "latest charts" rail so both agree on what
   // "newest" means; sortByAddedDesc copies before sorting.
   const recent = sortByAddedDesc(catalog.entries).slice(0, FEED_SIZE);
-  const updated =
-    recent
-      .map((entry) => entry.imported_at ?? entryAddedAt(entry) ?? "")
-      .reduce((latest, stamp) => (stamp > latest ? stamp : latest), "") || catalog.generated_at;
+  let latest = "";
+  for (const entry of recent) {
+    const stamp = entry.imported_at ?? entryAddedAt(entry);
+    if (stamp && stamp > latest) latest = stamp;
+  }
+  const updated = latest || catalog.generated_at;
 
   const body = `<?xml version="1.0" encoding="utf-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
-  <title>INOTE 谱面资源 — latest charts</title>
+  <title>iNote 谱面资源 — latest charts</title>
   <subtitle>Newly added AstroDX charts (maimai DX-style rhythm-game charts).</subtitle>
   <link href="${siteUrl}/feed.xml" rel="self"/>
   <link href="${siteUrl}/"/>
   <id>${siteUrl}/</id>
   <updated>${updated}</updated>
   <author>
-    <name>INOTE 谱面资源</name>
+    <name>iNote 谱面资源</name>
     <uri>${siteUrl}/</uri>
   </author>
 ${recent.map(chartEntryXml).join("\n")}

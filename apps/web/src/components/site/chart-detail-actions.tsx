@@ -103,7 +103,7 @@ export function ChartDetailActions({ entry, locale }: ChartDetailActionsProps) {
     }
   }, [title]);
 
-  // Radix owns Escape, the scroll lock and the focus lifecycle now; only one
+  // Sheet manages Escape, scroll locking and focus. Only one
   // panel is mounted at a time, so `activePanel` alone decides which.
   const closePanel = React.useCallback(() => setActivePanel(null), []);
 
@@ -144,18 +144,19 @@ export function ChartDetailActions({ entry, locale }: ChartDetailActionsProps) {
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label={detail.actionsLabel}>
             {/* Visible labels keep preview and gameplay search discoverable on touch screens. */}
             {hasChartPreview ? (
-              <Button variant="outline" size="touch" asChild>
-                <Link href={buildPreviewHref(entry, locale)}>
-                  <PlayCircleIcon data-icon="inline-start" aria-hidden="true" />
-                  {detail.chartPreview}
-                </Link>
+              <Button variant="outline" size="touch" nativeButton={false} role="link" render={<Link href={buildPreviewHref(entry, locale)} />}>
+                <PlayCircleIcon data-icon="inline-start" aria-hidden="true" />
+                {detail.chartPreview}
               </Button>
             ) : null}
-            <Button variant="ghost" size="touch" asChild>
-              <a href={`https://search.bilibili.com/video?keyword=${encodeURIComponent(`${entry.title} maimai 手元`)}`} target="_blank" rel="noopener noreferrer" title={detail.chartConfirmHint}>
-                <SearchIcon data-icon="inline-start" aria-hidden="true" />
-                {detail.chartConfirm}
-              </a>
+            <Button
+              variant="ghost" size="touch"
+              nativeButton={false}
+              role="link"
+              render={<a href={`https://search.bilibili.com/video?keyword=${encodeURIComponent(`${entry.title} maimai 手元`)}`} target="_blank" rel="noopener noreferrer" title={detail.chartConfirmHint} />}
+            >
+              <SearchIcon data-icon="inline-start" aria-hidden="true" />
+              {detail.chartConfirm}
             </Button>
             {hasMedia ? (
               <ActionIconButton
@@ -186,7 +187,6 @@ export function ChartDetailActions({ entry, locale }: ChartDetailActionsProps) {
           ) : null}
         </div>
       </TooltipProvider>
-      {/* Radix portals the panel itself, so no extra portal here. */}
       {overlay}
     </>
   );
@@ -204,19 +204,21 @@ function ActionIconButton({
 }) {
   return (
     <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="touch"
-          aria-label={label}
-          onClick={onClick}
-        >
-          {children}
-          <span aria-hidden="true">
-            {label}
-          </span>
-        </Button>
+      <TooltipTrigger
+        render={
+          <Button
+            type="button"
+            variant="ghost"
+            size="touch"
+            aria-label={label}
+            onClick={onClick}
+          />
+        }
+      >
+        {children}
+        <span aria-hidden="true">
+          {label}
+        </span>
       </TooltipTrigger>
       <TooltipContent sideOffset={6}>{label}</TooltipContent>
     </Tooltip>
@@ -230,16 +232,7 @@ export function PreviewDifficultyTrigger({ href, label, className, children }: {
   return <Link href={href} title={label} aria-label={label} className={cn("rounded-md transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring", className)}>{children}</Link>;
 }
 
-/**
- * Panel shell for the detail overlays.
- *
- * These were hand-rolled `motion.div`s with `role="dialog"`, an Esc handler and
- * a body scroll lock — but no focus trap, no initial focus and no focus
- * restore, so a keyboard user tabbed straight out of the open panel into the
- * page behind it and never got their place back on close. Radix Dialog (via
- * ui/sheet) gives all three, plus the aria-modal wiring, for free; the only
- * thing left here is the layout choice.
- */
+/** Sheet provides the portal, focus handling and modal semantics for both panels. */
 function DetailPanel({
   title,
   closeLabel,
@@ -267,8 +260,6 @@ function DetailPanel({
       <SheetContent
         variant={variant}
         closeLabel={closeLabel}
-        // No prose description exists for any of these panels; telling Radix so
-        // explicitly is what silences its development warning.
         aria-describedby={undefined}
         className={cn("overflow-hidden", className)}
       >

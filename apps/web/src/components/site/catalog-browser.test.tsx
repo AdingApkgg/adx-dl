@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
+import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import {
@@ -14,6 +16,20 @@ import {
   isCabinetLockedOut,
   normalizeVersionFilterId,
 } from "./catalog-browser";
+
+// The random chart button reads the router while rendering, before any click.
+function renderCatalog(catalog: ReactElement) {
+  const router = {
+    bfcacheId: "catalog",
+    back() {},
+    forward() {},
+    refresh() {},
+    push() {},
+    replace() {},
+    prefetch() {},
+  };
+  return renderToStaticMarkup(<AppRouterContext.Provider value={router}>{catalog}</AppRouterContext.Provider>);
+}
 
 function buildEntry(overrides: Partial<CatalogEntry>): CatalogEntry {
   return {
@@ -163,7 +179,7 @@ describe("CatalogBrowser", () => {
   });
 
   test("catalog artwork uses the full image even for a non-square original", () => {
-    const html = renderToStaticMarkup(<CatalogBrowser entries={[buildEntry({})]} locale="en" detailPathPrefix="/en/charts" />);
+    const html = renderCatalog(<CatalogBrowser entries={[buildEntry({})]} locale="en" detailPathPrefix="/en/charts" />);
     const artwork = [...html.matchAll(/<img\b[^>]*>/g)].map((match) => match[0]).find((tag) => tag.includes('/covers/official-alpha/bg.jpg'));
     expect(artwork).toBeDefined();
     expect(artwork).toContain("object-contain");
@@ -171,7 +187,7 @@ describe("CatalogBrowser", () => {
   });
 
   test("renders localized search controls with all-category scope", () => {
-    const html = renderToStaticMarkup(
+    const html = renderCatalog(
       <CatalogBrowser
         entries={[
           buildEntry({}),
@@ -199,19 +215,17 @@ describe("CatalogBrowser", () => {
   });
 
   test("renders the sort picker with its current option spelled out in the static HTML", () => {
-    const html = renderToStaticMarkup(
+    const html = renderCatalog(
       <CatalogBrowser entries={[buildEntry({})]} locale="en" detailPathPrefix="/charts" />
     );
 
-    // Radix portals the selected item's text out of the (closed) dropdown, so
-    // the trigger has to carry the label itself or it renders blank before the
-    // first open.
+    // The trigger must show a localized label before the listbox mounts.
     expect(html).toContain("Default order");
     expect(html).toContain("Sort");
   });
 
   test("renders slim card entries without the download payload (payload-slimming contract)", () => {
-    const html = renderToStaticMarkup(
+    const html = renderCatalog(
       <CatalogBrowser
         entries={[
           toCatalogCardEntry(buildEntry({ aliases: ["阿尔法"] })),
@@ -236,7 +250,7 @@ describe("CatalogBrowser", () => {
       })
     );
 
-    const html = renderToStaticMarkup(
+    const html = renderCatalog(
       <CatalogBrowser entries={entries} locale="en" detailPathPrefix="/charts" />
     );
 
@@ -257,7 +271,7 @@ describe("CatalogBrowser", () => {
       })
     );
 
-    const html = renderToStaticMarkup(
+    const html = renderCatalog(
       <CatalogBrowser entries={entries} locale="en" detailPathPrefix="/charts" />
     );
 
@@ -267,7 +281,7 @@ describe("CatalogBrowser", () => {
   });
 
   test("renders entries in a card-grid layout instead of the legacy dense row list", () => {
-    const html = renderToStaticMarkup(
+    const html = renderCatalog(
       <CatalogBrowser
         entries={[
           buildEntry({}),
@@ -290,7 +304,7 @@ describe("CatalogBrowser", () => {
   });
 
   test("renders localized empty state when no entries are available", () => {
-    const html = renderToStaticMarkup(
+    const html = renderCatalog(
       <CatalogBrowser entries={[]} locale="ja" detailPathPrefix="/ja/charts" />
     );
 

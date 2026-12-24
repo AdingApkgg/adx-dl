@@ -365,7 +365,7 @@ export class JudgeSession {
         ? input.isHeld(n.button)
         : !!n.area && input.isAreaHeld(padOf(n.area));
       const tail = n.time + dur;
-      const on = !!a.head && a.bodyGroup && t >= n.time ? this.carried(a, holding) : holding;
+      const on = a.head && a.bodyGroup && t >= n.time ? this.carried(a, holding) : holding;
       const inBody = !!a.head && on && t >= n.time && t <= tail;
       if (a.head) this.measure(a, on, t);
       this.hooks.onHeldChange?.(n, inBody);

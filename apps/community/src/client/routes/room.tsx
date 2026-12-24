@@ -14,11 +14,9 @@ import { ApiError } from "@/shared/api-client";
 import { ROOM_MENTION_MAX, ROOM_MESSAGE_MAX, ROOM_SEQUENCE_MAX, type RoomIdentity, type RoomMessage, type RoomMessagesPage, type RoomQuote } from "@/shared/room";
 import { apiContext, queryClientContext } from "@/shared/router-context";
 
-import { Avatar } from "../components/avatar";
 import { PrivateDiscussionGuard, useDiscussionTask, useDiscussionUser } from "../components/discussion-ui";
 import { ErrorCard } from "../components/error-card";
 import { PageTitle } from "../components/page-title";
-import { ProfileObservationDetails } from "../components/profile-observation-details";
 import { accountErrorRedirect } from "../lib/account-errors";
 import { getRenderApi } from "../lib/browser";
 import { useRoomLive } from "../lib/chat-live";

@@ -9,7 +9,7 @@ export const noticeDraftSchema = z.object({title:translated(80),body:translated(
 }).strict().superRefine((d,c)=>{
   if(d.startsAt&&d.expiresAt&&Date.parse(d.startsAt)>=Date.parse(d.expiresAt))c.addIssue({code:"custom",message:"Invalid time range"});
   // biome-ignore lint/suspicious/noControlCharactersInRegex: Deliberately reject control characters before storing untrusted text.
-  if(d.href && (!/^\/(?![\/\\])/.test(d.href)||/[\\\u0000-\u0020]/u.test(d.href)))c.addIssue({code:"custom",message:"Internal link required"});
+  if(d.href && (!/^\/(?![/\\])/.test(d.href)||/[\\\u0000-\u0020]/u.test(d.href)))c.addIssue({code:"custom",message:"Internal link required"});
   if(Boolean(d.href)!==Boolean(d.linkLabel))c.addIssue({code:"custom",message:"Link label required"});
 });
 export type NoticeDraft=z.infer<typeof noticeDraftSchema>;

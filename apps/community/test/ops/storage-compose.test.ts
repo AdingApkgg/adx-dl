@@ -47,11 +47,11 @@ test("backup staging and frozen originals share one mount with separate director
     const stage = config.environment.STORAGE_STAGING_DIR;
     const bundle = config.environment.STORAGE_BUNDLE_ROOT;
     const mounts = config.volumes.map((v: any) => typeof v === "string" ? { source: v.split(":")[0], target: v.split(":")[1] } : v);
-    const covering = (path: string) => mounts.filter((m: any) => path === m.target || path.startsWith(m.target + "/")).sort((a: any, b: any) => b.target.length - a.target.length)[0];
+    const covering = (path: string) => mounts.filter((m: any) => path === m.target || path.startsWith(`${m.target}/`)).sort((a: any, b: any) => b.target.length - a.target.length)[0];
     const stageMount = covering(stage), bundleMount = covering(bundle);
     expect(stageMount).toBeDefined();
     expect(bundleMount).toBe(stageMount); // Same filesystem device alone does not permit cross-mount hard links.
     expect(stage).not.toBe(bundle);
-    expect(stage.startsWith(bundle + "/") || bundle.startsWith(stage + "/")).toBe(false);
+    expect(stage.startsWith(`${bundle}/`) || bundle.startsWith(`${stage}/`)).toBe(false);
   }
 });

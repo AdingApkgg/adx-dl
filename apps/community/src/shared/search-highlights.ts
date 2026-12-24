@@ -1,4 +1,4 @@
-import {normalizeSearchText,searchTerms} from './discovery-search';
+import {searchTerms} from './discovery-search';
 /** Map normalized matches to original grapheme boundaries; the UI renders text nodes only. */
 export function searchHighlights(text:string,query:string):{start:number;end:number}[]{
  const terms=searchTerms(query);if(!terms.length)return [];

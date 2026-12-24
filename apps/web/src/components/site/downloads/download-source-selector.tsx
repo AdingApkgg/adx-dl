@@ -232,7 +232,6 @@ export function DownloadSourceMenu({
 
   return (
     <>
-      <DropdownMenuLabel>{copy.label}</DropdownMenuLabel>
       <DropdownMenuRadioGroup
         value={radioValue}
         onValueChange={(next) => {
@@ -242,6 +241,7 @@ export function DownloadSourceMenu({
           }
         }}
       >
+        <DropdownMenuLabel>{copy.label}</DropdownMenuLabel>
         {sources.map((source) => {
           const option = downloadSourceCopy(source, copy);
           const badge = downloadSourceBadge(source, copy);
@@ -253,7 +253,7 @@ export function DownloadSourceMenu({
               key={source.id}
               value={source.id}
               disabled={source.status === "maintenance"}
-              onSelect={(event) => event.preventDefault()}
+              closeOnClick={false}
               className="items-start py-2"
             >
               <span

@@ -1,5 +1,5 @@
 import { fromDrizzle, type PgBoss } from "pg-boss";
-import { MEDIA_AVATAR_QUEUE, STORAGE_FINALIZE_QUEUE } from "../jobs/queues";
+import { STORAGE_FINALIZE_QUEUE } from "../jobs/queues";
 import { enqueueStorageFlow, storageFlowQueues } from "./flow";
 import { ensureOriginal, withProcessingUpload } from "./objects";
 import { createHash } from "node:crypto";

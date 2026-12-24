@@ -189,8 +189,8 @@ export function ChartLibraryView({ locale }: { locale: Locale }) {
           <h1 className="ui-page-title flex items-center gap-3"><LibraryBigIcon aria-hidden="true" className="size-7 shrink-0 text-primary" />{copy.title}</h1>
           <p className="mt-2 text-sm text-muted-foreground">{copy.description}</p>
         </div>
-        <Button asChild variant="outline" size="touch">
-          <Link href={buildLocalePath("/charts", locale)}>{copy.browse}</Link>
+        <Button variant="outline" size="touch" nativeButton={false} role="link" render={<Link href={buildLocalePath("/charts", locale)} />}>
+          {copy.browse}
         </Button>
       </header>
 

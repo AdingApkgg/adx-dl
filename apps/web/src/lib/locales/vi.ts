@@ -2,8 +2,8 @@ import type { SiteDictionary } from "../i18n";
 
 export const vi = {
   localeLabel: "Tiếng Việt",
-  siteName: "Kho bản phổ INOTE",
-  siteNameLong: "Kho bản phổ INOTE",
+  siteName: "Kho bản phổ iNote",
+  siteNameLong: "Kho bản phổ iNote",
   nav: {
     home: "Trang chủ",
     browse: "Duyệt bản phổ",
@@ -104,7 +104,7 @@ export const vi = {
     heroTitle: "Tìm bản phổ tiếp theo để chơi với Simai.",
     heroDescription:
       "Tìm, xem trước và tải bản phổ do cộng đồng chia sẻ. Duyệt theo phiên bản hoặc thể loại rồi nhập vào AstroDX.",
-    title: "Kho bản phổ INOTE: duyệt, tra cứu và tải bản phổ.",
+    title: "Kho bản phổ iNote: duyệt, tra cứu và tải bản phổ.",
     description:
       "Tìm, xem trước và tải bản phổ maimai, rồi nhập vào trình mô phỏng AstroDX chỉ với một lần bấm. Duyệt theo phiên bản, thể loại hoặc tải cả bộ cùng lúc.",
     searchCta: "Tìm trong danh mục",
@@ -161,7 +161,7 @@ export const vi = {
       {
         id: "what-is-astrodx",
         q: "AstroDX là gì?",
-        a: "AstroDX là trình mô phỏng do cộng đồng phát triển để chơi bản phổ nhịp điệu kiểu maimai. Kho bản phổ INOTE là danh mục bản phổ AstroDX không chính thức, có siêu dữ liệu, ảnh bìa và liên kết tải xuống.",
+        a: "AstroDX là trình mô phỏng do cộng đồng phát triển để chơi bản phổ nhịp điệu kiểu maimai. Kho bản phổ iNote là danh mục bản phổ AstroDX không chính thức, có siêu dữ liệu, ảnh bìa và liên kết tải xuống.",
       },
       {
         id: "what-is-maimai-dx",
@@ -293,7 +293,7 @@ export const vi = {
     clearSelection: "Bỏ chọn",
     selectedCount: (count) => `Đã chọn ${count} mục`,
     batchDownload: "Tải xuống",
-    batchDefaultName: "Bản phổ INOTE",
+    batchDefaultName: "Bản phổ iNote",
     levelFilterLabel: "Lọc theo cấp độ",
     allLevels: "Tất cả cấp độ",
     levelOption: (level) => `Cấp ${level}`,
@@ -641,7 +641,7 @@ export const vi = {
     placeholder: "Ảnh bìa mặc định của AstroDX",
   },
   footer: {
-    description: "INOTE 谱面资源 — danh mục bản phổ không chính thức được tạo từ thư mục trên máy chủ.",
+    description: "iNote 谱面资源 — danh mục bản phổ không chính thức được tạo từ thư mục trên máy chủ.",
     lastUpdated: (date) => `Danh mục cập nhật ngày ${date}`,
     disclaimer:
       "Kho lưu trữ không chính thức do người hâm mộ xây dựng. AstroDX và maimai thuộc về các chủ sở hữu tương ứng.",
@@ -888,16 +888,16 @@ export const vi = {
     community:
       "Tham gia nhóm QQ và nhóm Telegram của cộng đồng người chơi AstroDX để trò chuyện về bản phổ maimai, báo sự cố và theo dõi cập nhật của trang web này cũng như trình mô phỏng AstroDX.",
     donate:
-      "Nếu kho bản phổ INOTE hữu ích với bạn, hãy cân nhắc ủng hộ qua WeChat Pay, Alipay, Afdian, Patreon, Ko-fi, PayPal, Liberapay hoặc USDT (TRC20) để giúp chi trả chi phí máy chủ và băng thông.",
+      "Nếu kho bản phổ iNote hữu ích với bạn, hãy cân nhắc ủng hộ qua WeChat Pay, Alipay, Afdian, Patreon, Ko-fi, PayPal, Liberapay hoặc USDT (TRC20) để giúp chi trả chi phí máy chủ và băng thông.",
     about:
-      "Tìm hiểu kho bản phổ INOTE: trang bản phổ AstroDX không chính thức này là gì, được duy trì ra sao, cách liên hệ, kho mã nguồn mở, công nghệ sử dụng, lời ghi công và tuyên bố miễn trừ trách nhiệm.",
+      "Tìm hiểu kho bản phổ iNote: trang bản phổ AstroDX không chính thức này là gì, được duy trì ra sao, cách liên hệ, kho mã nguồn mở, công nghệ sử dụng, lời ghi công và tuyên bố miễn trừ trách nhiệm.",
     guide:
       "Bắt đầu với AstroDX: cài đặt trên Android và iOS, tìm và tải bản phổ tại đây (phân biệt .adx, .zip, .tar.gz và vai trò của BGA), nhập bản phổ trên từng nền tảng và xử lý lỗi tải bị kẹt, không mở được gói nén, thiếu bản phổ hoặc thiếu âm thanh.",
     music:
-      "Thư viện nhạc của kho bản phổ INOTE: nghe liên tục theo phiên bản maimai DX mà không gián đoạn khi chuyển trang. Bạn có thể đổi phiên bản, phát ngẫu nhiên hoặc phát lặp bất cứ lúc nào.",
+      "Thư viện nhạc của kho bản phổ iNote: nghe liên tục theo phiên bản maimai DX mà không gián đoạn khi chuyển trang. Bạn có thể đổi phiên bản, phát ngẫu nhiên hoặc phát lặp bất cứ lúc nào.",
     changelog:
-      "Nhật ký cập nhật của kho bản phổ INOTE: xem từng đợt thêm bản phổ AstroDX theo ngày nhập, các phiên bản maimai DX có bản phổ mới và số bản phổ được thêm trong mỗi đợt.",
+      "Nhật ký cập nhật của kho bản phổ iNote: xem từng đợt thêm bản phổ AstroDX theo ngày nhập, các phiên bản maimai DX có bản phổ mới và số bản phổ được thêm trong mỗi đợt.",
     notices:
-      "Thông báo của kho bản phổ INOTE: lịch bảo trì, thay đổi máy chủ tải xuống, di chuyển dữ liệu và các thông báo khác.",
+      "Thông báo của kho bản phổ iNote: lịch bảo trì, thay đổi máy chủ tải xuống, di chuyển dữ liệu và các thông báo khác.",
   },
 } satisfies SiteDictionary;

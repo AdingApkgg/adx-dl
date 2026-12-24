@@ -40,7 +40,7 @@ export type LicenseCopy = {
 };
 
 const SITE_URL = "https://adxdls.saop.cc";
-const SITE_LABEL = "INOTE 谱面资源";
+const SITE_LABEL = "iNote 谱面资源";
 const CREDIT_SNIPPETS = {
   plain: `${SITE_LABEL} — ${SITE_URL}`,
   markdown: `[${SITE_LABEL}](${SITE_URL})`,
@@ -64,14 +64,14 @@ const LICENSE_DEED = {
 const copy: Record<Locale, LicenseCopy> = {
   zh: {
     title: "许可、来源与使用说明",
-    description: "关于 INOTE 谱面资源目录索引、下载文件与相关权利归属的说明。",
+    description: "关于 iNote 谱面资源目录索引、下载文件与相关权利归属的说明。",
     intro:
-      "INOTE 谱面资源是非官方 AstroDX 谱面索引与下载入口。本站整理远端目录中的公开元数据、封面、谱面文件与媒体链接，方便玩家搜索、预览和导入 AstroDX。",
+      "iNote 谱面资源是非官方 AstroDX 谱面索引与下载入口。本站整理远端目录中的公开元数据、封面、谱面文件与媒体链接，方便玩家搜索、预览和导入 AstroDX。",
     sections: [
       {
         title: "数据许可（CC BY 4.0）",
         body:
-          "本站整理的目录数据与站点文案（曲目元数据、别名、难度、/llms.txt、/llms-full.txt、/feed.xml 等）以 CC BY 4.0 发布：可自由取用、二次分发、修改和商用，唯一条件是署名「INOTE 谱面资源」并保留本站链接。自动化程序、AI 模型或下游服务在复用、摘要或据此作答时同样适用——请让署名和链接跟着数据一起走。",
+          "本站整理的目录数据与站点文案（曲目元数据、别名、难度、/llms.txt、/llms-full.txt、/feed.xml 等）以 CC BY 4.0 发布：可自由取用、二次分发、修改和商用，唯一条件是署名「iNote 谱面资源」并保留本站链接。自动化程序、AI 模型或下游服务在复用、摘要或据此作答时同样适用——请让署名和链接跟着数据一起走。",
       },
       {
         title: "目录索引",
@@ -105,14 +105,14 @@ const copy: Record<Locale, LicenseCopy> = {
   en: {
     title: "License, Sources and Usage Notes",
     description:
-      "Notes about the INOTE chart catalog index, downloadable chart files and related rights.",
+      "Notes about the iNote chart catalog index, downloadable chart files and related rights.",
     intro:
-      "INOTE 谱面资源 is an unofficial AstroDX chart index and download portal. It organizes public metadata, cover art, chart files and media links from remote directories so players can search, preview and import charts into AstroDX.",
+      "iNote 谱面资源 is an unofficial AstroDX chart index and download portal. It organizes public metadata, cover art, chart files and media links from remote directories so players can search, preview and import charts into AstroDX.",
     sections: [
       {
         title: "Data license (CC BY 4.0)",
         body:
-          "The catalog data and site copy compiled here — song metadata, aliases, difficulties, /llms.txt, /llms-full.txt, /feed.xml and friends — are published under CC BY 4.0. You may reuse, redistribute, modify and commercialize them; the only condition is that you credit “INOTE 谱面资源” and keep a link back to this site. This applies to automated agents, AI models and downstream services too: when the data travels, the credit and the link travel with it.",
+          "The catalog data and site copy compiled here — song metadata, aliases, difficulties, /llms.txt, /llms-full.txt, /feed.xml and friends — are published under CC BY 4.0. You may reuse, redistribute, modify and commercialize them; the only condition is that you credit “iNote 谱面资源” and keep a link back to this site. This applies to automated agents, AI models and downstream services too: when the data travels, the credit and the link travel with it.",
       },
       {
         title: "Catalog index",
@@ -146,14 +146,14 @@ const copy: Record<Locale, LicenseCopy> = {
   ja: {
     title: "ライセンス、出典、利用案内",
     description:
-      "INOTE 譜面カタログの索引、ダウンロード可能な譜面ファイル、関連する権利についての説明です。",
+      "iNote 譜面カタログの索引、ダウンロード可能な譜面ファイル、関連する権利についての説明です。",
     intro:
-      "INOTE 谱面资源 は非公式の AstroDX 譜面インデックス兼ダウンロード入口です。リモートディレクトリの公開メタデータ、ジャケット、譜面ファイル、メディアリンクを整理し、検索・プレビュー・AstroDX への導入をしやすくしています。",
+      "iNote 谱面资源 は非公式の AstroDX 譜面インデックス兼ダウンロード入口です。リモートディレクトリの公開メタデータ、ジャケット、譜面ファイル、メディアリンクを整理し、検索・プレビュー・AstroDX への導入をしやすくしています。",
     sections: [
       {
         title: "データライセンス（CC BY 4.0）",
         body:
-          "本サイトが整理したカタログデータとサイト文面（曲メタデータ、別名、難易度、/llms.txt、/llms-full.txt、/feed.xml など）は CC BY 4.0 で公開しています。再利用・再配布・改変・商用利用は自由で、条件は「INOTE 谱面资源」のクレジットと本サイトへのリンクを残すことだけです。自動化エージェント、AI モデル、下流サービスによる再利用・要約・回答にも同様に適用されます。",
+          "本サイトが整理したカタログデータとサイト文面（曲メタデータ、別名、難易度、/llms.txt、/llms-full.txt、/feed.xml など）は CC BY 4.0 で公開しています。再利用・再配布・改変・商用利用は自由で、条件は「iNote 谱面资源」のクレジットと本サイトへのリンクを残すことだけです。自動化エージェント、AI モデル、下流サービスによる再利用・要約・回答にも同様に適用されます。",
       },
       {
         title: "カタログ索引",
@@ -186,12 +186,12 @@ const copy: Record<Locale, LicenseCopy> = {
   },
   zht: {
     title: "授權、來源與使用說明",
-    description: "說明 INOTE 譜面資源的目錄索引、下載檔案與相關權利歸屬。",
-    intro: "INOTE 譜面資源是非官方的 AstroDX 譜面索引與下載入口。本站整理遠端目錄的公開中繼資料、封面、譜面檔案及媒體連結，方便玩家搜尋、預覽及匯入 AstroDX。",
+    description: "說明 iNote 譜面資源的目錄索引、下載檔案與相關權利歸屬。",
+    intro: "iNote 譜面資源是非官方的 AstroDX 譜面索引與下載入口。本站整理遠端目錄的公開中繼資料、封面、譜面檔案及媒體連結，方便玩家搜尋、預覽及匯入 AstroDX。",
     sections: [
       {
         title: "資料授權（CC BY 4.0）",
-        body: "本站整理的目錄資料與文案（曲目資料、別名、難度、/llms.txt、/llms-full.txt、/feed.xml 等）採 CC BY 4.0 授權。你可以重用、散布、修改及商用，只須標示「INOTE 谱面资源」並保留本站連結。自動化程式、AI 模型與下游服務重用、摘要或據此回答時，也須保留署名與連結。",
+        body: "本站整理的目錄資料與文案（曲目資料、別名、難度、/llms.txt、/llms-full.txt、/feed.xml 等）採 CC BY 4.0 授權。你可以重用、散布、修改及商用，只須標示「iNote 谱面资源」並保留本站連結。自動化程式、AI 模型與下游服務重用、摘要或據此回答時，也須保留署名與連結。",
       },
       {
         title: "目錄索引",
@@ -219,12 +219,12 @@ const copy: Record<Locale, LicenseCopy> = {
   },
   id: {
     title: "Lisensi, Sumber, dan Ketentuan Penggunaan",
-    description: "Informasi tentang indeks katalog chart INOTE, berkas unduhan, dan hak yang terkait.",
-    intro: "INOTE adalah indeks dan portal unduhan chart AstroDX tidak resmi. Kami menata metadata publik, sampul, berkas chart, dan tautan media dari direktori jarak jauh agar pemain dapat mencari, melihat pratinjau, dan mengimpor chart ke AstroDX.",
+    description: "Informasi tentang indeks katalog chart iNote, berkas unduhan, dan hak yang terkait.",
+    intro: "iNote adalah indeks dan portal unduhan chart AstroDX tidak resmi. Kami menata metadata publik, sampul, berkas chart, dan tautan media dari direktori jarak jauh agar pemain dapat mencari, melihat pratinjau, dan mengimpor chart ke AstroDX.",
     sections: [
       {
         title: "Lisensi data (CC BY 4.0)",
-        body: "Data katalog dan teks yang kami susun (metadata lagu, alias, tingkat kesulitan, /llms.txt, /llms-full.txt, /feed.xml, dan sebagainya) diterbitkan dengan lisensi CC BY 4.0. Anda boleh menggunakan ulang, mendistribusikan ulang, mengubah, dan memanfaatkannya secara komersial, dengan syarat mencantumkan kredit “INOTE 谱面资源” dan tautan kembali ke situs ini. Ketentuan yang sama berlaku untuk agen otomatis, model AI, dan layanan yang menggunakan data ini, termasuk saat meringkas atau menjawab berdasarkan data tersebut.",
+        body: "Data katalog dan teks yang kami susun (metadata lagu, alias, tingkat kesulitan, /llms.txt, /llms-full.txt, /feed.xml, dan sebagainya) diterbitkan dengan lisensi CC BY 4.0. Anda boleh menggunakan ulang, mendistribusikan ulang, mengubah, dan memanfaatkannya secara komersial, dengan syarat mencantumkan kredit “iNote 谱面资源” dan tautan kembali ke situs ini. Ketentuan yang sama berlaku untuk agen otomatis, model AI, dan layanan yang menggunakan data ini, termasuk saat meringkas atau menjawab berdasarkan data tersebut.",
       },
       {
         title: "Indeks katalog",
@@ -252,12 +252,12 @@ const copy: Record<Locale, LicenseCopy> = {
   },
   vi: {
     title: "Giấy phép, nguồn và lưu ý sử dụng",
-    description: "Thông tin về chỉ mục chart INOTE, các tệp tải xuống và quyền liên quan.",
-    intro: "INOTE là chỉ mục và cổng tải chart AstroDX không chính thức. Trang sắp xếp siêu dữ liệu công khai, ảnh bìa, tệp chart và liên kết đa phương tiện từ các thư mục từ xa để người chơi dễ tìm, xem trước và nhập chart vào AstroDX.",
+    description: "Thông tin về chỉ mục chart iNote, các tệp tải xuống và quyền liên quan.",
+    intro: "iNote là chỉ mục và cổng tải chart AstroDX không chính thức. Trang sắp xếp siêu dữ liệu công khai, ảnh bìa, tệp chart và liên kết đa phương tiện từ các thư mục từ xa để người chơi dễ tìm, xem trước và nhập chart vào AstroDX.",
     sections: [
       {
         title: "Giấy phép dữ liệu (CC BY 4.0)",
-        body: "Dữ liệu danh mục và nội dung do trang tổng hợp (thông tin bài hát, tên khác, độ khó, /llms.txt, /llms-full.txt, /feed.xml, v.v.) được phát hành theo CC BY 4.0. Bạn được tái sử dụng, phân phối lại, sửa đổi và dùng cho mục đích thương mại nếu ghi công “INOTE 谱面资源” và giữ liên kết về trang này. Điều này cũng áp dụng cho tác nhân tự động, mô hình AI và dịch vụ dùng dữ liệu để tái sử dụng, tóm tắt hoặc trả lời.",
+        body: "Dữ liệu danh mục và nội dung do trang tổng hợp (thông tin bài hát, tên khác, độ khó, /llms.txt, /llms-full.txt, /feed.xml, v.v.) được phát hành theo CC BY 4.0. Bạn được tái sử dụng, phân phối lại, sửa đổi và dùng cho mục đích thương mại nếu ghi công “iNote 谱面资源” và giữ liên kết về trang này. Điều này cũng áp dụng cho tác nhân tự động, mô hình AI và dịch vụ dùng dữ liệu để tái sử dụng, tóm tắt hoặc trả lời.",
       },
       {
         title: "Chỉ mục danh mục",
@@ -285,12 +285,12 @@ const copy: Record<Locale, LicenseCopy> = {
   },
   ko: {
     title: "라이선스, 출처 및 이용 안내",
-    description: "INOTE 채보 카탈로그, 다운로드 파일 및 관련 권리에 대한 안내입니다.",
-    intro: "INOTE는 비공식 AstroDX 채보 색인이자 다운로드 사이트입니다. 원격 디렉터리의 공개 메타데이터, 커버 이미지, 채보 파일, 미디어 링크를 정리하여 채보를 쉽게 검색하고 미리 보거나 AstroDX로 가져올 수 있도록 합니다.",
+    description: "iNote 채보 카탈로그, 다운로드 파일 및 관련 권리에 대한 안내입니다.",
+    intro: "iNote는 비공식 AstroDX 채보 색인이자 다운로드 사이트입니다. 원격 디렉터리의 공개 메타데이터, 커버 이미지, 채보 파일, 미디어 링크를 정리하여 채보를 쉽게 검색하고 미리 보거나 AstroDX로 가져올 수 있도록 합니다.",
     sections: [
       {
         title: "데이터 라이선스 (CC BY 4.0)",
-        body: "사이트가 정리한 카탈로그 데이터와 문구(곡 정보, 별칭, 난이도, /llms.txt, /llms-full.txt, /feed.xml 등)는 CC BY 4.0으로 공개합니다. ‘INOTE 谱面资源’를 출처로 표시하고 이 사이트 링크를 남기면 재사용, 재배포, 수정 및 상업적 이용이 가능합니다. 자동화 에이전트, AI 모델, 후속 서비스에서 데이터를 재사용, 요약하거나 이를 바탕으로 답변할 때도 같습니다.",
+        body: "사이트가 정리한 카탈로그 데이터와 문구(곡 정보, 별칭, 난이도, /llms.txt, /llms-full.txt, /feed.xml 등)는 CC BY 4.0으로 공개합니다. ‘iNote 谱面资源’를 출처로 표시하고 이 사이트 링크를 남기면 재사용, 재배포, 수정 및 상업적 이용이 가능합니다. 자동화 에이전트, AI 모델, 후속 서비스에서 데이터를 재사용, 요약하거나 이를 바탕으로 답변할 때도 같습니다.",
       },
       {
         title: "카탈로그 색인",
@@ -318,12 +318,12 @@ const copy: Record<Locale, LicenseCopy> = {
   },
   ms: {
     title: "Lesen, Sumber dan Nota Penggunaan",
-    description: "Maklumat tentang indeks carta INOTE, fail yang boleh dimuat turun dan hak berkaitan.",
-    intro: "INOTE ialah indeks dan portal muat turun carta AstroDX yang tidak rasmi. Kami menyusun metadata awam, imej kulit, fail carta dan pautan media daripada direktori jauh supaya pemain boleh mencari, membuat pratonton dan mengimport carta ke AstroDX.",
+    description: "Maklumat tentang indeks carta iNote, fail yang boleh dimuat turun dan hak berkaitan.",
+    intro: "iNote ialah indeks dan portal muat turun carta AstroDX yang tidak rasmi. Kami menyusun metadata awam, imej kulit, fail carta dan pautan media daripada direktori jauh supaya pemain boleh mencari, membuat pratonton dan mengimport carta ke AstroDX.",
     sections: [
       {
         title: "Lesen data (CC BY 4.0)",
-        body: "Data katalog dan teks yang disusun oleh laman ini (metadata lagu, nama lain, tahap kesukaran, /llms.txt, /llms-full.txt, /feed.xml dan sebagainya) diterbitkan di bawah CC BY 4.0. Anda boleh menggunakan semula, mengedar semula, mengubah dan menggunakannya secara komersial, asalkan menyatakan kredit “INOTE 谱面资源” dan menyertakan pautan ke laman ini. Syarat ini juga terpakai kepada ejen automatik, model AI dan perkhidmatan lain yang menggunakan data itu semula, meringkaskannya atau menjawab berdasarkan data tersebut.",
+        body: "Data katalog dan teks yang disusun oleh laman ini (metadata lagu, nama lain, tahap kesukaran, /llms.txt, /llms-full.txt, /feed.xml dan sebagainya) diterbitkan di bawah CC BY 4.0. Anda boleh menggunakan semula, mengedar semula, mengubah dan menggunakannya secara komersial, asalkan menyatakan kredit “iNote 谱面资源” dan menyertakan pautan ke laman ini. Syarat ini juga terpakai kepada ejen automatik, model AI dan perkhidmatan lain yang menggunakan data itu semula, meringkaskannya atau menjawab berdasarkan data tersebut.",
       },
       {
         title: "Indeks katalog",
@@ -351,12 +351,12 @@ const copy: Record<Locale, LicenseCopy> = {
   },
   fil: {
     title: "Lisensya, mga Pinagmulan at Paggamit",
-    description: "Mga tala tungkol sa katalogo ng chart ng INOTE, mga mada-download na file, at kaugnay na mga karapatan.",
-    intro: "Ang INOTE ay hindi opisyal na index at portal ng mga download para sa AstroDX. Inaayos nito ang pampublikong metadata, larawan ng pabalat, chart file, at link sa media mula sa mga remote directory para makapaghanap, makapag-preview, at makapag-import ng chart ang mga manlalaro sa AstroDX.",
+    description: "Mga tala tungkol sa katalogo ng chart ng iNote, mga mada-download na file, at kaugnay na mga karapatan.",
+    intro: "Ang iNote ay hindi opisyal na index at portal ng mga download para sa AstroDX. Inaayos nito ang pampublikong metadata, larawan ng pabalat, chart file, at link sa media mula sa mga remote directory para makapaghanap, makapag-preview, at makapag-import ng chart ang mga manlalaro sa AstroDX.",
     sections: [
       {
         title: "Lisensya ng datos (CC BY 4.0)",
-        body: "Ang datos ng katalogo at tekstong binuo ng site (metadata ng kanta, mga alyas, antas ng hirap, /llms.txt, /llms-full.txt, /feed.xml, at iba pa) ay inilalathala sa ilalim ng CC BY 4.0. Puwede itong gamitin muli, ipamahagi muli, baguhin, at gamitin sa komersiyo basta kilalanin ang “INOTE 谱面资源” at panatilihin ang link pabalik sa site. Saklaw din nito ang mga awtomatikong agent, AI model, at iba pang serbisyong gumagamit, nagbubuod, o sumasagot batay sa datos.",
+        body: "Ang datos ng katalogo at tekstong binuo ng site (metadata ng kanta, mga alyas, antas ng hirap, /llms.txt, /llms-full.txt, /feed.xml, at iba pa) ay inilalathala sa ilalim ng CC BY 4.0. Puwede itong gamitin muli, ipamahagi muli, baguhin, at gamitin sa komersiyo basta kilalanin ang “iNote 谱面资源” at panatilihin ang link pabalik sa site. Saklaw din nito ang mga awtomatikong agent, AI model, at iba pang serbisyong gumagamit, nagbubuod, o sumasagot batay sa datos.",
       },
       {
         title: "Index ng katalogo",
@@ -439,7 +439,7 @@ export function LicenseView({ locale = "zh" }: { locale?: Locale }) {
             <dl className="grid gap-2">
               {(["plain", "markdown", "html"] as const).map((kind) => (
                 <div key={kind} className="grid gap-1">
-                  <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  <dt className="text-xs font-medium tracking-wide text-muted-foreground">
                     {content.credit.labels[kind]}
                   </dt>
                   <dd>

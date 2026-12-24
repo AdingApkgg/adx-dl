@@ -3,7 +3,7 @@ import { useContext } from "react";
 
 import { NonceContext } from "../lib/nonce";
 
-const BOOT_SCRIPT = themeBootScript() + ";(function(){var e=document.documentElement;e.dataset.theme='kumo';e.dataset.mode=e.classList.contains('dark')?'dark':'light';})();";
+const BOOT_SCRIPT = `${themeBootScript()};(function(){var e=document.documentElement;e.dataset.theme='kumo';e.dataset.mode=e.classList.contains('dark')?'dark':'light';})();`;
 
 // 防闪烁脚本（来自 @astrodx/ui，和主题、动效偏好用同一份存储键）。内联在 <head> 里，解析到这里就执行：
 // 页面第一次绘制之前，<html> 上已经有 dark 类、color-scheme、data-accent、data-motion 和 Kumo data-mode。CSP 只放行带本次 nonce 的

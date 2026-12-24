@@ -9,13 +9,13 @@ import {blobs,derivedObjects,blobDerivatives} from '../db/schema';
 import {chartManifestBytes} from '../charts/artifact';
 import {CHART_PREVIEW_MIME} from '../charts/recipe';
 import {searchPublic,groupStatement} from './search';
-import {parseDiscoveryInput} from '@/shared/discovery-search';
+import {parseDiscoveryInput,SEARCH_TYPES} from '@/shared/discovery-search';
 import type {StorageContext} from '../storage/contracts';
 /** Opt-in only: a dedicated _test database, rollback-scoped synthetic metadata, no media/object-store writes. */
 test.skipIf(process.env.DISCOVERY_PERF!=='1')('controlled live search workload: 5000 charts,1000 authors,1000 lists,2000 topics',async()=>{
  expect(process.platform).toBe('linux');assertTestDatabaseUrl(testDatabaseUrl());await resetTestDatabase();
  const f=await readyContext(),hash=(s:string)=>createHash('sha256').update(s).digest('hex');
- const summary={title:'Perf original',artist:'Perf artist',maidataMd5Base64:'A'.repeat(22)+'==',difficulties:[{difficulty:4,level:'13+',designer:'Perf designer',noteCount:2,durationMs:3000,previewSupported:true}],warnings:[],audio:null,hasCover:false};
+ const summary={title:'Perf original',artist:'Perf artist',maidataMd5Base64:`${'A'.repeat(22)}==`,difficulties:[{difficulty:4,level:'13+',designer:'Perf designer',noteCount:2,durationMs:3000,previewSupported:true}],warnings:[],audio:null,hasCover:false};
  const manifest={format:1,summary,assets:[{role:'maidata',path:'maidata.txt',mime:'text/plain; charset=utf-8',size:4,sha256:'a'.repeat(64),offset:0}]} as const;
  const rollback={},samples:number[]=[],byCase:Record<string,number[]>={};let report:Record<string,unknown>|undefined;
  try{await f.ctx.db.transaction(async tx=>{
@@ -45,13 +45,32 @@ test.skipIf(process.env.DISCOVERY_PERF!=='1')('controlled live search workload: 
   await tx.execute(sql`update storage_journal_progress set exported_sequence=(select max(sequence) from storage_tombstones),chain_hash=repeat('a',64),exported_at=clock_timestamp() where id='global'`);
   await tx.execute(sql`analyze charts;analyze chart_versions;analyze chart_publications;analyze files;analyze discussion_topics;analyze chart_lists;analyze community_content_states`);
   const cases=[{q:'perf',type:'charts'},{q:'perf',type:'all'},{q:'perf',type:'authors'},{q:'perf',type:'lists'},{q:'perf',type:'topics'},{q:'perf',type:'charts',difficulty:'4',levels:'["13+"]',preview:'1'}];
-  if(process.env.DISCOVERY_PERF_PROFILE==='1'&&process.env.DISCOVERY_PERF_REPORT){const plans:Record<string,unknown>={};for(const type of ['charts','authors','lists','topics'] as const){const f=parseDiscoveryInput(new URLSearchParams({q:'perf',type})).filters;plans[type]=(await tx.execute(sql`explain(analyze,buffers,format json) ${groupStatement(ctx,type,f,null,20)}`)).rows;}await writeFile(process.env.DISCOVERY_PERF_REPORT+'.plans.json',JSON.stringify(plans),{mode:0o600});}
-  for(let round=0;round<5;round++)for(const c of cases){const input=parseDiscoveryInput(new URLSearchParams(c as Record<string,string>)),start=performance.now();const r=await searchPublic(ctx,input);const elapsed=performance.now()-start;
-    expect(Object.values(r.groups).some(g=>g.status==='unavailable')).toBe(false);if(c.type==='charts')expect(r.groups.charts.total).toBe(5000);if(c.type==='authors')expect(r.groups.authors.total).toBe(1000);if(c.type==='lists')expect(r.groups.lists.total).toBe(1000);if(c.type==='topics')expect(r.groups.topics.total).toBe(2000);if(round>0){samples.push(elapsed);const label=JSON.stringify(c);byCase[label]??=[];byCase[label].push(Math.round(elapsed));}}
-  console.log('DISCOVERY_CASE_TIMES '+JSON.stringify(byCase));
+  if(process.env.DISCOVERY_PERF_PROFILE==='1'&&process.env.DISCOVERY_PERF_REPORT){const plans:Record<string,unknown>={};for(const type of ['charts','authors','lists','topics'] as const){const f=parseDiscoveryInput(new URLSearchParams({q:'perf',type})).filters;plans[type]=(await tx.execute(sql`explain(analyze,buffers,format json) ${groupStatement(ctx,type,f,null,20)}`)).rows;}await writeFile(`${process.env.DISCOVERY_PERF_REPORT}.plans.json`,JSON.stringify(plans),{mode:0o600});}
+  const totals={charts:5000,authors:1000,lists:1000,topics:2000};
+  for(let round=0;round<5;round++)for(const c of cases){
+    const input=parseDiscoveryInput(new URLSearchParams(c as Record<string,string>)),start=performance.now();
+    const r=await searchPublic(ctx,input);
+    const elapsed=performance.now()-start;
+    // Partial results or missing facets must not make a slow search look fast.
+    for(const type of SEARCH_TYPES){
+      const group=r.groups[type];
+      expect(group.status).toBe('ready');
+      if(input.type!=='all'&&input.type!==type)continue;
+      expect(group.total).toBe(totals[type]);
+      expect(group.items).toHaveLength(input.type==='all'?4:20);
+      expect(group.nextCursor).toBeTruthy();
+    }
+    if(input.type==='charts')expect(r.facets).toEqual({
+      tags:[{key:'perf',label:'Perf',count:totals.charts}],
+      levels:[{value:'13+',count:totals.charts}],
+      designers:[{value:'perf designer',count:totals.charts}],
+    });
+    if(round>0){samples.push(elapsed);const label=JSON.stringify(c);byCase[label]??=[];byCase[label].push(Math.round(elapsed));}
+  }
+  console.log(`DISCOVERY_CASE_TIMES ${JSON.stringify(byCase)}`);
   samples.sort((a,b)=>a-b);const p95=Math.ceil(samples[Math.ceil(samples.length*.95)-1]);expect(p95).toBeLessThan(1500);
-  report={status:'passed',checkedAt:new Date().toISOString(),p95Ms:p95,samples:samples.length,fixtures:{charts:5000,authors:1000,lists:1000,topics:2000},sourceBytes:'shared immutable synthetic fixture',algorithm:1};throw rollback;
+  report={status:'passed',checkedAt:new Date().toISOString(),p95Ms:p95,samples:samples.length,fixtures:totals,sourceBytes:'shared immutable synthetic fixture',algorithm:1};throw rollback;
  });}catch(e){if(e!==rollback)throw e;}
- expect(report?.status).toBe('passed');if(process.env.DISCOVERY_PERF_REPORT){const p=process.env.DISCOVERY_PERF_REPORT;if(!p.startsWith('/')||p.includes('..'))throw Error('ABSOLUTE_PERF_EVIDENCE_PATH_REQUIRED');await writeFile(p,JSON.stringify(report,null,2)+'\n',{mode:0o600});}
+ expect(report?.status).toBe('passed');if(process.env.DISCOVERY_PERF_REPORT){const p=process.env.DISCOVERY_PERF_REPORT;if(!p.startsWith('/')||p.includes('..'))throw Error('ABSOLUTE_PERF_EVIDENCE_PATH_REQUIRED');await writeFile(p,`${JSON.stringify(report,null,2)}\n`,{mode:0o600});}
  console.log(JSON.stringify(report));
 },180000);

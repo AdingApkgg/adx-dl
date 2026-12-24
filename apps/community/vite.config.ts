@@ -3,10 +3,13 @@ import { fileURLToPath } from "node:url";
 import { paraglideVitePlugin } from "@inlang/paraglide-js";
 import { reactRouter } from "@react-router/dev/vite";
 import tailwindcss from "@tailwindcss/vite";
-import { reactRouterHonoServer } from "react-router-hono-server/dev";
-import { defineConfig } from "vite";
+import { defineConfig, isRunnableDevEnvironment } from "vite";
+
+import { CHAT_LIVE_PATH } from "./src/shared/chat";
+import { ROOM_LIVE_PATH } from "./src/shared/room";
 
 const legacyUiPackage = /(?:^|[/\\]node_modules[/\\])(?:@fluentui|@griffel)(?:$|[/\\])/;
+const serverEntry = "src/server/index.ts";
 
 export default defineConfig({
   plugins: [
@@ -24,9 +27,31 @@ export default defineConfig({
       outputStructure: "message-modules",
       emitTsDeclarations: true,
     }),
-    // 必须排在 reactRouter() 前面。服务端入口不用默认的 src/client/server.ts，
-    // 放在 src/server 里，路径不要加 "./" 前缀（插件按子串匹配它）。
-    reactRouterHonoServer({ runtime: "node", serverEntryPoint: "src/server/index.ts" }),
+    {
+      name: "community-dev-server",
+      apply: "serve",
+      configureServer(vite) {
+        const ssr = vite.environments.ssr;
+        if (!isRunnableDevEnvironment(ssr)) throw new Error("Community requires a runnable Vite SSR environment");
+        // Redis、存储锁和内部监听只启动一次。路由模块由入口里的 createRequestHandler 按请求加载。
+        type Backend = typeof import("./src/server/index");
+        let backend: Promise<Backend> | undefined;
+        const load = () => backend ??= ssr.runner.import<Backend>(`/${serverEntry}`);
+        vite.httpServer?.once("close", () => void backend?.then(server => server.shutdown()));
+        vite.httpServer?.on("upgrade", (req, socket, head) => {
+          const path = req.url?.split("?")[0];
+          if (path !== CHAT_LIVE_PATH && path !== ROOM_LIVE_PATH) return; // 其他升级请求交给 Vite HMR。
+          void load().then(({ publicServer }) => publicServer.emit("upgrade", req, socket, head))
+            .catch(() => socket.destroy());
+        });
+        // 在 Vite 静态资源、模块转换之后，reactRouter() 的默认页面处理之前接管请求。
+        return () => {
+          vite.middlewares.use((req, res, next) => {
+            void load().then(({ publicServer }) => publicServer.emit("request", req, res)).catch(next);
+          });
+        };
+      },
+    },
     reactRouter(),
     {
       name: "community-no-legacy-ui",
@@ -47,10 +72,11 @@ export default defineConfig({
     // Vite 默认不读 tsconfig 的 paths（Bun 跑测试、worker 时会读）。dash 没配也没事，
     // 是因为它的前端只用 import type 引用 @/，编译时就被擦掉了；这里前后端都有真正的导入。
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
-    // bun 的隔离安装里 react-router@8.4.0 有两份（按 peer 依赖区分）。开发时
-    // react-router-hono-server 如果解析到另一份，React Router 用 instanceof 检查请求
-    // 上下文就会失败（报 Invalid `context` value）。强制都从本应用解析，只留一份。
+    // Bun 按 peer 依赖隔离安装。入口和路由必须共用一份 React Router，否则请求上下文的 instanceof 检查会失败。
     dedupe: ["react", "react-dom", "react-router"],
+  },
+  environments: {
+    ssr: { build: { rolldownOptions: { input: serverEntry } } },
   },
   ssr: {
     // 共享界面包只放源码，服务端产物要把它打进去（spec 第 7.1 节）。Vite 只把能从 apps/community 解析到的包

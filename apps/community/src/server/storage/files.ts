@@ -1,8 +1,8 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
-import type { FileDto } from "@/shared/storage";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import type { FileDto, StoragePurpose } from "@/shared/storage";
 import type { ChartImportSummary } from "@/shared/charts";
 import { validateChartPreviewManifest } from "../charts/artifact";
-import { CHART_PREVIEW_MIME, recipeBuildFor } from "../charts/recipe";
+import { CHART_PREVIEW_MIME, compatibleRecipeBuilds } from "../charts/recipe";
 import {
   blobs,
   files,
@@ -15,6 +15,7 @@ import {
 import type { StorageContext, ObjectBucket, DbTransaction } from "./contracts";
 import { StorageError, StorageUnavailableError } from "./errors";
 import { hasFileReferences } from "./references";
+import { purposeRule } from "./rules";
 import { withStorageTransaction } from "./transactions";
 import { lockUploadAccounting, storageTime } from "./usage";
 import { parseRange } from "./range";
@@ -35,6 +36,30 @@ async function owned(ctx: StorageContext, userId: string, id: string) {
     throw new StorageError(404, "NOT_FOUND");
   return row;
 }
+/** Preview and first binding must agree on the preferred ready output. */
+export async function readyFileDerivative(
+  ctx: StorageContext,
+  blobId: string,
+  purpose: StoragePurpose,
+  tx?: DbTransaction,
+) {
+  const builds = compatibleRecipeBuilds(ctx, purpose);
+  const query = (tx ?? ctx.db)
+    .select({ recipe: blobDerivatives, output: derivedObjects })
+    .from(blobDerivatives)
+    .innerJoin(derivedObjects, eq(derivedObjects.id, blobDerivatives.derivedObjectId))
+    .where(and(
+      eq(blobDerivatives.sourceBlobId, blobId),
+      eq(blobDerivatives.recipe, purposeRule(purpose).recipe),
+      inArray(blobDerivatives.recipeBuild, builds),
+      eq(blobDerivatives.state, "ready"),
+      eq(derivedObjects.state, "ready"),
+    ))
+    .orderBy(desc(eq(blobDerivatives.recipeBuild, builds[0])))
+    .limit(1);
+  const [row] = tx ? await query.for("update") : await query;
+  return row;
+}
 export async function getFile(ctx: StorageContext, userId: string, id: string): Promise<FileDto> {
   const { file, blob } = await owned(ctx, userId, id);
   let preview = false;
@@ -48,10 +73,7 @@ export async function getFile(ctx: StorageContext, userId: string, id: string): 
     }
   }
   if (file.state === "ready" && file.purpose === "chart-source") {
-    const [row] = await ctx.db.select({ output: derivedObjects }).from(blobDerivatives)
-      .innerJoin(derivedObjects, eq(derivedObjects.id, blobDerivatives.derivedObjectId))
-      .where(and(eq(blobDerivatives.sourceBlobId, blob.id), eq(blobDerivatives.recipe, "chart-preview-v1"),
-        eq(blobDerivatives.recipeBuild, recipeBuildFor(ctx, "chart-source")), eq(blobDerivatives.state, "ready"), eq(derivedObjects.state, "ready")));
+    const row = await readyFileDerivative(ctx, blob.id, "chart-source");
     if (row?.output.mime === CHART_PREVIEW_MIME && !(await ctx.db.select().from(blobBlocks).where(eq(blobBlocks.sha256, row.output.outputSha256))).length) {
       try { chart = validateChartPreviewManifest(row.output.properties.chartPreview, row.output.size).summary; }
       catch { throw new StorageError(503, "STORAGE_INCONSISTENT"); }
@@ -127,19 +149,7 @@ export async function resolvePrivateFile(
       sha256: blob.sha256,
       name: file.originalName,
     };
-  const [row] = await ctx.db
-    .select({ output: derivedObjects })
-    .from(blobDerivatives)
-    .innerJoin(derivedObjects, eq(derivedObjects.id, blobDerivatives.derivedObjectId))
-    .where(
-      and(
-        eq(blobDerivatives.sourceBlobId, blob.id),
-        eq(blobDerivatives.recipe, "avatar-v1"),
-        eq(blobDerivatives.recipeBuild, ctx.config.recipeBuild),
-        eq(blobDerivatives.state, "ready"),
-        eq(derivedObjects.state, "ready"),
-      ),
-    );
+  const row = await readyFileDerivative(ctx, blob.id, "avatar");
   if (
     file.purpose !== "avatar" ||
     !row ||

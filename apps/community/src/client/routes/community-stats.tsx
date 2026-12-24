@@ -12,7 +12,7 @@ import { publicHeaders } from "./public-charts";
 import type { Route } from "./+types/community-stats";
 
 export const headers = () => publicHeaders;
-export function meta() { return [{ title: m.stats_title() + " · " + m.site_name() }]; }
+export function meta() { return [{ title: `${m.stats_title()} · ${m.site_name()}` }]; }
 export async function loader({ context }: Route.LoaderArgs) {
   try { return data(await statsApi(context.get(apiContext)).total(), { headers: publicHeaders }); }
   catch (error) {

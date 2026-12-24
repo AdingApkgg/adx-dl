@@ -8,7 +8,7 @@ import { testDatabaseUrl } from "./services";
 
 let handle: DbHandle | undefined;
 
-// 测试共用一个连接池：每个测试文件各建一个会留下一堆空闲连接。
+// 同一测试环境内的用例共用连接池。
 export function testDbHandle(): DbHandle {
   handle ??= createDb(testDatabaseUrl(), { max: 5 });
   return handle;
@@ -33,9 +33,8 @@ export function assertTestDatabaseUrl(url: string): void {
   }
 }
 
-// 每个测试进程第一次用到数据库时重建一次测试库（spec 第 9.6 节）：删掉我们的表、Drizzle 的
-// 迁移记录和 pg-boss 的表，再跑一遍迁移，保证测试总是在当前的表结构上跑。同一进程里只做一次，
-// 所以各测试文件之间的数据会留着：测试里的用户、QQ 号一律用随机值，不要假设表是空的。
+// 每个测试环境首次调用时清空应用、Drizzle 和 pg-boss 的表，再跑一遍迁移。
+// test 和 check 使用 --isolate，每个测试文件都会重新加载本模块。
 export function resetTestDatabase(): Promise<void> {
   reset ??= (async () => {
     assertTestDatabaseUrl(testDatabaseUrl());

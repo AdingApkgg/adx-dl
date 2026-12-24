@@ -2,8 +2,8 @@ import type { SiteDictionary } from "../i18n";
 
 export const zht = {
   localeLabel: "繁體中文",
-  siteName: "INOTE 譜面資源",
-  siteNameLong: "INOTE 譜面資源",
+  siteName: "iNote 譜面資源",
+  siteNameLong: "iNote 譜面資源",
   nav: {
     home: "首頁",
     browse: "曲庫",
@@ -97,7 +97,7 @@ export const zht = {
     heroTitle: "找到下一首想玩的 Simai 譜面。",
     heroTitleNoBreak: "找到下一首譜面。",
     heroDescription: "依版本與曲風瀏覽社群譜面，搜尋、試玩、下載後，一鍵匯入 AstroDX。",
-    title: "INOTE 譜面資料站與下載入口。",
+    title: "iNote 譜面資料站與下載入口。",
     description:
       "搜尋、試玩並下載 maimai 譜面，一鍵匯入 AstroDX 模擬器。可依版本與曲風瀏覽，也支援批次打包下載。",
     searchCta: "搜尋曲庫",
@@ -150,7 +150,7 @@ export const zht = {
       {
         id: "what-is-astrodx",
         q: "AstroDX 是什麼？",
-        a: "AstroDX 是一款由社群開發的 maimai 風格音樂遊戲模擬器。本站「INOTE 譜面資源」是非官方資料站，收錄 AstroDX 譜面並提供中繼資料、封面與下載連結。",
+        a: "AstroDX 是一款由社群開發的 maimai 風格音樂遊戲模擬器。本站「iNote 譜面資源」是非官方資料站，收錄 AstroDX 譜面並提供中繼資料、封面與下載連結。",
       },
       {
         id: "what-is-maimai-dx",
@@ -267,7 +267,7 @@ export const zht = {
     clearSelection: "清除",
     selectedCount: (count) => `已選 ${count} 首`,
     batchDownload: "打包下載",
-    batchDefaultName: "INOTE Charts",
+    batchDefaultName: "iNote Charts",
     levelFilterLabel: "等級篩選",
     allLevels: "全部等級",
     levelOption: (level) => `等級 ${level}`,
@@ -581,7 +581,7 @@ export const zht = {
     placeholder: "AstroDX 封面替代圖",
   },
   footer: {
-    description: "INOTE 譜面資源，依遠端目錄建立的非官方索引。",
+    description: "iNote 譜面資源，依遠端目錄建立的非官方索引。",
     lastUpdated: (date) => `目錄更新於 ${date}`,
     disclaimer: "由愛好者維護的非官方資料站。AstroDX 與 maimai 的相關權利歸各自的權利人所有。",
     aiNotice: "本專案由 Claude 與 GPT 共同開發。所有內容均由人工智慧生成。",
@@ -800,7 +800,7 @@ export const zht = {
     dismiss: "關閉",
   },
   seo: {
-    home: "INOTE 譜面資源是非官方 AstroDX 譜面資料站，收錄大量 maimai 風格譜面，提供曲目中繼資料、封面、難度定數與 BPM 等資訊。可按 maimai DX 版本與分類瀏覽、用關鍵字搜尋、線上預覽譜面，並一鍵下載匯入 AstroDX 模擬器。",
+    home: "iNote 譜面資源是非官方 AstroDX 譜面資料站，收錄大量 maimai 風格譜面，提供曲目中繼資料、封面、難度定數與 BPM 等資訊。可按 maimai DX 版本與分類瀏覽、用關鍵字搜尋、線上預覽譜面，並一鍵下載匯入 AstroDX 模擬器。",
     charts:
       "瀏覽本站收錄的全部 AstroDX 譜面，可依 maimai DX 版本分支、譜面分類與顯示語言篩選。每首曲目均提供封面、難度等級、譜面定數與 BPM 等資訊，可線上預覽或下載匯入 AstroDX 模擬器。",
     versions:
@@ -808,21 +808,21 @@ export const zht = {
     versionDetail: (label, count) =>
       `瀏覽 maimai DX「${label}」版本收錄的全部 ${count} 首 AstroDX 譜面。每首曲目都有封面、難度等級、譜面定數與 BPM 等完整資訊，可線上預覽，或一鍵下載匯入 AstroDX 模擬器。這份完整目錄方便你查找與收藏該版本的 maimai 譜面。`,
     guestbook:
-      "歡迎在 INOTE 譜面資源留言板留下想法、建議、問題或回饋，與其他 maimai 和 AstroDX 玩家交流。留言功能由 Artalk 提供，可匿名或登入後發表。",
+      "歡迎在 iNote 譜面資源留言板留下想法、建議、問題或回饋，與其他 maimai 和 AstroDX 玩家交流。留言功能由 Artalk 提供，可匿名或登入後發表。",
     links:
       "這裡整理了 maimai 和 AstroDX 相關的精選網站、工具與資源，包括成績查詢工具、譜面工具、社群和教學，方便你找到 maimai 玩家常用的資源。",
     community:
       "加入 AstroDX 玩家的 QQ 群組和 Telegram 群組，交流 maimai 譜面、回報問題，並掌握本站與 AstroDX 模擬器的最新消息。",
     donate:
-      "如果 INOTE 譜面資源對你有幫助，歡迎透過微信支付、支付宝、爱发电、Patreon、Ko-fi、PayPal 或 USDT (TRC20) 捐款支持，幫助本站持續承擔伺服器與流量成本。",
+      "如果 iNote 譜面資源對你有幫助，歡迎透過微信支付、支付宝、爱发电、Patreon、Ko-fi、PayPal 或 USDT (TRC20) 捐款支持，幫助本站持續承擔伺服器與流量成本。",
     about:
-      "認識 INOTE 譜面資源：非官方 AstroDX 譜面資料站的定位與維護理念、聯絡方式、開源程式碼儲存庫與技術架構、致謝名單及免責聲明。",
+      "認識 iNote 譜面資源：非官方 AstroDX 譜面資料站的定位與維護理念、聯絡方式、開源程式碼儲存庫與技術架構、致謝名單及免責聲明。",
     guide:
       "AstroDX 上手指南：Android 與 iOS 的安裝方式、如何在本站搜尋與下載譜面（.adx / .zip / .tar.gz 與 BGA 的差異）、各平台的匯入步驟，以及下載卡住、無法開啟壓縮檔、譜面未顯示、缺少音訊或封面等常見問題的解決方法。",
     music:
-      "INOTE 譜面資源音樂庫：按 maimai DX 版本連續播放曲庫中的音源，跨頁面播放不中斷，可隨時切換版本、隨機播放或單曲循環。",
+      "iNote 譜面資源音樂庫：按 maimai DX 版本連續播放曲庫中的音源，跨頁面播放不中斷，可隨時切換版本、隨機播放或單曲循環。",
     changelog:
-      "INOTE 譜面資源更新日誌：按收錄日期查看每一批新收錄的 AstroDX 譜面，了解各批次涵蓋的 maimai DX 版本與譜面數量，快速找到最近新增的曲目。",
-    notices: "INOTE 譜面資源的網站公告：發布維護計畫、鏡像變更、資料移轉等通知。",
+      "iNote 譜面資源更新日誌：按收錄日期查看每一批新收錄的 AstroDX 譜面，了解各批次涵蓋的 maimai DX 版本與譜面數量，快速找到最近新增的曲目。",
+    notices: "iNote 譜面資源的網站公告：發布維護計畫、鏡像變更、資料移轉等通知。",
   },
 } satisfies SiteDictionary;

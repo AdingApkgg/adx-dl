@@ -80,11 +80,11 @@ function Tip({
 }: {
   label: string;
   container?: HTMLElement | null;
-  children: React.ReactNode;
+  children: React.ReactElement;
 }) {
   return (
     <Tooltip>
-      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipTrigger render={children} />
       <TooltipContent container={container}>{label}</TooltipContent>
     </Tooltip>
   );
@@ -293,40 +293,41 @@ export function ChartControls({
           </Button>
         </Tip>
 
-        {/* modal={false}: the default modal menu scroll-locks the whole page
-            (react-remove-scroll) on open — a visible hitch on this heavy
-            preview DOM, and pointless inside the already-modal overlay. */}
+        {/* The fullscreen overlay already locks scrolling. Avoid a second
+            page-wide lock while the preview canvas is running. */}
         <DropdownMenu modal={false}>
           <Tip label={t.exportMenu} container={menuContainer}>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                size="icon"
-                className={TAP_TARGET_44}
-                variant={rangeMode || gifExporting ? "default" : "outline"}
-                disabled={disabled}
-                aria-label={t.exportMenu}
-              >
-                <CameraIcon aria-hidden="true" />
-              </Button>
+            <DropdownMenuTrigger
+              disabled={disabled}
+              render={
+                <Button
+                  type="button"
+                  size="icon"
+                  className={TAP_TARGET_44}
+                  variant={rangeMode || gifExporting ? "default" : "outline"}
+                  aria-label={t.exportMenu}
+                />
+              }
+            >
+              <CameraIcon aria-hidden="true" />
             </DropdownMenuTrigger>
           </Tip>
           <DropdownMenuContent align="center" container={menuContainer} instant>
             <DropdownMenuItem
-              onSelect={() => window.dispatchEvent(new Event(EXPORT_FRAME_EVENT))}
+              onClick={() => window.dispatchEvent(new Event(EXPORT_FRAME_EVENT))}
             >
               <DownloadIcon aria-hidden="true" />
               {t.saveFrame}
             </DropdownMenuItem>
             <DropdownMenuItem
-              onSelect={() => window.dispatchEvent(new Event(COPY_FRAME_EVENT))}
+              onClick={() => window.dispatchEvent(new Event(COPY_FRAME_EVENT))}
             >
               <CopyIcon aria-hidden="true" />
               {t.copyFrame}
             </DropdownMenuItem>
             {canShareFrames ? (
               <DropdownMenuItem
-                onSelect={() => window.dispatchEvent(new Event(SHARE_FRAME_EVENT))}
+                onClick={() => window.dispatchEvent(new Event(SHARE_FRAME_EVENT))}
               >
                 <Share2Icon aria-hidden="true" />
                 {t.shareFrame}
@@ -334,7 +335,7 @@ export function ChartControls({
             ) : null}
             <DropdownMenuItem
               disabled={gifExporting}
-              onSelect={onToggleRangeMode}
+              onClick={onToggleRangeMode}
               className={rangeMode ? "text-destructive" : undefined}
             >
               <FilmIcon aria-hidden="true" />

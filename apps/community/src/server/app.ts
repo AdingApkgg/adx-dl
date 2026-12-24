@@ -41,7 +41,15 @@ const isPresenceHeartbeat = (method: string, path: string) => method === "POST" 
 
 // spec 第 11.5 节。不收录的页面靠各自的 noindex，不在这里挡：挡了，爬虫就看不到 noindex，照样可能按外链收录地址。
 // sitemap 等子项目 3、4 有了内容再加。
-const ROBOTS_TXT = "User-agent: *\nDisallow: /api/\nDisallow: /_s/\n" + ["", "/en", "/ja", "/zh"].flatMap(prefix => ["/me/", "/settings/", "/dash", "/login", "/onboarding", "/account-deletion"].map(path => `Disallow: ${prefix}${path}\n`)).join("");
+const ROBOTS_TXT = [
+  "User-agent: *",
+  "Disallow: /api/",
+  "Disallow: /_s/",
+  ...["", "/en", "/ja", "/zh"].flatMap(prefix =>
+    ["/me/", "/settings/", "/dash", "/login", "/onboarding", "/account-deletion"].map(path => `Disallow: ${prefix}${path}`),
+  ),
+  "",
+].join("\n");
 
 // /api/v1/* 的请求体上限，和 /api/auth/*（auth/mount.ts）一样是 64 KiB。现有的请求体都是很小的 JSON；
 // 以后有接口要收更大的内容，要改这里：后面挂的中间件放不宽这里的上限。

@@ -23,9 +23,12 @@ import { musicLibraryCopy } from "./music-library-copy";
 export function MusicLibraryPanel({
 	locale,
 	onPlay,
+	menuContainer,
 }: {
 	locale: Locale;
 	onPlay: (track: MusicTrack) => void;
+	/** Keep the menu inside the full-screen player's focus and stacking context. */
+	menuContainer: React.RefObject<HTMLDivElement | null>;
 }) {
 	const c = musicLibraryCopy(locale);
 	const player = useMusicPlayerStore();
@@ -344,40 +347,43 @@ export function MusicLibraryPanel({
 								</>
 							) : null}
 							<DropdownMenu>
-								<DropdownMenuTrigger asChild>
-									<Button
-										size="icon-touch"
-										variant="ghost"
-										aria-label={`${title} · …`}
-									>
-										<EllipsisIcon />
-									</Button>
+								<DropdownMenuTrigger
+									render={
+										<Button
+											size="icon-touch"
+											variant="ghost"
+											aria-label={`${title} · …`}
+										/>
+									}
+								>
+									<EllipsisIcon />
 								</DropdownMenuTrigger>
 								<DropdownMenuContent
+									container={menuContainer}
 									align="end"
 									className="z-[90] max-h-72 max-w-[calc(100vw-2rem)] overflow-y-auto"
 								>
 									{track ? (
 										<>
 											<DropdownMenuItem
-												onSelect={() => {
+												onClick={() => {
 													player.enqueue([id]);
 													onPlay(track);
 												}}
 											>
 												{c.play}
 											</DropdownMenuItem>
-											<DropdownMenuItem onSelect={() => enqueue([id], true)}>
+											<DropdownMenuItem onClick={() => enqueue([id], true)}>
 												{c.next}
 											</DropdownMenuItem>
-											<DropdownMenuItem onSelect={() => enqueue([id])}>
+											<DropdownMenuItem onClick={() => enqueue([id])}>
 												{c.add}
 											</DropdownMenuItem>
 										</>
 									) : null}
 									{tab === "queue" ? (
 										<DropdownMenuItem
-											onSelect={() => {
+											onClick={() => {
 												const resume =
 													id === player.trackId && player.status === "playing";
 												player.removeFromQueue(id);
@@ -392,7 +398,7 @@ export function MusicLibraryPanel({
 									) : null}
 									{tab === "playlists" && playlist ? (
 										<DropdownMenuItem
-											onSelect={() => library.removeTrack(playlist.id, id)}
+											onClick={() => library.removeTrack(playlist.id, id)}
 										>
 											{c.remove}
 										</DropdownMenuItem>
@@ -400,7 +406,7 @@ export function MusicLibraryPanel({
 									{library.playlists.map((p) => (
 										<DropdownMenuItem
 											key={p.id}
-											onSelect={() => {
+											onClick={() => {
 												library.addTracks(p.id, [id]);
 												setNotice(c.added);
 											}}

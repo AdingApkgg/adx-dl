@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { fromDrizzle } from "pg-boss";
 import type { AvatarDto } from "@/shared/storage";
+import { compatibleRecipeBuilds } from "../charts/recipe";
 import { avatarCas, avatarCasObjects } from "../db/schema/avatar-cas";
 import { compactAvatarUrl } from "@/shared/avatar";
 import {
@@ -120,14 +121,6 @@ export async function setAvatar(
           .orderBy(blobDerivatives.id)
           .for("update")
       : [];
-    const recipe = target
-      ? recipes.find(
-          (r) =>
-            r.sourceBlobId === target.blobId &&
-            r.recipeBuild === ctx.config.recipeBuild &&
-            r.state === "ready",
-        )
-      : null;
     const outputIds = [
       ...new Set(recipes.map((r) => r.derivedObjectId).filter((id): id is string => !!id)),
     ].sort();
@@ -139,6 +132,13 @@ export async function setAvatar(
           .orderBy(derivedObjects.id)
           .for("update")
       : [];
+    // Preserve the existing lock order, then choose by build priority rather than UUID.
+    const recipe = target
+      ? compatibleRecipeBuilds(ctx, "avatar")
+          .map((build) => recipes.find((r) =>
+            r.sourceBlobId === target.blobId && r.recipeBuild === build && r.state === "ready"))
+          .find((r) => r && outputs.some((o) => o.id === r.derivedObjectId && o.state === "ready"))
+      : null;
     const output = recipe ? outputs.find((o) => o.id === recipe.derivedObjectId) : null;
     const original = target ? originals.find((b) => b.id === target.blobId) : null;
     if (target && (!recipe || !output || output.state !== "ready" || original?.state !== "ready"))
@@ -192,7 +192,7 @@ export async function setAvatar(
     const same = input.compact
       ? currentCompact?.objectId === input.compact.objectId &&
         currentCompact.sourceSha256 === input.compact.sourceSha256 && !current?.suspendedAt
-      : input.fileId !== null && current?.fileId === input.fileId;
+      : input.fileId !== null && current?.fileId === input.fileId && current.derivativeId === recipe?.id;
     const now = await storageTime(tx);
     const result = {
       image: input.compact ? compactAvatarUrl(input.compact.objectId) : output ? `/media/${output.outputSha256}.jpg` : null,

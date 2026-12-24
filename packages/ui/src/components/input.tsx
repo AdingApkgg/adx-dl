@@ -1,14 +1,19 @@
 import type * as React from "react"
-
+import { Input as InputPrimitive } from "@base-ui/react/input"
 import { cn } from "../lib/utils"
+
+// The inner ring adds the second pixel on focus without changing text layout.
+const textFieldClassName =
+  "w-full min-w-0 rounded-lg border border-input bg-transparent px-4 text-base leading-6 tracking-[0.03125em] text-foreground caret-primary transition-[border-color,box-shadow] outline-hidden placeholder:text-muted-foreground hover:not-focus:not-aria-invalid:enabled:border-foreground focus:border-primary focus:inset-ring-1 focus:inset-ring-primary aria-invalid:border-destructive aria-invalid:caret-destructive aria-invalid:focus:border-destructive aria-invalid:focus:inset-ring-destructive disabled:cursor-not-allowed disabled:border-foreground/12 disabled:text-foreground/38 disabled:placeholder:text-foreground/38"
 
 function Input({ className, type, ...props }: React.ComponentProps<"input">) {
   return (
-    <input
+    <InputPrimitive
       type={type}
       data-slot="input"
       className={cn(
-        "h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base transition-colors outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30 dark:disabled:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
+        textFieldClassName,
+        "h-14 file:mr-2 file:h-full file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-primary",
         className
       )}
       {...props}
@@ -16,4 +21,4 @@ function Input({ className, type, ...props }: React.ComponentProps<"input">) {
   )
 }
 
-export { Input }
+export { Input, textFieldClassName }

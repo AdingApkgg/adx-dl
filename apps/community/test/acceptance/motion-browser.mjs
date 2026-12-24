@@ -11,7 +11,7 @@ export async function exerciseMotion({page,origin,authenticated=false}){
     const transform=el=>el?getComputedStyle(el).transform:"absent";
     const route=document.querySelector('[data-community-motion="route"]');
     return JSON.stringify({path:location.pathname,visibility:document.visibilityState,motion:document.documentElement.dataset.motion??null,reduce:matchMedia('(prefers-reduced-motion: reduce)').matches,route:transform(route),opacity:route?getComputedStyle(route).opacity:"absent",routeIsCurrent:window.__motionRoute===route,observed:window.__motionObserved??null,cover:transform(document.querySelector('.community-chart-card [data-cover-fit="contain"]'))});
-   });}catch(error){return "STATE_UNAVAILABLE "+error.message;}
+   });}catch(error){return `STATE_UNAVAILABLE ${error.message}`;}
   };
   try{return await page.waitForFunction(predicate,arg);}
   catch(error){throw new Error(`MOTION_WAIT_TIMEOUT ${label} ${await snapshot()} :: ${error.message}`);}

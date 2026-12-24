@@ -15,7 +15,7 @@ import { useTheme } from "../theme/theme-provider";
  */
 export function choiceClass(active: boolean): string {
   return cn(
-    "flex min-h-10 items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&>svg]:size-4 [&>svg]:shrink-0",
+    "flex min-h-12 items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&>svg]:size-4 [&>svg]:shrink-0",
     active
       ? "border-primary/50 bg-primary/10 text-foreground ring-1 ring-primary/15"
       : "border-border bg-card/40 text-muted-foreground hover:bg-accent/60 hover:text-foreground"
@@ -57,7 +57,7 @@ export function ThemePicker({ labels }: { labels: ThemePickerLabels }) {
 }
 
 const accentSwatches: Record<AccentColor, string> = {
-  blue: "bg-blue-500",
+  blue: "bg-[#4255ae] dark:bg-[#b8c4ff]",
   violet: "bg-violet-500",
   teal: "bg-teal-500",
   orange: "bg-orange-500",
@@ -70,7 +70,7 @@ export type AccentPickerLabels = Record<AccentColor, string>;
 export function AccentPicker({ labels }: { labels: AccentPickerLabels }) {
   const { accent, setAccent } = useTheme();
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
       {ACCENT_COLORS.map((color) => {
         const active = accent === color;
         return (
@@ -79,7 +79,7 @@ export function AccentPicker({ labels }: { labels: AccentPickerLabels }) {
             type="button"
             aria-pressed={active}
             onClick={() => setAccent(color)}
-            className={cn(choiceClass(active), "justify-start sm:flex-col sm:justify-center")}
+            className={cn(choiceClass(active), "justify-start sm:justify-center")}
           >
             <span
               aria-hidden="true"

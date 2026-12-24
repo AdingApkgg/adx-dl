@@ -1,9 +1,9 @@
 import { exportTestUserIds } from "../testing/user-public-ids";
 import { beforeAll, afterAll, expect, test } from "bun:test";
-import { getRequestListener } from "@hono/node-server";
-import { createServer, get as rawHttpGet } from "node:http";
+import { get as rawHttpGet } from "node:http";
 import { eq, sql } from "drizzle-orm";
 import { createApp } from "../app";
+import { createPublicServer } from "../http-server";
 import { user, userAvatars, blobBlocks, mediaPublications } from "../db/schema";
 import { testAppDeps } from "../testing/app-deps";
 import {
@@ -118,7 +118,7 @@ real(
     await ctx.db.execute(
       sql`update session set updated_at=now()-interval '2 days', expires_at=now()+interval '28 days' where user_id=${id}`,
     );
-    const server = createServer(getRequestListener(app.fetch, { overrideGlobalObjects: false }));
+    const server = createPublicServer(app.fetch);
     await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
     const address = server.address();
     if (!address || typeof address === "string") throw new Error("HTTP address");
@@ -162,15 +162,11 @@ real(
         expect(r.headers.get("cache-control")).toBe("private, no-store");
         await r.text();
       }
-      for (const rawTarget of [
-        `/media/x/../${f.derived.outputSha256}.jpg`,
-        `/media/x/%2e%2e/${f.derived.outputSha256}.jpg`,
-        `/x/../media/${f.derived.outputSha256}.jpg`,
-      ]) {
-        const raw = await new Promise<{
+      const rawRequest = (rawTarget: string) =>
+        new Promise<{
           status: number | undefined;
           headers: import("node:http").IncomingHttpHeaders;
-        }>((resolve) => {
+        }>((resolve, reject) => {
           rawHttpGet(
             {
               hostname: "127.0.0.1",
@@ -184,12 +180,19 @@ real(
                 resolve({ status: response.statusCode, headers: response.headers }),
               );
             },
-          );
+          ).on("error", reject);
         });
+      for (const rawTarget of [
+        `/media/x/../${f.derived.outputSha256}.jpg`,
+        `/media/x/%2e%2e/${f.derived.outputSha256}.jpg`,
+        `/x/../media/${f.derived.outputSha256}.jpg`,
+      ]) {
+        const raw = await rawRequest(rawTarget);
         expect(raw.status).toBe(404);
         expect(raw.headers["cache-control"]).toBe("private, no-store");
         expect(raw.headers["set-cookie"]).toBeUndefined();
       }
+      expect((await rawRequest("/api/x/%2e%2e/healthz")).status).toBe(400);
       const head = await get(path, {}, "HEAD");
       expect(head.status).toBe(200);
       expect(await head.text()).toBe("");

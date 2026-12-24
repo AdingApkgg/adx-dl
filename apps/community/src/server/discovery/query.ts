@@ -64,7 +64,7 @@ export async function snapshot<T>(ctx:StorageContext,run:(ctx:StorageContext,dea
 export async function groupSavepoint<T>(ctx:StorageContext,type:SearchType,deadline:number,run:()=>Promise<T>):Promise<T|null>{
  if(performance.now()>=deadline)return null;
  // Names are selected from the static entity union; all operations use the same connection/snapshot.
- const name=sql.raw('search_'+type);
+ const name=sql.raw(`search_${type}`);
  await ctx.db.execute(sql`savepoint ${name}`);
  try{await ctx.db.execute(sql`select set_config('statement_timeout',${String(Math.max(1,Math.min(1500,Math.floor(deadline-performance.now()))))},true)`);const r=await run();await ctx.db.execute(sql`release savepoint ${name}`);return performance.now()>deadline?null:r;}
  catch(e){await ctx.db.execute(sql`rollback to savepoint ${name}`);await ctx.db.execute(sql`release savepoint ${name}`);if(e instanceof HTTPException||e instanceof StorageError)throw e;return null;}

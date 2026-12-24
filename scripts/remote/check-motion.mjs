@@ -27,11 +27,11 @@ await context.route("**/*", (route) => new URL(route.request().url()).origin ===
 const mode = (name) => page.locator("#motion").getByRole("button", { name, exact: false });
 async function chooseMode(name) {
   await mode(name).click();
-  await page.waitForTimeout(80);
+  await mode(name).and(page.locator('[aria-pressed="true"]')).waitFor();
 }
 try {
   assert.equal((await page.goto(`${origin}/ui#motion`, { waitUntil: "domcontentloaded" })).status(), 200);
-  await page.locator("#motion").waitFor();
+  await page.locator('#motion[data-motion-ready="true"]').waitFor();
   const readable = await page.locator("[data-motion-readable]").evaluate((el) => getComputedStyle(el).opacity);
   assert.equal(readable, "1", "ssrVisible remains readable after hydration");
   await chooseMode("始终开启动画");
@@ -81,6 +81,11 @@ try {
     const dialog = page.getByRole("dialog", { name, exact: true });
     await dialog.waitFor();
     await page.waitForTimeout(250);
+    // A focusable popup can still be transparent if its state selectors drift.
+    await page.waitForFunction(() => {
+      const panel = document.querySelector('[data-slot="sheet-content"]');
+      return panel && getComputedStyle(panel).opacity === "1";
+    });
     const state = await dialog.evaluate((el) => ({ rect: el.getBoundingClientRect().toJSON(), animation: getComputedStyle(el).animationName, focused: el.contains(document.activeElement) }));
     assert.ok(state.focused, `${name}: focus must be inside`);
     assert.ok(state.rect.x >= -1 && state.rect.y >= -1 && state.rect.right <= 1281 && state.rect.bottom <= 1001, `${name}: on-screen bounds`);
@@ -95,7 +100,7 @@ try {
   await section.getByRole("button", { name: "居中弹窗", exact: true }).click();
   const interrupted = await page.getByRole("dialog", { name: "居中弹窗", exact: true }).evaluate(async (el) => {
     const before = Number(getComputedStyle(el).opacity);
-    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     await new Promise(requestAnimationFrame);
     const after = Number(getComputedStyle(el).opacity);
     return { before, after };
@@ -111,6 +116,10 @@ try {
   }
   await section.getByRole("button", { name: "打开菜单", exact: true }).click();
   await page.getByRole("menu").waitFor();
+  await page.waitForFunction(() => {
+    const menu = document.querySelector('[data-slot="dropdown-menu-content"]');
+    return menu && getComputedStyle(menu).opacity === "1";
+  });
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Escape");
   await page.getByRole("menu").waitFor({ state: "hidden" });
@@ -139,7 +148,7 @@ try {
   await page.waitForTimeout(50);
   const reduced = await section.evaluate((el) => ({
     hidden: [...el.querySelectorAll("li,svg,path")].filter((n) => getComputedStyle(n).opacity === "0").length,
-    incomplete: [...el.querySelectorAll('[data-slot="drawn-check"] path')].filter((n) => n.getAttribute("stroke-dasharray") !== "1 1").length,
+    incomplete: [...el.querySelectorAll('[data-slot="drawn-check"] path')].filter((n) => !/^1 [01]$/.test(n.getAttribute("stroke-dasharray") ?? "")).length,
     running: el.getAnimations({ subtree: true }).filter((a) => a.playState === "running").length,
     skeletons: [...el.querySelectorAll('[data-slot="skeleton"]')].map((n) => n.getAttribute("data-motion-active")),
   }));
@@ -153,7 +162,7 @@ try {
   results.push({ name: "reduced final state", ...reduced });
   await chooseMode("始终开启动画");
   await page.waitForTimeout(60);
-  assert.equal(await section.locator('[data-slot="drawn-check"] path').first().getAttribute("stroke-dasharray"), "1 1", "no success replay after restoring motion");
+  assert.match(await section.locator('[data-slot="drawn-check"] path').first().getAttribute("stroke-dasharray"), /^1 [01]$/, "no success replay after restoring motion");
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await chooseMode("跟随系统");
@@ -165,7 +174,7 @@ try {
   // Saved reduction is applied on a fresh load, not merely after interaction.
   await chooseMode("减少动态效果");
   await page.reload();
-  await page.locator("#motion").waitFor();
+  await page.locator('#motion[data-motion-ready="true"]').waitFor();
   assert.equal(await page.locator("html").getAttribute("data-reduced-motion"), "");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator("#motion").scrollIntoViewIfNeeded();

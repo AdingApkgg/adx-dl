@@ -15,7 +15,7 @@ async function seed() {
   const casManifest = { format: 1 as const, sourceSize: 2, archiveSha256: hash,
     files: [{ path: "extra.json", size: 1, sha256: hash, key }],
     preview: [{ role: "maidata" as const, size: 1, sha256: hash, key: `${hash}.txt`, mime: "text/plain; charset=utf-8" }] };
-  const summary = { title: "Keep summary", artist: "Artist", maidataMd5Base64: "A".repeat(22)+"==", difficulties: [], warnings: [], audio: null, hasCover: false };
+  const summary = { title: "Keep summary", artist: "Artist", maidataMd5Base64: `${"A".repeat(22)}==`, difficulties: [], warnings: [], audio: null, hasCover: false };
   const [version] = await db.insert(chartVersions).values({ chartId: chart.id, ordinal: 1, casManifest, summary, maidataMd5Base64: summary.maidataMd5Base64 }).returning();
   const before: SourceSuffixSnapshot = { chartId: chart.id, versionId: version.id, chartDeletedAt: null, versionDeletedAt: null, casManifest, summary };
   const after = structuredClone(before);

@@ -2,14 +2,15 @@
 
 import type * as React from "react";
 import { XIcon } from "lucide-react";
-import { Dialog as SheetPrimitive } from "radix-ui";
+import { Dialog as SheetPrimitive } from "@base-ui/react/dialog";
 
-import { cn } from "../lib/utils";
+import { cn, type StyledProps } from "../lib/utils";
+import { Button } from "./button";
 
 function Sheet(
   props: React.ComponentProps<typeof SheetPrimitive.Root>
 ) {
-  return <SheetPrimitive.Root data-slot="sheet" {...props} />;
+  return <SheetPrimitive.Root {...props} />;
 }
 
 function SheetTrigger(
@@ -24,17 +25,12 @@ function SheetClose(
   return <SheetPrimitive.Close data-slot="sheet-close" {...props} />;
 }
 
-/**
- * Where the panel sits. `side` is the original right-hand drawer; the other two
- * exist so the chart-detail panels can drop their hand-rolled `motion.div`
- * dialogs — those had `role="dialog"`, Esc and a scroll lock, but no focus
- * trap, no initial focus and no focus restore, all of which Radix provides.
- */
+/** All three layouts use the same dialog focus trap and dismissal behavior. */
 type SheetVariant = "side" | "centered" | "fullscreen";
 
 const sheetVariantClass: Record<SheetVariant, string> = {
   side: cn(
-    "inset-y-0 right-0 h-dvh w-full max-w-2xl border-l border-border"
+    "inset-y-0 right-0 h-dvh w-full max-w-2xl rounded-none shadow-md2-16"
   ),
   // `inset-0 + m-auto` centers without a transform. A translate-based centering
   // would conflict with the surface transition, which owns transform during
@@ -46,10 +42,10 @@ const sheetVariantClass: Record<SheetVariant, string> = {
   // is in `dvh` so a mobile browser's retractable chrome shrinks the panel
   // instead of pushing its bottom off-screen.
   centered: cn(
-    "inset-0 m-auto h-fit max-h-[min(88dvh,760px)] w-[calc(100vw-2rem)] max-w-4xl rounded-xl border border-border/70"
+    "inset-0 m-auto h-fit max-h-[min(88dvh,760px)] w-[calc(100vw-2rem)] max-w-4xl rounded-md shadow-md2-24"
   ),
   fullscreen: cn(
-    "inset-0 h-dvh w-full"
+    "inset-0 h-dvh w-full rounded-none"
   ),
 };
 
@@ -59,39 +55,50 @@ function SheetContent({
   closeLabel,
   variant = "side",
   ...props
-}: React.ComponentProps<typeof SheetPrimitive.Content> & {
+}: StyledProps<typeof SheetPrimitive.Popup> & {
   closeLabel: string;
   variant?: SheetVariant;
 }) {
   return (
-    <SheetPrimitive.Portal>
-      <SheetPrimitive.Overlay
+    <SheetPrimitive.Portal data-slot="sheet-portal">
+      <SheetPrimitive.Backdrop
         data-slot="sheet-overlay"
         data-motion-surface="backdrop"
         data-motion-sensitive=""
-        className="fixed inset-0 z-[90] bg-black/45 backdrop-blur-[2px]"
+        className="fixed inset-0 z-[90] bg-black/32"
       />
-      <SheetPrimitive.Content
+      <SheetPrimitive.Popup
         data-slot="sheet-content"
         data-motion-surface={variant === "centered" ? "dialog" : "sheet"}
         data-motion-side={variant === "side" ? "right" : "bottom"}
         data-motion-sensitive=""
         className={cn(
-          "fixed z-[91] flex flex-col bg-background shadow-2xl outline-none",
+          "fixed z-[91] flex flex-col bg-popover bg-clip-padding text-base text-popover-foreground outline-none",
           sheetVariantClass[variant],
           className
         )}
         {...props}
       >
         {children}
-        <SheetPrimitive.Close
+        <SheetClose
           aria-label={closeLabel}
           title={closeLabel}
-          className="absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] inline-flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          render={
+            <Button
+              variant="ghost"
+              size="icon"
+              className={cn(
+                "absolute size-12 rounded-full text-muted-foreground",
+                variant === "side"
+                  ? "right-2 top-[max(0.5rem,env(safe-area-inset-top))]"
+                  : "right-0 top-[env(safe-area-inset-top)]"
+              )}
+            />
+          }
         >
-          <XIcon className="size-4" />
-        </SheetPrimitive.Close>
-      </SheetPrimitive.Content>
+          <XIcon className="size-6" />
+        </SheetClose>
+      </SheetPrimitive.Popup>
     </SheetPrimitive.Portal>
   );
 }
@@ -103,7 +110,7 @@ function SheetHeader({
   return (
     <div
       data-slot="sheet-header"
-      className={cn("space-y-1.5", className)}
+      className={cn("flex flex-col gap-2 px-6", className)}
       {...props}
     />
   );
@@ -112,11 +119,11 @@ function SheetHeader({
 function SheetTitle({
   className,
   ...props
-}: React.ComponentProps<typeof SheetPrimitive.Title>) {
+}: StyledProps<typeof SheetPrimitive.Title>) {
   return (
     <SheetPrimitive.Title
       data-slot="sheet-title"
-      className={cn("text-lg font-semibold tracking-tight", className)}
+      className={cn("font-heading text-xl leading-7 font-medium text-foreground", className)}
       {...props}
     />
   );
@@ -125,11 +132,11 @@ function SheetTitle({
 function SheetDescription({
   className,
   ...props
-}: React.ComponentProps<typeof SheetPrimitive.Description>) {
+}: StyledProps<typeof SheetPrimitive.Description>) {
   return (
     <SheetPrimitive.Description
       data-slot="sheet-description"
-      className={cn("text-sm leading-relaxed text-muted-foreground", className)}
+      className={cn("text-base leading-6 text-muted-foreground", className)}
       {...props}
     />
   );

@@ -71,7 +71,7 @@ for (const cdn of [false, true]) {
 }
 
 test("revocation on restart rejects audio and cancels the sibling request without a GET retry", async () => {
-  const fetcher = serve((url, init) => {
+  const fetcher = serve((_url, init) => {
     if (init.method === "HEAD") return new Response(null, { status: 404 });
     return response(init.method);
   });

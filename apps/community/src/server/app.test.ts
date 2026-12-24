@@ -86,7 +86,7 @@ describe("createApp", () => {
     expect(await internal.json()).toEqual({ error: { code: "INTERNAL", message: "Request failed" } });
   });
 
-  // 页面由 createHonoServer 在 createApp 之后挂上的 React Router 处理：这里照样在 createApp 之后挂一个
+  // 页面由服务端入口在 createApp 之后挂上的 React Router 处理：这里照样在 createApp 之后挂一个
   // "页面"，像 getLoadContext 那样把进程内请求收到的 Set-Cookie 放进 inProcessSetCookies。
   test("进程内请求收到的 Set-Cookie 补到页面响应上，同名的只留最后一条", async () => {
     const app = createApp(testAppDeps().deps);

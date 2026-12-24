@@ -1,11 +1,42 @@
+/* Let long localized actions wrap onto their own line before the field
+   becomes unusable. The listbox stays above the quick filters and actions. */
+.form {
+  position: relative;
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.field {
+  position: relative;
+  min-width: 0;
+  flex: 1 1 12rem;
+}
+
+@media (max-width: 380px) {
+  .field {
+    flex-basis: 9rem;
+  }
+}
+
+/* Keep short labels beside the input even at 320px. Longer translations
+   can still wrap the button below the field. */
+.form:has(.gameSubmit) .field {
+  flex-basis: 8rem;
+}
+
 /* The homepage submit echoes AstroDX's song-select “Start!” control: a dark
    navy face, luminous double frame, white upper edge and electric-blue sill.
    It stays CSS-native so the localized label can grow without raster scaling. */
-:global(body.adx-site) [data-slot="button"].gameSubmit {
+.gameSubmit {
   position: relative;
   isolation: isolate;
-  width: clamp(7.4rem, 11vw, 8.75rem);
-  min-width: 0;
+  min-width: min(100%, clamp(7.4rem, 11vw, 8.75rem));
+  max-width: 100%;
+  width: max-content;
   height: 3rem;
   overflow: visible;
   border: 1px solid rgb(144 211 239 / 32%);
@@ -24,7 +55,16 @@
     color 160ms ease;
 }
 
-:global(body.adx-site) [data-slot="button"].gameSubmit::before {
+/* The shared MD2 ripple owns the button's ::before. Paint both edges
+   below it so they stay visible throughout pointer and keyboard presses. */
+.gameFrame {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.gameFrame::before {
   position: absolute;
   z-index: 0;
   inset: 0.3rem;
@@ -49,7 +89,7 @@
     box-shadow 160ms ease;
 }
 
-:global(body.adx-site) [data-slot="button"].gameSubmit::after {
+.gameFrame::after {
   position: absolute;
   z-index: 0;
   top: 0.46rem;
@@ -72,7 +112,7 @@
   white-space: nowrap;
 }
 
-:global(body.adx-site) [data-slot="button"].gameSubmit:hover {
+.gameSubmit:hover {
   border-color: rgb(151 224 255 / 58%);
   background: linear-gradient(180deg, rgb(12 25 39 / 96%), rgb(5 17 27 / 99%));
   color: rgb(255 255 255);
@@ -82,7 +122,7 @@
     inset 0 1px 0 rgb(255 255 255 / 12%);
 }
 
-:global(body.adx-site) [data-slot="button"].gameSubmit:hover::before {
+.gameSubmit:hover .gameFrame::before {
   border-color: rgb(241 250 255 / 100%);
   border-bottom-color: rgb(78 189 255 / 100%);
   background: linear-gradient(
@@ -98,7 +138,7 @@
     inset 0 1px 0 rgb(255 255 255 / 14%);
 }
 
-:global(body.adx-site) [data-slot="button"].gameSubmit:focus-visible {
+.gameSubmit:focus-visible {
   border-color: rgb(185 235 255 / 76%);
   outline: 3px solid rgb(96 201 255 / 62%);
   outline-offset: 3px;
@@ -108,8 +148,7 @@
 }
 
 @media (max-width: 380px) {
-  :global(body.adx-site) [data-slot="button"].gameSubmit {
-    width: 7.4rem;
+  .gameSubmit {
     padding-inline: 0.45rem;
   }
 
@@ -118,8 +157,18 @@
     letter-spacing: 0.02em;
   }
 
-  :global(html:lang(en)) .gameSubmitLabel {
+  .gameSubmitLabel:lang(en) {
     font-size: 0.68rem;
     letter-spacing: 0.01em;
+  }
+}
+
+@media (forced-colors: active) {
+  .gameFrame {
+    display: none;
+  }
+
+  .gameSubmit:focus-visible {
+    outline-color: Highlight;
   }
 }

@@ -61,7 +61,7 @@ describe("AccentPicker", () => {
       </ThemeProvider>
     );
     expectInOrder(html, ["A-blue", "A-violet", "A-teal", "A-orange", "A-rose"]);
-    for (const swatch of ["bg-blue-500", "bg-violet-500", "bg-teal-500", "bg-orange-500", "bg-rose-500"]) {
+    for (const swatch of ["bg-[#4255ae]", "bg-violet-500", "bg-teal-500", "bg-orange-500", "bg-rose-500"]) {
       expect(html).toContain(swatch);
     }
     expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);

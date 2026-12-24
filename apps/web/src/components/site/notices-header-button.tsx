@@ -12,7 +12,7 @@ import { Button } from "@astrodx/ui/components/button";
 import { cn } from "@astrodx/ui/lib/utils";
 
 /**
- * The header's direct way to /notices, visible at every width.
+ * The tablet header’s direct way to /notices.
  *
  * It used to be one item deep in the "more" menu, signalled only by an 8px dot
  * on that menu's trigger — most visitors never learned the page existed. The
@@ -37,7 +37,12 @@ export function NoticesHeaderButton({
     <Button
       variant="outline"
       size="sm"
-      asChild
+      nativeButton={false}
+      role="link"
+      render={<Link href={href} />}
+      aria-label={accessibleName}
+      title={accessibleName}
+      aria-current={active ? "page" : undefined}
       className={cn(
         HEADER_ACTION_CLASS,
         // Phones reach notices from the bottom tab bar.
@@ -45,25 +50,18 @@ export function NoticesHeaderButton({
         active && "bg-secondary text-secondary-foreground dark:bg-secondary"
       )}
     >
-      <Link
-        href={href}
-        aria-label={accessibleName}
-        title={accessibleName}
-        aria-current={active ? "page" : undefined}
-      >
-        <MegaphoneIcon aria-hidden="true" />
-        <span className="hidden xl:inline">{label}</span>
-        {count > 0 ? (
-          <span aria-hidden="true" className="absolute -top-1.5 -right-1.5 flex">
-            {/* One soft ring that pulses a few times, then stops: enough to
-                catch the eye on arrival without nagging for the whole visit. */}
-            <span className="absolute inset-0 rounded-full bg-destructive-strong opacity-60 motion-safe:animate-[ping_1.5s_cubic-bezier(0,0,0.2,1)_3]" />
-            <span className="relative inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive-strong px-1 text-[10px] leading-none font-semibold text-white tabular-nums ring-2 ring-background dark:text-neutral-950">
-              {formatUnreadCount(count)}
-            </span>
+      <MegaphoneIcon aria-hidden="true" />
+      <span className="hidden xl:inline">{label}</span>
+      {count > 0 ? (
+        <span aria-hidden="true" className="absolute -top-1.5 -right-1.5 flex">
+          {/* One soft ring that pulses a few times, then stops: enough to
+              catch the eye on arrival without nagging for the whole visit. */}
+          <span className="absolute inset-0 rounded-full bg-destructive-strong opacity-60 motion-safe:animate-[ping_1.5s_cubic-bezier(0,0,0.2,1)_3]" />
+          <span className="relative inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive-strong px-1 text-[10px] leading-none font-semibold text-white tabular-nums ring-2 ring-background dark:text-neutral-950">
+            {formatUnreadCount(count)}
           </span>
-        ) : null}
-      </Link>
+        </span>
+      ) : null}
     </Button>
   );
 }

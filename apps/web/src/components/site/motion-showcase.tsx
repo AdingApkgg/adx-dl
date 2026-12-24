@@ -8,7 +8,7 @@ import { MotionPicker } from "@astrodx/ui/components/appearance-pickers";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@astrodx/ui/components/sheet";
 import { Skeleton } from "@astrodx/ui/components/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@astrodx/ui/components/tabs";
-import { DrawnCheck, Reveal, RevealGroup, RevealItem, RollingNumber, useReducedMotion } from "@astrodx/ui/motion";
+import { DrawnCheck, Reveal, RevealGroup, RevealItem, RollingNumber, useMotionReady, useReducedMotion } from "@astrodx/ui/motion";
 import type { Locale } from "@/lib/i18n";
 
 const en = { title: "Motion", note: "Try press, selection, surfaces and reveals, including reduced motion.", press: "Press feedback", link: "Link press", menu: "Open menu", item: "Menu item", side: "Side panel", centered: "Centered dialog", fullscreen: "Fullscreen panel", close: "Close", body: "Press Escape to close and return focus to the trigger.", replay: "Replay", number: "Update number", success: "Complete", mode: { system: "Follow system", on: "Always animate", off: "Reduce motion" }, reduced: "Reduced motion active", full: "Full motion active" };
@@ -85,19 +85,22 @@ export function MotionShowcase({ locale }: { locale: Locale }) {
   const [iteration, setIteration] = useState(0);
   const [value, setValue] = useState(128);
   const reduced = useReducedMotion();
+  const ready = useMotionReady();
   return (
-    <section id="motion" className="flex flex-col gap-4" aria-labelledby="motion-title">
-      <h2 id="motion-title" className="text-xl font-semibold">{c.title}</h2>
+    <section id="motion" data-motion-ready={ready} className="flex flex-col gap-4" aria-labelledby="motion-title">
+      <h2 id="motion-title" className="ui-section-title">{c.title}</h2>
       <Reveal ssrVisible data-motion-readable><p className="text-sm text-muted-foreground">{c.note}</p></Reveal>
       <MotionPicker labels={{ modes: c.mode, hints: c.mode }} />
       <p role="status" className="text-sm text-muted-foreground">{reduced ? c.reduced : c.full}</p>
       <div className="flex flex-wrap gap-2">
         <Button>{c.press}</Button>
-        <Button asChild variant="outline"><a href="#motion">{c.link}</a></Button>
-        <DropdownMenu><DropdownMenuTrigger asChild><Button variant="outline">{c.menu}</Button></DropdownMenuTrigger><DropdownMenuContent>{[1, 2, 3].map((n) => <DropdownMenuItem key={n}>{c.item} {n}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>
+        <Button variant="outline" nativeButton={false} role="link" render={<a href="#motion" />}>
+          {c.link}
+        </Button>
+        <DropdownMenu><DropdownMenuTrigger render={<Button variant="outline" />}>{c.menu}</DropdownMenuTrigger><DropdownMenuContent>{[1, 2, 3].map((n) => <DropdownMenuItem key={n}>{c.item} {n}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>
         {(["side", "centered", "fullscreen"] as const).map((variant) => (
           <Sheet key={variant}>
-            <SheetTrigger asChild><Button variant="outline">{c[variant]}</Button></SheetTrigger>
+            <SheetTrigger render={<Button variant="outline" />}>{c[variant]}</SheetTrigger>
             <SheetContent variant={variant} closeLabel={c.close} className="p-6">
               <SheetTitle>{c[variant]}</SheetTitle><SheetDescription>{c.body}</SheetDescription>
               <Button className="mt-6 w-fit">{c.press}</Button>

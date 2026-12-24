@@ -5,9 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import useSWR from "swr";
 import { SearchIcon } from "lucide-react";
-import { useMotionValue, useSpring } from "framer-motion";
 
-import { AnimatePresence, motion, motionTokens, motionPresets, MotionSurface, getSemanticTransition, toMotionSpring, useMotionActivity, useReducedMotion } from "@astrodx/ui/motion";
+import { AnimatePresence, motion, motionPresets, MotionSurface, getSemanticTransition, useMotionActivity, useReducedMotion } from "@astrodx/ui/motion";
 import styles from "@/components/site/home-hero-search.module.css";
 import { Button } from "@astrodx/ui/components/button";
 import { Input } from "@astrodx/ui/components/input";
@@ -36,7 +35,7 @@ type HomeHeroSearchProps = {
   /** Optional lead-in shown before the genre quick-filter chips. */
   quickLabel?: string;
   genres?: HeroGenreChip[];
-  /** Dark AstroDX homepage treatment; search behavior stays identical. */
+  /** Use the AstroDX Start button on the homepage only. */
   tone?: "default" | "brand";
   /** Seed text, e.g. the mistyped slug that landed the visitor on the 404 page. */
   initialQuery?: string;
@@ -55,20 +54,9 @@ const SUGGEST_DEBOUNCE_MS = 150;
 // focus, so the examples stay copy rather than data.
 const PLACEHOLDER_CYCLE_MS = motionPresets.ambient.loop.placeholderCycleMs;
 
-// Hydration + hover-capability detection without setState-in-effect: both are
-// external facts (client vs static HTML, pointer hardware) read via
-// useSyncExternalStore so the server snapshot stays deterministic.
+// Keep the pre-hydration snapshot deterministic for static exports.
 function subscribeToNothing() {
   return () => {};
-}
-
-const HOVER_QUERY = "(hover: hover) and (pointer: fine)";
-
-function subscribeToHoverCapable(onChange: () => void) {
-  if (typeof window.matchMedia !== "function") return () => {};
-  const media = window.matchMedia(HOVER_QUERY);
-  media.addEventListener("change", onChange);
-  return () => media.removeEventListener("change", onChange);
 }
 
 // The hero search box: a real query input that routes to the search page
@@ -162,42 +150,6 @@ export function HomeHeroSearch({
     };
   }, [cyclingPlaceholder, placeholderPhrases.length]);
 
-  // Magnetic submit button: leans toward the cursor by up to ~8px. Pointer-only
-  // (hover-capable devices) and skipped under reduced motion — MotionConfig
-  // does not gate style-bound motion values, so this is gated by hand.
-  const hoverCapable = React.useSyncExternalStore(
-    subscribeToHoverCapable,
-    () => typeof window.matchMedia === "function" && window.matchMedia(HOVER_QUERY).matches,
-    () => false
-  );
-  const magnetic = hoverCapable && motionActive;
-
-  const magnetX = useMotionValue(0);
-  const magnetY = useMotionValue(0);
-  const submitX = useSpring(magnetX, toMotionSpring(motionTokens.schemes.standard.spatial.fast));
-  const submitY = useSpring(magnetY, toMotionSpring(motionTokens.schemes.standard.spatial.fast));
-
-  React.useEffect(() => {
-    if (!magnetic) {
-      magnetX.set(0);
-      magnetY.set(0);
-      submitX.jump(0);
-      submitY.jump(0);
-    }
-  }, [magnetic, magnetX, magnetY, submitX, submitY]);
-
-  const onSubmitPointerMove = (event: React.PointerEvent<HTMLSpanElement>) => {
-    if (!magnetic) return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    // -0.5..0.5 across the padded hitbox → a lean of up to ±8px.
-    magnetX.set(((event.clientX - rect.left) / rect.width - 0.5) * motionTokens.distance.sm * 2);
-    magnetY.set(((event.clientY - rect.top) / rect.height - 0.5) * motionTokens.distance.sm * 2);
-  };
-  const onSubmitPointerLeave = () => {
-    magnetX.set(0);
-    magnetY.set(0);
-  };
-
   const search = React.useMemo(
     () => (index ? buildCatalogSearchWithMatches(index) : null),
     [index]
@@ -272,33 +224,11 @@ export function HomeHeroSearch({
         method="get"
         role="search"
         aria-label={submitLabel}
-        // z-30 keeps the suggestion dropdown above the genre chips below: the
-        // focus scale makes this form a stacking context, so the listbox's
-        // z-50 no longer competes globally — the chips' own transforms would
-        // otherwise paint over it in DOM order.
-        className="relative isolate z-30 flex gap-2"
-        style={{ transform: !reduced && focused ? "scale(1.005)" : "none", transitionProperty: "transform", transitionDuration: "var(--adx-motion-duration-fast)", transitionTimingFunction: "var(--adx-motion-easing-standard)" }}
+        className={styles.form}
       >
-        {/* Focus glow echoing the h1 gradient: pre-blurred, crossfaded via
-            opacity only (never animate filter). Decorative, so opacity:0 in
-            the static HTML is fine. */}
-        <div
-          aria-hidden="true"
-          data-home-search-glow
-          style={{ opacity: focused ? 1 : 0, transition: "opacity var(--adx-motion-duration-fast) var(--adx-motion-easing-enter)" }}
-          className={cn(
-            "pointer-events-none absolute -inset-2 -z-10 rounded-2xl blur-lg",
-            tone === "brand"
-              ? "bg-[#5cc8ff]/20"
-              : "bg-gradient-to-r from-primary/30 via-violet-500/20 to-fuchsia-500/30"
-          )}
-        />
-        <div className="relative flex-1">
+        <div className={styles.field}>
           <SearchIcon
-            className={cn(
-              "pointer-events-none absolute top-1/2 left-3.5 z-10 size-5 -translate-y-1/2",
-              tone === "brand" ? "text-slate-500" : "text-muted-foreground"
-            )}
+            className="pointer-events-none absolute top-1/2 left-4 size-6 -translate-y-1/2 text-muted-foreground"
             aria-hidden="true"
           />
           <Input
@@ -337,9 +267,7 @@ export function HomeHeroSearch({
             placeholder={placeholder}
             aria-label={submitLabel}
             className={cn(
-              "h-12 rounded-xl border-border/70 bg-background/70 pl-11 text-base shadow-sm backdrop-blur",
-              tone === "brand" &&
-                "border-border bg-[var(--md-field)] text-foreground shadow-none",
+              "pl-12",
               // The real placeholder attribute stays in the HTML for no-JS;
               // hide it via CSS only while the cycling overlay stands in.
               cyclingPlaceholder && "placeholder:text-transparent"
@@ -348,10 +276,7 @@ export function HomeHeroSearch({
           {cyclingPlaceholder ? (
             <span
               aria-hidden="true"
-              className={cn(
-                "pointer-events-none absolute inset-y-0 right-3 left-11 flex items-center overflow-hidden text-base md:text-sm",
-                tone === "brand" ? "text-slate-500" : "text-muted-foreground"
-              )}
+              className="pointer-events-none absolute inset-y-0 right-4 left-12 flex items-center overflow-hidden text-base tracking-[0.03125em] text-muted-foreground"
             >
               <AnimatePresence mode="wait" initial={false}>
                 <MotionSurface as="span" pattern="popup"
@@ -371,7 +296,7 @@ export function HomeHeroSearch({
                 role="listbox"
                 aria-label={dictionary.home.searchSuggestionsLabel}
 
-                className="absolute top-full right-0 left-0 z-50 mt-2 origin-top overflow-hidden rounded-xl border border-border/70 bg-popover py-1 text-popover-foreground shadow-lg"
+                className="absolute top-full right-0 left-0 z-50 mt-1 origin-top overflow-hidden rounded-md bg-popover py-2 text-popover-foreground shadow-md2-8"
               >
                 {suggestions.map((result, suggestionIndex) => {
                   const active = suggestionIndex === activeIndex;
@@ -426,34 +351,27 @@ export function HomeHeroSearch({
             ) : null}
           </AnimatePresence>
         </div>
-        {/* Padded hitbox (-m/p cancel in layout) so the lean starts a touch
-            before the cursor reaches the button itself. */}
-        <span
-          className="-m-2 shrink-0 p-2"
-          onPointerMove={onSubmitPointerMove}
-          onPointerLeave={onSubmitPointerLeave}
+        <Button
+          type="submit"
+          size={tone === "brand" ? "lg" : "default"}
+          aria-label={submitLabel}
+          data-home-search-submit={tone === "brand" ? "astrodx-start" : undefined}
+          className={tone === "brand" ? styles.gameSubmit : undefined}
         >
-          <motion.span className="block" style={{ x: magnetic ? submitX : 0, y: magnetic ? submitY : 0 }}>
-            <Button
-              type="submit"
-              size="lg"
-              aria-label={submitLabel}
-              data-home-search-submit={tone === "brand" ? "astrodx-start" : undefined}
-              className={cn(tone === "brand" ? styles.gameSubmit : "h-12 px-5")}
-            >
-              {tone === "brand" ? (
-                <span className={styles.gameSubmitLabel} data-home-search-label>
-                  {submitLabel}
-                </span>
-              ) : (
-                <>
-                  <SearchIcon data-icon="inline-start" aria-hidden="true" />
-                  <span className="sr-only sm:not-sr-only">{submitLabel}</span>
-                </>
-              )}
-            </Button>
-          </motion.span>
-        </span>
+          {tone === "brand" ? (
+            <>
+              <span aria-hidden="true" className={styles.gameFrame} />
+              <span className={styles.gameSubmitLabel} data-home-search-label>
+                {submitLabel}
+              </span>
+            </>
+          ) : (
+            <>
+              <SearchIcon data-icon="inline-start" aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">{submitLabel}</span>
+            </>
+          )}
+        </Button>
       </form>
 
       {genres.length > 0 ? (
@@ -462,12 +380,7 @@ export function HomeHeroSearch({
           initial={false}
         >
           {quickLabel ? (
-            <span
-              className={cn(
-                "mr-1 text-xs",
-                "text-muted-foreground"
-              )}
-            >
+            <span className="mr-1 text-xs text-muted-foreground">
               {quickLabel}
             </span>
           ) : null}
@@ -477,7 +390,7 @@ export function HomeHeroSearch({
               href={`${searchHref}?genre=${genre.id}`}
               data-motion-press="css"
               className={cn(
-                "rounded-full border px-3 py-1 text-xs font-medium opacity-80 transition-opacity hover:opacity-100",
+                "inline-flex min-h-8 items-center rounded-full border px-3 text-sm transition-colors pointer-coarse:min-h-12",
                 genre.badge
               )}
             >

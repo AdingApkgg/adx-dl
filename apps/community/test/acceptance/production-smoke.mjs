@@ -48,7 +48,7 @@ async function step(name, fn, trackPhase = true) {
 }
 // No token, page text, response body, trace or raw error string is written to results.
 async function result(status) {
-  await writeFile(join(output, 'result.json'), JSON.stringify({
+  const report = JSON.stringify({
     status, origin, browser: 'chromium', headless: true,
     startedAt: new Date(started).toISOString(), elapsedMs: Date.now() - started,
     toolBaseTree: env.PRODUCTION_TOOL_BASE_TREE || null,
@@ -59,7 +59,8 @@ async function result(status) {
     routeFailureSamples, staticCacheHits: cacheHits, routeFailures,
     pageErrors: pageErrors.length, blockedBusinessWrites: blockedWrites.length,
     businessWrites: false,
-  }, null, 2) + '\n', { mode: 0o600 });
+  }, null, 2);
+  await writeFile(join(output, 'result.json'), `${report}\n`, { mode: 0o600 });
 }
 try {
   const previewChart = env.PRODUCTION_PREVIEW_CHART || '';
@@ -192,7 +193,7 @@ try {
     accountPage = await signedIn.newPage();
     page = accountPage;
     await step('explicit_session_and_role', async () => {
-      const response = await page.goto(origin + '/api/v1/me', { waitUntil: 'domcontentloaded' });
+      const response = await page.goto(`${origin}/api/v1/me`, { waitUntil: 'domcontentloaded' });
       assert.equal(response.status(), 200, 'SESSION_NOT_AUTHENTICATED');
       const me = await response.json();
       assert.equal(me.isAdmin, role === 'admin', 'SESSION_ROLE_MISMATCH');
@@ -235,7 +236,7 @@ try {
       }
       await page.setViewportSize({width:390,height:900});await visit('/en/charts?sort=title');
       const more=page.getByRole('button',{name:'More navigation',exact:true});await more.click();
-      const sheet=page.getByRole('dialog',{name:'INOTE Community',exact:true});await sheet.waitFor();
+      const sheet=page.getByRole('dialog',{name:'iNote Community',exact:true});await sheet.waitFor();
       assert.equal(await sheet.getByRole('link',{name:'日本語',exact:true}).getAttribute('href'),'/ja/charts?sort=title');
       await sheet.getByRole('button',{name:'Open settings',exact:true}).click();
       const settings=page.getByRole('dialog',{name:'Settings',exact:true});await settings.waitFor();await settings.getByRole('button',{name:'Close settings',exact:true}).click();await settings.waitFor({state:'hidden'});
@@ -355,7 +356,7 @@ try {
           page.waitForEvent('download', { timeout: 60000 }),
           page.getByRole('button', { name: label, exact: true }).click({ timeout: 60000 }),
         ]);
-        assert.match(download.suggestedFilename(), new RegExp('\\.'+extension+'$'));
+        assert.match(download.suggestedFilename(), new RegExp(`\\.${extension}$`));
         const archive = await readFile(await download.path());
         assert.ok(archive.length > 22);
         assert.equal(archive.readUInt32LE(0), 0x04034b50);
@@ -376,11 +377,11 @@ try {
     const checks=await page.evaluate(async()=>{
       const parser=new DOMParser(),docs={};
       for(const path of ['/sitemap.xml','/sitemaps/charts-0.xml','/feed.xml']){const r=await fetch(path,{cache:'no-store'}),text=await r.text(),doc=parser.parseFromString(text,'application/xml');docs[path]={status:r.status,cache:r.headers.get('cache-control'),valid:!doc.querySelector('parsererror'),links:[...doc.querySelectorAll(path==='/feed.xml'?'item > link':'loc')].map(n=>n.textContent),guids:[...doc.querySelectorAll('item > guid')].map(n=>n.textContent)};}
-      let next='/api/v1/charts?sort=collected',latest=[];while(next&&latest.length<30){const r=await fetch(next,{cache:'no-store'});if(!r.ok)throw Error('FEED_REFERENCE_QUERY_FAILED');const p=await r.json();latest.push(...p.items.map(c=>location.origin+'/charts/'+c.publicId));next=p.nextCursor?'/api/v1/charts?sort=collected&cursor='+encodeURIComponent(p.nextCursor):null;}
+      let next='/api/v1/charts?sort=collected',latest=[];while(next&&latest.length<30){const r=await fetch(next,{cache:'no-store'});if(!r.ok)throw Error('FEED_REFERENCE_QUERY_FAILED');const p=await r.json();latest.push(...p.items.map(c=>`${location.origin}/charts/${c.publicId}`));next=p.nextCursor?`/api/v1/charts?sort=collected&cursor=${encodeURIComponent(p.nextCursor)}`:null;}
       return {docs,latest:latest.slice(0,30)};
     });
     assert.ok(Object.values(checks.docs).every(c=>c.status===200&&c.valid&&/no-store/.test(c.cache)));
-    assert.ok(checks.docs['/sitemaps/charts-0.xml'].links.includes(origin+'/charts/1'));
+    assert.ok(checks.docs['/sitemaps/charts-0.xml'].links.includes(`${origin}/charts/1`));
     assert.deepEqual(checks.docs['/feed.xml'].links,checks.latest);assert.deepEqual(checks.docs['/feed.xml'].guids,checks.latest);
   });
   if (previewRequired) await step('production_required_chart_preview', async () => {
@@ -522,7 +523,7 @@ try {
         await verifyCompareRedirect(chart.id, 200);
         authorCoverage.compare='legacy-link-redirects-to-current-chart';
       } else {
-        const denied = await page.goto(origin + `/me/charts/${missing}/review`, { waitUntil: 'domcontentloaded' });
+        const denied = await page.goto(`${origin}/me/charts/${missing}/review`, { waitUntil: 'domcontentloaded' });
         assert.equal(denied.status(), 404);
         await verifyCompareRedirect(missing, 404);
         authorCoverage.review = 'no-owned-version-missing-id-denied';
@@ -536,7 +537,7 @@ try {
       const noticeSummary=await json('/api/v1/discussions/notifications');await page.getByText(`全部未读 ${noticeSummary.unreadCount} 条`,{exact:true}).waitFor();
       await visit('/forum');
       await page.getByRole('heading', { level: 1, name: '论坛', exact: true }).waitFor();
-      for (const board of ['综合交流', '谱面创作', '问题反馈']) await page.getByRole('link', { name: new RegExp('^' + board) }).waitFor();
+      for (const board of ['综合交流', '谱面创作', '问题反馈']) await page.getByRole('link', { name: new RegExp(`^${board}`) }).waitFor();
       await visit('/forum/new'); await page.getByRole('textbox', { name: '标题', exact: true }).waitFor();
       await page.getByRole('textbox', { name: '正文', exact: true }).waitFor();
       await visit('/charts/1'); await page.locator('#chart-discussion-composer form').waitFor();
@@ -589,7 +590,7 @@ try {
       await visit('/me/library?view=reports');await json('/api/v1/me/lists/reports');
       await visit('/lists');await page.getByRole('heading',{level:1,name:'公开谱单',exact:true}).waitFor();
       const lists=await json('/api/v1/lists');assert.ok(Array.isArray(lists.items));
-      if(lists.items.length){await visit('/lists/'+lists.items[0].publicId);await page.getByRole('heading',{level:1,name:lists.items[0].name,exact:true}).waitFor();}
+      if(lists.items.length){await visit(`/lists/${lists.items[0].publicId}`);await page.getByRole('heading',{level:1,name:lists.items[0].name,exact:true}).waitFor();}
       else await json('/api/v1/lists/9223372036854775807',404);
       await visit('/lists');
       for(const width of [320,390]){await page.setViewportSize({width,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);}
@@ -645,7 +646,7 @@ try {
       await visit('/me/governance?view=appeals');await page.getByRole('heading',{name:'我的处理中心',exact:true}).waitFor();
       if(role==='admin'){
         for(const [path,title] of [['/dash/governance','治理与站务'],['/dash/appeals','申诉复核'],['/dash/audit','管理操作记录']]){await visit(path);await page.getByRole('heading',{level:2,name:title,exact:true}).waitFor();}
-        for(const path of ['overview','tickets','appeals','audit'])await json('/api/v1/governance/dash/'+path);
+        for(const path of ['overview','tickets','appeals','audit'])await json(`/api/v1/governance/dash/${path}`);
       }else{await json('/api/v1/governance/dash/overview',403);}
     });
     // Both contexts must finish before the shared read-only session is revoked.
@@ -659,20 +660,20 @@ try {
     }
     await step('production_bridge_write_denial_and_session_revocation', async () => {
       const headers = { authorization: `Bearer ${bridgeKey}` };
-      assert.equal((await fetch(bridgeUrl + '/api/v1/me')).status, 401);
-      assert.equal((await fetch(bridgeUrl + '/api/auth/get-session', { headers })).status, 403);
-      assert.equal((await fetch(bridgeUrl + '/__manifest/blocked', { headers })).status, 403);
+      assert.equal((await fetch(`${bridgeUrl}/api/v1/me`)).status, 401);
+      assert.equal((await fetch(`${bridgeUrl}/api/auth/get-session`, { headers })).status, 403);
+      assert.equal((await fetch(`${bridgeUrl}/__manifest/blocked`, { headers })).status, 403);
       for(const path of ['/privacy/blocked','/help/upload/blocked','/me/reports/blocked'])assert.equal((await fetch(bridgeUrl+path,{headers})).status,403);
-      assert.equal((await fetch(bridgeUrl + '/__manifest', { method: 'POST', headers })).status, 405);
-      assert.equal((await fetch(bridgeUrl + '/api/v1/me/sessions/blocked', {headers})).status,403);
-      assert.equal((await fetch(bridgeUrl + '/api/v1/me/sessions/blocked', {method:'DELETE',headers})).status,405);
-      assert.equal((await fetch(bridgeUrl + '/api/v1/me/profile', {method:'PATCH',headers,body:'{}'})).status,405);
-      assert.equal((await fetch(bridgeUrl + '/api/v1/download-plans', { method: 'POST', headers, body: '{}' })).status, 405);
-      assert.equal((await fetch(bridgeUrl + '/api/v1/me/favorites/1', {method:'PUT',headers,body:'{}'})).status,405);
-      assert.equal((await fetch(bridgeUrl + '/api/v1/me/lists/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', {method:'PUT',headers,body:'{}'})).status,405);
-      assert.equal((await fetch(bridgeUrl + '/api/v1/discussions/topics', { method: 'POST', headers, body: '{}' })).status, 405);
-      assert.equal((await fetch(bridgeUrl + '/_smoke/revoke', { method: 'POST', headers })).status, 200);
-      const response = await page.goto(origin + '/api/v1/me', { waitUntil: 'domcontentloaded' });
+      assert.equal((await fetch(`${bridgeUrl}/__manifest`, { method: 'POST', headers })).status, 405);
+      assert.equal((await fetch(`${bridgeUrl}/api/v1/me/sessions/blocked`, {headers})).status,403);
+      assert.equal((await fetch(`${bridgeUrl}/api/v1/me/sessions/blocked`, {method:'DELETE',headers})).status,405);
+      assert.equal((await fetch(`${bridgeUrl}/api/v1/me/profile`, {method:'PATCH',headers,body:'{}'})).status,405);
+      assert.equal((await fetch(`${bridgeUrl}/api/v1/download-plans`, { method: 'POST', headers, body: '{}' })).status, 405);
+      assert.equal((await fetch(`${bridgeUrl}/api/v1/me/favorites/1`, {method:'PUT',headers,body:'{}'})).status,405);
+      assert.equal((await fetch(`${bridgeUrl}/api/v1/me/lists/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa`, {method:'PUT',headers,body:'{}'})).status,405);
+      assert.equal((await fetch(`${bridgeUrl}/api/v1/discussions/topics`, { method: 'POST', headers, body: '{}' })).status, 405);
+      assert.equal((await fetch(`${bridgeUrl}/_smoke/revoke`, { method: 'POST', headers })).status, 200);
+      const response = await page.goto(`${origin}/api/v1/me`, { waitUntil: 'domcontentloaded' });
       assert.equal(response.status(), 401, 'REVOKED_SESSION_REMAINED_USABLE');
       assert.deepEqual(await signedIn.cookies(), [], 'PRODUCTION_SESSION_EXPORTED_TO_BROWSER');
       sessionRevoked = true;
@@ -686,7 +687,7 @@ try {
   let detail = String(error.stack || error.name);
   for (const secret of secrets) detail = detail.replaceAll(secret, '[redacted]');
   detail = detail.replace(/(session_token|authorization|client_secret|access_token)([=:]\s*)[^\s,;"']+/gi, '$1$2[redacted]');
-  await writeFile(join(output, 'failure-detail.txt'), detail.slice(0, 6000) + '\n', { mode: 0o600 });
+  await writeFile(join(output, 'failure-detail.txt'), `${detail.slice(0, 6000)}\n`, { mode: 0o600 });
   await writeFile(join(output, 'failure-code.txt'), `${error instanceof assert.AssertionError ? error.message.split('\n')[0] : error.name}\n`, { mode: 0o600 });
   await result('failed');
   if (page && !page.isClosed()) {
@@ -709,7 +710,7 @@ async function exerciseMotion({page,origin,authenticated=false}){
     const transform=el=>el?getComputedStyle(el).transform:"absent";
     const route=document.querySelector('[data-community-motion="route"]');
     return JSON.stringify({path:location.pathname,visibility:document.visibilityState,motion:document.documentElement.dataset.motion??null,reduce:matchMedia('(prefers-reduced-motion: reduce)').matches,route:transform(route),opacity:route?getComputedStyle(route).opacity:"absent",routeIsCurrent:window.__motionRoute===route,observed:window.__motionObserved??null,cover:transform(document.querySelector('.community-chart-card [data-cover-fit="contain"]'))});
-   });}catch(error){return "STATE_UNAVAILABLE "+error.message;}
+   });}catch(error){return `STATE_UNAVAILABLE ${error.message}`;}
   };
   try{return await page.waitForFunction(predicate,arg);}
   catch(error){throw new Error(`MOTION_WAIT_TIMEOUT ${label} ${await snapshot()} :: ${error.message}`);}
@@ -885,5 +886,5 @@ async function exerciseUxCompletion({page,origin,authenticated=false,onVisit=()=
    await page.setViewportSize({width:320,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,"RECORD_PAGE_NO_OVERFLOW");await page.setViewportSize({width:1280,height:900});
   }
  }
- for(const prefix of ["", "/ja"]){await visit(prefix+"/help/upload");await page.locator('.community-help-topics [aria-current="page"]').waitFor();}
+ for(const prefix of ["", "/ja"]){await visit(`${prefix}/help/upload`);await page.locator('.community-help-topics [aria-current="page"]').waitFor();}
 }

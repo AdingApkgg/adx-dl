@@ -12,9 +12,9 @@
 #    while prerendering your SPA Fallback HTML file."
 # 换成这个阶段里的真 Node 二进制就能跑通。这个阶段本身不装依赖、不跑构建，
 # 只是拿来源文件用的，不会拖慢关心层缓存的其它步骤。
-FROM node:22-slim AS realnode
+FROM node:26.13.1-bookworm-slim@sha256:0042e17d232a87a2cd485be1da7900fca4d10a4ad11b29e9285da1d2e54798c9 AS realnode
 
-FROM oven/bun:1.4.5 AS builder
+FROM oven/bun:1.5.0@sha256:01967713f1169462f5d7a800801b3371a1061262bb44b9425a9049cee5d8eed8 AS builder
 WORKDIR /repo
 
 # 必须放在 bun install / bun run build 之前，且落在 /usr/local/bin——bun 官方
@@ -39,7 +39,6 @@ COPY packages/maimai-chart-engine/package.json packages/maimai-chart-engine/
 # 少一个就报 "listed in bun.lock but not on disk"。dash 自己不用它们，只拷清单。
 COPY packages/ui/package.json packages/ui/
 COPY packages/tsconfig/package.json packages/tsconfig/
-COPY patches/ patches/
 RUN bun install --frozen-lockfile
 
 # 显式白名单：只列构建 (`bun run build` / `bun run build:server`) 真正会读到的
@@ -53,7 +52,7 @@ WORKDIR /repo/apps/dash
 RUN bun run build
 RUN bun run build:server
 
-FROM oven/bun:1.4.5-slim AS runner
+FROM oven/bun:1.5.0-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 

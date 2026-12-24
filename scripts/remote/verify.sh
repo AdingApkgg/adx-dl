@@ -19,7 +19,7 @@ HOST="${ASTRODX_BUILD_HOST:-i@localhost-1.tailac9c6f.ts.net}"
 # The remote's own hostname: checked before anything runs, so a misconfigured
 # HOST can never turn "remote" into this machine.
 EXPECT_HOSTNAME="${ASTRODX_BUILD_HOSTNAME:-localhost}"
-IMAGE="oven/bun:1.4.2@sha256:9114c058aeae42162ee16dd5084b95fe9473970bb6bcb5b232ab1630f0546895"
+IMAGE="oven/bun:1.5.0@sha256:01967713f1169462f5d7a800801b3371a1061262bb44b9425a9049cee5d8eed8"
 REMOTE_ROOT="/home/i/astrodx-verify"
 # Mirrors web-check.yml's verification steps (minus the catalog rebuild and the
 # static build, which need the media server and are CI's job).

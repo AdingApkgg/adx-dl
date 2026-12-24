@@ -2,8 +2,8 @@ import type { SiteDictionary } from "../i18n";
 
 export const id = {
   localeLabel: "Bahasa Indonesia",
-  siteName: "Arsip Chart INOTE",
-  siteNameLong: "Arsip Chart INOTE",
+  siteName: "Arsip Chart iNote",
+  siteNameLong: "Arsip Chart iNote",
   nav: {
     home: "Beranda",
     browse: "Jelajahi",
@@ -105,7 +105,7 @@ export const id = {
     heroTitle: "Temukan chart Simai yang ingin Anda mainkan.",
     heroDescription:
       "Cari, lihat pratinjau, dan unduh chart buatan komunitas. Jelajahi berdasarkan versi atau genre, lalu impor ke AstroDX.",
-    title: "Arsip INOTE untuk menelusuri, mengindeks, dan mengunduh chart.",
+    title: "Arsip iNote untuk menelusuri, mengindeks, dan mengunduh chart.",
     description:
       "Cari, lihat pratinjau, dan unduh chart maimai, lalu impor ke simulator AstroDX dengan sekali klik. Jelajahi menurut versi atau genre, atau unduh satu set chart sekaligus.",
     searchCta: "Cari di katalog",
@@ -160,7 +160,7 @@ export const id = {
       {
         id: "what-is-astrodx",
         q: "Apa itu AstroDX?",
-        a: "AstroDX adalah simulator buatan komunitas untuk memainkan chart gim ritme bergaya maimai. Situs ini, Arsip Chart INOTE, adalah indeks chart AstroDX tidak resmi yang menyediakan metadata, gambar sampul, dan tautan unduhan.",
+        a: "AstroDX adalah simulator buatan komunitas untuk memainkan chart gim ritme bergaya maimai. Situs ini, Arsip Chart iNote, adalah indeks chart AstroDX tidak resmi yang menyediakan metadata, gambar sampul, dan tautan unduhan.",
       },
       {
         id: "what-is-maimai-dx",
@@ -287,7 +287,7 @@ export const id = {
     clearSelection: "Hapus pilihan",
     selectedCount: (count) => `${count} dipilih`,
     batchDownload: "Unduh",
-    batchDefaultName: "Chart INOTE",
+    batchDefaultName: "Chart iNote",
     levelFilterLabel: "Filter menurut level",
     allLevels: "Semua level",
     levelOption: (level) => `Level ${level}`,
@@ -624,7 +624,7 @@ export const id = {
     placeholder: "Gambar sampul pengganti AstroDX",
   },
   footer: {
-    description: "Arsip Chart INOTE, indeks chart tidak resmi yang disusun dari direktori server.",
+    description: "Arsip Chart iNote, indeks chart tidak resmi yang disusun dari direktori server.",
     lastUpdated: (date) => `Katalog diperbarui ${date}`,
     disclaimer: "Arsip tidak resmi buatan penggemar. AstroDX dan maimai adalah milik pemiliknya masing-masing.",
     aiNotice: "Proyek ini dikembangkan bersama oleh Claude dan GPT. Semua konten dihasilkan oleh AI.",
@@ -864,16 +864,16 @@ export const id = {
     community:
       "Bergabunglah dengan komunitas pemain AstroDX di grup QQ dan Telegram kami untuk membahas chart maimai, melaporkan masalah, dan mengikuti kabar terbaru tentang situs ini dan simulator AstroDX.",
     donate:
-      "Jika Arsip Chart INOTE membantu Anda, pertimbangkan untuk mendukungnya lewat WeChat Pay, Alipay, Afdian, Patreon, Ko-fi, PayPal, Liberapay, atau USDT (TRC20) guna membantu menutup biaya server dan bandwidth.",
+      "Jika Arsip Chart iNote membantu Anda, pertimbangkan untuk mendukungnya lewat WeChat Pay, Alipay, Afdian, Patreon, Ko-fi, PayPal, Liberapay, atau USDT (TRC20) guna membantu menutup biaya server dan bandwidth.",
     about:
-      "Tentang Arsip Chart INOTE, situs chart AstroDX tidak resmi: apa fungsi situs ini, bagaimana pengelolaannya, cara menghubungi kami, repositori sumber terbuka dan teknologi yang digunakan, serta kredit dan penafian.",
+      "Tentang Arsip Chart iNote, situs chart AstroDX tidak resmi: apa fungsi situs ini, bagaimana pengelolaannya, cara menghubungi kami, repositori sumber terbuka dan teknologi yang digunakan, serta kredit dan penafian.",
     guide:
       "Mulai menggunakan AstroDX: cara memasangnya di Android dan iOS, mencari dan mengunduh chart di sini (perbedaan .adx, .zip, dan .tar.gz serta fungsi BGA), mengimpor chart di tiap platform, dan mengatasi unduhan macet, arsip yang tidak bisa dibuka, serta chart dan audio yang tidak muncul.",
     music:
-      "Pustaka musik Arsip Chart INOTE: putar audio katalog secara terus-menerus menurut versi maimai DX, lanjutkan saat berpindah halaman, dan ganti versi, acak, atau ulangi kapan saja.",
+      "Pustaka musik Arsip Chart iNote: putar audio katalog secara terus-menerus menurut versi maimai DX, lanjutkan saat berpindah halaman, dan ganti versi, acak, atau ulangi kapan saja.",
     changelog:
-      "Riwayat perubahan Arsip Chart INOTE: lihat tiap batch chart AstroDX yang baru ditambahkan menurut tanggal impor, versi maimai DX yang terpengaruh, dan jumlah chart yang ditambahkan.",
+      "Riwayat perubahan Arsip Chart iNote: lihat tiap batch chart AstroDX yang baru ditambahkan menurut tanggal impor, versi maimai DX yang terpengaruh, dan jumlah chart yang ditambahkan.",
     notices:
-      "Pengumuman Arsip Chart INOTE: jadwal pemeliharaan, perubahan mirror, migrasi data, dan pengumuman lainnya.",
+      "Pengumuman Arsip Chart iNote: jadwal pemeliharaan, perubahan mirror, migrasi data, dan pengumuman lainnya.",
   },
 } satisfies SiteDictionary;

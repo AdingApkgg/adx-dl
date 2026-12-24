@@ -8,7 +8,7 @@ import { Button } from "@astrodx/ui/components/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
+  DropdownMenuLinkItem,
   DropdownMenuTrigger,
 } from "@astrodx/ui/components/dropdown-menu";
 import {
@@ -40,51 +40,55 @@ export function LanguageSwitcher({ locale, pathname }: LanguageSwitcherProps) {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <MotionButton
-          variant="outline"
-          size="icon-sm"
-          aria-label={dictionary.nav.languageLabel}
-          title={dictionary.nav.languageLabel}
-          whileHover="hover"
-          whileTap={{ scale: 0.94 }}
-          transition={springSoft}
-        >
-          {/* The "hover" variant propagates from the button, so the globe
-              wobbles while the button itself only scales on tap. */}
-          <motion.span variants={globeWobble} className="inline-flex">
-            <GlobeIcon />
-          </motion.span>
-        </MotionButton>
+      <DropdownMenuTrigger
+        render={
+          <MotionButton
+            variant="outline"
+            size="icon-sm"
+            aria-label={dictionary.nav.languageLabel}
+            title={dictionary.nav.languageLabel}
+            whileHover="hover"
+            whileTap={{ scale: 0.94 }}
+            transition={springSoft}
+          />
+        }
+      >
+        {/* The globe wobbles on hover while the button only scales on tap. */}
+        <motion.span variants={globeWobble} className="inline-flex">
+          <GlobeIcon />
+        </motion.span>
       </DropdownMenuTrigger>
       <DropdownMenuContent>
         {locales.map((targetLocale) => {
           const isActive = targetLocale === locale;
           return (
-            <DropdownMenuItem key={targetLocale} asChild>
-              <LocaleNavigationLink
-                href={buildLocaleNavigationHref(pathname, targetLocale)}
-                targetLocale={targetLocale}
-                navigateWithSuffix={navigateWithSuffix}
-                lang={getHtmlLang(targetLocale)}
-                aria-current={isActive ? "true" : undefined}
-                data-state={isActive ? "checked" : undefined}
-              >
-                {getDictionary(targetLocale).localeLabel}
-                {/* Menu content mounts on open, so the check pops every time
-                    the menu opens — client-only UI, nothing serialized. */}
-                {isActive ? (
-                  <motion.span
-                    initial={{ scale: 0 }}
-                    animate={{ scale: 1 }}
-                    transition={springSoft}
-                    className="ml-auto inline-flex"
-                  >
-                    <CheckIcon />
-                  </motion.span>
-                ) : null}
-              </LocaleNavigationLink>
-            </DropdownMenuItem>
+            <DropdownMenuLinkItem
+              key={targetLocale}
+              render={
+                <LocaleNavigationLink
+                  href={buildLocaleNavigationHref(pathname, targetLocale)}
+                  targetLocale={targetLocale}
+                  navigateWithSuffix={navigateWithSuffix}
+                />
+              }
+              lang={getHtmlLang(targetLocale)}
+              aria-current={isActive ? "true" : undefined}
+              data-checked={isActive ? "" : undefined}
+            >
+              {getDictionary(targetLocale).localeLabel}
+              {/* Menu content mounts on open, so the check pops every time
+                  the menu opens — client-only UI, nothing serialized. */}
+              {isActive ? (
+                <motion.span
+                  initial={{ scale: 0 }}
+                  animate={{ scale: 1 }}
+                  transition={springSoft}
+                  className="ml-auto inline-flex"
+                >
+                  <CheckIcon />
+                </motion.span>
+              ) : null}
+            </DropdownMenuLinkItem>
           );
         })}
       </DropdownMenuContent>

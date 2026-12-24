@@ -75,34 +75,34 @@ type PageMetadataOptions = {
 
 const staticSeoTitles: Partial<Record<Locale, Record<StaticPageMetadataKey, string>>> = {
   zh: {
-    home: "INOTE 谱面资料站与下载入口",
-    charts: "INOTE 谱面浏览与下载目录",
+    home: "iNote 谱面资料站与下载入口",
+    charts: "iNote 谱面浏览与下载目录",
   },
   en: {
-    home: "INOTE Chart Archive, Browser and Download Portal",
-    charts: "INOTE Chart Browser and Download Catalog",
+    home: "iNote Chart Archive, Browser and Download Portal",
+    charts: "iNote Chart Browser and Download Catalog",
   },
   ja: {
-    home: "INOTE 譜面アーカイブとダウンロード入口",
-    charts: "INOTE 譜面一覧とダウンロードカタログ",
+    home: "iNote 譜面アーカイブとダウンロード入口",
+    charts: "iNote 譜面一覧とダウンロードカタログ",
   },
 };
 
 const licensePageMetadata: Partial<Record<Locale, { title: string; description: string }>> = {
   zh: {
-    title: "INOTE 谱面资源许可、来源与使用说明",
+    title: "iNote 谱面资源许可、来源与使用说明",
     description:
-      "说明 INOTE 谱面资源的目录索引来源、谱面与媒体资源权利归属、站点代码与数据的使用边界，以及 AstroDX 和 maimai 相关内容的非官方性质。",
+      "说明 iNote 谱面资源的目录索引来源、谱面与媒体资源权利归属、站点代码与数据的使用边界，以及 AstroDX 和 maimai 相关内容的非官方性质。",
   },
   en: {
-    title: "INOTE Chart Catalog License, Sources and Usage Notes",
+    title: "iNote Chart Catalog License, Sources and Usage Notes",
     description:
-      "Explains the INOTE chart catalog sources, ownership of chart and media assets, usage boundaries for site data, and the archive's unofficial relationship to AstroDX and maimai.",
+      "Explains the iNote chart catalog sources, ownership of chart and media assets, usage boundaries for site data, and the archive's unofficial relationship to AstroDX and maimai.",
   },
   ja: {
-    title: "INOTE 譜面カタログのライセンス、出典、利用案内",
+    title: "iNote 譜面カタログのライセンス、出典、利用案内",
     description:
-      "INOTE 譜面カタログの出典、譜面とメディア素材の権利帰属、サイトデータの利用範囲、AstroDX と maimai に対する非公式の位置づけを説明します。",
+      "iNote 譜面カタログの出典、譜面とメディア素材の権利帰属、サイトデータの利用範囲、AstroDX と maimai に対する非公式の位置づけを説明します。",
   },
 };
 
@@ -135,24 +135,24 @@ function buildChartDetailSeoTitle(locale: Locale, entry: CatalogEntry): string {
   const title = formatEntryTitle(entry, locale);
 
   if (locale === "zh") {
-    return `${title} INOTE 谱面资料与下载`;
+    return `${title} iNote 谱面资料与下载`;
   }
   if (locale === "ja") {
-    return `${title} INOTE 譜面情報とダウンロード`;
+    return `${title} iNote 譜面情報とダウンロード`;
   }
   return locale === "en"
-    ? `${title} INOTE Chart Details and Download`
+    ? `${title} iNote Chart Details and Download`
     : `${title} — ${getDictionary(locale).detail.aboutChart}`;
 }
 
 function buildGuestbookSeoTitle(locale: Locale): string {
   if (locale === "zh") {
-    return "INOTE 玩家留言板与反馈";
+    return "iNote 玩家留言板与反馈";
   }
   if (locale === "ja") {
-    return "INOTE プレイヤーのゲストブックとフィードバック";
+    return "iNote プレイヤーのゲストブックとフィードバック";
   }
-  return locale === "en" ? "INOTE Player Guestbook and Feedback" : getDictionary(locale).guestbook.title;
+  return locale === "en" ? "iNote Player Guestbook and Feedback" : getDictionary(locale).guestbook.title;
 }
 
 function buildLinksSeoTitle(locale: Locale): string {
@@ -177,22 +177,22 @@ function buildCommunitySeoTitle(locale: Locale): string {
 
 function buildDonateSeoTitle(locale: Locale): string {
   if (locale === "zh") {
-    return "捐赠支持 INOTE 谱面资源";
+    return "捐赠支持 iNote 谱面资源";
   }
   if (locale === "ja") {
-    return "INOTE 譜面アーカイブへの寄付・サポート";
+    return "iNote 譜面アーカイブへの寄付・サポート";
   }
-  return locale === "en" ? "Support the INOTE Chart Archive" : getDictionary(locale).donate.title;
+  return locale === "en" ? "Support the iNote Chart Archive" : getDictionary(locale).donate.title;
 }
 
 function buildAboutSeoTitle(locale: Locale): string {
   if (locale === "zh") {
-    return "关于 INOTE 谱面资源";
+    return "关于 iNote 谱面资源";
   }
   if (locale === "ja") {
-    return "INOTE 譜面アーカイブについて";
+    return "iNote 譜面アーカイブについて";
   }
-  return locale === "en" ? "About the INOTE Chart Archive" : getDictionary(locale).about.title;
+  return locale === "en" ? "About the iNote Chart Archive" : getDictionary(locale).about.title;
 }
 
 function buildGuideSeoTitle(locale: Locale): string {
@@ -207,32 +207,32 @@ function buildGuideSeoTitle(locale: Locale): string {
 
 function buildMusicSeoTitle(locale: Locale): string {
   if (locale === "zh") {
-    return "INOTE 谱面音乐库与版本歌单";
+    return "iNote 谱面音乐库与版本歌单";
   }
   if (locale === "ja") {
-    return "INOTE 譜面のミュージックライブラリとバージョン別プレイリスト";
+    return "iNote 譜面のミュージックライブラリとバージョン別プレイリスト";
   }
-  return locale === "en" ? "INOTE Music Library and Version Playlists" : getDictionary(locale).music.title;
+  return locale === "en" ? "iNote Music Library and Version Playlists" : getDictionary(locale).music.title;
 }
 
 function buildChangelogSeoTitle(locale: Locale): string {
   if (locale === "zh") {
-    return "INOTE 谱面收录更新日志";
+    return "iNote 谱面收录更新日志";
   }
   if (locale === "ja") {
-    return "INOTE 譜面の収録更新履歴";
+    return "iNote 譜面の収録更新履歴";
   }
-  return locale === "en" ? "INOTE Chart Archive Changelog" : getDictionary(locale).changelog.title;
+  return locale === "en" ? "iNote Chart Archive Changelog" : getDictionary(locale).changelog.title;
 }
 
 function buildNoticesSeoTitle(locale: Locale): string {
   if (locale === "zh") {
-    return "INOTE 谱面资源站点公告";
+    return "iNote 谱面资源站点公告";
   }
   if (locale === "ja") {
-    return "INOTE 譜面アーカイブのお知らせ";
+    return "iNote 譜面アーカイブのお知らせ";
   }
-  return locale === "en" ? "INOTE Chart Archive Site Notices" : getDictionary(locale).notices.title;
+  return locale === "en" ? "iNote Chart Archive Site Notices" : getDictionary(locale).notices.title;
 }
 
 function buildVersionsSeoTitle(locale: Locale): string {
@@ -471,12 +471,12 @@ export function buildNoticesPageMetadata(locale: Locale): Metadata {
 
 function buildUiSeoTitle(locale: Locale): string {
   if (locale === "zh") {
-    return "INOTE 谱面资源设计系统";
+    return "iNote 谱面资源设计系统";
   }
   if (locale === "ja") {
-    return "INOTE 譜面アーカイブのデザインシステム";
+    return "iNote 譜面アーカイブのデザインシステム";
   }
-  return locale === "en" ? "INOTE Chart Archive Design System" : getDictionary(locale).ui.title;
+  return locale === "en" ? "iNote Chart Archive Design System" : getDictionary(locale).ui.title;
 }
 
 /**
@@ -487,17 +487,17 @@ function buildUiSeoTitle(locale: Locale): string {
 const live2dPageMetadata: Partial<Record<Locale, { title: string; description: string }>> = {
   zh: {
     title: "Live2D 看板娘",
-    description: "INOTE 谱面资源的 Live2D 看板娘：换装、换人、一言与拍照，手机和触屏设备也能使用。",
+    description: "iNote 谱面资源的 Live2D 看板娘：换装、换人、一言与拍照，手机和触屏设备也能使用。",
   },
   en: {
     title: "Live2D Mascot",
     description:
-      "The INOTE Chart Archive's Live2D mascot: outfits, characters, random quotes and photos, on phones and touch screens too.",
+      "The iNote Chart Archive's Live2D mascot: outfits, characters, random quotes and photos, on phones and touch screens too.",
   },
   ja: {
     title: "Live2D 看板娘",
     description:
-      "INOTE 譜面アーカイブの Live2D 看板娘。着替え・キャラ切替・ひとこと・撮影ができ、スマホやタッチ端末でも使えます。",
+      "iNote 譜面アーカイブの Live2D 看板娘。着替え・キャラ切替・ひとこと・撮影ができ、スマホやタッチ端末でも使えます。",
   },
 };
 

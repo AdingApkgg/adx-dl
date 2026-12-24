@@ -20,7 +20,7 @@ beforeAll(async () => {
  const [p]=await ctx.db.insert(storagePolicies).values({name:crypto.randomUUID(),endpoint:config.endpoint,region:config.region,originalBucket:config.originalBucket,derivedBucket:config.derivedBucket,credentialsRef:config.credentialsRef}).returning();policies.push(p.id);
 },30000);
 afterAll(async()=>{if(ctx)await cleanupStorageFixture(ctx.db,owners,policies);},30000);
-async function session(purpose:"avatar"|"chart-source",bytes:Uint8Array){const id=crypto.randomUUID();owners.push(id);await ctx.db.insert(user).values({id,name:"test",email:id+"@placeholder.invalid"});const key=crypto.randomUUID();const input={purpose,name:purpose==="avatar"?"photo.png":"chart.zip",size:bytes.length,sha256:hash(bytes)};return {id,key,input,upload:await initUpload(ctx,id,input,key)};}
+async function session(purpose:"avatar"|"chart-source",bytes:Uint8Array){const id=crypto.randomUUID();owners.push(id);await ctx.db.insert(user).values({id,name:"test",email:`${id}@placeholder.invalid`});const key=crypto.randomUUID();const input={purpose,name:purpose==="avatar"?"photo.png":"chart.zip",size:bytes.length,sha256:hash(bytes)};return {id,key,input,upload:await initUpload(ctx,id,input,key)};}
 test("new uploads negotiate 1 MiB parts while persisted 4 MiB sessions retain admission and replay",async()=>{
  for(const purpose of ["avatar","chart-source"] as const){
   const bytes=new Uint8Array(1048576+3);const f=await session(purpose,bytes);

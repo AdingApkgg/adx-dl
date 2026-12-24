@@ -70,7 +70,7 @@ export function useProfileObservation(publicId: string, ownerActorId: string | n
       const controller = new AbortController();
       request = controller;
       try {
-        const response = await fetch("/api/v1/users/" + encodeURIComponent(publicId) + "/observation", {
+        const response = await fetch(`/api/v1/users/${encodeURIComponent(publicId)}/observation`, {
           credentials: "same-origin",
           cache: "no-store",
           signal: controller.signal,

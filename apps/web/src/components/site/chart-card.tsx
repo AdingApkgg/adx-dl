@@ -149,7 +149,7 @@ export function ChartCard({
       {isNew ? (
         <span
           title={dictionary.catalogBrowser.newBadgeHint}
-          className="absolute top-2 right-2 rounded-md bg-primary px-1.5 py-0.5 text-[11px] font-semibold uppercase leading-tight tracking-wide text-primary-foreground shadow-sm"
+          className="absolute top-2 right-2 rounded-md bg-primary px-1.5 py-0.5 text-[11px] font-semibold leading-tight tracking-wide text-primary-foreground shadow-sm"
         >
           {dictionary.catalogBrowser.newBadge}
         </span>

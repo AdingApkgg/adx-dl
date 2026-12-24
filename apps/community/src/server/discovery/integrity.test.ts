@@ -8,7 +8,7 @@ import {chartArtifactDataStart,validateChartPreviewManifest} from '../charts/art
 import {communityHash} from '../community/content-journal';
 const db=()=>getDb(testDatabaseUrl()).db;
 beforeAll(resetTestDatabase);
-const base=(): ChartPreviewManifest=>({format:1,assets:[{role:'maidata',path:'音符😀/maidata.txt',mime:'text/plain; charset=utf-8',size:10,sha256:'a'.repeat(64),offset:0}],summary:{title:'\u2028😀',artist:'',maidataMd5Base64:'A'.repeat(22)+'==',difficulties:[{difficulty:6,level:'78',designer:'Acid',noteCount:138,durationMs:32550,previewSupported:true}],warnings:[],audio:null,hasCover:false}});
+const base=(): ChartPreviewManifest=>({format:1,assets:[{role:'maidata',path:'音符😀/maidata.txt',mime:'text/plain; charset=utf-8',size:10,sha256:'a'.repeat(64),offset:0}],summary:{title:'\u2028😀',artist:'',maidataMd5Base64:`${'A'.repeat(22)}==`,difficulties:[{difficulty:6,level:'78',designer:'Acid',noteCount:138,durationMs:32550,previewSupported:true}],warnings:[],audio:null,hasCover:false}});
 test('SQL canonical bytes equal TS canonical bytes for known manifest and topic shapes',async()=>{
  const values=[base(),{title:'é😀\n\t"\\',body:'日本語\u2028',chartIds:['9223372036854775807']},[1,1.0,0,null,true,{'z':'\b','a':'😀'}]];
  for(const value of values){const r=await db().execute(sql`select encode(sha256(convert_to(adxc_canonical_jsonb(${JSON.stringify(value)}::jsonb),'UTF8')),'hex') h`);expect(r.rows[0]?.h).toBe(communityHash(value));}

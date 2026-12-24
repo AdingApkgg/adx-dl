@@ -1,6 +1,6 @@
 import {expect,test} from "bun:test";
 import {validatePlan,restorePlan,IMPORT_BYTES,IMPORT_TTL,type ImportRow} from "./model";
-const row=(id:string,more:Partial<ImportRow>={}):ImportRow=>({id:crypto.randomUUID(),name:id+".zip",size:10,rawSize:10,createdAt:Date.now(),expiresAt:Date.now()+IMPORT_TTL,phase:"confirmation",progress:0,target:null,...more});
+const row=(id:string,more:Partial<ImportRow>={}):ImportRow=>({id:crypto.randomUUID(),name:`${id}.zip`,size:10,rawSize:10,createdAt:Date.now(),expiresAt:Date.now()+IMPORT_TTL,phase:"confirmation",progress:0,target:null,...more});
 test("batch planning accepts more than ten rows and rejects byte overflow, duplicate bytes and duplicate explicit targets",()=>{
  expect(()=>validatePlan(Array.from({length:11},(_,i)=>row(String(i))))).not.toThrow();
  expect(()=>validatePlan([row("a",{rawSize:IMPORT_BYTES}),row("b")])).toThrow("BATCH_LIMIT");

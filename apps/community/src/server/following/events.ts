@@ -10,7 +10,7 @@ import { recordPrivateFact } from "./journal";
 /** Deterministic UUID shared with the SQL baseline, not an authentication identifier. */
 export function publicationEventId(chartId:string,versionId:string) {
  const h=createHash("md5").update(`${chartId}/${versionId}`).digest("hex");
- const raw=h.slice(0,12)+"5"+h.slice(13,16)+"a"+h.slice(17);
+ const raw=`${h.slice(0,12)}5${h.slice(13,16)}a${h.slice(17)}`;
  return `${raw.slice(0,8)}-${raw.slice(8,12)}-${raw.slice(12,16)}-${raw.slice(16,20)}-${raw.slice(20)}`;
 }
 /** Called inside the explicit publication transaction, after its permission fact. */

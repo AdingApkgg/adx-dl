@@ -1,0 +1,58 @@
+/* Material 2 shape and elevation. Pills, round icon buttons, avatars and
+   progress controls opt into rounded-full instead of the surface radius. */
+@theme inline {
+  --radius-sm: var(--radius);
+  --radius-md: var(--radius);
+  --radius-lg: var(--radius);
+  --radius-xl: var(--radius);
+  --radius-2xl: var(--radius);
+  --radius-3xl: var(--radius);
+  --radius-4xl: var(--radius);
+}
+
+@theme static {
+  /* Umbra, penumbra and ambient shadow at each elevation used by the apps. */
+  --shadow-md2-1: 0 2px 1px -1px #0003, 0 1px 1px #00000024, 0 1px 3px #0000001f;
+  --shadow-md2-2: 0 3px 1px -2px #0003, 0 2px 2px #00000024, 0 1px 5px #0000001f;
+  --shadow-md2-4: 0 2px 4px -1px #0003, 0 4px 5px #00000024, 0 1px 10px #0000001f;
+  --shadow-md2-8: 0 5px 5px -3px #0003, 0 8px 10px 1px #00000024, 0 3px 14px 2px #0000001f;
+  --shadow-md2-16: 0 8px 10px -5px #0003, 0 16px 24px 2px #00000024, 0 6px 30px 5px #0000001f;
+  --shadow-md2-24: 0 11px 15px -7px #0003, 0 24px 38px 3px #00000024, 0 9px 46px 8px #0000001f;
+}
+
+/* Keep compact desktop controls. On touch screens reserve actual layout
+   space rather than stacking transparent hit boxes over adjacent actions. */
+@media (pointer: coarse) {
+  [data-button] {
+    min-height: 3rem;
+  }
+  [data-button]:not([data-size="default"], [data-size="lg"]) {
+    min-width: 3rem;
+  }
+}
+
+@layer base {
+  [data-md2-ink] {
+    position: relative;
+  }
+}
+[data-md2-ink]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: currentColor;
+  pointer-events: none;
+  opacity: 0;
+  animation: md2-ink 380ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+@keyframes md2-ink {
+  from {
+    clip-path: circle(0 at var(--ink-x) var(--ink-y));
+    opacity: 0.2;
+  }
+  to {
+    clip-path: circle(142% at var(--ink-x) var(--ink-y));
+    opacity: 0;
+  }
+}

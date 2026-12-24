@@ -28,7 +28,7 @@ export async function resolveChartAsset(ctx: StorageContext, userId: string, cha
       isNull(charts.deletedAt), isNull(chartVersions.deletedAt), eq(files.ownerId, userId),
       eq(files.purpose, "chart-source"), eq(files.state, "ready"), isNull(files.deletedAt), eq(blobs.state, "ready"),
       eq(blobDerivatives.state, "ready"), eq(blobDerivatives.recipe, "chart-preview-v1"), eq(derivedObjects.state, "ready")));
-  if (!row || !row.recipe.recipeBuild || row.output.mime !== CHART_PREVIEW_MIME || row.file.size !== row.blob.size ||
+  if (!row?.recipe.recipeBuild || row.output.mime !== CHART_PREVIEW_MIME || row.file.size !== row.blob.size ||
     (await ctx.db.select().from(blobBlocks).where(inArray(blobBlocks.sha256, [row.blob.sha256, row.output.outputSha256]))).length) throw missing();
   try {
     const manifest = validateChartPreviewManifest(row.output.properties.chartPreview, row.output.size);

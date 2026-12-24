@@ -11,7 +11,11 @@ function Harness({ pending = false, confirm = () => {}, close = false }: { pendi
 test("confirmation starts on cancel, traps focus, cancels with Escape and returns focus to its caller", async () => {
   const user = userEvent.setup(), confirm = vi.fn(); render(<Harness confirm={confirm} />);
   const trigger = screen.getByRole("button", { name: "Open confirmation" }); await user.click(trigger);
-  const dialog = screen.getByRole("alertdialog", { name: "Delete version" });
+  const dialog = await screen.findByRole("alertdialog", {
+    name: "Delete version",
+    description: "This removes the selected private version.",
+  });
+  expect(screen.getByRole("button", { name: "Confirm deletion" }).getAttribute("data-variant")).toBe("destructive");
   await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Keep version" })));
   await user.tab(); await user.tab(); await user.tab(); expect(dialog.contains(document.activeElement)).toBe(true);
   await user.keyboard("{Escape}"); await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
@@ -23,6 +27,8 @@ test("a confirmation stays open until its caller confirms success; pending block
   await user.click(screen.getByRole("button", { name: "Confirm deletion" }));
   expect(confirm).toHaveBeenCalledTimes(1); expect(screen.getByRole("alertdialog")).toBeTruthy();
   view.rerender(<Harness pending confirm={confirm} />);
+  expect(screen.getByRole("alertdialog").getAttribute("aria-busy")).toBe("true");
+  await user.click(screen.getByRole("button", { name: "Keep version" }));
   const action = screen.getByRole("button", { name: "Confirm deletion" }) as HTMLButtonElement;
   expect(action.disabled).toBe(true); expect((screen.getByRole("button", { name: "Keep version" }) as HTMLButtonElement).disabled).toBe(true);
   await user.click(action); await user.keyboard("{Escape}"); expect(confirm).toHaveBeenCalledTimes(1); expect(screen.getByRole("alertdialog")).toBeTruthy();
@@ -37,14 +43,19 @@ test("the caller can close only after its operation succeeds", async () => {
 
 test("an unavailable action can stay disabled without preventing cancellation", async () => {
   const user = userEvent.setup(), onOpenChange = vi.fn(), confirm = vi.fn();
-  render(<ConfirmationDialog open onOpenChange={onOpenChange} title="Awaiting reconciliation" description="Read the latest state first." confirmLabel="Apply" cancelLabel="Cancel" confirmDisabled onConfirm={confirm} />);
-  expect((screen.getByRole("button", { name: "Apply" }) as HTMLButtonElement).disabled).toBe(true);
+  render(<ConfirmationDialog open onOpenChange={onOpenChange} title="Awaiting reconciliation" description="Read the latest state first." confirmLabel="Apply" cancelLabel="Cancel" destructive={false} confirmDisabled onConfirm={confirm} />);
+  const apply = await screen.findByRole<HTMLButtonElement>("button", { name: "Apply" });
+  expect(apply.disabled).toBe(true);
+  expect(apply.getAttribute("data-variant")).toBe("ghost");
   await user.click(screen.getByRole("button", { name: "Cancel" })); expect(onOpenChange).toHaveBeenCalledWith(false); expect(confirm).not.toHaveBeenCalled();
 });
 
-test("UX regression: recovery feedback remains accessible inside an open modal", () => {
+test("UX regression: recovery feedback remains accessible inside an open modal", async () => {
  render(<ConfirmationDialog open onOpenChange={()=>{}} title="Removal failed" description="Confirm the target." confirmLabel="Remove" cancelLabel="Cancel" onConfirm={()=>{}}><p role="alert">The server rejected this revision.</p><button type="button">Read latest state</button></ConfirmationDialog>);
- const dialog=screen.getByRole("alertdialog");expect(dialog.querySelector('[role="alert"]')?.textContent).toBe("The server rejected this revision.");expect(dialog.textContent).toContain("Read latest state");
+  const dialog = await screen.findByRole("alertdialog", { name: "Removal failed" });
+  expect(dialog.querySelector('[role="alert"]')?.textContent).toBe("The server rejected this revision.");
+  expect(dialog.textContent).toContain("Read latest state");
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Cancel" })));
 });
 function RemovedTrigger() {
   const [open, setOpen] = useState(false);

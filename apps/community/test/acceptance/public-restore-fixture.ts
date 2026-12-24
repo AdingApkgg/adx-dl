@@ -169,13 +169,14 @@ export async function publicRestoreFixture(f: Awaited<ReturnType<typeof ingestFi
       await library.verify(target);
       await community.verify(target);
       await following!.verify(target);
+      const sequence = await target.db.execute(sql`select last_value from user_public_ids_public_id_seq`);
+      const lastValue = BigInt(String(sequence.rows[0].last_value));
+      expect(userNumbers.size).toBeGreaterThan(0);
       for (const [owner, number] of userNumbers) {
         const [identity] = await target.db.select().from(userPublicIds).where(eq(userPublicIds.userId, owner));
         expect(identity.publicId.toString()).toBe(number);
+        expect(lastValue).toBeGreaterThanOrEqual(identity.publicId);
       }
-      const maximum = [...userNumbers.values()].map(BigInt).reduce((a, b) => a > b ? a : b);
-      const sequence = await target.db.execute(sql`select last_value from user_public_ids_public_id_seq`);
-      expect(BigInt(String(sequence.rows[0].last_value))).toBeGreaterThanOrEqual(maximum);
       expect(lateChart?.publicId).toMatch(/^[1-9][0-9]*$/);
       const [reserved] = await target.db.select().from(chartPublicIds).where(eq(chartPublicIds.chartId, lateChart!.id));
       expect(reserved.publicId.toString()).toBe(lateChart!.publicId!);

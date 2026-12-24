@@ -15,7 +15,7 @@ function Skeleton({ className, children, ref: forwardedRef, ...props }: React.Co
       data-motion-active={active}
       ref={ref}
       aria-hidden="true"
-      className={cn("relative overflow-hidden rounded-md bg-muted", className)}
+      className={cn("relative overflow-hidden rounded-lg bg-foreground/12", className)}
       {...props}
     >
       {/* One compositor-driven sweep shared by every instance — the keyframes

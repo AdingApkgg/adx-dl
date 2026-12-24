@@ -38,7 +38,9 @@
 
 ## 演练证据与上线门槛
 
-Task10 opt-in `fresh-restore.test.ts` 在新 PG/SeaweedFS volumes 上实际执行双库 pg_dump/pg_restore、restic backup/restore、Linux amd64 Bun1.4.2 sharp0.35.5/libvips8.18.7 native rebuild，测量 RTO，并记录 daily backup RPO=24h。本机 HTTP Cloudflare API fixture 只证明协议与源站证据，不能替代 Task12 的真实生产 purge/cache/edge 验收。完整额度、runtime consumer/role ACK、持久 mounts/首次初始化及 crash pause reconciliation 仍是 Task11 强制交接。
+新上传使用 Sharp 0.35.6 / libvips 8.18.8。恢复时根据记录的完整配方选择版本，只有旧配方在独立子进程加载 `sharp-legacy`（0.35.5 / 8.18.7）。谱面还要求解析器源码摘要一致。不要批量改写已有记录的 `recipeBuild`。升级时同步更新应用、媒体处理和备份镜像，以及 Compose 的 `STORAGE_RECIPE_BUILD`。
+
+Task10 opt-in `fresh-restore.test.ts` 在新 PG/SeaweedFS volumes 上实际执行双库 pg_dump/pg_restore、restic backup/restore、Linux amd64 native rebuild，测量 RTO，并记录 daily backup RPO=24h。本机 HTTP Cloudflare API fixture 只证明协议与源站证据，不能替代 Task12 的真实生产 purge/cache/edge 验收。完整额度、runtime consumer/role ACK、持久 mounts/首次初始化及 crash pause reconciliation 仍是 Task11 强制交接。
 
 `media_revoked` version 1 has two authenticated variants. Null `userId` and `fileId` record a global publication generation. Paired identities record the exact former account/file/output association with the new avatar revision. Replay clears only a matching older association; individual revisions never become purge generations. Shared references and later saves survive. Half-null identities or invalid generation/identifier ranges fail closed.
 

@@ -68,6 +68,7 @@ const DIFFICULTY_TONES: readonly DifficultyTone[] = [
 
 const BUTTON_VARIANTS = ["default", "secondary", "outline", "ghost", "destructive", "link"] as const;
 const BUTTON_SIZES = ["xs", "sm", "default", "lg"] as const;
+const SELECT_ITEMS = { all: "Select · SelectItem", one: "SelectItem" };
 const BADGE_VARIANTS = ["default", "secondary", "destructive", "outline", "ghost", "link"] as const;
 
 function Section({
@@ -79,7 +80,7 @@ function Section({
 }) {
   return (
     <section className="flex flex-col gap-4">
-      <h2 className="text-xl font-semibold">{title}</h2>
+      <h2 className="ui-section-title">{title}</h2>
       {children}
     </section>
   );
@@ -181,8 +182,8 @@ export function UiShowcaseView({
       <Separator />
 
       <Section title={ui.sections.typography}>
-        <h3 className="text-4xl font-bold">INOTE 谱面资源</h3>
-        <h4 className="text-2xl font-semibold">系ぎて / Tsunagite</h4>
+        <h3 className="ui-page-title">iNote 谱面资源</h3>
+        <h4 className="text-xl font-medium leading-7 tracking-[0.0125em]">系ぎて / Tsunagite</h4>
         <p className="max-w-prose leading-7">
           搜索、试玩并下载社区谱面，按版本与曲风浏览，再一键导入 AstroDX。Latin text sits beside
           CJK in the same paragraph, which is exactly where a mismatched fallback shows.
@@ -268,17 +269,18 @@ export function UiShowcaseView({
 
       <Section title={ui.sections.controls}>
         <div className="grid max-w-xl gap-4">
-          <Input placeholder={catalogBrowser.searchPlaceholder} />
-          <Select defaultValue="all">
-            <SelectTrigger className="w-full">
+          <Input aria-label={catalogBrowser.searchLabel} placeholder={catalogBrowser.searchPlaceholder} />
+          <Select defaultValue="all" items={SELECT_ITEMS}>
+            <SelectTrigger aria-label="Select" className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">Select · SelectItem</SelectItem>
-              <SelectItem value="one">SelectItem</SelectItem>
+              {Object.entries(SELECT_ITEMS).map(([value, label]) => (
+                <SelectItem key={value} value={value}>{label}</SelectItem>
+              ))}
             </SelectContent>
           </Select>
-          <Textarea placeholder="Textarea" />
+          <Textarea aria-label="Textarea" placeholder="Textarea" />
         </div>
         <Tabs defaultValue="one">
           <TabsList>

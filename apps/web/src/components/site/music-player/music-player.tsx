@@ -20,7 +20,8 @@ import {
   VolumeXIcon,
   XIcon,
 } from "lucide-react";
-import { Dialog as DialogPrimitive, Slider as SliderPrimitive } from "radix-ui";
+import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
+import { Slider as SliderPrimitive } from "@base-ui/react/slider";
 import useSWR from "swr";
 import { useShallow } from "zustand/react/shallow";
 
@@ -200,12 +201,7 @@ function ProgressRing({
   );
 }
 
-/**
- * Seek and volume. Radix rather than <input type="range">: the native control
- * draws differently in every engine (and thumb styling there is vendor
- * pseudo-elements), so these match the rest of the site's controls instead.
- * The track thickens on hover and the thumb grows, to show it can be grabbed.
- */
+/** The seek and volume controls share the same track and thumb styling. */
 function PlayerSlider({
   value,
   max,
@@ -227,31 +223,33 @@ function PlayerSlider({
 }) {
   return (
     <SliderPrimitive.Root
-      value={[Math.min(Math.max(value, 0), max)]}
+      data-slot="slider"
+      value={Math.min(Math.max(value, 0), max)}
       min={0}
       max={max}
       step={step}
+      largeStep={step * 10}
+      thumbAlignment="edge"
       disabled={disabled}
-      onValueChange={([next]) => {
-        if (next !== undefined) onValueChange(next);
-      }}
-      className={cn(
-        "group/slider relative flex h-5 touch-none select-none items-center data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50",
-        className
-      )}
+      onValueChange={onValueChange}
+      className={cn("group/slider data-disabled:cursor-not-allowed data-disabled:opacity-50", className)}
     >
-      <SliderPrimitive.Track
-        data-motion-sensitive
-        className="relative h-1 grow overflow-hidden rounded-full bg-foreground/12 transition-[height] duration-(--adx-motion-duration-fast) group-hover/slider:h-1.5"
-      >
-        <SliderPrimitive.Range className="absolute h-full rounded-full bg-primary" />
-      </SliderPrimitive.Track>
-      <SliderPrimitive.Thumb
-        aria-label={label}
-        aria-valuetext={valueText}
-        data-motion-sensitive
-        className="block size-3 rounded-full border-2 border-primary bg-background shadow-sm transition-transform duration-(--adx-motion-duration-fast) outline-none group-hover/slider:scale-125 focus-visible:scale-125 focus-visible:ring-3 focus-visible:ring-ring/50"
-      />
+      <SliderPrimitive.Control className="relative flex h-5 w-full touch-none items-center select-none">
+        <SliderPrimitive.Track
+          data-slot="slider-track"
+          data-motion-sensitive
+          className="h-1 grow rounded-full bg-foreground/12 transition-[height] duration-(--adx-motion-duration-fast) group-hover/slider:h-1.5"
+        >
+          <SliderPrimitive.Indicator data-slot="slider-range" className="rounded-full bg-primary" />
+        </SliderPrimitive.Track>
+        <SliderPrimitive.Thumb
+          data-slot="slider-thumb"
+          aria-label={label}
+          aria-valuetext={valueText}
+          data-motion-sensitive
+          className="block size-3 rounded-full border-2 border-primary bg-background shadow-sm transition-transform duration-(--adx-motion-duration-fast) group-hover/slider:scale-125 has-focus-visible:scale-125 has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
+        />
+      </SliderPrimitive.Control>
     </SliderPrimitive.Root>
   );
 }
@@ -337,9 +335,9 @@ function MusicPlayerSurface({
   const libraryPanelId = React.useId();
   const expandTriggerRef = React.useRef<HTMLButtonElement>(null);
   const playlistTriggerRef = React.useRef<HTMLButtonElement>(null);
-  const returnPanelFocus = React.useRef(false);
-  // Keep the page inert even when nested menus update Radix's aria-hidden
-  // bookkeeping. The player portal remains outside this public-page shell.
+  const panelRef = React.useRef<HTMLDivElement>(null);
+  // Keep the public shell inert while nested playlist menus open and close.
+  // The player portal remains outside this shell.
   React.useEffect(() => {
     if (!open) return;
     const shell = document.querySelector<HTMLElement>(".site-shell-background");
@@ -1283,18 +1281,20 @@ function MusicPlayerSurface({
             >
               <SkipForwardIcon className="fill-current" />
             </Button>
-            <DialogPrimitive.Trigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-lg"
-                aria-label={copy.openPlaylist}
-                ref={playlistTriggerRef}
-                title={copy.openPlaylist}
-                className="size-10"
-              >
-                <ListMusicIcon />
-              </Button>
+            <DialogPrimitive.Trigger
+              ref={playlistTriggerRef}
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-lg"
+                  aria-label={copy.openPlaylist}
+                  title={copy.openPlaylist}
+                  className="size-10"
+                />
+              }
+            >
+              <ListMusicIcon />
             </DialogPrimitive.Trigger>
             <Button
               type="button"
@@ -1317,19 +1317,13 @@ function MusicPlayerSurface({
       </div>
 
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-[79] bg-background" />
-        <DialogPrimitive.Content
+        <DialogPrimitive.Backdrop className="fixed inset-0 z-[79] bg-background" />
+        <DialogPrimitive.Popup
           data-music-player-panel
           data-library-open={libraryOpen}
           style={coverPaletteStyle(currentTrack?.palette)}
-          onEscapeKeyDown={() => { returnPanelFocus.current = true; }}
-          onCloseAutoFocus={(event) => {
-            if (returnPanelFocus.current) {
-              event.preventDefault();
-              returnPanelFocus.current = false;
-              requestAnimationFrame(() => (collapsed ? expandTriggerRef.current : playlistTriggerRef.current)?.focus());
-            }
-          }}
+          ref={panelRef}
+          finalFocus={collapsed ? expandTriggerRef : playlistTriggerRef}
           aria-label={copy.panelTitle}
           data-motion-sensitive
           data-motion-surface="dialog"
@@ -1338,7 +1332,7 @@ function MusicPlayerSurface({
         >
           <CoverPaletteBackdrop palette={currentTrack?.palette} />
           <div className="music-player-heading"><DialogPrimitive.Title className="text-sm font-medium text-muted-foreground">{copy.panelTitle}</DialogPrimitive.Title>
-          <Button type="button" variant="ghost" size="icon-touch" aria-label={copy.closePanel} onClick={() => { returnPanelFocus.current = true; setOpen(false); }}><XIcon /></Button></div>
+          <Button type="button" variant="ghost" size="icon-touch" aria-label={copy.closePanel} onClick={() => setOpen(false)}><XIcon /></Button></div>
           <div className="music-player-stage">
           <div className="music-player-now">
           <div className="music-player-identity">
@@ -1375,7 +1369,7 @@ function MusicPlayerSurface({
           <div className="music-player-transport">
             <PlayerSlider
               value={currentTime}
-              // Radix needs max > min; a zero duration means nothing to seek.
+              // Keep a positive range while the track duration is unknown.
               max={duration > 0 ? duration : 1}
               step={0.1}
               onValueChange={seekTo}
@@ -1433,7 +1427,7 @@ function MusicPlayerSurface({
 
           </div>
           <div className="music-player-library" id={libraryPanelId} hidden={!libraryOpen}>
-          {manifestLoading && !manifest ? <p role="status" className="p-4 text-sm">{copy.loading}</p> : manifestError ? <div className="p-4 text-sm"><p>{copy.loadError}</p><Button variant="outline" size="touch" onClick={() => void retryManifest()}>{copy.retry}</Button></div> : <MusicLibraryPanel locale={locale} onPlay={playTrack} />}
+          {manifestLoading && !manifest ? <p role="status" className="p-4 text-sm">{copy.loading}</p> : manifestError ? <div className="p-4 text-sm"><p>{copy.loadError}</p><Button variant="outline" size="touch" onClick={() => void retryManifest()}>{copy.retry}</Button></div> : <MusicLibraryPanel locale={locale} onPlay={playTrack} menuContainer={panelRef} />}
 
           </div>
           </div>
@@ -1486,7 +1480,7 @@ function MusicPlayerSurface({
             </Button>
           </div>
 
-        </DialogPrimitive.Content>
+        </DialogPrimitive.Popup>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
   );

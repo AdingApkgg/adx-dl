@@ -31,7 +31,7 @@ async function target(db: ReferenceDb, versionId: string) {
     .innerJoin(blobs, eq(blobs.id, files.blobId)).innerJoin(blobDerivatives, and(eq(blobDerivatives.id, chartVersions.previewDerivativeId), eq(blobDerivatives.sourceBlobId, blobs.id)))
     .innerJoin(derivedObjects, eq(derivedObjects.id, blobDerivatives.derivedObjectId))
     .where(and(eq(chartVersions.id, versionId), isNull(chartVersions.deletedAt), isNull(charts.deletedAt), isNull(files.deletedAt)));
-  if (!row || !row.chart.ownerId || row.file.purpose !== "chart-source" || row.file.state !== "ready" || row.blob.state !== "ready" || !row.blob.verifiedAt || row.file.size !== row.blob.size || row.recipe.recipe !== "chart-preview-v1" || row.recipe.state !== "ready" || row.output.state !== "ready" || row.output.mime !== CHART_PREVIEW_MIME) changed();
+  if (!row?.chart.ownerId || row.file.purpose !== "chart-source" || row.file.state !== "ready" || row.blob.state !== "ready" || !row.blob.verifiedAt || row.file.size !== row.blob.size || row.recipe.recipe !== "chart-preview-v1" || row.recipe.state !== "ready" || row.output.state !== "ready" || row.output.mime !== CHART_PREVIEW_MIME) changed();
   if ((await db.select().from(chartModerations).where(eq(chartModerations.chartId, row.chart.id))).length || (await db.select().from(blobBlocks).where(inArray(blobBlocks.sha256, [row.blob.sha256, row.output.outputSha256]))).length) changed();
   const manifest = validateChartPreviewManifest(row.output.properties.chartPreview, row.output.size);
   if (refreshDigest(manifest.summary) !== refreshDigest(row.version.summary) || manifest.summary.maidataMd5Base64 !== row.version.maidataMd5Base64) changed();
@@ -126,7 +126,7 @@ export async function applyPreviewRefresh(ctx: StorageContext, plan: PreviewRefr
       const [recipe] = await tx.select().from(blobDerivatives).where(and(eq(blobDerivatives.sourceBlobId, current.row.blob.id), eq(blobDerivatives.recipe, "chart-preview-v1"), eq(blobDerivatives.recipeBuild, plan.build))).for("update");
       if (!temporary || temporary.ownerId !== plan.snapshot.ownerId || temporary.blobId !== plan.snapshot.sourceBlobId || temporary.state !== "ready" || temporary.deletedAt || temporary.purpose !== "chart-source" || !recipe || recipe.state !== "ready" || !recipe.derivedObjectId) changed();
       const [output] = await tx.select().from(derivedObjects).where(eq(derivedObjects.id, recipe.derivedObjectId!)).for("update");
-      if (!output || output.state !== "ready" || output.outputSha256 !== plan.artifact.sha256 || output.size !== plan.artifact.size || refreshDigest(output.properties.chartPreview) !== refreshDigest(plan.artifact.manifest) || (await tx.select().from(blobBlocks).where(eq(blobBlocks.sha256, output.outputSha256))).length) changed();
+      if (output?.state !== "ready" || output.outputSha256 !== plan.artifact.sha256 || output.size !== plan.artifact.size || refreshDigest(output.properties.chartPreview) !== refreshDigest(plan.artifact.manifest) || (await tx.select().from(blobBlocks).where(eq(blobBlocks.sha256, output.outputSha256))).length) changed();
       const now = await storageTime(tx), revision = current.row.chart.revision + 1;
       await tx.update(chartVersions).set({ previewDerivativeId: recipe.id, summary: plan.artifact.manifest.summary }).where(eq(chartVersions.id, plan.snapshot.versionId));
       const sequence = await recordPermission(tx, current.row.chart.id, revision, current.publication, now, plan.snapshot.ownerId);

@@ -1,65 +1,29 @@
 .page {
-  --home-pink: #ff6aaf;
+  --home-action-height: 2.25rem;
+  --home-control-size: 2.5rem;
+}
+
+@media (pointer: coarse) {
+  .page {
+    --home-action-height: 3rem;
+    --home-control-size: 3rem;
+  }
 }
 
 .hero {
-  --hero-aura: rgb(87 145 235 / 13%);
-  --hero-bg-start: var(--md-surface);
-  --hero-bg-mid: var(--md-surface);
-  --hero-bg-end: var(--md-surface);
-  --hero-border: var(--md-outline);
+  /* HomeNoticeStrip also consumes the hero foreground and control colors. */
   --hero-strong: var(--md-title);
   --hero-muted: var(--muted-foreground);
-  --hero-link: var(--md-title);
-  --hero-link-hover: var(--md-seed);
   --hero-accent: var(--md-seed);
-  --hero-accent-line: var(--md-seed);
-  --hero-grid-line: rgb(39 78 158 / 4.5%);
   --hero-control-border: var(--md-outline);
   --hero-control-bg: var(--md-surface);
   --hero-control-hover: var(--md-container);
-  --hero-card-bg: var(--md-surface);
-  --hero-shadow: rgb(38 63 122 / 12%);
   position: relative;
   isolation: isolate;
-  overflow: hidden;
-  border: 1px solid var(--hero-border);
   border-radius: var(--md-radius, 4px);
   color: var(--hero-strong);
-  color-scheme: light;
   background: var(--md-surface);
-  box-shadow: var(--md-surface-shadow);
-}
-
-:global(.dark) .hero {
-  --hero-aura: rgb(43 86 194 / 20%);
-  --hero-bg-start: var(--md-surface);
-  --hero-bg-mid: var(--md-surface);
-  --hero-bg-end: var(--md-surface);
-  --hero-border: var(--md-outline);
-  --hero-strong: var(--md-title);
-  --hero-muted: var(--muted-foreground);
-  --hero-link: var(--md-title);
-  --hero-link-hover: var(--md-seed);
-  --hero-accent: var(--md-seed);
-  --hero-accent-line: var(--md-seed);
-  --hero-grid-line: rgb(255 255 255 / 2.5%);
-  --hero-control-border: var(--md-outline);
-  --hero-control-bg: var(--md-surface);
-  --hero-control-hover: var(--md-container);
-  --hero-card-bg: var(--md-surface);
-  --hero-shadow: rgb(7 13 42 / 18%);
-  color-scheme: dark;
-}
-
-.hero::before {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background-image: none;
-  background-size: 64px 64px;
-  mask-image: linear-gradient(90deg, #000, transparent 72%);
-  content: "";
+  box-shadow: var(--shadow-md2-1);
 }
 
 .heroGrid {
@@ -86,7 +50,6 @@
   margin-bottom: 2.25rem;
   gap: 0.75rem;
 }
-
 
 .brandCopy {
   display: flex;
@@ -123,143 +86,110 @@
 .eyebrow::before {
   width: 1.8rem;
   height: 1px;
-  background: var(--hero-accent-line);
+  background: var(--hero-accent);
   content: "";
 }
 
-.heroTitle {
-  max-width: 11ch;
+/* Match the published iNote headline independently of the MD2 page-title scale. */
+.hero .heroTitle {
+  max-width: 13ch;
   color: var(--hero-strong);
-  font-size: var(--type-page-title, 32px);
-  font-weight: 730;
-  letter-spacing: -0.055em;
-  line-height: 0.98;
+  font-size: 2rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
   overflow-wrap: anywhere;
   text-wrap: balance;
+}
+
+.heroTitle:lang(zh) {
+  max-width: none;
 }
 
 .heroTitleNoBreak {
   white-space: nowrap;
 }
 
-:global(html:lang(zh)) .heroTitle {
-  max-width: none;
-  font-size: var(--type-page-title, 32px);
-}
-
-:global(html:lang(en)) .heroTitle {
-  max-width: 13ch;
-  font-size: var(--type-page-title, 32px);
-}
-
-:global(html:lang(ja)) .heroTitle {
-  max-width: 13ch;
-  font-size: var(--type-page-title, 32px);
-}
-
 .heroDescription {
   max-width: 36rem;
-  margin-top: 1.4rem;
+  margin-top: 1rem;
   color: var(--hero-muted);
-  font-size: clamp(0.98rem, 1.4vw, 1.1rem);
-  line-height: 1.75;
+  font-size: 1rem;
+  line-height: 1.5;
 }
 
 .heroSearch {
   width: 100%;
-  margin-top: 2rem;
+  margin-top: 1.5rem;
 }
 
 .heroActions {
-  --hero-action-font-weight: 650;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   width: 100%;
-  margin-top: 1.15rem;
-  gap: 0.6rem;
+  margin-top: 1rem;
+  gap: 0.5rem;
 }
 
+/* The branded search stays primary beside MD2 outline and text actions. */
 .heroAction {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 2.75rem;
-  padding: 0.68rem 0.9rem;
-  border: 1px solid var(--hero-control-border);
+  min-height: var(--home-action-height);
+  padding: 0.375rem 0.5rem;
   border-radius: var(--md-radius, 4px);
-  background: var(--hero-control-bg);
-  box-shadow: var(--md-surface-shadow);
-  color: var(--hero-strong);
-  gap: 0.45rem;
-  font-size: 0.81rem;
-  font-weight: var(--hero-action-font-weight);
-  line-height: 1.1;
+  color: var(--hero-accent);
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
   text-decoration: none;
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    border-color 160ms ease,
-    background-color 160ms ease,
-    box-shadow 160ms ease,
-    color 160ms ease,
-    transform 160ms ease;
+  text-align: center;
+  overflow-wrap: anywhere;
+  transition: background-color 150ms ease;
 }
 
-.heroAction:hover {
-  border-color: color-mix(in srgb, var(--hero-control-border), var(--hero-accent-line) 55%);
-  background: var(--hero-control-hover);
-  color: var(--hero-link-hover);
-  box-shadow: var(--md-surface-shadow);
-  transform: translateY(-1px);
-}
-
-.heroAction:active {
-  box-shadow: 0 4px 14px color-mix(in srgb, var(--hero-shadow), transparent 45%);
-  transform: translateY(1px) scale(0.985);
-}
-
-.heroAction:focus-visible {
-  outline: 3px solid rgb(96 201 255 / 68%);
-  outline-offset: 3px;
+.heroAction > svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  flex-shrink: 0;
 }
 
 .heroActionPrimary {
-  border-color: color-mix(in srgb, var(--hero-strong), transparent 12%);
-  background: var(--hero-strong);
-  color: var(--hero-card-bg);
+  padding-inline: 1rem;
+  border: 1px solid var(--hero-control-border);
 }
 
-.heroActionPrimary:hover {
-  border-color: var(--hero-accent-line);
-  background: color-mix(in srgb, var(--hero-strong), var(--hero-accent) 14%);
-  color: var(--hero-card-bg);
-}
-
-.heroAction.randomButton[data-slot="button"][data-variant="outline"] {
-  min-height: 2.75rem;
+.randomButton {
   height: auto;
-  border-color: var(--hero-control-border);
-  border-radius: var(--md-radius, 4px);
-  background: var(--hero-control-bg);
-  color: var(--hero-strong);
-  font-weight: var(--hero-action-font-weight);
+  border: 0;
+  letter-spacing: normal;
 }
 
-.heroAction.randomButton[data-slot="button"][data-variant="outline"]:hover {
-  border-color: color-mix(in srgb, var(--hero-control-border), var(--hero-accent-line) 55%);
-  background: var(--hero-control-hover);
-  color: var(--hero-link-hover);
+.heroAction:hover:not(:disabled) {
+  background-color: color-mix(in srgb, currentColor 4%, transparent);
+}
+
+.heroAction:focus-visible,
+.heroAction:active:not(:disabled) {
+  background-color: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.heroAction:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
 }
 
 .heroMetrics {
   display: grid;
   width: 100%;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin-top: 2rem;
-  padding-top: 1.1rem;
+  margin-top: 1.5rem;
+  padding-top: 1rem;
   border-top: 1px solid var(--hero-control-border);
-  gap: 0.75rem;
+  gap: 1rem;
 }
 
 .heroMetric {
@@ -272,15 +202,15 @@
 .heroMetric dt {
   overflow: hidden;
   color: var(--hero-muted);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .heroMetric dd {
   color: var(--hero-strong);
-  font-size: 0.95rem;
-  font-weight: 700;
+  font-size: 1.25rem;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
@@ -307,8 +237,8 @@
   width: 100%;
   border: 1px solid var(--hero-control-border);
   border-radius: var(--md-radius, 4px);
-  background: var(--hero-card-bg);
-  box-shadow: var(--md-surface-shadow);
+  background: var(--md-surface);
+  box-shadow: var(--shadow-md2-1);
 }
 
 .spotlightCard {
@@ -316,20 +246,20 @@
   flex-direction: column;
   color: var(--hero-strong);
   text-decoration: none;
-  transition:
-    border-color 180ms ease,
-    box-shadow 180ms ease,
-    transform 220ms ease;
+  transition: box-shadow 180ms ease;
 }
 
-.spotlightCard:hover {
-  border-color: var(--hero-accent-line);
-  box-shadow: var(--md-surface-shadow);
-  transform: translateY(-2px);
+.spotlightCard:hover,
+.spotlightCard:focus-visible {
+  box-shadow: var(--shadow-md2-4);
+}
+
+.spotlightCard:active {
+  box-shadow: var(--shadow-md2-8);
 }
 
 .spotlightCard:focus-visible {
-  outline: 3px solid rgb(96 201 255 / 68%);
+  outline: 2px solid var(--hero-accent);
   outline-offset: 3px;
 }
 
@@ -340,14 +270,14 @@
   aspect-ratio: 1;
   border-radius: var(--md-radius, 4px);
   border-bottom: 1px solid var(--hero-control-border);
-  background: color-mix(in srgb, var(--hero-card-bg), var(--hero-bg-mid) 28%);
+  background: var(--md-surface);
 }
 
 .spotlightCover {
   width: 100%;
   height: 100%;
   border-radius: var(--md-radius, 4px);
-  background: var(--hero-card-bg);
+  background: var(--md-surface);
 }
 
 /* "Today's picks" corner badge, pinned over the top-left of the cover. */
@@ -358,17 +288,15 @@
   left: 0.75rem;
   display: inline-flex;
   align-items: center;
-  padding: 0.3rem 0.65rem;
-  border: 1px solid var(--hero-control-border);
-  border-radius: 999px;
-  gap: 0.3rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--md-radius, 4px);
+  gap: 0.25rem;
   color: var(--hero-strong);
-  font-size: 0.74rem;
-  font-weight: 600;
-  line-height: 1.2;
-  background: color-mix(in srgb, var(--hero-card-bg), transparent 12%);
-  box-shadow: 0 8px 20px var(--hero-shadow);
-  backdrop-filter: blur(8px);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1rem;
+  background: var(--md-surface);
+  box-shadow: var(--shadow-md2-2);
 }
 
 .spotlightBadge svg {
@@ -381,7 +309,7 @@
   display: flex;
   min-height: 9.75rem;
   flex-direction: column;
-  padding: 1rem 1.1rem 1.1rem;
+  padding: 1rem;
   gap: 0.75rem;
 }
 
@@ -390,7 +318,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.5rem;
 }
 
 .spotlightCardBadges {
@@ -412,14 +340,14 @@
 
 .spotlightCardTitle {
   color: var(--hero-strong);
-  font-size: 1.08rem;
-  font-weight: 680;
-  line-height: 1.35;
+  font-size: 1.25rem;
+  font-weight: 500;
+  line-height: 1.5rem;
 }
 
 .spotlightCardArtist {
   color: var(--hero-muted);
-  font-size: 0.86rem;
+  font-size: 0.875rem;
   line-height: 1.5;
 }
 
@@ -437,49 +365,41 @@
 
 .spotlightControls {
   display: flex;
-  min-height: 2.75rem;
   align-items: center;
   justify-content: center;
-  margin-top: 0.85rem;
-  gap: 0.2rem;
+  margin-top: 1rem;
+  gap: 0.25rem;
 }
 
 .spotlightControl,
 .spotlightPlayback {
   display: inline-flex;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: var(--home-control-size);
+  height: var(--home-control-size);
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--hero-control-border);
-  border-radius: 999px;
-  background: var(--hero-control-bg);
+  border-radius: 50%;
   color: var(--hero-strong);
   cursor: pointer;
-  transition:
-    border-color 160ms ease,
-    background-color 160ms ease,
-    transform 160ms ease;
+  transition: background-color 160ms ease;
 }
 
 .spotlightControl svg,
 .spotlightPlayback svg {
-  width: 1rem;
-  height: 1rem;
+  width: 1.5rem;
+  height: 1.5rem;
 }
 
 .spotlightControl:hover,
 .spotlightPlayback:hover {
-  border-color: color-mix(in srgb, var(--hero-control-border), var(--hero-strong) 20%);
   background: var(--hero-control-hover);
-  transform: translateY(-1px);
 }
 
 .spotlightControl:focus-visible,
 .spotlightPlayback:focus-visible,
 .spotlightDot:focus-visible {
-  outline: 2px solid var(--hero-accent-line);
+  outline: 2px solid var(--hero-accent);
   outline-offset: 2px;
 }
 
@@ -490,8 +410,8 @@
 
 .spotlightDot {
   position: relative;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: var(--home-control-size);
+  height: var(--home-control-size);
   border: 0;
   border-radius: 999px;
   background: transparent;
@@ -502,8 +422,8 @@
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 0.34rem;
-  height: 0.34rem;
+  width: 0.5rem;
+  height: 0.5rem;
   border-radius: 999px;
   background: color-mix(in srgb, var(--hero-muted), transparent 45%);
   content: "";
@@ -514,31 +434,30 @@
 }
 
 .spotlightDot[data-active="true"]::before {
-  width: 0.85rem;
-  background: var(--home-pink);
+  width: 1rem;
+  background: var(--md-seed);
 }
 
 .section {
   display: flex;
   flex-direction: column;
-  padding-top: clamp(1rem, 2.4vw, 2.2rem);
-  gap: 1.4rem;
+  gap: 1.5rem;
 }
 
 .browsePanel {
   display: grid;
   overflow: hidden;
-  border: 1px solid var(--border);
   border-radius: var(--md-radius, 4px);
-  background: color-mix(in oklab, var(--card) 92%, transparent);
+  background: var(--md-surface);
+  box-shadow: var(--shadow-md2-1);
 }
 
 .browseColumn {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  padding: clamp(1rem, 2.2vw, 1.6rem);
-  gap: 1.2rem;
+  padding: 1.5rem;
+  gap: 1rem;
 }
 
 .browseColumn + .browseColumn {
@@ -554,11 +473,11 @@
 }
 
 .browseColumnHeader .sectionTitle {
-  font-size: clamp(1.35rem, 2vw, 1.75rem);
+  font-size: 1.25rem;
 }
 
 .browseColumnHeader .sectionDescription {
-  font-size: 0.84rem;
+  font-size: 0.875rem;
   line-height: 1.55;
 }
 
@@ -579,25 +498,24 @@
 
 .sectionIndex {
   padding-top: 0.26rem;
-  color: var(--home-pink);
+  color: var(--md-seed);
   font-size: 0.7rem;
   font-weight: 760;
   letter-spacing: 0.12em;
 }
 
 .sectionTitle {
-  font-size: clamp(1.55rem, 2.5vw, 2.15rem);
-  font-weight: 680;
-  letter-spacing: -0.035em;
-  line-height: 1.1;
+  font-size: 1.5rem;
+  font-weight: 400;
+  line-height: 2rem;
 }
 
 .sectionDescription {
   max-width: 40rem;
-  margin-top: 0.45rem;
+  margin-top: 0.5rem;
   color: var(--muted-foreground);
-  font-size: 0.9rem;
-  line-height: 1.65;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
 }
 
 .genreBrowseCard {
@@ -610,16 +528,11 @@
   border-radius: var(--md-radius, 4px);
   gap: 0.7rem;
   text-decoration: none;
-  transition:
-    box-shadow 180ms ease,
-    filter 180ms ease,
-    transform 180ms ease;
+  transition: box-shadow 180ms ease;
 }
 
 .genreBrowseCard:hover {
-  box-shadow: 0 14px 32px color-mix(in srgb, currentColor 10%, transparent);
-  filter: saturate(1.08);
-  transform: translateY(-2px);
+  box-shadow: var(--shadow-md2-2);
 }
 
 .genreBrowseCard:focus-visible {
@@ -638,7 +551,7 @@
 
 .genreBrowseLabel {
   min-width: 0;
-  font-size: 0.84rem;
+  font-size: 0.875rem;
   font-weight: 650;
   line-height: 1.3;
   overflow-wrap: anywhere;
@@ -748,59 +661,48 @@
     max-width: 43rem;
   }
 
-  .heroTitle {
-    max-width: 13ch;
-  }
-
   .spotlightColumn {
     width: 100%;
   }
 }
 
-@media (max-width: 760px) {
-  .hero {
-    border-radius: var(--md-radius, 4px);
+@media (max-width: 767px) {
+  .hero .heroTitle {
+    font-size: 1.875rem;
   }
+}
 
+@media (max-width: 760px) {
   .heroGrid {
     min-height: 0;
-    padding: 2rem 1.25rem 1.6rem;
-    gap: 2.5rem;
+    padding: 1.5rem 1rem;
+    gap: 2rem;
   }
 
   .brandLockup {
     margin-bottom: 1.75rem;
   }
 
-  .heroTitle {
-    font-size: var(--type-page-title, 32px);
-  }
-
-  :global(html:lang(zh)) .heroTitle {
+  .heroTitle:lang(zh) {
     font-size: clamp(1.65rem, 9.4vw, 3.2rem);
   }
 
-  .heroDescription {
-    font-size: 0.95rem;
+  .browseColumn {
+    padding: 1rem;
   }
 
   .heroActions {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: stretch;
-    gap: 0.55rem;
+    gap: 0.5rem;
   }
 
   .heroAction {
     width: 100%;
     min-width: 0;
-    padding-inline: 0.65rem;
-    text-align: center;
+    padding-inline: 0.5rem;
     white-space: normal;
-  }
-
-  .heroAction > svg {
-    flex-shrink: 0;
   }
 
   .heroMetrics {
@@ -814,7 +716,7 @@
 
   .spotlightCardBody {
     min-height: 9.25rem;
-    padding: 0.9rem 1rem 1rem;
+    padding: 1rem;
   }
 
   .sectionHeader {
@@ -824,6 +726,25 @@
 
   .discoveryActions {
     justify-content: flex-start;
+  }
+}
+
+/* At 320px the three track selectors and three playback controls cannot
+   sit in a single row without shrinking the touch targets. */
+@media (max-width: 380px) {
+  .heroAction {
+    gap: 0.25rem;
+    padding-inline: 0.25rem;
+  }
+
+  .spotlightControls {
+    flex-wrap: wrap;
+  }
+
+  .spotlightDots {
+    order: 1;
+    flex-basis: 100%;
+    justify-content: center;
   }
 }
 

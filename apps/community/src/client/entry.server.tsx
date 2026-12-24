@@ -1,6 +1,5 @@
 import { isbot } from "isbot";
-// 必须是 .edge：react-router-hono-server 在 Bun 下把 react-dom/server 换成 .browser，
-// 而 .browser 流式渲染时会丢掉 AsyncLocalStorage，晚到的 Suspense 内容会变成中文（Task 10）。
+// 显式用 .edge，避免 .browser 流式渲染时丢掉 AsyncLocalStorage，晚到的 Suspense 内容变成中文（Task 10）。
 import { renderToReadableStream } from "react-dom/server.edge";
 import type { EntryContext, HandleErrorFunction, RouterContextProvider } from "react-router";
 import { isRouteErrorResponse, ServerRouter } from "react-router";

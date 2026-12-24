@@ -33,7 +33,7 @@ const copy: Record<Locale, TeamCopy> = {
   zh: {
     nav: "团队",
     title: "团队与治理",
-    intro: "认识维护 INOTE 谱面资源的人、参与协作的 AI 助手，以及本站如何做决定。",
+    intro: "认识维护 iNote 谱面资源的人、参与协作的 AI 助手，以及本站如何做决定。",
     join: "加入我们",
     members: "团队成员",
     groups: { people: "维护者与协作者", assistants: "AI 协作助手" },
@@ -60,7 +60,7 @@ const copy: Record<Locale, TeamCopy> = {
   en: {
     nav: "Team",
     title: "Team and governance",
-    intro: "Meet the people and AI assistants behind the INOTE chart archive, and see how the project makes decisions.",
+    intro: "Meet the people and AI assistants behind the iNote chart archive, and see how the project makes decisions.",
     join: "Join us",
     members: "Team members",
     groups: { people: "Maintainers and contributors", assistants: "AI assistants" },
@@ -87,7 +87,7 @@ const copy: Record<Locale, TeamCopy> = {
   ja: {
     nav: "チーム",
     title: "チームと運営方針",
-    intro: "INOTE 譜面アーカイブを支えるメンバーと AI アシスタント、プロジェクトの意思決定の進め方を紹介します。",
+    intro: "iNote 譜面アーカイブを支えるメンバーと AI アシスタント、プロジェクトの意思決定の進め方を紹介します。",
     join: "参加する",
     members: "チームメンバー",
     groups: { people: "運営・協力メンバー", assistants: "AI アシスタント" },
@@ -114,7 +114,7 @@ const copy: Record<Locale, TeamCopy> = {
   zht: {
     nav: "團隊",
     title: "團隊與治理",
-    intro: "認識維護 INOTE 譜面資源的成員、參與協作的 AI 助理，以及本站如何做決定。",
+    intro: "認識維護 iNote 譜面資源的成員、參與協作的 AI 助理，以及本站如何做決定。",
     join: "加入我們",
     members: "團隊成員",
     groups: { people: "維護者與協作者", assistants: "AI 協作助理" },
@@ -141,7 +141,7 @@ const copy: Record<Locale, TeamCopy> = {
   id: {
     nav: "Tim",
     title: "Tim dan tata kelola",
-    intro: "Kenali pengelola dan asisten AI di balik arsip chart INOTE serta cara proyek ini mengambil keputusan.",
+    intro: "Kenali pengelola dan asisten AI di balik arsip chart iNote serta cara proyek ini mengambil keputusan.",
     join: "Bergabunglah dengan kami",
     members: "Anggota tim",
     groups: { people: "Pengelola dan kontributor", assistants: "Asisten AI" },
@@ -168,7 +168,7 @@ const copy: Record<Locale, TeamCopy> = {
   vi: {
     nav: "Đội ngũ",
     title: "Đội ngũ và cách quản trị",
-    intro: "Gặp gỡ những người và trợ lý AI đứng sau kho chart INOTE, đồng thời tìm hiểu cách dự án ra quyết định.",
+    intro: "Gặp gỡ những người và trợ lý AI đứng sau kho chart iNote, đồng thời tìm hiểu cách dự án ra quyết định.",
     join: "Tham gia cùng chúng tôi",
     members: "Thành viên",
     groups: { people: "Người bảo trì và người đóng góp", assistants: "Trợ lý AI" },
@@ -195,7 +195,7 @@ const copy: Record<Locale, TeamCopy> = {
   ko: {
     nav: "팀",
     title: "팀과 운영 원칙",
-    intro: "INOTE 채보 아카이브를 만드는 사람과 AI 어시스턴트, 그리고 프로젝트가 결정을 내리는 방식을 소개합니다.",
+    intro: "iNote 채보 아카이브를 만드는 사람과 AI 어시스턴트, 그리고 프로젝트가 결정을 내리는 방식을 소개합니다.",
     join: "함께하기",
     members: "팀 구성원",
     groups: { people: "관리자와 기여자", assistants: "AI 어시스턴트" },
@@ -222,7 +222,7 @@ const copy: Record<Locale, TeamCopy> = {
   ms: {
     nav: "Pasukan",
     title: "Pasukan dan tadbir urus",
-    intro: "Kenali orang dan pembantu AI di sebalik arkib carta INOTE serta cara projek ini membuat keputusan.",
+    intro: "Kenali orang dan pembantu AI di sebalik arkib carta iNote serta cara projek ini membuat keputusan.",
     join: "Sertai kami",
     members: "Ahli pasukan",
     groups: { people: "Penyelenggara dan penyumbang", assistants: "Pembantu AI" },
@@ -249,7 +249,7 @@ const copy: Record<Locale, TeamCopy> = {
   fil: {
     nav: "Koponan",
     title: "Koponan at pamamahala",
-    intro: "Kilalanin ang mga tao at AI assistant sa likod ng arkibo ng chart ng INOTE, at alamin kung paano nagpapasya ang proyekto.",
+    intro: "Kilalanin ang mga tao at AI assistant sa likod ng arkibo ng chart ng iNote, at alamin kung paano nagpapasya ang proyekto.",
     join: "Sumali sa amin",
     members: "Mga miyembro ng koponan",
     groups: { people: "Mga tagapangasiwa at contributor", assistants: "Mga AI assistant" },

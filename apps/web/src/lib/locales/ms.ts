@@ -2,8 +2,8 @@ import type { SiteDictionary } from "../i18n";
 
 export const ms = {
   localeLabel: "Bahasa Melayu",
-  siteName: "Arkib Carta INOTE",
-  siteNameLong: "Arkib Carta INOTE",
+  siteName: "Arkib Carta iNote",
+  siteNameLong: "Arkib Carta iNote",
   nav: {
     home: "Laman utama",
     browse: "Layari",
@@ -106,7 +106,7 @@ export const ms = {
     heroTitle: "Cari carta Simai untuk dimainkan seterusnya.",
     heroDescription:
       "Cari, pratonton dan muat turun carta komuniti. Layari mengikut keluaran atau genre, kemudian import ke AstroDX.",
-    title: "INOTE, arkib untuk melayari, mengindeks dan memuat turun carta.",
+    title: "iNote, arkib untuk melayari, mengindeks dan memuat turun carta.",
     description:
       "Cari, pratonton dan muat turun carta maimai, kemudian import ke simulator AstroDX dengan satu klik. Layari mengikut versi atau genre, atau muat turun seluruh set sekali gus.",
     searchCta: "Cari dalam katalog",
@@ -160,7 +160,7 @@ export const ms = {
       {
         id: "what-is-astrodx",
         q: "Apakah AstroDX?",
-        a: "AstroDX ialah simulator buatan komuniti untuk carta permainan ritma gaya maimai. Laman ini, Arkib Carta INOTE, ialah indeks carta AstroDX tidak rasmi yang memaparkan metadata, imej muka depan dan pautan muat turun.",
+        a: "AstroDX ialah simulator buatan komuniti untuk carta permainan ritma gaya maimai. Laman ini, Arkib Carta iNote, ialah indeks carta AstroDX tidak rasmi yang memaparkan metadata, imej muka depan dan pautan muat turun.",
       },
       {
         id: "what-is-maimai-dx",
@@ -287,7 +287,7 @@ export const ms = {
     clearSelection: "Kosongkan",
     selectedCount: (count) => `${count} dipilih`,
     batchDownload: "Muat turun",
-    batchDefaultName: "Carta INOTE",
+    batchDefaultName: "Carta iNote",
     levelFilterLabel: "Tapis mengikut tahap",
     allLevels: "Semua tahap",
     levelOption: (level) => `Tahap ${level}`,
@@ -605,7 +605,7 @@ export const ms = {
     placeholder: "Imej muka depan sementara AstroDX",
   },
   footer: {
-    description: "INOTE 谱面资源 — indeks carta tidak rasmi yang dibina daripada direktori jauh.",
+    description: "iNote 谱面资源 — indeks carta tidak rasmi yang dibina daripada direktori jauh.",
     lastUpdated: (date) => `Katalog dikemas kini pada ${date}`,
     disclaimer:
       "Arkib tidak rasmi buatan peminat. AstroDX dan maimai ialah hak milik pemilik masing-masing.",
@@ -853,16 +853,16 @@ export const ms = {
     community:
       "Sertai komuniti pemain AstroDX dalam kumpulan QQ dan Telegram kami untuk berbual tentang carta maimai, melaporkan masalah dan mengikuti perkembangan laman ini serta simulator AstroDX.",
     donate:
-      "Jika Arkib Carta INOTE berguna untuk anda, pertimbangkan untuk menyokongnya melalui WeChat Pay, Alipay, Afdian, Patreon, Ko-fi, PayPal, Liberapay atau USDT (TRC20) untuk membantu menampung kos pelayan dan lebar jalur.",
+      "Jika Arkib Carta iNote berguna untuk anda, pertimbangkan untuk menyokongnya melalui WeChat Pay, Alipay, Afdian, Patreon, Ko-fi, PayPal, Liberapay atau USDT (TRC20) untuk membantu menampung kos pelayan dan lebar jalur.",
     about:
-      "Kenali Arkib Carta INOTE: tujuan laman carta AstroDX tidak rasmi ini, cara ia diselenggara, cara menghubungi kami, repositori sumber terbuka, tindanan teknologi, penghargaan dan penafian.",
+      "Kenali Arkib Carta iNote: tujuan laman carta AstroDX tidak rasmi ini, cara ia diselenggara, cara menghubungi kami, repositori sumber terbuka, tindanan teknologi, penghargaan dan penafian.",
     guide:
       "Panduan permulaan AstroDX: cara memasang pada Android dan iOS, mencari dan memuat turun carta di sini (perbezaan antara .adx, .zip dan .tar.gz serta fungsi BGA), mengimport pada setiap platform dan menyelesaikan masalah seperti muat turun tersekat, arkib yang tidak boleh dibuka serta carta atau audio yang tidak muncul.",
     music:
-      "Pustaka muzik Arkib Carta INOTE: dengar audio katalog secara berterusan mengikut versi maimai DX. Muzik terus dimainkan apabila anda beralih halaman. Tukar versi, main secara rawak atau ulang trek pada bila-bila masa.",
+      "Pustaka muzik Arkib Carta iNote: dengar audio katalog secara berterusan mengikut versi maimai DX. Muzik terus dimainkan apabila anda beralih halaman. Tukar versi, main secara rawak atau ulang trek pada bila-bila masa.",
     changelog:
-      "Log perubahan Arkib Carta INOTE: setiap kelompok carta AstroDX yang baharu ditambah mengikut tarikh import, versi maimai DX yang terlibat dan bilangan carta dalam setiap kelompok.",
+      "Log perubahan Arkib Carta iNote: setiap kelompok carta AstroDX yang baharu ditambah mengikut tarikh import, versi maimai DX yang terlibat dan bilangan carta dalam setiap kelompok.",
     notices:
-      "Notis laman Arkib Carta INOTE: tempoh penyelenggaraan, perubahan pelayan cermin, migrasi data dan pengumuman lain.",
+      "Notis laman Arkib Carta iNote: tempoh penyelenggaraan, perubahan pelayan cermin, migrasi data dan pengumuman lain.",
   },
 } satisfies SiteDictionary;

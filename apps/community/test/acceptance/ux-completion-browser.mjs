@@ -45,5 +45,5 @@ export async function exerciseUxCompletion({page,origin,authenticated=false,onVi
    await page.setViewportSize({width:320,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,"RECORD_PAGE_NO_OVERFLOW");await page.setViewportSize({width:1280,height:900});
   }
  }
- for(const prefix of ["", "/ja"]){await visit(prefix+"/help/upload");await page.locator('.community-help-topics [aria-current="page"]').waitFor();}
+ for(const prefix of ["", "/ja"]){await visit(`${prefix}/help/upload`);await page.locator('.community-help-topics [aria-current="page"]').waitFor();}
 }

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { createRequire } from "node:module";
+import { serve } from "@hono/node-server";
 import { createApp } from "../app";
 import { eq } from "drizzle-orm";
 import { uploadSessions, uploadParts, storagePolicies } from "../db/schema";
@@ -291,18 +291,7 @@ test("real Bun and Node development adapter transport accepts 4MiB parts and pre
   } finally {
     await bun.stop(true);
   }
-  const adapterRequire = createRequire(import.meta.resolve("react-router-hono-server/node"));
-  const viteRequire = createRequire(adapterRequire.resolve("@hono/vite-dev-server"));
-  const { serve } = viteRequire("@hono/node-server") as {
-    serve(options: {
-      fetch: typeof f.app.fetch;
-      port: number;
-      hostname: string;
-    }): import("node:http").Server;
-  };
-  const nativeRequest = globalThis.Request;
-  const nativeResponse = globalThis.Response;
-  const server = serve({ fetch: f.app.fetch, port: 0, hostname: "127.0.0.1" });
+  const server = serve({ fetch: f.app.fetch, port: 0, hostname: "127.0.0.1", overrideGlobalObjects: false });
   await new Promise<void>((resolve) =>
     server.listening ? resolve() : server.once("listening", resolve),
   );
@@ -325,8 +314,6 @@ test("real Bun and Node development adapter transport accepts 4MiB parts and pre
     ).toBe(204);
   } finally {
     await new Promise<void>((resolve, reject) => server.close((e) => (e ? reject(e) : resolve())));
-    globalThis.Request = nativeRequest;
-    globalThis.Response = nativeResponse;
   }
 });
 

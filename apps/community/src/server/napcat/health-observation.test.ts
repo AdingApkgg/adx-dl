@@ -16,7 +16,7 @@ function fixture() {
 test("stable observations preserve change time and stale evidence becomes unknown", async () => {
   const { redis, records, writes } = fixture(), key = "health:test", lines: string[] = [], log = createLogger(line => lines.push(line));
   const previous = new Date(Date.now() - 60_000).toISOString();
-  records.set(key + ":last", JSON.stringify({ state: "offline", checkedAt: previous, changedAt: previous, failure: "qq_offline" }));
+  records.set(`${key}:last`, JSON.stringify({ state: "offline", checkedAt: previous, changedAt: previous, failure: "qq_offline" }));
   await writeNapcatHealth(redis, "offline", key, "qq_offline", log);
   expect((await readNapcatObservation(redis, key)).changedAt).toBe(previous);
   expect(lines).toHaveLength(0);

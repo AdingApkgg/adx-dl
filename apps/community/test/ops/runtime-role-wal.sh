@@ -32,5 +32,5 @@ docker run --rm --pull=missing --network "container:$name" --user "$(id -u):$(id
  -e HOME=/tmp -e STORAGE_TEST_WAL_DELAY=isolated-backend-only \
  -e TEST_DATABASE_URL=postgres://community:wal-fixture-only@127.0.0.1:5432/community_role_wal_test \
  -v "$repo:/repo:ro" -v "$root/markers:/wal-delay" -w /repo/apps/community \
- oven/bun:1.4.2@sha256:9114c058aeae42162ee16dd5084b95fe9473970bb6bcb5b232ab1630f0546895 \
+ oven/bun:1.5.0@sha256:01967713f1169462f5d7a800801b3371a1061262bb44b9425a9049cee5d8eed8 \
  bun test test/ops/runtime-role-wal.test.ts

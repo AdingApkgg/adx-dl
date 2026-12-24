@@ -26,7 +26,7 @@ import { processChart } from "./chart-child";
 import { originalHasDependencies } from "../worker/storage-delete";
 import { recordStorageDead } from "../worker/storage-sweep";
 import { claimRecipe, claimRecipeOutput, releaseRecipeComputation } from "../server/storage/objects";
-import { CHART_PREVIEW_MIME } from "../server/charts/recipe";
+import { CHART_PREVIEW_MIME, nativeRecipeBuilds } from "../server/charts/recipe";
 import { mkdtemp, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 describe.skipIf(!process.env.STORAGE_TEST_FIXTURE_PATH && !process.env.STORAGE_TEST_MEDIA_ACCESS_KEY_ID)("private chart import on isolated PG and authenticated S3",()=>{
@@ -75,6 +75,26 @@ describe.skipIf(!process.env.STORAGE_TEST_FIXTURE_PATH && !process.env.STORAGE_T
     expect(await rebuildDerivedIntent(f.mediaCtx,intent)).toBe(true);
     expect(await f.mediaCtx.driver.head({bucket:"derived",key:output.key})).toMatchObject({size:output.size,sha256:output.outputSha256,mime:output.mime});
   },30_000);
+  test("a previous worker's completed chart finalizes and rebuilds after an upgrade", async () => {
+    const u = await upload(zipSync({ "maidata.txt": strToU8("&title=Upgrade\n&inote_4=(120){4}1,2,E\n") }));
+    await ingestUpload(f.mediaCtx, u.data);
+    await handleChartImport(f.mediaCtx, u.data);
+    // A text-only preview has identical bytes under both native runtimes.
+    const [, previous] = nativeRecipeBuilds("chart-source");
+    const [file] = await f.ctx.db.select().from(files).where(eq(files.id, u.dto.fileId!));
+    const [recipe] = await f.ctx.db.update(blobDerivatives).set({ recipeBuild: previous })
+      .where(eq(blobDerivatives.sourceBlobId, file.blobId)).returning();
+    await finalizeUpload(f.mediaCtx, u.data);
+    expect((await getFile(f.ctx, u.userId, file.id)).chart?.title).toBe("Upgrade");
+    const [output] = await f.ctx.db.select().from(derivedObjects).where(eq(derivedObjects.id, recipe.derivedObjectId!));
+    await f.cleanupDriver.delete({ bucket: "derived", key: output.key });
+    expect(await requestMissingDerivedRebuild(f.mediaCtx, output)).toBe(true);
+    const intent = (await readDerivedRebuildIntents(f.mediaCtx)).find(row => row.id === output.id)!;
+    expect(intent.recipeBuild).toBe(previous);
+    await expect(rebuildDerivedIntent(f.mediaCtx, { ...intent, recipeBuild: previous.replace("parser-", "parser-bad") })).rejects.toThrow();
+    expect(await rebuildDerivedIntent(f.mediaCtx, intent)).toBe(true);
+    expect(await f.mediaCtx.driver.head({ bucket: "derived", key: output.key })).toMatchObject({ sha256: output.outputSha256 });
+  }, 30_000);
   test("ADX filename with ZIP bytes passes the real ingest/import/finalize chain unchanged", async () => {
     const bytes = zipSync({ "maidata.txt": strToU8("&title=ADX import\n&inote_4=(120){4}1,2,E\n") }, { level: 0 });
     const u = await upload(bytes, "single-chart.adx");

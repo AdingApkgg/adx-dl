@@ -138,6 +138,20 @@ describe("design token contrast", () => {
   const lightBackground = srgb(readToken(":root", "background"));
   const lightCard = srgb(readToken(":root", "card"));
 
+  for (const mode of [":root", ".dark"]) {
+    test(`every ${mode} accent keeps button and navigation labels legible`, () => {
+      const card = srgb(readToken(mode, "card"));
+      for (const accent of ["blue", "violet", "teal", "orange", "rose"]) {
+        const selector = accent === "blue" ? mode : `${mode}[data-accent="${accent}"]`;
+        const primary = srgb(readToken(selector, "primary"));
+        const label = srgb(readToken(selector, "primary-foreground"));
+        expect(contrastRatio(label, primary)).toBeGreaterThanOrEqual(4.5);
+        // The permanent drawer marks its current destination with a 12% tint.
+        expect(contrastRatio(primary, compositeOver(primary, card, 0.12))).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+  }
+
   test("the light-mode focus ring clears 3:1 against the page and card surfaces", () => {
     // WCAG 2.2 1.4.11: a focus indicator is a non-text UI component.
     const ring = srgb(readToken(":root", "ring"));

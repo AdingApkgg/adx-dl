@@ -5,7 +5,7 @@ import { permissionFact, retentionFact } from "./chart-journal";
 for (const max of [1000, 2000]) test(`plain text counts ${max} Unicode code points and rejects invalid PostgreSQL text`, () => {
   const value = "😀".repeat(max);
   expect(chartPlainText(value, max)).toBe(value);
-  expect(() => chartPlainText(value + "a", max)).toThrow(RangeError);
+  expect(() => chartPlainText(`${value}a`, max)).toThrow(RangeError);
   expect(chartPlainText("<script>not executed</script>\nline", max)).toContain("\nline");
   for (const invalid of ["\0", "\ud800", "\udfff", 42, null]) expect(() => chartPlainText(invalid, max)).toThrow(RangeError);
 });

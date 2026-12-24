@@ -19,7 +19,7 @@ test("difficulty details show harder known levels first and preserve unknown uns
   render(<ChartSummary summary={{ ...summary, difficulties: [...summary.difficulties].reverse() }} />);
   const [supported, unsupported] = screen.getAllByRole("listitem");
 
-  expect(supported?.textContent).toContain("Re:MASTER");
+  expect(supported?.textContent).toContain("Re:Master");
   expect(supported?.textContent).toContain("14+");
   expect(supported?.textContent).toContain(m.chart_notes({ count: "10" }));
   expect(unsupported?.textContent).toContain(m.chart_metadata_unknown());

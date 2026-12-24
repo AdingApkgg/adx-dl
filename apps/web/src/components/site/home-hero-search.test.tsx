@@ -37,19 +37,19 @@ test("static HTML keeps the real placeholder for crawlers and no-JS readers", ()
   expect(html).toContain('method="get"');
   expect(html).toContain('name="q"');
   expect(html).toContain('aria-label="搜索"');
+  expect(html).not.toContain("data-home-search-submit");
+  expect(html).toContain('data-size="default"');
+  expect(html).toContain('data-icon="inline-start"');
 });
 
 test("genre chips render fully visible in static HTML (transform-only cascade)", () => {
   const html = renderHero();
   expect(html).toContain("POPS＆アニメ");
   expect(html).toContain("niconico＆VOCALOID");
-  // The mount cascade must never serialize an opacity keyframe onto chips; the
-  // one allowed opacity:0 is the decorative focus-glow layer.
-  const opacityZero = html.match(/opacity:\s?0[;"]/g) ?? [];
-  expect(opacityZero.length).toBeLessThanOrEqual(1);
+  expect(html).not.toMatch(/opacity:\s?0[;"]/);
 });
 
-test("brand tone uses the AstroDX Start-button frame and keeps its localized label", () => {
+test("only the branded search uses the AstroDX Start frame around its localized submit", () => {
   const html = renderToStaticMarkup(
     <HomeHeroSearch
       searchHref="/charts"
@@ -59,8 +59,13 @@ test("brand tone uses the AstroDX Start-button frame and keeps its localized lab
     />
   );
 
-  expect(html).toContain('data-home-search-submit="astrodx-start"');
-  expect(html).toContain("data-home-search-label");
-  expect(html).toContain(">搜索曲库</span>");
-  expect(html).not.toContain('data-icon="inline-start"');
+  const button = html.match(/<button\b[^>]*>.*?<\/button>/)?.[0] ?? "";
+  expect(button).toContain('type="submit"');
+  expect(button).toContain('data-variant="default"');
+  expect(button).toContain('data-size="lg"');
+  expect(button).toContain('aria-label="搜索曲库"');
+  expect(button).toContain('data-home-search-submit="astrodx-start"');
+  expect(button).toContain("data-home-search-label");
+  expect(button).toContain('>搜索曲库</span>');
+  expect(button).not.toContain('data-icon="inline-start"');
 });

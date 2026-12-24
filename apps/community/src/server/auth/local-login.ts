@@ -165,7 +165,7 @@ export function localLogin(deps: LocalLoginDeps) {
         const isNewUser = !member;
         if (!member) {
           const created = await adapter.createOAuthUser(
-            { name: "INOTE", email: "pending@placeholder.invalid", emailVerified: false },
+            { name: "iNote", email: "pending@placeholder.invalid", emailVerified: false },
             identity,
           );
           member = created.user;
@@ -251,9 +251,10 @@ export function localLogin(deps: LocalLoginDeps) {
         const cookie = ctx.context.createAuthCookie(enrollCookie);
         await ctx.setSignedCookie(cookie.name, await symmetricEncrypt({ key: ctx.context.secret, data: JSON.stringify(payload) }),
           ctx.context.secret, { ...cookie.attributes, maxAge: enrollmentTtl });
-        const params = new URLSearchParams({ secret: setupKey, issuer: "INOTE", digits: "6", period: "30", algorithm: "SHA1" });
+        const issuer = "iNote";
+        const params = new URLSearchParams({ secret: setupKey, issuer, digits: "6", period: "30", algorithm: "SHA1" });
         ctx.setHeader("Cache-Control", "no-store");
-        return ctx.json({ setupKey, uri: `otpauth://totp/INOTE:${publicId}?${params}` });
+        return ctx.json({ setupKey, uri: `otpauth://totp/${issuer}:${publicId}?${params}` });
       }),
       confirmTotpEnrollment: createAuthEndpoint("/totp-login/confirm-enrollment", {
         method: "POST", body: z.object({ code }),

@@ -24,6 +24,7 @@ import {
 import { objectKey } from "./keys";
 import { processAvatar } from "../../media-worker/avatar";
 import { RECIPE_BUILD } from "../../media-worker/image-child";
+import { nativeRecipeBuilds } from "../charts/recipe";
 import {
   requestMissingDerivedRebuild,
   readDerivedRebuildIntents,
@@ -183,6 +184,16 @@ test.skipIf(!process.env.STORAGE_TEST_FIXTURE_PATH)(
       expect((await db.select().from(storageBudget))[0].derivedWritten).toBe(
         budgetBefore.derivedWritten + rendered.size,
       );
+      // The same PNG was encoded identically by the previous build. Recover its recorded key.
+      const [, previous] = nativeRecipeBuilds("avatar");
+      await db.update(blobDerivatives).set({ recipeBuild: previous }).where(eq(blobDerivatives.id, recipe.id));
+      await cleanup.delete({ bucket: "derived", key: out.key });
+      expect(await requestMissingDerivedRebuild(ctx, await row())).toBe(true);
+      const [priorIntent] = await readDerivedRebuildIntents(ctx);
+      expect(priorIntent.recipeBuild).toBe(previous);
+      await expect(rebuildDerivedIntent(ctx, { ...priorIntent, recipeBuild: `${previous}-unknown` })).rejects.toThrow();
+      expect(await rebuildDerivedIntent(ctx, priorIntent)).toBe(true);
+      expect(await driver.head({ bucket: "derived", key: out.key })).toMatchObject({ sha256: rendered.hash });
       await db.update(derivedObjects).set({ generation: 5 }).where(eq(derivedObjects.id, out.id));
       await db
         .update(mediaPublications)

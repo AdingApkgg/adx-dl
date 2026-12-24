@@ -66,12 +66,12 @@ import {
 } from "@/lib/i18n";
 import { chartLibraryCopy, CHART_LIBRARY_PATH } from "@/lib/chart-library/copy";
 import { MASCOT_PAGE_PATH } from "@/lib/live2d/mascot-page";
-import { Badge } from "@astrodx/ui/components/badge";
 import { Button } from "@astrodx/ui/components/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLinkItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@astrodx/ui/components/dropdown-menu";
@@ -306,6 +306,21 @@ export function SiteHeader({ totalEntries }: SiteHeaderProps) {
     return current === target || current.startsWith(`${target}/`);
   };
 
+  const renderMenuLink = (item: NavItem) => (
+    <DropdownMenuLinkItem
+      key={item.href}
+      {...(item.external
+        ? { href: item.href, target: "_blank", rel: "noreferrer" }
+        : { render: <Link href={item.href} /> })}
+      aria-current={isActive(item) ? "page" : undefined}
+      aria-label={item.ariaLabel}
+      data-checked={isActive(item) ? "" : undefined}
+      className="min-h-12 min-w-0 whitespace-normal px-3 py-2.5 leading-snug"
+    >
+      <NavItemContent item={item} showExternal={item.external} />
+    </DropdownMenuLinkItem>
+  );
+
   // The full site menu, shared by the header's hamburger (sm–lg) and the
   // phone tab bar's "more" button (below sm), so the two can never drift.
   const renderNavMenu = (side: "top" | "bottom") => (
@@ -314,9 +329,8 @@ export function SiteHeader({ totalEntries }: SiteHeaderProps) {
         align="end"
         collisionPadding={8}
         aria-label={dictionary.nav.primaryLabel}
-        // Radix measures the room left on the chosen side; the tab bar's menu
-        // opens upward from the bottom edge, the header's downward.
-        className="max-h-[min(36rem,var(--radix-dropdown-menu-content-available-height))] w-[min(30rem,calc(100vw-1rem))] overscroll-contain p-2"
+        // The positioner measures the space above the tab bar or below the header.
+        className="max-h-[min(36rem,var(--available-height))] w-[min(30rem,calc(100vw-1rem))] overscroll-contain p-2"
       >
         <div className="grid grid-cols-2 items-start gap-2">
           <div className="min-w-0">
@@ -325,30 +339,13 @@ export function SiteHeader({ totalEntries }: SiteHeaderProps) {
               aria-label={dictionary.nav.primaryLabel}
               className="grid gap-0.5"
             >
-              {primaryNav.map((item) => {
-                const active = isActive(item);
-                return (
-                  <DropdownMenuItem
-                    key={item.href}
-                    asChild
-                    className="min-h-11 min-w-0 whitespace-normal px-3 py-2.5 leading-snug"
-                  >
-                    <Link
-                      href={item.href}
-                      aria-current={active ? "page" : undefined}
-                      data-state={active ? "checked" : undefined}
-                    >
-                      <NavItemContent item={item} />
-                    </Link>
-                  </DropdownMenuItem>
-                );
-              })}
+              {primaryNav.map(renderMenuLink)}
               {/* The header's random button is hidden on phones; this menu is
                   the tab bar's "more" there. */}
               <DropdownMenuItem
                 disabled={randomBusy}
-                onSelect={navigateToRandomChart}
-                className="min-h-11 min-w-0 whitespace-normal px-3 py-2.5 leading-snug sm:hidden"
+                onClick={navigateToRandomChart}
+                className="min-h-12 min-w-0 whitespace-normal px-3 py-2.5 leading-snug sm:hidden"
               >
                 <NavItemContent
                   item={{
@@ -368,30 +365,7 @@ export function SiteHeader({ totalEntries }: SiteHeaderProps) {
               {/* Mixed group: /guide is an in-site page, the rest are
                   external resources — only the latter get a new tab and
                   the external arrow. */}
-              {secondaryNavGroups[0].map((item) => {
-                const active = isActive(item);
-                return (
-                  <DropdownMenuItem
-                    key={item.href}
-                    asChild
-                    className="min-h-11 min-w-0 whitespace-normal px-3 py-2.5 leading-snug"
-                  >
-                    {item.external ? (
-                      <a href={item.href} target="_blank" rel="noreferrer">
-                        <NavItemContent item={item} showExternal />
-                      </a>
-                    ) : (
-                      <Link
-                        href={item.href}
-                        aria-current={active ? "page" : undefined}
-                        data-state={active ? "checked" : undefined}
-                      >
-                        <NavItemContent item={item} />
-                      </Link>
-                    )}
-                  </DropdownMenuItem>
-                );
-              })}
+              {secondaryNavGroups[0].map(renderMenuLink)}
             </div>
           </div>
 
@@ -401,25 +375,7 @@ export function SiteHeader({ totalEntries }: SiteHeaderProps) {
               aria-label={dictionary.community.navLabel}
               className="grid gap-0.5"
             >
-              {secondaryNavGroups[1].map((item) => {
-                const active = isActive(item);
-                return (
-                  <DropdownMenuItem
-                    key={item.href}
-                    asChild
-                    className="min-h-11 min-w-0 whitespace-normal px-3 py-2.5 leading-snug"
-                  >
-                    <Link
-                      href={item.href}
-                      aria-current={active ? "page" : undefined}
-                      aria-label={item.ariaLabel}
-                      data-state={active ? "checked" : undefined}
-                    >
-                      <NavItemContent item={item} />
-                    </Link>
-                  </DropdownMenuItem>
-                );
-              })}
+              {secondaryNavGroups[1].map(renderMenuLink)}
             </div>
             <DropdownMenuSeparator />
             <div
@@ -427,30 +383,7 @@ export function SiteHeader({ totalEntries }: SiteHeaderProps) {
               aria-label={dictionary.footer.navLabel}
               className="grid gap-0.5"
             >
-              {secondaryNavGroups[2].map((item) => {
-                const active = isActive(item);
-                return (
-                  <DropdownMenuItem
-                    key={item.href}
-                    asChild
-                    className="min-h-11 min-w-0 whitespace-normal px-3 py-2.5 leading-snug"
-                  >
-                    {item.external ? (
-                      <a href={item.href} target="_blank" rel="noreferrer">
-                        <NavItemContent item={item} showExternal />
-                      </a>
-                    ) : (
-                      <Link
-                        href={item.href}
-                        aria-current={active ? "page" : undefined}
-                        data-state={active ? "checked" : undefined}
-                      >
-                        <NavItemContent item={item} />
-                      </Link>
-                    )}
-                  </DropdownMenuItem>
-                );
-              })}
+              {secondaryNavGroups[2].map(renderMenuLink)}
             </div>
           </div>
         </div>
@@ -464,37 +397,31 @@ export function SiteHeader({ totalEntries }: SiteHeaderProps) {
     <header
       data-site-header
       style={{ viewTransitionName: "site-header" }}
-      className={cn(
-        "site-navigation sticky top-0 z-20 border-b backdrop-blur transition-colors duration-300",
-        compact ? "border-border bg-background/95" : "border-border/60 bg-background/90"
-      )}
+      className="site-navigation sticky top-0 z-20 bg-card text-card-foreground"
     >
       <div
         data-motion-sensitive=""
-        className={cn(
-          // Mobile keeps a single compact row; the desktop stylesheet turns
-          // this same shell into a fixed sidebar without a hydration switch.
-          "site-navigation-layout mx-auto flex w-full max-w-7xl items-center justify-between gap-4 px-4 md:px-6",
-          "transition-[padding] duration-300",
-          compact ? "py-1.5" : "py-3"
-        )}
+        className="site-navigation-layout flex min-h-14 w-full items-center justify-between gap-1 py-1 pr-1 pl-4"
       >
-        <div className="site-navigation-brand flex min-w-0 shrink items-center gap-3">
-          <Link href={primaryNav[0].href} className="group flex min-w-0 items-center gap-3">
+        <div className="site-navigation-brand flex min-w-0 items-center">
+          <Link
+            href={primaryNav[0].href}
+            className="flex min-h-12 min-w-0 items-center gap-2 rounded text-primary focus-visible:outline-2 focus-visible:outline-ring sm:gap-3"
+            title={dictionary.home.entriesBadge(totalEntries)}
+          >
             <motion.div
               animate={{ scale: compact ? 0.85 : 1 }}
               whileHover={{ scale: 1.06, rotate: -3 }}
               whileTap={{ scale: 0.95 }}
               transition={springSoft}
-              className="flex size-10 shrink-0 items-center justify-center"
+              className="flex size-7 shrink-0 items-center justify-center sm:size-8"
             >
-              <BrandMark className="size-8" />
+              <BrandMark className="size-full" />
             </motion.div>
             <div className="flex min-w-0 flex-col">
-              <span className="truncate text-sm font-semibold tracking-wide text-primary">
+              <span className="site-navigation-brand-title truncate text-sm font-medium min-[344px]:text-base min-[360px]:text-lg sm:text-xl">
                 {dictionary.siteNameLong}
               </span>
-              {/* Wraps mid-word on narrow phones — the badge and menu need the room more. */}
               {/* Decorative tagline collapses when compact; initial={false} keeps the
                   SSR HTML fully expanded and visible. */}
               <motion.span
@@ -503,39 +430,28 @@ export function SiteHeader({ totalEntries }: SiteHeaderProps) {
                 // MotionConfig only drops transform/layout animations — the
                 // height tween would persist, so zero it out by hand.
                 transition={{ duration: prefersReducedMotion ? 0 : 0.25, ease: EASE_OUT }}
-                className="hidden truncate text-sm text-muted-foreground sm:block"
+                className="hidden truncate text-xs text-muted-foreground sm:block lg:hidden"
               >
                 {dictionary.home.tagline}
               </motion.span>
             </div>
           </Link>
-          <Badge variant="secondary" className="hidden 2xl:inline-flex">
-            {dictionary.home.entriesBadge(totalEntries)}
-          </Badge>
         </div>
-        <nav aria-label={dictionary.nav.primaryLabel} className="site-navigation-links hidden shrink-0 items-center gap-2 lg:flex">
-          <Button variant="ghost" size="sm" asChild>
-            <Link href={searchItem.href} onClick={onSearchClick}>
-              <NavItemContent item={searchItem} />
+        <nav aria-label={dictionary.nav.primaryLabel} className="site-navigation-links hidden lg:flex">
+          <Link href={searchItem.href} className="site-navigation-link" data-button="" onClick={onSearchClick}>
+            <NavItemContent item={searchItem} />
+          </Link>
+          {primaryNav.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className="site-navigation-link"
+              data-button=""
+              aria-current={isActive(item) ? "page" : undefined}
+            >
+              <NavItemContent item={item} />
             </Link>
-          </Button>
-          {primaryNav.map((item) => {
-            const active = isActive(item);
-            return (
-              <Button
-                key={item.href}
-                variant="ghost"
-                size="sm"
-                asChild
-                className={cn(active && "bg-secondary text-secondary-foreground")}
-              >
-                <Link href={item.href} aria-current={active ? "page" : undefined}>
-                  {item.icon}
-                  {item.label}
-                </Link>
-              </Button>
-            );
-          })}
+          ))}
           {secondaryNavGroups.map((group, index) => (
             <div
               key={group[0].href}
@@ -548,19 +464,16 @@ export function SiteHeader({ totalEntries }: SiteHeaderProps) {
               ][index]}
             >
               {group.filter((item) => item.href !== switchLocale("/donate", locale)).map((item) => {
-                const className = cn(
-                  "site-navigation-link",
-                  isActive(item) && "bg-secondary text-secondary-foreground"
-                );
                 return item.external ? (
-                  <a key={item.href} href={item.href} target="_blank" rel="noreferrer" className={className}>
+                  <a key={item.href} href={item.href} target="_blank" rel="noreferrer" className="site-navigation-link" data-button="">
                     <NavItemContent item={item} showExternal />
                   </a>
                 ) : (
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={className}
+                    className="site-navigation-link"
+                    data-button=""
                     aria-current={isActive(item) ? "page" : undefined}
                     aria-label={item.ariaLabel}
                   >
@@ -573,29 +486,31 @@ export function SiteHeader({ totalEntries }: SiteHeaderProps) {
         </nav>
         {/* On desktop these controls stay below the scrollable navigation;
             phones keep the compact top bar and bottom navigation. */}
-        <div className="site-navigation-actions flex shrink-0 items-center gap-2">
-          <Button variant="outline" size="icon-sm" className="site-navigation-support" asChild>
-            <Link
-              href={switchLocale("/donate", locale)}
-              aria-label={dictionary.donate.supportLabel}
-              title={dictionary.donate.supportLabel}
-              aria-current={pathname === switchLocale("/donate", locale) ? "page" : undefined}
-            >
-              <HeartHandshakeIcon className="text-pink-600 dark:text-pink-400" aria-hidden="true" />
-            </Link>
+        <div className="site-navigation-actions flex shrink-0 items-center">
+          <Button
+            variant="outline"
+            size="icon-sm"
+            nativeButton={false}
+            role="link"
+            render={<Link href={switchLocale("/donate", locale)} />}
+            aria-label={dictionary.donate.supportLabel}
+            title={dictionary.donate.supportLabel}
+            aria-current={pathname === switchLocale("/donate", locale) ? "page" : undefined}
+          >
+            <HeartHandshakeIcon className="text-pink-600 dark:text-pink-400" aria-hidden="true" />
           </Button>
           {/* Tablets use the header search. Phones use the bottom tab bar. */}
           <Button
             variant="outline"
             size="sm"
-            asChild
+            nativeButton={false}
+            role="link"
+            render={<Link href={searchItem.href} onClick={onSearchClick} />}
             aria-label={searchItem.label}
             title={searchItem.label}
             className={cn(HEADER_ACTION_CLASS, "max-sm:hidden lg:hidden")}
           >
-            <Link href={searchItem.href} onClick={onSearchClick}>
-              <SearchIcon aria-hidden="true" />
-            </Link>
+            <SearchIcon aria-hidden="true" />
           </Button>
           <Button
             type="button"
@@ -627,16 +542,18 @@ export function SiteHeader({ totalEntries }: SiteHeaderProps) {
           {/* Below lg the primary nav above is hidden, so every page must stay
               reachable from this menu (below sm, from the tab bar's). */}
           <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                size="icon-sm"
-                className="max-sm:hidden lg:hidden"
-                aria-label={dictionary.nav.menuLabel}
-                title={dictionary.nav.menuLabel}
-              >
-                <MenuIcon />
-              </Button>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  variant="outline"
+                  size="icon-sm"
+                  className="max-sm:hidden lg:hidden"
+                  aria-label={dictionary.nav.menuLabel}
+                  title={dictionary.nav.menuLabel}
+                />
+              }
+            >
+              <MenuIcon />
             </DropdownMenuTrigger>
             {renderNavMenu("bottom")}
           </DropdownMenu>
@@ -707,7 +624,7 @@ function NavItemContent({
       {item.icon ? (
         <span
           aria-hidden="true"
-          className="flex size-4 shrink-0 items-center justify-center text-muted-foreground [&>svg]:size-4"
+          className="site-navigation-icon flex size-6 shrink-0 items-center justify-center [&>svg]:size-6"
         >
           {item.icon}
         </span>

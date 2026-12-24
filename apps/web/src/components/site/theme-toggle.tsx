@@ -74,44 +74,46 @@ export function ThemeToggle({ labels }: { labels: ThemeToggleLabels }) {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          ref={triggerRef}
-          variant="outline"
-          size="icon-sm"
-          type="button"
-          aria-label={labels.toggleLabel}
-          title={labels.toggleLabel}
-          className="overflow-hidden"
-        >
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.span
-              key={isDark ? "dark" : "light"}
-              initial={{ y: 12, opacity: 0, rotate: -30 }}
-              animate={{ y: 0, opacity: 1, rotate: 0 }}
-              exit={{ y: -12, opacity: 0, rotate: 30 }}
-              transition={{ duration: 0.2, ease: EASE_OUT }}
-              className="inline-flex"
-            >
-              {isDark ? <SunMediumIcon /> : <MoonStarIcon />}
-            </motion.span>
-          </AnimatePresence>
-        </Button>
+      <DropdownMenuTrigger
+        ref={triggerRef}
+        render={
+          <Button
+            variant="outline"
+            size="icon-sm"
+            type="button"
+            aria-label={labels.toggleLabel}
+            title={labels.toggleLabel}
+            className="overflow-hidden"
+          />
+        }
+      >
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.span
+            key={isDark ? "dark" : "light"}
+            initial={{ y: 12, opacity: 0, rotate: -30 }}
+            animate={{ y: 0, opacity: 1, rotate: 0 }}
+            exit={{ y: -12, opacity: 0, rotate: 30 }}
+            transition={{ duration: 0.2, ease: EASE_OUT }}
+            className="inline-flex"
+          >
+            {isDark ? <SunMediumIcon /> : <MoonStarIcon />}
+          </motion.span>
+        </AnimatePresence>
       </DropdownMenuTrigger>
       <DropdownMenuContent>
         <DropdownMenuRadioGroup
           value={theme}
           onValueChange={(value) => handleThemeChange(value as ThemeSetting)}
         >
-          <DropdownMenuRadioItem value="light">
+          <DropdownMenuRadioItem closeOnClick value="light">
             <SunMediumIcon />
             {labels.light}
           </DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value="dark">
+          <DropdownMenuRadioItem closeOnClick value="dark">
             <MoonStarIcon />
             {labels.dark}
           </DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value="system">
+          <DropdownMenuRadioItem closeOnClick value="system">
             <MonitorIcon />
             {labels.system}
           </DropdownMenuRadioItem>

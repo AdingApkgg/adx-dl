@@ -40,14 +40,14 @@ test("file fallback lists valid slots and emits only upon an explicit difficulty
   render(<PlayLocalLibrary onSelect={onSelect} />);
   expect(screen.getByText(/Nothing is uploaded/)).toBeTruthy();
   await user.upload(looseInput(), [score, audio]);
-  const expert = await screen.findByRole("button", { name: "Play EXPERT · 11+" });
+  const expert = await screen.findByRole("button", { name: "Play Expert · 11+" });
   expect(screen.getByRole("heading", { name: "Moon Signal" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Play Re:MASTER" })).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "Play MASTER" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Play Re:Master" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Play Master" })).toBeNull();
   expect(screen.getByText("Empty or unsupported difficulties are hidden.")).toBeTruthy();
   expect(onSelect).not.toHaveBeenCalled();
   await user.click(expert);
-  await user.click(screen.getByRole("button", { name: "Play Re:MASTER" }));
+  await user.click(screen.getByRole("button", { name: "Play Re:Master" }));
   expect(onSelect).toHaveBeenCalledTimes(2);
   const selection = onSelect.mock.calls[0][0];
   expect(selection.identity).toMatchObject({ chartId: expect.stringMatching(/^local-/), versionId: expect.stringMatching(/^local-/), difficulty: 4, title: "Moon Signal" });
@@ -63,7 +63,7 @@ test("uses folder paths from a browser directory input when the native API is ab
   const score = new File(["&title=Fixture\n&first=0\n&inote_4=(120){4}1,2,E"], "maidata.txt");
   choose(folder, [score, wav()].map(file => Object.defineProperty(file, "webkitRelativePath", { value: `set/song/${file.name}` })));
   expect(await screen.findByRole("heading", { name: "Fixture" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Play EXPERT" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Play Expert" })).toBeTruthy();
 });
 
 test("native folder picker is called only on click, with read-only access and no extra permission call", async () => {
@@ -108,7 +108,7 @@ test("rejects a replacement lacking audio instead of reusing the previous chart"
   expect(await screen.findByRole("heading", { name: "Moon Signal" })).toBeTruthy();
   choose(looseInput(), [maidata("Missing Audio")]);
   expect((await screen.findByRole("alert")).textContent).toMatch(/No supported audio file/);
-  expect(screen.queryByRole("button", { name: /Play EXPERT/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /Play Expert/ })).toBeNull();
   choose(looseInput(), [maidata("Reselected"), wav()]);
   expect(await screen.findByRole("heading", { name: "Reselected" })).toBeTruthy();
 });
@@ -139,7 +139,7 @@ test("saves only the approved files on click, reopens them after remount, and re
   vi.mocked(removeSavedPlayLocalSong).mockResolvedValue(undefined);
   const { unmount } = render(<PlayLocalLibrary onSelect={onSelect} />);
   choose(looseInput(), [score, audio, new File(["extras"], "readme.txt")]);
-  await screen.findByRole("button", { name: /Play EXPERT/ });
+  await screen.findByRole("button", { name: /Play Expert/ });
   expect(save).not.toHaveBeenCalled();
   expect(onSelect).not.toHaveBeenCalled();
   await user.click(await screen.findByRole("button", { name: "Save on this device" }));
@@ -152,7 +152,7 @@ test("saves only the approved files on click, reopens them after remount, and re
   render(<PlayLocalLibrary onSelect={onSelect} />);
   expect(vi.mocked(readSavedPlayLocalSong)).not.toHaveBeenCalled();
   await user.click(await screen.findByRole("button", { name: "Open Moon Signal" }));
-  const expert = await screen.findByRole("button", { name: "Play EXPERT · 11+" });
+  const expert = await screen.findByRole("button", { name: "Play Expert · 11+" });
   expect(readSavedPlayLocalSong).toHaveBeenCalledExactlyOnceWith(1);
   expect(onSelect).not.toHaveBeenCalled();
   await user.click(expert);
@@ -162,7 +162,7 @@ test("saves only the approved files on click, reopens them after remount, and re
   await waitFor(() => expect(screen.queryByRole("button", { name: "Open Moon Signal" })).toBeNull());
   expect(removeSavedPlayLocalSong).toHaveBeenCalledExactlyOnceWith(1);
   expect(screen.getByRole("button", { name: "Open Another Song" })).toBeTruthy();
-  expect(screen.queryByRole("button", { name: /Play EXPERT/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /Play Expert/ })).toBeNull();
 });
 
 test("re-inspects stored original files rather than trusting the saved title or previous difficulty list", async () => {
@@ -173,7 +173,7 @@ test("re-inspects stored original files rather than trusting the saved title or 
   render(<PlayLocalLibrary onSelect={onSelect} />);
   await user.click(await screen.findByRole("button", { name: "Open Moon Signal" }));
   expect((await screen.findByRole("alert")).textContent).toMatch(/damaged/);
-  expect(screen.queryByRole("button", { name: /Play EXPERT/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /Play Expert/ })).toBeNull();
   expect(onSelect).not.toHaveBeenCalled();
 });
 
@@ -184,7 +184,7 @@ test("temporary playback remains usable if IndexedDB is unavailable or a save ex
   const { unmount } = render(<PlayLocalLibrary onSelect={onSelect} />);
   await screen.findByText(/Local storage is unavailable/);
   choose(looseInput(), [maidata(), wav()]);
-  await user.click(await screen.findByRole("button", { name: /Play EXPERT/ }));
+  await user.click(await screen.findByRole("button", { name: /Play Expert/ }));
   expect(screen.queryByRole("button", { name: "Save on this device" })).toBeNull();
   expect(onSelect).toHaveBeenCalledTimes(1);
   unmount();
@@ -193,6 +193,6 @@ test("temporary playback remains usable if IndexedDB is unavailable or a save ex
   choose(looseInput(), [maidata(), wav()]);
   await user.click(await screen.findByRole("button", { name: "Save on this device" }));
   expect((await screen.findByRole("alert")).textContent).toMatch(/not enough room/);
-  await user.click(screen.getByRole("button", { name: /Play EXPERT/ }));
+  await user.click(screen.getByRole("button", { name: /Play Expert/ }));
   expect(onSelect).toHaveBeenCalledTimes(2);
 });

@@ -2,7 +2,7 @@ import { CHART_IMPORT_ERROR_CODES } from "@/shared/charts";
 import { chartEntryStagingPath, inspectChartPackage, normalizeChartEntryPath, type ChartInspection } from "../server/charts/package-validation";
 import { ChartImportError } from "../server/charts/errors";
 import sharp from "sharp";
-import { CHART_SHARP_VERSION, CHART_VIPS_VERSION } from "../server/charts/recipe";
+import { CHART_SHARP_VERSION, CHART_VIPS_VERSION, LEGACY_SHARP_VERSION, LEGACY_VIPS_VERSION } from "../server/charts/recipe";
 import { StorageError } from "../server/storage/errors";
 import { withNativeSlot } from "./native-slot";
 import { readFile, rm, stat } from "node:fs/promises";
@@ -12,7 +12,8 @@ import { validateChartPreviewManifest, readChartArtifactManifest, chartManifestB
 
 /** No source contents on stdout/stderr; a bounded sidecar carries only validated summary/manifest. */
 export async function processChart(inputPath: string, outputPath: string, signal?: AbortSignal,
-  onChildState?: (state: "started" | "reaped") => void, entriesDirectory?: string): Promise<ChartInspection> {
+  onChildState?: (state: "started" | "reaped") => void, entriesDirectory?: string,
+  runtime: "current" | "legacy" = "current"): Promise<ChartInspection> {
   assertChartRuntime();
   return withNativeSlot(async signal => {
     let child: ReturnType<typeof Bun.spawn> | undefined;
@@ -22,7 +23,12 @@ export async function processChart(inputPath: string, outputPath: string, signal
     const kill = () => child?.kill("SIGKILL");
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      child = Bun.spawn({cmd:[process.execPath,fileURLToPath(new URL("./chart-child.ts",import.meta.url)),inputPath,outputPath,...(entriesDirectory ? [entriesDirectory] : [])],stdin:"ignore",stdout:"ignore",stderr:"ignore"});
+      const preload = runtime === "legacy" ? ["--preload", fileURLToPath(new URL("./legacy-sharp.ts", import.meta.url))] : [];
+      child = Bun.spawn({
+        cmd: [process.execPath, ...preload, fileURLToPath(import.meta.url), inputPath, outputPath, runtime,
+          ...(entriesDirectory ? [entriesDirectory] : [])],
+        stdin: "ignore", stdout: "ignore", stderr: "ignore",
+      });
       onChildState?.("started");
       timer = setTimeout(()=>{timedOut=true;kill();},30_000);
       signal.addEventListener("abort",kill,{once:true});
@@ -75,15 +81,16 @@ export async function processChart(inputPath: string, outputPath: string, signal
     }
   },signal);
 }
-function assertChartRuntime() {
-  if(sharp.versions.sharp !== CHART_SHARP_VERSION || sharp.versions.vips !== CHART_VIPS_VERSION)
+function assertChartRuntime(legacy = false) {
+  if(sharp.versions.sharp !== (legacy ? LEGACY_SHARP_VERSION : CHART_SHARP_VERSION) ||
+    sharp.versions.vips !== (legacy ? LEGACY_VIPS_VERSION : CHART_VIPS_VERSION))
     throw new StorageError(503,"STORAGE_INCONSISTENT");
 }
 
 if(import.meta.main) {
   try {
-    assertChartRuntime();
-    const result = await inspectChartPackage(process.argv[2],process.argv[3],undefined,process.argv[4]);
+    assertChartRuntime(process.argv[4] === "legacy");
+    const result = await inspectChartPackage(process.argv[2],process.argv[3],undefined,process.argv[5]);
     await Bun.write(`${process.argv[3]}.json`,JSON.stringify(result));
   } catch(error) {
     const index = error instanceof ChartImportError ? CHART_IMPORT_ERROR_CODES.indexOf(error.code) : -1;

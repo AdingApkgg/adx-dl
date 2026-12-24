@@ -46,6 +46,12 @@ bun run test:catalog   # 构建器测试(python unittest,运行于 pipeline)
 
 > 也可进入子包直接操作,例如 `cd apps/web && bun run dev`。
 
+## 主站 UI
+
+主站沿用已发布 iNote 的路由和导航，界面遵循 [Material Design 2 项目规范](docs/design-system/README.md)。核对生产版本时，以远程 `inote-live` 标签为准。主站和共享包用 Base UI，新增组件通过 [shadcn CLI](https://ui.shadcn.com/docs/cli) 的 `base-vega` 模板生成。社区站沿用自己的 Kumo 组件。
+
+在根目录执行 `bun run shadcn info` 检查路径。先用 `bun run shadcn add checkbox --dry-run` 预览变更，再用 `bun run shadcn add checkbox` 添加到 `packages/ui/src/components/`。更新已有组件前用 `bun run shadcn add button --diff` 检查差异，保留本地的样式、动效、焦点和全屏挂载逻辑。在主站 `/ui` 验证组件的亮色、暗色、键盘和触控状态。
+
 ## 分语言 Pages
 
 [源码仓](https://github.com/AdingApkgg/adx-dl)统一维护站点和目录；分站分别发布到 `inote-zh`、`inote-zht`、`inote-ja`、`inote-en`、`inote-id`、`inote-vi`、`inote-ko`、`inote-ms`、`inote-fil`。页面语言由域名决定，每个站都直接使用 `/guide`、`/charts/...` 等路径。`zht` 是仓库和构建代码，页面语言标签仍是 `zh-Hant`。

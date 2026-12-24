@@ -6,6 +6,7 @@ import { retentionFact } from "@/shared/chart-journal";
 import { COMPACT_AVATAR_PATH, compactAvatarUrl } from "@/shared/avatar";
 import { avatarCas, avatarCasObjects } from "../db/schema/avatar-cas";
 import { awaitChartJournal } from "../charts/publication-journal";
+import { compatibleRecipeBuilds } from "../charts/recipe";
 import { publicationDto } from "../charts/service";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { fromDrizzle, type PgBoss } from "pg-boss";
@@ -27,13 +28,7 @@ import {
   user,
   userAvatars,
 } from "../db/schema";
-import {
-  MEDIA_PURGE_QUEUE,
-  STORAGE_INGEST_QUEUE,
-  MEDIA_AVATAR_QUEUE,
-  STORAGE_FINALIZE_QUEUE,
-  STORAGE_CLEANUP_QUEUE,
-} from "../jobs/queues";
+import { MEDIA_PURGE_QUEUE, STORAGE_CLEANUP_QUEUE } from "../jobs/queues";
 import type { DeletionHandler } from "../services/user-deletion";
 import type { DbTransaction, StorageContext } from "./contracts";
 import {
@@ -220,7 +215,7 @@ export async function restoreStorageAvatar(
     a.recipe.sourceBlobId !== a.blob.id ||
     a.recipe.state !== "ready" ||
     a.recipe.recipe !== "avatar-v1" ||
-    a.recipe.recipeBuild !== ctx.config.recipeBuild ||
+    !compatibleRecipeBuilds(ctx, "avatar").includes(a.recipe.recipeBuild) ||
     a.output.state !== "ready" ||
     a.publication.state === "revoking" ||
     a.publication.state === "blocked"

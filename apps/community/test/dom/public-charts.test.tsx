@@ -128,7 +128,7 @@ test("public detail exposes original download, selected version, author and sile
   expect(screen.getByRole("link", { name: /发布者：Alice/ }).getAttribute("href")).toBe("/u/1");
   expect(screen.getByText("公开版本 ID：selected")).toBeTruthy();
   expect(screen.getByText("未附带（可静音预览）")).toBeTruthy();
-  expect((within(document.getElementById("chart-preview")!).getByRole("option", { name: /MASTER/ }) as HTMLOptionElement).disabled).toBe(true);
+  expect((within(document.getElementById("chart-preview")!).getByRole("option", { name: /Master/ }) as HTMLOptionElement).disabled).toBe(true);
 });
 test("empty catalog remains understandable", () => {
   render(<MemoryRouter><Catalog loaderData={{ items: [], nextCursor: null }} /></MemoryRouter>);
@@ -221,8 +221,8 @@ test("detail metadata derives only published snapshot and catalog cursor pages a
 test("public card difficulty pills name the playable difficulty without relying on color", () => {
   render(<MemoryRouter><Catalog loaderData={{ items: [chart], nextCursor: null }} /></MemoryRouter>);
   const link = screen.getByRole("link", { name: /Published title/ });
-  expect(link.textContent).toContain("EXPERT");
-  expect(link.textContent).toContain("MASTER");
+  expect(link.textContent).toContain("Expert");
+  expect(link.textContent).toContain("Master");
   expect(link.textContent).toContain("12+");
   expect(link.textContent).toContain("暂不支持预览");
 });

@@ -268,8 +268,8 @@ export function HomePageView({ catalog, locale = "zh" }: HomePageViewProps) {
             <div className={styles.brandLockup}>
               <BrandMark className="size-10" />
               <span className={styles.brandCopy}>
-                <span className={styles.brandName}>INOTE CHARTS</span>
-                <span className={styles.brandMeta}>INOTE COMMUNITY LIBRARY</span>
+                <span className={styles.brandName}>iNote Charts</span>
+                <span className={styles.brandMeta}>iNote Community Library</span>
               </span>
             </div>
             <HomeNoticeStrip locale={locale} className="-mt-4 mb-5 md:-mt-6" />
@@ -385,11 +385,9 @@ export function HomePageView({ catalog, locale = "zh" }: HomePageViewProps) {
                   <p className={styles.sectionDescription}>{home.branchesDescription}</p>
                 </div>
               </div>
-              <Button variant="ghost" size="sm" asChild>
-                <Link href={versionsHref}>
-                  {home.versionsCta}
-                  <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
-                </Link>
+              <Button variant="ghost" size="sm" nativeButton={false} role="link" render={<Link href={versionsHref} />}>
+                {home.versionsCta}
+                <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
               </Button>
             </Reveal>
             <RevealGroup
@@ -424,11 +422,9 @@ export function HomePageView({ catalog, locale = "zh" }: HomePageViewProps) {
                   <p className={styles.sectionDescription}>{home.genresDescription}</p>
                 </div>
               </div>
-              <Button variant="ghost" size="sm" asChild>
-                <Link href={searchHref}>
-                  {home.viewMore}
-                  <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
-                </Link>
+              <Button variant="ghost" size="sm" nativeButton={false} role="link" render={<Link href={searchHref} />}>
+                {home.viewMore}
+                <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
               </Button>
             </Reveal>
             <RevealGroup
@@ -463,11 +459,9 @@ export function HomePageView({ catalog, locale = "zh" }: HomePageViewProps) {
           </div>
           {/* The rail shows one page of an import batch; /changelog is where
               the rest of that batch — and every earlier one — lives. */}
-          <Button variant="ghost" size="sm" asChild>
-            <Link href={changelogHref}>
-              {home.viewMore}
-              <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
-            </Link>
+          <Button variant="ghost" size="sm" nativeButton={false} role="link" render={<Link href={changelogHref} />}>
+            {home.viewMore}
+            <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
           </Button>
         </Reveal>
         <RevealGroup
@@ -500,11 +494,9 @@ export function HomePageView({ catalog, locale = "zh" }: HomePageViewProps) {
             </div>
             <div className={styles.discoveryActions}>
               <RandomChartButton locale={locale} label={home.randomCta} />
-              <Button variant="ghost" size="sm" asChild>
-                <Link href={searchHref}>
-                  {home.viewMore}
-                  <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
-                </Link>
+              <Button variant="ghost" size="sm" nativeButton={false} role="link" render={<Link href={searchHref} />}>
+                {home.viewMore}
+                <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
               </Button>
             </div>
           </Reveal>
@@ -751,8 +743,13 @@ export function ChartDetailPageView({
               <Button size="touch" disabled><DownloadIcon data-icon="inline-start" aria-hidden="true" />{detail.onsitePending}</Button>
             ) : null}
             {(entry.download_mode === "external" || entry.download_mode === "mixed") && entry.source_url ? (
-              <Button size="touch" variant={entry.download_mode === "external" ? "default" : "ghost"} asChild>
-                <a href={entry.source_url} target="_blank" rel="noreferrer"><ExternalLinkIcon data-icon="inline-start" aria-hidden="true" />{detail.sourceLink}</a>
+              <Button
+                size="touch" variant={entry.download_mode === "external" ? "default" : "ghost"}
+                nativeButton={false}
+                role="link"
+                render={<a href={entry.source_url} target="_blank" rel="noreferrer" />}
+              >
+                <ExternalLinkIcon data-icon="inline-start" aria-hidden="true" />{detail.sourceLink}
               </Button>
             ) : null}
             <details className="border-t border-border/60 text-xs text-muted-foreground">

@@ -2,6 +2,9 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { strToU8, zipSync } from "fflate";
+import { AVATAR_RECIPE_BUILD } from "../server/charts/recipe";
+import { processChart } from "./chart-child";
 import { processAvatar, processCompactAvatar } from "./avatar-process";
 let dir: string;
 beforeAll(async () => {
@@ -228,6 +231,7 @@ test("actual native process hard timeout is 30 seconds and releases capacity", a
 test("actual recipe build is accepted by production media env validation", async () => {
   const { parseStorageEnv } = await import("../server/storage/env");
   const { RECIPE_BUILD } = await import("./image-child");
+  expect(RECIPE_BUILD).toBe(AVATAR_RECIPE_BUILD);
   const config = parseStorageEnv(
     {
       PUBLIC_ORIGIN: "https://community.example.test",
@@ -257,6 +261,22 @@ test("a child spawn failure releases worker capacity for the next actual process
   await expect(
     processAvatar(fixture("safe.png"), join(dir, "after-spawn-fail.jpg")),
   ).resolves.toMatchObject({ width: 512 });
+});
+
+test("legacy rebuilds reproduce pre-upgrade CMYK avatar and chart bytes without changing new uploads", async () => {
+  const cmyk = fixture("own-cmyk.jpg");
+  const zip = join(dir, "legacy-cover.zip");
+  await Bun.write(zip, zipSync({
+    "maidata.txt": strToU8("&title=Legacy Cover\n&inote_4=(120){4}1,2,E\n"),
+    "bg.jpg": await Bun.file(cmyk).bytes(),
+  }, { level: 0 }));
+  // Reference digests from Sharp 0.35.5 / libvips 8.18.7 before the dependency update.
+  const avatar = await processAvatar(cmyk, join(dir, "old.jpg"), undefined, undefined, "legacy");
+  const chart = await processChart(zip, join(dir, "old.preview"), undefined, undefined, undefined, "legacy");
+  expect(avatar.hash).toBe("8451bb88c577f3004a44c8810e6106386107917e1f47b60651cec4dcb74206ba");
+  expect(chart.artifact.sha256).toBe("90101450c3d7ae5d13dd38085711e17907ca5f36c039d6595a276f2427b4d76e");
+  expect((await processAvatar(cmyk, join(dir, "new.jpg"))).hash).not.toBe(avatar.hash);
+  expect((await processChart(zip, join(dir, "new.preview"))).artifact.sha256).not.toBe(chart.artifact.sha256);
 });
 
 test("native CMYK conversion and synthetic GPS rotation strip all metadata", async () => {
@@ -325,8 +345,8 @@ test("native CMYK conversion and synthetic GPS rotation strip all metadata", asy
     const expected =
       name === "own-cmyk.jpg"
         ? [
-            [232, 0, 0],
-            [28, 60, 139],
+            [232, 1, 21],
+            [27, 60, 141],
           ]
         : [
             [0, 0, 255],

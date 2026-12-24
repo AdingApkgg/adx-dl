@@ -91,7 +91,7 @@ function MoreNavigation({ workspace, libraryHref, current = false, iconOnly = fa
 function SiteBrand({ showSubtitle = true }: { showSubtitle?: boolean }) {
   return <NavigationLink to={localizeHref("/")} className="community-brand" aria-label={m.site_name()}>
     <span className="community-brand-mark"><BrandMark /></span>
-    <span><span className="community-brand-name">INOTE</span>{showSubtitle ? <span className="community-brand-subtitle">{m.ui_brand_subtitle()}</span> : null}</span>
+    <span><span className="community-brand-name">iNote</span>{showSubtitle ? <span className="community-brand-subtitle">{m.ui_brand_subtitle()}</span> : null}</span>
   </NavigationLink>;
 }
 

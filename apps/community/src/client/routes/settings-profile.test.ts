@@ -100,7 +100,7 @@ describe("个人资料页", () => {
     expect(html).not.toContain('name="countryRegion"');
     expect(html).toContain(m.profile_live_precision());
     for (const name of ["country", "os", "browser"]) {
-      expect(html).toMatch(new RegExp('<input\\b(?=[^>]*name="' + name + '")(?![^>]*checked)[^>]*>'));
+      expect(html).toMatch(new RegExp(`<input\\b(?=[^>]*name="${name}")(?![^>]*checked)[^>]*>`));
     }
     expect(html).toContain(m.profile_device_preview());
     expect(html).not.toContain(`aria-label="${m.settings_device_current()}"`);

@@ -54,6 +54,7 @@ type Options = {
 
 const KEYS = ["tap", "hold", "slide-head"] as const;
 const NO_SENSOR = "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=";
+const JUDGMENT_LABELS: Record<Judgment, string> = { critical: "Critical", perfect: "Perfect", great: "Great", good: "Good", miss: "Miss" };
 const JUDGMENT_COLORS: Record<Judgment, string> = { critical: "#f4f789", perfect: "#fbc370", great: "#f7a6e0", good: "#a7f3d0", miss: "#fda4af" };
 
 export function createWmPlayer(options: Options): Player {
@@ -368,7 +369,7 @@ export function createWmPlayer(options: Options): Player {
             cabinetFlashes.set(note.button, { color: JUDGMENT_COLORS[grade], until: performance.now() + 130 });
           }
           if (!settings.feedback) return;
-          flashes.push({ note, name: `${grade.toUpperCase()}${grade === "miss" || grade === "critical" ? "" : early ? " FAST" : " LATE"}`, color: JUDGMENT_COLORS[grade], until: performance.now() + 330 });
+          flashes.push({ note, name: `${JUDGMENT_LABELS[grade]}${grade === "miss" || grade === "critical" ? "" : early ? " Fast" : " Late"}`, color: JUDGMENT_COLORS[grade], until: performance.now() + 330 });
           if (flashes.length > 16) flashes.shift();
         },
       } }, BASE_APPROACH_TIME_MS / (settings.speed * HI_SPEED_CONVERSION_FACTOR) / 1000);

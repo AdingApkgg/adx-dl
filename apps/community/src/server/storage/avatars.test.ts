@@ -9,15 +9,18 @@ import {
   mediaPurgeRequests,
   storageUsage,
   blobBlocks,
+  blobDerivatives,
   storageMaintenance,
   storageTombstones,
 } from "../db/schema";
 import { resetTestDatabase } from "../testing/test-db";
+import { RECIPE_BUILD } from "../../media-worker/image-child";
+import { compatibleRecipeBuilds } from "../charts/recipe";
 import { readyContext, readyOwner, readyFile } from "../../../test/storage/ready-file";
 import { cleanupStorageFixture, storageFixtureConfig } from "../../../test/storage/fixture";
 import { createS3Driver } from "./s3";
 import { setAvatar } from "./avatars";
-import { deleteFile } from "./files";
+import { deleteFile, resolvePrivateFile } from "./files";
 import { avatarCas, avatarCasObjects } from "../db/schema/avatar-cas";
 import { publishedCompactAvatar } from "./avatar-cas-queries";
 import { readCompactAvatarInput, saveCompactAvatar } from "./avatar-cas";
@@ -48,6 +51,33 @@ async function own() {
   owners.push(id);
   return id;
 }
+test("legacy avatar selection and preview prefer the current ready build once available", async () => {
+  const ctx = { ...fixture.ctx, config: { ...fixture.ctx.config, recipeBuild: RECIPE_BUILD } };
+  const [, previous] = compatibleRecipeBuilds(ctx, "avatar");
+  const id = await own();
+  const old = await readyFile({ ...ctx, config: { ...ctx.config, recipeBuild: previous } }, fixture.policy.id, id);
+  const input = { fileId: old.file.id, expectedRevision: 0 };
+  await expect(resolvePrivateFile(fixture.ctx, id, old.file.id, "preview")).rejects.toMatchObject({ status: 404 });
+  await expect(setAvatar(fixture.ctx, id, input, crypto.randomUUID())).rejects.toMatchObject({ code: "PROCESSING_FAILED" });
+
+  const [next] = await ctx.db.insert(blobDerivatives).values({
+    sourceBlobId: old.blob.id, recipe: "avatar-v1", recipeBuild: RECIPE_BUILD, state: "pending",
+  }).returning();
+  expect((await resolvePrivateFile(ctx, id, old.file.id, "preview")).sha256).toBe(old.derived.outputSha256);
+  expect(await setAvatar(ctx, id, input, crypto.randomUUID())).toEqual({
+    image: `/media/${old.derived.outputSha256}.jpg`, avatarRevision: 1,
+  });
+
+  const fresh = await readyFile(ctx, fixture.policy.id, id);
+  await ctx.db.update(blobDerivatives).set({ state: "ready", derivedObjectId: fresh.derived.id })
+    .where(eq(blobDerivatives.id, next.id));
+  expect((await resolvePrivateFile(ctx, id, old.file.id, "preview")).sha256).toBe(fresh.derived.outputSha256);
+  expect(await setAvatar(ctx, id, { ...input, expectedRevision: 1 }, crypto.randomUUID())).toEqual({
+    image: `/media/${fresh.derived.outputSha256}.jpg`, avatarRevision: 2,
+  });
+  const [stored] = await ctx.db.select().from(userAvatars).where(eq(userAvatars.userId, id));
+  expect(stored.derivativeId).toBe(next.id);
+});
 test("revision, lost-response replay, distinct remove digest, same-file no-op and 24h retention", async () => {
   const { ctx, policy } = fixture;
   const id = await own();

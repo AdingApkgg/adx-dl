@@ -50,7 +50,7 @@ export function topicHash(t:Pick<TopicRow,"title"|"body"|"linked_chart_ids">) { 
 export function messageHash(m:Pick<MessageRow,"body"|"difficulty"|"timestamp_ms"|"root_id"|"reply_to_id"|"topic_id"|"chart_id"|"version_id">) { return communityHash({body:m.body,difficulty:m.difficulty,timestampMs:m.timestamp_ms,rootId:m.root_id,replyToId:m.reply_to_id,topicId:m.topic_id,chartId:m.chart_id,versionId:m.version_id}); }
 export async function factMatches(db:Handle,entity:"topic"|"message",r:TopicRow|MessageRow) {
  const f=await readCommunityFact(db,entity,r.id);
- if(!f || f.fact.state!=="visible" || f.fact.revision!==r.revision || f.fact.hash!==r.content_hash || r.state!=="visible" || !r.body) return false;
+ if(f?.fact.state!=="visible" || f.fact.revision!==r.revision || f.fact.hash!==r.content_hash || r.state!=="visible" || !r.body) return false;
  const [barrier]=await rows<{n:number}>(db,sql`select ${exported} n`);
  if(f.sequence>Number(barrier?.n??0)) return false;
  return f.fact.hash===(entity==="topic"?topicHash(r as TopicRow):messageHash(r as MessageRow));

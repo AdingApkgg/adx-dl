@@ -351,17 +351,19 @@ export function BatchDownloadBar({
                 {percent > 0 ? ` · ${percent}%` : null}
               </Button>
               <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="touch"
-                    aria-label={tray.sourcePicker.switchAndRestart}
-                    title={tray.sourcePicker.restartHint}
-                  >
-                    <ArrowLeftRightIcon data-icon="inline-start" />
-                    {tray.sourcePicker.switchAndRestart}
-                  </Button>
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="touch"
+                      aria-label={tray.sourcePicker.switchAndRestart}
+                      title={tray.sourcePicker.restartHint}
+                    />
+                  }
+                >
+                  <ArrowLeftRightIcon data-icon="inline-start" />
+                  {tray.sourcePicker.switchAndRestart}
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
                   align="end"
@@ -418,18 +420,20 @@ export function BatchDownloadBar({
                 ) : null}
               </Button>
               <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-touch"
-                    disabled={!canDownload || isBusy}
-                    aria-label={tray.optionsLabel}
-                    title={tray.optionsLabel}
-                    className="min-h-11"
-                  >
-                    <SlidersHorizontalIcon />
-                  </Button>
+                <DropdownMenuTrigger
+                  disabled={!canDownload || isBusy}
+                  render={
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-touch"
+                      aria-label={tray.optionsLabel}
+                      title={tray.optionsLabel}
+                      className="min-h-11"
+                    />
+                  }
+                >
+                  <SlidersHorizontalIcon />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
                   align="end"
@@ -442,12 +446,13 @@ export function BatchDownloadBar({
                     copy={tray.sourcePicker}
                   />
                   <DropdownMenuSeparator />
-                  <DropdownMenuLabel>{detail.downloadFormatLabel}</DropdownMenuLabel>
                   <DropdownMenuRadioGroup value={preferredFormat} onValueChange={(value) => { setPendingFormat(null); setPreferredFormat(value as BatchArchiveFormat); }}>
+                    <DropdownMenuLabel>{detail.downloadFormatLabel}</DropdownMenuLabel>
                     {BATCH_FORMATS.map((format) => (
                       <DropdownMenuRadioItem
                         key={format}
                         value={format}
+                        closeOnClick
                         className="justify-between gap-4"
                       >
                         <span className="font-mono">.{format}</span>
@@ -460,7 +465,6 @@ export function BatchDownloadBar({
                     ))}
                   </DropdownMenuRadioGroup>
                   <DropdownMenuSeparator />
-                  <DropdownMenuLabel>{tray.groupingLabel}</DropdownMenuLabel>
                   <DropdownMenuRadioGroup
                     value={individual ? "individual" : grouping}
                     onValueChange={(value) => {
@@ -468,19 +472,20 @@ export function BatchDownloadBar({
                       if (value !== "individual") setGrouping(value === "genre" ? "genre" : "version");
                     }}
                   >
+                    <DropdownMenuLabel>{tray.groupingLabel}</DropdownMenuLabel>
                     <DropdownMenuRadioItem
                       value="version"
-                      onSelect={(event) => event.preventDefault()}
+                      closeOnClick={false}
                     >
                       {tray.groupingVersion}
                     </DropdownMenuRadioItem>
                     <DropdownMenuRadioItem
                       value="genre"
-                      onSelect={(event) => event.preventDefault()}
+                      closeOnClick={false}
                     >
                       {tray.groupingGenre}
                     </DropdownMenuRadioItem>
-                    <DropdownMenuRadioItem value="individual" onSelect={(event) => event.preventDefault()}>
+                    <DropdownMenuRadioItem value="individual" closeOnClick={false}>
                       {tray.downloadIndividual}
                     </DropdownMenuRadioItem>
                   </DropdownMenuRadioGroup>

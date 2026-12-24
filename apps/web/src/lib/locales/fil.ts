@@ -2,8 +2,8 @@ import type { SiteDictionary } from "../i18n";
 
 export const fil = {
   localeLabel: "Filipino",
-  siteName: "INOTE Chart Archive",
-  siteNameLong: "INOTE Chart Archive",
+  siteName: "iNote Chart Archive",
+  siteNameLong: "iNote Chart Archive",
   nav: {
     home: "Home",
     browse: "Mag-browse",
@@ -111,7 +111,7 @@ export const fil = {
     heroTitle: "Hanapin ang susunod mong chart para sa Simai.",
     heroDescription:
       "Maghanap, mag-preview, at mag-download ng mga chart mula sa komunidad. Mag-browse ayon sa bersyon o genre, tapos i-import ang mga chart sa AstroDX.",
-    title: "INOTE Chart Archive: pag-browse, pag-index, at pag-download ng mga chart.",
+    title: "iNote Chart Archive: pag-browse, pag-index, at pag-download ng mga chart.",
     description:
       "Maghanap, mag-preview, at mag-download ng mga chart ng maimai, tapos i-import ang mga ito sa AstroDX simulator sa isang click. Mag-browse ayon sa bersyon o genre, o kunin ang buong set nang sabay-sabay.",
     searchCta: "Maghanap sa catalog",
@@ -166,7 +166,7 @@ export const fil = {
       {
         id: "what-is-astrodx",
         q: "Ano ang AstroDX?",
-        a: "Ang AstroDX ay simulator na ginawa ng komunidad para sa mga rhythm game chart na estilo ng maimai. Ang site na ito, ang INOTE Chart Archive, ay hindi opisyal na index ng mga AstroDX chart na may metadata, cover art, at mga link sa pag-download.",
+        a: "Ang AstroDX ay simulator na ginawa ng komunidad para sa mga rhythm game chart na estilo ng maimai. Ang site na ito, ang iNote Chart Archive, ay hindi opisyal na index ng mga AstroDX chart na may metadata, cover art, at mga link sa pag-download.",
       },
       {
         id: "what-is-maimai-dx",
@@ -293,7 +293,7 @@ export const fil = {
     clearSelection: "Alisin ang napili",
     selectedCount: (count) => `${count} ang napili`,
     batchDownload: "I-download",
-    batchDefaultName: "INOTE Charts",
+    batchDefaultName: "iNote Charts",
     levelFilterLabel: "I-filter ayon sa level",
     allLevels: "Lahat ng level",
     levelOption: (level) => `Level ${level}`,
@@ -620,7 +620,7 @@ export const fil = {
     placeholder: "Pansamantalang cover ng AstroDX",
   },
   footer: {
-    description: "INOTE 谱面资源 — hindi opisyal na index ng mga chart mula sa remote na directory.",
+    description: "iNote 谱面资源 — hindi opisyal na index ng mga chart mula sa remote na directory.",
     lastUpdated: (date) => `Huling update ng catalog: ${date}`,
     disclaimer:
       "Hindi opisyal na archive na gawa ng mga fan. Pag-aari ng kani-kanilang may-ari ang AstroDX at maimai.",
@@ -868,16 +868,16 @@ export const fil = {
     community:
       "Sumali sa komunidad ng mga manlalaro ng AstroDX sa aming QQ group at Telegram group. Pag-usapan ang mga chart ng maimai, mag-report ng mga problema, at subaybayan ang mga update sa site na ito at sa AstroDX simulator.",
     donate:
-      "Kung nakakatulong sa iyo ang INOTE Chart Archive, puwede mo itong suportahan sa pamamagitan ng WeChat Pay, Alipay, Afdian, Patreon, Ko-fi, PayPal, Liberapay, o USDT (TRC20) para makatulong sa gastos sa mga server at bandwidth.",
+      "Kung nakakatulong sa iyo ang iNote Chart Archive, puwede mo itong suportahan sa pamamagitan ng WeChat Pay, Alipay, Afdian, Patreon, Ko-fi, PayPal, Liberapay, o USDT (TRC20) para makatulong sa gastos sa mga server at bandwidth.",
     about:
-      "Tungkol sa INOTE Chart Archive: para saan ang hindi opisyal na site na ito para sa mga AstroDX chart, kung paano ito pinapanatili at kung paano kami makokontak, ang open-source repository at tech stack nito, mga pagkilala, at disclaimer.",
+      "Tungkol sa iNote Chart Archive: para saan ang hindi opisyal na site na ito para sa mga AstroDX chart, kung paano ito pinapanatili at kung paano kami makokontak, ang open-source repository at tech stack nito, mga pagkilala, at disclaimer.",
     guide:
       "Pagsisimula sa AstroDX: pag-install sa Android at iOS, paghahanap at pag-download ng mga chart dito (pagkakaiba ng .adx, .zip, at .tar.gz at kung ano ang idinadagdag ng BGA), pag-import sa bawat platform, at pag-aayos ng mga natigil na download, mga archive na ayaw bumukas, at mga nawawalang chart o audio.",
     music:
-      "Library ng musika ng INOTE Chart Archive: pakinggan nang tuloy-tuloy ang audio sa catalog ayon sa bersyon ng maimai DX, kahit lumipat ka ng pahina. Puwede kang magpalit ng bersyon, mag-shuffle, o mag-repeat kahit kailan.",
+      "Library ng musika ng iNote Chart Archive: pakinggan nang tuloy-tuloy ang audio sa catalog ayon sa bersyon ng maimai DX, kahit lumipat ka ng pahina. Puwede kang magpalit ng bersyon, mag-shuffle, o mag-repeat kahit kailan.",
     changelog:
-      "Changelog ng INOTE Chart Archive: bawat batch ng mga bagong AstroDX chart ayon sa petsa ng pag-import, ang mga bersyon ng maimai DX na sakop ng bawat batch, at kung ilang chart ang idinagdag nito.",
+      "Changelog ng iNote Chart Archive: bawat batch ng mga bagong AstroDX chart ayon sa petsa ng pag-import, ang mga bersyon ng maimai DX na sakop ng bawat batch, at kung ilang chart ang idinagdag nito.",
     notices:
-      "Mga anunsyo ng INOTE Chart Archive: iskedyul ng maintenance, mga pagbabago sa mirror, paglipat ng data, at iba pang anunsyo.",
+      "Mga anunsyo ng iNote Chart Archive: iskedyul ng maintenance, mga pagbabago sa mirror, paglipat ng data, at iba pang anunsyo.",
   },
 } satisfies SiteDictionary;

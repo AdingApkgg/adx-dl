@@ -490,17 +490,19 @@ export function DownloadDock({ locale }: { locale: Locale }) {
                                     {job.status === "error" ? tray.retry : tray.resume}
                                   </motion.button>
                                   <DropdownMenu>
-                                    <DropdownMenuTrigger asChild>
-                                      <motion.button
-                                        type="button"
-                                        whileTap={getPressTarget(reducedMotion)}
-                                        aria-label={tray.sourcePicker.switchAndRestart}
-                                        title={tray.sourcePicker.restartHint}
-                                        className={cn(DOCK_ICON_BUTTON_CLASS, "w-auto gap-2 border border-border px-3 text-xs")}
-                                      >
-                                        <ArrowLeftRightIcon className="size-3.5" />
-                                        {tray.sourcePicker.switchAndRestart}
-                                      </motion.button>
+                                    <DropdownMenuTrigger
+                                      render={
+                                        <motion.button
+                                          type="button"
+                                          whileTap={getPressTarget(reducedMotion)}
+                                          aria-label={tray.sourcePicker.switchAndRestart}
+                                          title={tray.sourcePicker.restartHint}
+                                          className={cn(DOCK_ICON_BUTTON_CLASS, "w-auto gap-2 border border-border px-3 text-xs")}
+                                        />
+                                      }
+                                    >
+                                      <ArrowLeftRightIcon className="size-3.5" />
+                                      {tray.sourcePicker.switchAndRestart}
                                     </DropdownMenuTrigger>
                                     <DropdownMenuContent
                                       data-material-download-menu

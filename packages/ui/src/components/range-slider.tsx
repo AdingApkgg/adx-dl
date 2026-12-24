@@ -1,9 +1,9 @@
 "use client"
 
-import type * as React from "react"
-import { Slider as SliderPrimitive } from "radix-ui"
+import { DirectionProvider } from "@base-ui/react/direction-provider"
+import { Slider as SliderPrimitive } from "@base-ui/react/slider"
 
-import { cn } from "../lib/utils"
+import { cn, type StyledProps } from "../lib/utils"
 
 /**
  * A two-thumb range slider whose track is a gradient.
@@ -28,8 +28,9 @@ function RangeSlider({
   reversed = false,
   min = 0,
   max = 100,
+  step = 1,
   ...props
-}: Omit<React.ComponentProps<typeof SliderPrimitive.Root>, "value" | "defaultValue" | "dir"> & {
+}: Omit<StyledProps<typeof SliderPrimitive.Root<number[]>>, "value" | "defaultValue" | "dir"> & {
   value: number[]
   gradient: string
   /** Accessible label per thumb, e.g. (v, i) => (i === 0 ? `最低 ${v}` : `最高 ${v}`). */
@@ -44,73 +45,70 @@ function RangeSlider({
    */
   reversed?: boolean
 }) {
-  const values = props.value
+  // Base UI reads keyboard and pointer direction from context. CSS logical
+  // positions (including the thumbs) use the matching DOM direction.
+  const direction = reversed ? "rtl" : "ltr"
   const span = max - min || 1
-  const toPercent = (value: number) => ((value - min) / span) * 100
-  const lowPercent = toPercent(values[0])
-  const highPercent = toPercent(values[values.length - 1])
-  // Distance from each visual edge to the selection. Reversed, the low value is
-  // the one on the right, so the two veils swap.
-  const leadingVeil = reversed ? 100 - highPercent : lowPercent
-  const trailingVeil = reversed ? lowPercent : 100 - highPercent
+  const startVeil = ((props.value[0] - min) / span) * 100
+  const endVeil = ((max - props.value[props.value.length - 1]) / span) * 100
 
   return (
-    <SliderPrimitive.Root
-      data-slot="range-slider"
-      min={min}
-      max={max}
-      // Radix lays the track out right-to-left and adapts arrow-key direction.
-      dir={reversed ? "rtl" : "ltr"}
-      className={cn(
-        // Bottom padding leaves room for the per-thumb value labels below.
-        "relative flex w-full touch-none items-center pt-1.5 pb-5 select-none data-disabled:opacity-50",
-        className
-      )}
-      {...props}
-    >
-      <SliderPrimitive.Track
-        data-slot="range-slider-track"
-        className="relative h-2 w-full grow overflow-hidden rounded-full"
-        style={{ backgroundImage: gradient }}
+    <DirectionProvider direction={direction}>
+      <SliderPrimitive.Root
+        data-slot="range-slider"
+        min={min}
+        max={max}
+        step={step}
+        largeStep={step * 10}
+        thumbCollisionBehavior="swap"
+        dir={direction}
+        className={cn("w-full pb-3.5 select-none data-disabled:opacity-50", className)}
+        {...props}
       >
-        {/* Veils over the unselected head and tail. Decorative — the value is
-            announced by the thumbs — and pointer-transparent so a click on the
-            dimmed part still seeks the nearest thumb. */}
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-0 bg-background/75"
-          style={{ width: `${leadingVeil}%` }}
-        />
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-0 bg-background/75"
-          style={{ width: `${trailingVeil}%` }}
-        />
-      </SliderPrimitive.Track>
-      {values.map((value, index) => (
-        <SliderPrimitive.Thumb
-          key={index}
-          data-slot="range-slider-thumb"
-          aria-label={formatValue?.(value, index)}
-          className="relative block size-4 shrink-0 rounded-full border-2 border-primary bg-background shadow-sm transition-shadow hover:ring-4 hover:ring-primary/20 focus-visible:ring-4 focus-visible:ring-primary/40 focus-visible:outline-hidden"
-        >
-          {renderThumbValue ? (
-            // Rides under its own thumb so the two ends are read off where they
-            // sit, not from a separate readout. aria-hidden because the thumb's
-            // aria-label already announces the same value with its role.
+        <SliderPrimitive.Control className="relative flex h-5 w-full touch-none items-center">
+          <SliderPrimitive.Track
+            data-slot="range-slider-track"
+            className="relative h-2 w-full overflow-hidden rounded-full"
+            style={{ backgroundImage: gradient }}
+          >
             <span
               aria-hidden="true"
-              // Explicitly LTR: a reversed slider sets dir="rtl" on the root, and
-              // bidi reordering would render a level like "13+" as "+13".
-              dir="ltr"
-              className="pointer-events-none absolute top-full left-1/2 mt-1 -translate-x-1/2 text-[0.6875rem] leading-none font-medium tabular-nums text-foreground"
-            >
-              {renderThumbValue(value, index)}
-            </span>
-          ) : null}
-        </SliderPrimitive.Thumb>
-      ))}
-    </SliderPrimitive.Root>
+              className="pointer-events-none absolute inset-y-0 start-0 bg-background/75"
+              style={{ width: `${startVeil}%` }}
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 end-0 bg-background/75"
+              style={{ width: `${endVeil}%` }}
+            />
+          </SliderPrimitive.Track>
+          {props.value.map((value, index) => {
+            const label = renderThumbValue?.(value, index)
+            return (
+              <SliderPrimitive.Thumb
+                key={index}
+                index={index}
+                data-slot="range-slider-thumb"
+                aria-label={formatValue?.(value, index)}
+                aria-valuetext={label}
+                className="block size-4 shrink-0 rounded-full bg-white shadow-md2-1 ring-1 ring-black/10 transition-[color,box-shadow] duration-200 select-none not-dark:bg-clip-padding hover:ring-4 hover:ring-ring/30 has-focus-visible:ring-4 has-focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
+              >
+                {label ? (
+                  // Keep a difficulty such as "13+" in reading order in RTL.
+                  <span
+                    aria-hidden="true"
+                    dir="ltr"
+                    className="pointer-events-none absolute top-full left-1/2 mt-1 -translate-x-1/2 text-[0.6875rem] leading-none font-medium tabular-nums text-foreground"
+                  >
+                    {label}
+                  </span>
+                ) : null}
+              </SliderPrimitive.Thumb>
+            )
+          })}
+        </SliderPrimitive.Control>
+      </SliderPrimitive.Root>
+    </DirectionProvider>
   )
 }
 

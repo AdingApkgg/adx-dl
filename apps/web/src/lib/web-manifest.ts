@@ -24,42 +24,42 @@ export type WebManifest = {
  */
 const manifestCopy: Record<Locale, { shortName: string; description: string }> = {
   zh: {
-    shortName: "INOTE 谱面",
+    shortName: "iNote 谱面",
     description:
-      "INOTE 谱面资源归档与下载入口：搜索、试听、预览并下载 maimai 风格谱面，一键导入 AstroDX。",
+      "iNote 谱面资源归档与下载入口：搜索、试听、预览并下载 maimai 风格谱面，一键导入 AstroDX。",
   },
   en: {
-    shortName: "INOTE Charts",
+    shortName: "iNote Charts",
     description:
       "Chart archive and download portal for AstroDX: search, preview and download maimai-style charts, then import them in one tap.",
   },
   ja: {
-    shortName: "INOTE 譜面",
+    shortName: "iNote 譜面",
     description:
-      "INOTE 譜面のアーカイブとダウンロード入口。maimai 系譜面の検索・試聴・プレビュー・ダウンロードに対応しています。",
+      "iNote 譜面のアーカイブとダウンロード入口。maimai 系譜面の検索・試聴・プレビュー・ダウンロードに対応しています。",
   },
   zht: {
-    shortName: "INOTE 譜面庫",
-    description: "INOTE 譜面資源庫：搜尋、試聽、預覽及下載 maimai 風格的譜面，並一鍵匯入 AstroDX。",
+    shortName: "iNote 譜面庫",
+    description: "iNote 譜面資源庫：搜尋、試聽、預覽及下載 maimai 風格的譜面，並一鍵匯入 AstroDX。",
   },
   id: {
-    shortName: "Chart INOTE",
+    shortName: "Chart iNote",
     description: "Arsip chart AstroDX: cari, pratinjau, dan unduh chart bergaya maimai, lalu impor ke AstroDX dengan sekali ketuk.",
   },
   vi: {
-    shortName: "Kho chart INOTE",
+    shortName: "Kho chart iNote",
     description: "Kho chart cho AstroDX: tìm, xem trước và tải chart phong cách maimai, rồi nhập vào AstroDX chỉ với một lần chạm.",
   },
   ko: {
-    shortName: "INOTE 채보",
+    shortName: "iNote 채보",
     description: "AstroDX 채보 아카이브입니다. maimai 스타일 채보를 검색, 미리 보기, 다운로드하고 한 번의 터치로 AstroDX에 가져올 수 있습니다.",
   },
   ms: {
-    shortName: "Carta INOTE",
+    shortName: "Carta iNote",
     description: "Arkib carta AstroDX: cari, pratonton dan muat turun carta gaya maimai, kemudian import ke AstroDX dengan satu ketikan.",
   },
   fil: {
-    shortName: "Mga Chart ng INOTE",
+    shortName: "Mga Chart ng iNote",
     description: "Arkibo ng chart para sa AstroDX: maghanap, mag-preview, at mag-download ng mga chart na estilong maimai, saka i-import sa AstroDX sa isang tap.",
   },
 };

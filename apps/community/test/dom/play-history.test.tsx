@@ -63,7 +63,7 @@ test("shows versioned records with localized replay links and sorts without muta
   render(<PlayHistory records={records} allCharts />);
 
   expect(versions()).toEqual(["Version new-pressing", "Version old-pressing"]);
-  const link = screen.getByRole("link", { name: "Play current version of Pulse (EXPERT)" });
+  const link = screen.getByRole("link", { name: "Play current version of Pulse (Expert)" });
   expect(link.getAttribute("href")).toBe("/en/charts/pulse/play?difficulty=4");
   expect(screen.getByText("99.9876%")).toBeTruthy();
 

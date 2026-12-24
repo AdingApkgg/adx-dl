@@ -20,7 +20,7 @@
 
 ### 细节
 
-- **构建机**是 `i@localhost-1.tailac9c6f.ts.net`（它自己的 hostname 是 `localhost`；两个脚本动手前都会核对，连错机器会直接退出）。命令跑在按 digest 固定的 `oven/bun:1.4.2` 容器里，有 CPU / 内存限制；依赖缓存在远程的 `/home/i/astrodx-verify/bun-cache`，第二次起安装很快。
+- **构建机**是 `i@localhost-1.tailac9c6f.ts.net`（它自己的 hostname 是 `localhost`；两个脚本动手前都会核对，连错机器会直接退出）。命令跑在按 digest 固定的 `oven/bun:1.5.0` 容器里，有 CPU / 内存限制；依赖缓存在远程的 `/home/i/astrodx-verify/bun-cache`，第二次起安装很快。
 - **verify.sh** 把工作区（已跟踪的改动 + 未被忽略的新文件）做成一个 git tree，用 `git archive` 送过去；不会动本地的 index 和工作区。每次在远程 `/home/i/astrodx-verify/runs/` 下新建目录，跑完即删（`--keep` 保留下来排查；残留超过 2 天的会被清掉）。退出码就是远程命令的退出码。
 - **dev.sh** 用 Homebrew 的 GNU rsync 按 `.gitignore` 同步工作区（远程的 `node_modules`、`.next` 不受影响），远程 `next dev` 只监听那台机器的 `127.0.0.1`，再用 `ssh -L` 转发到本机 `localhost:3310`。所以它在本机看来就是普通的 localhost 开发服务器：内置浏览器不用逐站授权，热更新的 WebSocket 也走隧道；它不暴露在 tailnet 或构建机的局域网上。
 - **内置浏览器**：`.claude/launch.json`（未入库）里放 `{"name": "web", "url": "http://localhost:3310"}`，`preview_start` 选 `web` 就会接到隧道上，不会在本机起进程。

@@ -176,10 +176,10 @@ describe("页面", () => {
     const ja = await (await fetch(server.url("/ja/"))).text();
 
     expect(en).toContain('<html lang="en"');
-    expect(en).toContain("INOTE Community");
+    expect(en).toContain("iNote Community");
     expect(en).toContain("Browse public charts");
     expect(ja).toContain('<html lang="ja"');
-    expect(ja).toContain("INOTE コミュニティ");
+    expect(ja).toContain("iNote コミュニティ");
     expect(ja).toContain("公開譜面を見る");
   });
 
@@ -235,6 +235,7 @@ describe("页面", () => {
       const response = await fetch(server.url(`/${filename}`));
       expect(response.status, filename).toBe(200);
       expect(response.headers.get("content-type")).toMatch(/^image\//);
+      expect(response.headers.get("cache-control")).toBe("public, max-age=3600");
       const source = Bun.file(new URL(`../../public/${filename}`, import.meta.url));
       expect(Buffer.from(await response.arrayBuffer())).toEqual(Buffer.from(await source.arrayBuffer()));
     }
@@ -248,6 +249,10 @@ describe("页面", () => {
     const res = await fetch(server.url(asset ?? ""));
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+
+    const missing = await fetch(server.url("/assets/not-found-00000000.js"));
+    expect(missing.status).toBe(404);
+    expect(missing.headers.get("cache-control")).toBe("private, no-store");
   });
 
   test("首页文档允许站内导航后请求定位，并保留通行密钥", async () => {

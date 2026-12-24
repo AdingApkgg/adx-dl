@@ -47,7 +47,7 @@ test("TOTP sign-in submits the community number and the six-digit authenticator 
 
 test("authenticator enrollment removes the setup key from the page after confirmation", async () => {
   api.totpLogin.beginEnrollment.mockResolvedValue({
-    data: { setupKey: "SETUPKEY", uri: "otpauth://totp/INOTE:12?secret=SETUPKEY" }, error: null,
+    data: { setupKey: "SETUPKEY", uri: "otpauth://totp/iNote:12?secret=SETUPKEY&issuer=iNote" }, error: null,
   });
   api.totpLogin.confirmEnrollment.mockResolvedValue({ data: { enabled: true }, error: null });
   const enabled = vi.fn();

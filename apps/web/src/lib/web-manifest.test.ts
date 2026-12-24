@@ -57,7 +57,7 @@ describe("web manifest", () => {
     expect(new Set(manifests.map(({ description }) => description)).size).toBe(locales.length);
 
     const english = buildWebManifest("en");
-    expect(english.name).toBe("INOTE Chart Archive");
+    expect(english.name).toBe("iNote Chart Archive");
     // A Han character here would mean the zh copy leaked into the en manifest.
     expect(english.description).not.toMatch(/[一-鿿]/);
   });

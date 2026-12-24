@@ -16,11 +16,11 @@ export const PUBLIC_CHART_GRID_CLASS = "community-chart-grid grid list-none grid
 // Same slot names and light/dark palette as the web main site's difficulty pills.
 const difficultyStyles: Record<ChartDifficulty, { name: string; tone: string }> = {
   1: { name: "", tone: "border-border bg-muted text-muted-foreground" },
-  2: { name: "BASIC", tone: "border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300" },
-  3: { name: "ADVANCED", tone: "border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-300" },
-  4: { name: "EXPERT", tone: "border-rose-500/40 bg-rose-500/12 text-rose-700 dark:text-rose-300" },
-  5: { name: "MASTER", tone: "border-violet-500/45 bg-violet-500/15 text-violet-700 dark:text-violet-300" },
-  6: { name: "Re:MASTER", tone: "border-fuchsia-400/45 bg-fuchsia-400/12 text-fuchsia-700 dark:text-fuchsia-200" },
+  2: { name: "Basic", tone: "border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300" },
+  3: { name: "Advanced", tone: "border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-300" },
+  4: { name: "Expert", tone: "border-rose-500/40 bg-rose-500/12 text-rose-700 dark:text-rose-300" },
+  5: { name: "Master", tone: "border-violet-500/45 bg-violet-500/15 text-violet-700 dark:text-violet-300" },
+  6: { name: "Re:Master", tone: "border-fuchsia-400/45 bg-fuchsia-400/12 text-fuchsia-700 dark:text-fuchsia-200" },
   7: { name: "宴", tone: "border-pink-500/45 bg-pink-500/15 text-pink-700 dark:text-pink-300" },
 };
 

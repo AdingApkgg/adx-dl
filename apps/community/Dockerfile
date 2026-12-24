@@ -4,14 +4,13 @@
 # 两个工作区包（@astrodx/ui、@astrodx/tsconfig）的清单：少一个就报 "listed in bun.lock but not on disk"，
 # 只装生产依赖的运行阶段也一样。
 
-FROM oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18 AS builder
+FROM oven/bun:1.5.0@sha256:01967713f1169462f5d7a800801b3371a1061262bb44b9425a9049cee5d8eed8 AS builder
 WORKDIR /repo
 COPY package.json bun.lock ./
 COPY apps/community/package.json apps/community/
 COPY packages/ui/package.json packages/ui/
 COPY packages/tsconfig/package.json packages/tsconfig/
 COPY packages/maimai-chart-engine/package.json packages/maimai-chart-engine/
-COPY patches/ patches/
 RUN --mount=type=cache,id=community-bun-packages,target=/var/cache/bun-packages,sharing=locked \
     BUN_CONFIG_HTTP_IDLE_TIMEOUT=20 bun install --frozen-lockfile --network-concurrency 8 --cache-dir /var/cache/bun-packages --filter community
 # 只按白名单复制源码，不整目录复制，避免把 .env 带进镜像层。
@@ -38,17 +37,16 @@ RUN bun run build \
     && test -s build/client/opengraph-image.png
 
 # 服务端渲染的构建产物只把生产依赖（dependencies）留给运行时 import（test/http/build-output.test.ts 检查），
-# 其余的都打进了产物：react-router-hono-server、共享界面包和它用到的库。所以运行阶段要自己装生产依赖，
+# 共享界面包和它用到的库都打进了产物。运行阶段要自己装生产依赖，
 # 不能照搬 dash 的单文件做法；devDependencies 不装。@astrodx/ui 是社区站的 devDependency，它整棵依赖树
 # （包括它依赖的 shadcn CLI）都不装。
-FROM oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643 AS runner
+FROM oven/bun:1.5.0-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d AS runner
 WORKDIR /repo
 COPY package.json bun.lock ./
 COPY apps/community/package.json apps/community/
 COPY packages/ui/package.json packages/ui/
 COPY packages/tsconfig/package.json packages/tsconfig/
 COPY packages/maimai-chart-engine/package.json packages/maimai-chart-engine/
-COPY patches/ patches/
 RUN --mount=type=cache,id=community-bun-packages,target=/var/cache/bun-packages,sharing=locked \
     BUN_CONFIG_HTTP_IDLE_TIMEOUT=20 bun install --frozen-lockfile --network-concurrency 8 --cache-dir /var/cache/bun-packages --production --filter community
 COPY --from=builder /repo/apps/community/build apps/community/build
@@ -66,6 +64,8 @@ COPY apps/community/ops/backup/*.ts apps/community/ops/backup/
 COPY apps/community/ops/seaweed/*.ts apps/community/ops/seaweed/
 COPY apps/community/ops/charts/*.ts apps/community/ops/charts/
 WORKDIR /repo/apps/community
+RUN bun -e 'import { RECIPE_BUILD } from "./src/media-worker/image-child"; import { AVATAR_RECIPE_BUILD } from "./src/server/charts/recipe"; if (RECIPE_BUILD !== AVATAR_RECIPE_BUILD) throw new Error("Native recipe mismatch")' \
+    && bun ./src/media-worker/legacy-sharp.ts
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000
 EXPOSE 3000
 # 静态资源的路径相对于当前目录，所以必须在 apps/community 下启动。

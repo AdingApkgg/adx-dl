@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import {
   blobBlocks,
   blobs,
@@ -16,7 +16,7 @@ import { StorageError } from "../server/storage/errors";
 import { withProcessingUpload } from "../server/storage/objects";
 import { rejectUpload } from "../server/storage/uploads";
 import { purposeRule } from "../server/storage/rules";
-import { recipeBuildFor } from "../server/charts/recipe";
+import { compatibleRecipeBuilds } from "../server/charts/recipe";
 import { validateChartPreviewManifest } from "../server/charts/artifact";
 /** Makes the logical file ready, private and unattached; only an explicit save may publish it. */
 export async function finalizeUpload(
@@ -44,6 +44,9 @@ export async function finalizeUpload(
           .from(blobs)
           .where(eq(blobs.id, file.blobId))
           .for("update");
+        // A previous worker may already have finished the output before a rolling upgrade.
+        // A pending or rejected current recipe must still take precedence over an older one.
+        const builds = compatibleRecipeBuilds(ctx, session.purpose);
         const [recipe] = await tx
           .select()
           .from(blobDerivatives)
@@ -51,9 +54,11 @@ export async function finalizeUpload(
             and(
               eq(blobDerivatives.sourceBlobId, blob.id),
               eq(blobDerivatives.recipe, purposeRule(session.purpose).recipe),
-              eq(blobDerivatives.recipeBuild, recipeBuildFor(ctx,session.purpose)),
+              inArray(blobDerivatives.recipeBuild, builds),
             ),
           )
+          .orderBy(desc(eq(blobDerivatives.recipeBuild, builds[0])))
+          .limit(1)
           .for("update");
         if (
           blob.state !== "ready" ||

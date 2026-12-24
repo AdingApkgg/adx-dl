@@ -49,10 +49,9 @@ bun run test:http    # 启动构建产物，做页面和接口的 HTTP 级测试
 集成测试默认连 `compose.dev.yaml` 起的测试库 `community_test` 和 Redis；
 用 `TEST_DATABASE_URL`、`TEST_REDIS_URL` 可以改。
 
-测试库每轮重建：每个 `bun test` 进程第一次用到数据库时，会删掉测试库里的表、重新跑一遍迁移
-（`src/server/testing/test-db.ts`）。所以 `TEST_DATABASE_URL` 必须指向名字以 `_test` 结尾的专用测试库
-（库名不对时直接报错，不会动它）；也不要同时跑两轮测试：每轮都会先重建测试库。
-各测试文件之间的数据会留着，测试里的用户、QQ 号一律用随机值。
+`test` 和 `check` 使用 Bun 的 `--isolate`。每个调用 `resetTestDatabase()` 的文件都会独立重建测试表并重新跑迁移，
+避免其他文件留下的存储策略、任务和维护锁干扰测试。同一文件内的用例仍共享数据，用户和 QQ 号要用随机值。
+`TEST_DATABASE_URL` 必须指向名字以 `_test` 结尾的专用测试库。不要在同一个库上并行跑多轮测试。
 测试不连外网：Google、Cloudflare、NapCat 都用替身或本机起的假服务。
 
 要投递任务的测试用 `testSender()`（`src/server/testing/test-boss.ts`）：它在测试库重建之后再建 pg-boss 的表和队列

@@ -10,11 +10,11 @@ export async function exerciseGovernance({owner,other,anonymous,origin,step,evid
  try{
  await step('governance_permissions_and_unified_intake',async()=>{
   for(const path of ['/api/v1/governance/me/decisions','/api/v1/governance/dash/overview'])assert.equal((await anonymous.request.get(url(path))).status(),401);
-  for(const part of ['overview','tickets','appeals','audit'])assert.equal((await other.request.get(url('/api/v1/governance/dash/'+part))).status(),403);
+  for(const part of ['overview','tickets','appeals','audit'])assert.equal((await other.request.get(url(`/api/v1/governance/dash/${part}`))).status(),403);
   await staff.goto(url('/dash/governance'));await staff.getByRole('heading',{level:2,name:'治理与站务',exact:true}).waitFor();
   const queue=await get(owner,'/api/v1/governance/dash/tickets?status=all');assert.ok(queue.items.length>0);
   assert.ok(queue.items.every(t=>['chart','discussion','list'].includes(t.source)&&!('details'in t)));
-  await reader.goto(url('/forum/new'));const title='Governance review '+Date.now();
+  await reader.goto(url('/forum/new'));const title=`Governance review ${Date.now()}`;
   await reader.getByRole('textbox',{name:'标题',exact:true}).fill(title);await reader.getByRole('textbox',{name:'正文',exact:true}).fill('Synthetic governance body');
   topic=await mutation(reader,'/api/v1/discussions/topics',()=>reader.getByRole('button',{name:'明确提交',exact:true}).click());
   await reader.waitForURL(u=>u.pathname===`/forum/${topic.publicId}`);

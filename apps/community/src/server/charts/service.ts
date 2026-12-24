@@ -7,13 +7,13 @@ import type { ChartDto, ChartImportSummary, ChartListItemDto, ChartsPageDto, Cha
 import { chartPublicIds, blobBlocks, blobDerivatives, blobs, chartPublications, chartVersions, charts, derivedObjects, files, storageJournalProgress, user } from "../db/schema";
 import type { DbTransaction, StorageContext } from "../storage/contracts";
 import { StorageError } from "../storage/errors";
-import { deleteFileInTransaction } from "../storage/files";
+import { deleteFileInTransaction, readyFileDerivative } from "../storage/files";
 import type { ReferenceDb } from "../storage/references";
 import { withStorageTransaction } from "../storage/transactions";
 import { lockUploadAccounting, storageTime } from "../storage/usage";
 import { UUID_PATTERN } from "../uuid";
 import { validateChartPreviewManifest } from "./artifact";
-import { CHART_PREVIEW_MIME, recipeBuildFor } from "./recipe";
+import { CHART_PREVIEW_MIME } from "./recipe";
 import { chartUsage } from "./upload-rules";
 
 const notFound = () => new StorageError(404, "NOT_FOUND");
@@ -66,14 +66,11 @@ async function source(tx: DbTransaction, ctx: StorageContext, userId: string, fi
   if (!file || file.state === "deleted" || file.deletedAt || file.purpose !== "chart-source") throw notFound();
   if (file.state !== "ready") throw new StorageError(409, "CHART_FILE_NOT_READY");
   const [blob] = await tx.select().from(blobs).where(eq(blobs.id, file.blobId)).for("update");
-  if (!blob || blob.state !== "ready" || blob.size !== file.size) throw new StorageError(409, "CHART_FILE_NOT_READY");
-  const [recipe] = await tx.select().from(blobDerivatives).where(and(
-    eq(blobDerivatives.sourceBlobId, blob.id), eq(blobDerivatives.recipe, "chart-preview-v1"),
-    eq(blobDerivatives.recipeBuild, recipeBuildFor(ctx, "chart-source")), eq(blobDerivatives.state, "ready"),
-  )).for("update");
-  if (!recipe?.derivedObjectId) throw new StorageError(409, "CHART_FILE_NOT_READY");
-  const [output] = await tx.select().from(derivedObjects).where(eq(derivedObjects.id, recipe.derivedObjectId)).for("update");
-  if (!output || output.state !== "ready" || output.mime !== CHART_PREVIEW_MIME || (await tx.select().from(blobBlocks)
+  if (blob?.state !== "ready" || blob.size !== file.size) throw new StorageError(409, "CHART_FILE_NOT_READY");
+  const row = await readyFileDerivative(ctx, blob.id, "chart-source", tx);
+  if (!row) throw new StorageError(409, "CHART_FILE_NOT_READY");
+  const { recipe, output } = row;
+  if (output.mime !== CHART_PREVIEW_MIME || (await tx.select().from(blobBlocks)
     .where(inArray(blobBlocks.sha256, [blob.sha256, output.outputSha256]))).length)
     throw new StorageError(409, "CHART_FILE_NOT_READY");
   let summary: ChartImportSummary;
@@ -212,7 +209,7 @@ export async function verifyHistoricalSource(tx: DbTransaction, userId: string, 
     .innerJoin(blobDerivatives, eq(blobDerivatives.id, version.previewDerivativeId))
     .innerJoin(derivedObjects, eq(derivedObjects.id, blobDerivatives.derivedObjectId))
     .where(and(eq(files.id, version.sourceFileId), eq(files.ownerId, userId), isNull(files.deletedAt))).for("update");
-  if (!row || row.file.purpose !== "chart-source" || row.file.state !== "ready" || row.blob.state !== "ready" ||
+  if (row?.file.purpose !== "chart-source" || row.file.state !== "ready" || row.blob.state !== "ready" ||
     row.recipe.sourceBlobId !== row.blob.id || row.recipe.recipe !== "chart-preview-v1" || row.recipe.state !== "ready" ||
     !row.recipe.recipeBuild || row.output.state !== "ready" || row.output.mime !== CHART_PREVIEW_MIME || (await tx.select().from(blobBlocks)
       .where(inArray(blobBlocks.sha256, [row.blob.sha256, row.output.outputSha256]))).length)

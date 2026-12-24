@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { eq, inArray, sql } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { initializeJournal, exportJournal } from "../../../ops/backup/journal";
 import { cleanupStorageFixture } from "../../../test/storage/fixture";
 import { followingChartFiles } from "../../../test/storage/following-fixture";

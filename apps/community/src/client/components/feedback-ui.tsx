@@ -47,7 +47,7 @@ function badges(item: Pick<FeedbackDetail, "status" | "kind" | "hidden">, admin:
     </div>;
   }
   return <div className="flex flex-wrap gap-2 text-base">
-    <span className={"rounded-full px-2.5 py-1 font-medium " + statusClass(item.status)}>{statusLabel(item.status)}</span>
+    <span className={`rounded-full px-2.5 py-1 font-medium ${statusClass(item.status)}`}>{statusLabel(item.status)}</span>
     <span className="rounded-full bg-muted px-2.5 py-1 text-muted-foreground">{kindLabel(item.kind)}</span>
     {item.hidden ? <span className="rounded-full bg-destructive/15 px-2.5 py-1">{m.feedback_hidden()}</span> : null}
   </div>;
@@ -111,14 +111,14 @@ export function FeedbackIndex(props: FeedbackIndexProps) {
     {page.items.length ? <ul className={admin ? "dash-record-list" : "grid list-none gap-3 p-0"}>
       {page.items.map(item => <li key={item.id} className={admin ? "dash-record" : "community-panel min-w-0 space-y-2"}>
         {badges(item, admin)}
-        <ItemHeading className={admin ? "dash-record-title" : "break-words font-semibold"}><Link className={textLinkClass} to={base + "/" + item.id}
+        <ItemHeading className={admin ? "dash-record-title" : "break-words font-semibold"}><Link className={textLinkClass} to={`${base}/${item.id}`}
           state={admin ? { listSearch: search } satisfies FeedbackRouteState : undefined}>{item.title}</Link></ItemHeading>
         <p className={admin ? "dash-record-meta" : "text-base text-muted-foreground"}>{item.author?.name ?? m.feedback_anonymous()} · <LocalTime value={item.createdAt} dateOnly /></p>
       </li>)}
     </ul> : admin ? <DashEmpty>{m.feedback_empty()}</DashEmpty> : <p role="status" className="community-empty">{m.feedback_empty()}</p>}
     <div className={admin ? "dash-pagination" : "flex flex-wrap gap-3"}>
-      {params.has("cursor") ? <Button asChild variant="outline"><Link to={base + "?" + new URLSearchParams([...params].filter(([key]) => key !== "cursor"))}>{m.feedback_first()}</Link></Button> : null}
-      {page.nextCursor ? <Button asChild variant="outline"><Link to={base + "?" + next}>{m.chart_next()}</Link></Button> : null}
+      {params.has("cursor") ? <Button asChild variant="outline"><Link to={`${base}?${new URLSearchParams([...params].filter(([key]) => key !== "cursor"))}`}>{m.feedback_first()}</Link></Button> : null}
+      {page.nextCursor ? <Button asChild variant="outline"><Link to={`${base}?${next}`}>{m.chart_next()}</Link></Button> : null}
     </div>
   </section>;
 }
@@ -138,7 +138,7 @@ function FeedbackComposer({ admin }: { admin: boolean }) {
     const api = feedbackApi(getBrowserApi());
     if (admin) {
       const input = surveyInput.safeParse({ title, body, questions: questions.map(id => ({
-        title: fields.get(id), options: String(fields.get(id + "-options")).split("\n").map(line => line.trim()).filter(Boolean),
+        title: fields.get(id), options: String(fields.get(`${id}-options`)).split("\n").map(line => line.trim()).filter(Boolean),
       })) });
       setInvalid(!input.success);
       if (!input.success) return;
@@ -150,7 +150,7 @@ function FeedbackComposer({ admin }: { admin: boolean }) {
     const result = created.current;
     if (result) {
       const state: FeedbackRouteState = admin ? { listSearch: search, surveyPublished: true } : { existing: result.existing };
-      void navigate(base + "/" + result.id, { state });
+      void navigate(`${base}/${result.id}`, { state });
     }
   }
   return <details className={admin ? "dash-section dash-disclosure" : "community-panel"}>
@@ -163,12 +163,12 @@ function FeedbackComposer({ admin }: { admin: boolean }) {
         <label className="grid gap-1 text-base" htmlFor={titleRef}>{m.feedback_subject()}
           <Input id={titleRef} required maxLength={120} value={title} onChange={event => setTitle(event.target.value)} />
         </label>
-        {!admin && title.trim() ? <Link className={textLinkClass + " text-base"} to={base + "?" + new URLSearchParams({ q: title.trim() })}>{m.feedback_check_duplicate()}</Link> : null}
+        {!admin && title.trim() ? <Link className={`${textLinkClass} text-base`} to={`${base}?${new URLSearchParams({ q: title.trim() })}`}>{m.feedback_check_duplicate()}</Link> : null}
         <label className="grid gap-1 text-base">{m.feedback_body()}<Textarea name="body" required maxLength={4000} rows={5} /></label>
         {!admin ? <p className="text-base text-muted-foreground">{m.feedback_public_warning()}</p> : questions.map((id, index) => <fieldset className="grid gap-2 rounded-lg border p-3" key={id}>
           <legend className="px-1 text-base">{m.feedback_question({ count: String(index + 1) })}</legend>
           <label className="grid gap-1 text-base">{m.feedback_question_title()}<Input name={id} required maxLength={160} /></label>
-          <label className="grid gap-1 text-base">{m.feedback_question_options()}<Textarea name={id + "-options"} required maxLength={968} rows={3} /></label>
+          <label className="grid gap-1 text-base">{m.feedback_question_options()}<Textarea name={`${id}-options`} required maxLength={968} rows={3} /></label>
           {questions.length > 1 ? <Button type="button" variant="outline" size="sm" className="justify-self-start"
             onClick={() => setQuestions(current => current.filter(key => key !== id))}>{m.feedback_remove_question()}</Button> : null}
         </fieldset>)}
@@ -193,7 +193,7 @@ export function FeedbackEntry({ entry, admin = false }: { entry: FeedbackDetail;
   return <article className={admin ? "dash-view" : "min-w-0 space-y-5"}>
     <div className={admin ? "dash-inline-actions" : "flex flex-wrap gap-3"}>
       <Link className={textLinkClass} to={{ pathname: basePath(admin), search: listSearch }}>{m.feedback_title()}</Link>
-      {admin && !entry.hidden ? <Link className={textLinkClass} to={basePath(false) + "/" + entry.id}>{m.feedback_public_page()}</Link> : null}
+      {admin && !entry.hidden ? <Link className={textLinkClass} to={`${basePath(false)}/${entry.id}`}>{m.feedback_public_page()}</Link> : null}
     </div>
     {feedbackState?.existing ? <p role="status" className="rounded-lg border p-3">{m.feedback_existing()}</p> : null}
     {admin && entry.kind === "survey" && feedbackState?.surveyPublished
@@ -202,7 +202,7 @@ export function FeedbackEntry({ entry, admin = false }: { entry: FeedbackDetail;
       {badges(entry, admin)}
       {admin ? <DashViewHeading title={entry.title} /> : <PageTitle>{entry.title}</PageTitle>}
       <p className="text-base text-muted-foreground">
-        {entry.author?.publicId ? <Link className={textLinkClass} to={localizeHref("/u/" + entry.author.publicId)}>{entry.author.name}</Link>
+        {entry.author?.publicId ? <Link className={textLinkClass} to={localizeHref(`/u/${entry.author.publicId}`)}>{entry.author.name}</Link>
           : entry.author?.name ?? m.feedback_anonymous()} · <LocalTime value={entry.createdAt} dateOnly />
       </p>
     </header>
@@ -213,7 +213,7 @@ export function FeedbackEntry({ entry, admin = false }: { entry: FeedbackDetail;
       <LocalTime className="text-base text-muted-foreground" value={entry.updatedAt} dateOnly />
     </section> : null}
     {entry.kind === "survey" ? <SurveyBallot key={entry.id + JSON.stringify(entry.answers)} entry={entry} admin={admin} /> : null}
-    {admin ? <ManageEntry key={entry.id + "/" + entry.revision} entry={entry}
+    {admin ? <ManageEntry key={`${entry.id}/${entry.revision}`} entry={entry}
       saved={entry.id === savedEntryId} onSaveState={saved => setSavedEntryId(saved ? entry.id : null)} /> : null}
   </article>;
 }
@@ -237,7 +237,7 @@ function SurveyBallot({ entry, admin }: { entry: FeedbackDetail; admin: boolean 
         const count = entry.results[index][choice];
         return <div key={choice} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1">
           {editable ? <label className="flex min-w-0 cursor-pointer items-start gap-2 break-words text-base">
-            <input className="mt-0.5" type="radio" name={"question-" + index} required checked={answers[index] === choice}
+            <input className="mt-0.5" type="radio" name={`question-${index}`} required checked={answers[index] === choice}
               onChange={() => setAnswers(current => current.map((value, i) => i === index ? choice : value))} />{option}</label>
             : <span className="break-words text-base">{option}</span>}
           <span className="text-base tabular-nums text-muted-foreground">{m.feedback_option_votes({ count: String(count) })}</span>

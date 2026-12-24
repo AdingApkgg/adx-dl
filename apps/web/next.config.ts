@@ -12,11 +12,7 @@ const nextConfig: NextConfig = {
   // Since Next 16.3 the App Router enables view transitions with no config, so
   // the old `experimental.viewTransition` flag is gone.
   experimental: {
-    // `radix-ui` is a namespace barrel over ~35 primitives; the app renders 9 of
-    // them, but the whole barrel landed in the shared first-load chunk. Same
-    // story for lucide-react's icon index. Rewriting these to per-primitive
-    // deep imports at build time is compatible with `output: "export"`.
-    optimizePackageImports: ["radix-ui", "lucide-react"],
+    optimizePackageImports: ["lucide-react"],
   },
   images: {
     unoptimized: true,

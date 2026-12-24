@@ -6,7 +6,6 @@ import Link from "next/link";
 
 import { formatUnreadCount, useUnreadNoticeCount } from "@/components/site/notices-unread-dot";
 import { DropdownMenu, DropdownMenuTrigger } from "@astrodx/ui/components/dropdown-menu";
-import { cn } from "@astrodx/ui/lib/utils";
 
 export type TabBarLink = {
   href: string;
@@ -21,7 +20,7 @@ export type TabBarLink = {
 };
 
 const TAB_CLASS =
-  "relative flex h-full min-w-0 flex-col items-center justify-center gap-0.5 px-1 text-[11px] leading-tight font-medium text-muted-foreground transition-colors outline-none focus-visible:bg-muted aria-[current=page]:text-primary data-[state=open]:text-primary [&_svg]:size-5 [&_svg]:shrink-0";
+  "relative flex size-full min-w-0 flex-col items-center justify-center gap-0.5 px-1 text-xs leading-4 font-medium text-muted-foreground transition-colors hover:bg-foreground/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-[current=page]:text-sm aria-[current=page]:text-primary aria-[current=true]:text-sm aria-[current=true]:text-primary aria-expanded:text-sm aria-expanded:text-primary [&_svg]:size-6 [&_svg]:shrink-0";
 
 /**
  * Elements that bring up the on-screen keyboard. Checkboxes, radios, buttons
@@ -105,15 +104,18 @@ export function MobileTabBar({
       data-mobile-tabbar-root=""
       hidden={hidden}
       style={{ viewTransitionName: "mobile-tabbar" }}
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-border/60 bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 bg-card pb-[env(safe-area-inset-bottom)] sm:hidden"
     >
-      <ul className="grid h-(--mobile-tabbar-height) list-none grid-cols-5 p-0">
+      {/* Long translations can borrow room from short labels. Each tab still
+          keeps a 48px target and an accessible, unabridged name. */}
+      <ul className="grid h-(--mobile-tabbar-height) list-none grid-cols-[repeat(5,minmax(3rem,auto))] p-0">
         {links.map((link) => {
           const count = link.noticeCount ? unread : 0;
           return (
-            <li key={link.label} className="min-w-0">
+            <li key={link.href} className="min-w-0">
               <Link
                 href={link.href}
+                title={link.label}
                 onClick={link.onClick}
                 aria-current={link.active ? "page" : undefined}
                 aria-label={count > 0 && link.unreadLabel ? link.unreadLabel(count) : undefined}
@@ -135,7 +137,9 @@ export function MobileTabBar({
         <li className="min-w-0">
           <DropdownMenu>
             <DropdownMenuTrigger
-              className={cn(TAB_CLASS, "w-full", menuActive && "text-primary")}
+              title={menuLabel}
+              aria-current={menuActive ? "true" : undefined}
+              className={TAB_CLASS}
             >
               <EllipsisIcon aria-hidden="true" />
               <span className="max-w-full truncate">{menuLabel}</span>

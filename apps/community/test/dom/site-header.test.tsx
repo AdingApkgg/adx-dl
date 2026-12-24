@@ -46,6 +46,16 @@ afterEach(() => {
   signOut.mockReset();
 });
 
+test.each([
+  ["/", "iNote 自制谱社区"],
+  ["/en", "iNote Community"],
+  ["/ja", "iNote コミュニティ"],
+])("页头 %s 的品牌和首页链接使用 iNote", (path, label) => {
+  renderHeader(path, null);
+  const home = within(screen.getByRole("banner")).getByRole("link", { name: label });
+  expect(within(home).getByText("iNote", { exact: true })).toBeTruthy();
+});
+
 describe("页头的账号菜单", () => {
   test("登录了：点头像打开菜单，有私信、我的主页、站内工具、账号设置和退出登录", async () => {
     const user = renderHeader("/", USER);

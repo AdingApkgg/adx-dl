@@ -2,8 +2,8 @@ import type { SiteDictionary } from "../i18n";
 
 export const ko = {
   localeLabel: "한국어",
-  siteName: "INOTE 채보 아카이브",
-  siteNameLong: "INOTE 채보 아카이브",
+  siteName: "iNote 채보 아카이브",
+  siteNameLong: "iNote 채보 아카이브",
   nav: {
     home: "홈",
     browse: "둘러보기",
@@ -96,7 +96,7 @@ export const ko = {
     badge: "Simai 플레이어를 위해",
     heroTitle: "다음에 플레이할 Simai 채보를 찾아보세요.",
     heroDescription: "커뮤니티 채보를 검색하고 미리 보거나 다운로드할 수 있습니다. 버전이나 장르별로 둘러보고 AstroDX로 가져오세요.",
-    title: "채보를 둘러보고 검색하고 다운로드하는 INOTE 아카이브",
+    title: "채보를 둘러보고 검색하고 다운로드하는 iNote 아카이브",
     description:
       "maimai 채보를 검색하고 미리 본 뒤 다운로드해 AstroDX 시뮬레이터로 한 번에 가져오세요. 버전이나 장르별로 둘러보거나 채보를 한꺼번에 받을 수도 있습니다.",
     searchCta: "채보 목록 검색",
@@ -149,7 +149,7 @@ export const ko = {
       {
         id: "what-is-astrodx",
         q: "AstroDX란 무엇인가요?",
-        a: "AstroDX는 커뮤니티가 만든 maimai 스타일의 리듬 게임 채보 시뮬레이터입니다. 이 사이트인 INOTE 채보 아카이브는 메타데이터, 커버 이미지, 다운로드 링크를 제공하는 비공식 AstroDX 채보 목록입니다.",
+        a: "AstroDX는 커뮤니티가 만든 maimai 스타일의 리듬 게임 채보 시뮬레이터입니다. 이 사이트인 iNote 채보 아카이브는 메타데이터, 커버 이미지, 다운로드 링크를 제공하는 비공식 AstroDX 채보 목록입니다.",
       },
       {
         id: "what-is-maimai-dx",
@@ -268,7 +268,7 @@ export const ko = {
     clearSelection: "선택 해제",
     selectedCount: (count) => `${count}개 선택됨`,
     batchDownload: "다운로드",
-    batchDefaultName: "INOTE 채보",
+    batchDefaultName: "iNote 채보",
     levelFilterLabel: "레벨로 필터링",
     allLevels: "모든 레벨",
     levelOption: (level) => `레벨 ${level}`,
@@ -575,7 +575,7 @@ export const ko = {
     placeholder: "AstroDX 기본 커버 이미지",
   },
   footer: {
-    description: "INOTE 채보 자료실 — 원격 디렉터리를 바탕으로 만든 비공식 채보 목록입니다.",
+    description: "iNote 채보 자료실 — 원격 디렉터리를 바탕으로 만든 비공식 채보 목록입니다.",
     lastUpdated: (date) => `목록 업데이트: ${date}`,
     disclaimer: "팬이 만든 비공식 아카이브입니다. AstroDX와 maimai에 대한 권리는 각각의 소유자에게 있습니다.",
     aiNotice: "이 프로젝트는 Claude와 GPT가 함께 개발했습니다. 모든 콘텐츠는 AI로 생성했습니다.",
@@ -795,11 +795,11 @@ export const ko = {
     guestbook: "maimai와 AstroDX를 즐기는 다른 플레이어들과 대화하고 생각, 제안, 피드백을 나누세요. 댓글은 Artalk로 제공되며, 익명으로 남기거나 로그인해서 작성할 수 있습니다.",
     links: "maimai와 AstroDX 관련 사이트, 도구, 자료를 엄선했습니다. 플레이어를 위한 점수 기록 서비스, 채보 도구, 커뮤니티, 가이드를 찾아보세요.",
     community: "AstroDX 플레이어 커뮤니티의 QQ 그룹 또는 Telegram 그룹에 참여하세요. maimai 채보 이야기를 나누고 문제를 제보하거나 이 사이트와 AstroDX 시뮬레이터의 업데이트 소식을 받아볼 수 있습니다.",
-    donate: "INOTE 채보 아카이브가 도움이 되었다면 WeChat Pay, Alipay, Afdian, Patreon, Ko-fi, PayPal, Liberapay 또는 USDT (TRC20)로 서버 및 트래픽 비용을 후원해 주세요.",
-    about: "INOTE 채보 아카이브 소개: 비공식 AstroDX 채보 사이트의 운영 방식, 연락 방법, 오픈 소스 저장소, 기술 스택, 제작진과 면책 사항을 확인하세요.",
+    donate: "iNote 채보 아카이브가 도움이 되었다면 WeChat Pay, Alipay, Afdian, Patreon, Ko-fi, PayPal, Liberapay 또는 USDT (TRC20)로 서버 및 트래픽 비용을 후원해 주세요.",
+    about: "iNote 채보 아카이브 소개: 비공식 AstroDX 채보 사이트의 운영 방식, 연락 방법, 오픈 소스 저장소, 기술 스택, 제작진과 면책 사항을 확인하세요.",
     guide: "AstroDX 시작 가이드: Android 및 iOS에서 앱을 설치하고, 채보를 찾아 다운로드(.adx, .zip, .tar.gz의 차이와 BGA의 역할)한 뒤 기기별로 가져오는 방법을 안내합니다. 다운로드가 멈추거나 압축 파일이 열리지 않을 때, 채보 또는 오디오가 누락되었을 때의 해결 방법도 확인하세요.",
-    music: "INOTE 채보 아카이브의 음악 라이브러리에서 maimai DX 버전별로 오디오를 이어서 감상하세요. 다른 페이지로 이동해도 음악은 계속되며 언제든 버전을 바꾸거나 셔플, 반복 재생을 할 수 있습니다.",
-    changelog: "INOTE 채보 아카이브의 변경 기록에서 등록 날짜별로 추가된 AstroDX 채보 묶음과 각 묶음에 포함된 maimai DX 버전, 새 채보 수를 확인하세요.",
-    notices: "INOTE 채보 아카이브 공지: 점검 시간, 미러 변경, 데이터 이전 및 기타 안내입니다.",
+    music: "iNote 채보 아카이브의 음악 라이브러리에서 maimai DX 버전별로 오디오를 이어서 감상하세요. 다른 페이지로 이동해도 음악은 계속되며 언제든 버전을 바꾸거나 셔플, 반복 재생을 할 수 있습니다.",
+    changelog: "iNote 채보 아카이브의 변경 기록에서 등록 날짜별로 추가된 AstroDX 채보 묶음과 각 묶음에 포함된 maimai DX 버전, 새 채보 수를 확인하세요.",
+    notices: "iNote 채보 아카이브 공지: 점검 시간, 미러 변경, 데이터 이전 및 기타 안내입니다.",
   },
 } satisfies SiteDictionary;
