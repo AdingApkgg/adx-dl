@@ -58,7 +58,7 @@
     "recharts": "^3.11.3",
     "remark-gfm": "4.0.1",
     "sharp": "0.35.6",
-    "sharp-legacy": "npm:sharp@0.35.5",
+    "sharp-legacy": "npm:sharp@0.35.6",
     "ws": "8.23.4",
     "yauzl": "3.4.0",
     "zod": "^4.6.7"
