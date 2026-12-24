@@ -1,5 +1,58 @@
 import assert from "node:assert/strict";
 
+// Hold application modules while the server-rendered controls are already interactive.
+async function exerciseEarlySignup(page, login) {
+  for (const [label, method] of [["QQ code", "qq"], ["Email code", "email"], ["Google", "google"], ["AWMC", "awmc"]]) {
+    const scripts = /\/assets\/[^/]+\.js$/;
+    const auth = "**/api/auth/**";
+    const requests = [];
+    const gate = Promise.withResolvers();
+    const pause = async route => { await gate.promise; await route.fallback(); };
+    const intercept = route => {
+      const request = route.request();
+      if (request.method() === "GET") return route.fallback();
+      requests.push([new URL(request.url()).pathname, request.postDataJSON().provider]);
+      return route.fulfill({ status: 400, json: { code: "invalid_code" } });
+    };
+    await page.route(scripts, pause);
+    await page.route(auth, intercept);
+    try {
+      await page.goto(login, { waitUntil: "commit" });
+      const signup = page.getByRole("region", { name: "Sign up" });
+      const button = signup.getByRole("button", { name: label, exact: true });
+      await button.waitFor();
+      const initial = await button.boundingBox();
+      // Changing the choice must cancel the earlier OAuth intent, even with a keyboard activation.
+      if (method === "email") {
+        await signup.getByRole("button", { name: "Google", exact: true }).click();
+        await button.press("Enter");
+      } else {
+        await button.click();
+        await button.click();
+      }
+      const status = signup.getByRole("status");
+      assert.ok((await status.innerText()).includes(label));
+      assert.deepEqual(await button.boundingBox(), initial, "feedback does not move the chosen control");
+      assert.deepEqual(requests, []);
+      gate.resolve();
+      await status.waitFor({ state: "hidden" });
+      if (method === "qq" || method === "email") {
+        await page.locator(`#login-${method} input[name="${method}"]:focus`).waitFor();
+        await page.locator(`#login-${method} [data-test-challenge]`).waitFor();
+        assert.ok(await page.locator(`#login-${method} button[type=submit]`).isDisabled());
+        assert.deepEqual(requests, []);
+      } else {
+        await signup.getByRole("alert").waitFor();
+        assert.deepEqual(requests, [["/api/auth/sign-in/social", method]]);
+      }
+    } finally {
+      gate.resolve();
+      await page.unroute(scripts, pause);
+      await page.unroute(auth, intercept);
+    }
+  }
+}
+
 export async function exerciseLoginLayout({ page, origin }) {
   const login = new URL("/en/login", origin).href;
   // Emulate only the widget footprint. Do not issue a token, solve a challenge, or submit credentials.
@@ -91,6 +144,7 @@ export async function exerciseLoginLayout({ page, origin }) {
       await page.setViewportSize({ width, height });
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `no horizontal overflow at ${width}×${height}`);
     }
+    await exerciseEarlySignup(page, login);
   } finally {
     await page.unroute(challenge, fixtureChallenge);
   }

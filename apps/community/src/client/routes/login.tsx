@@ -3,7 +3,7 @@ import { Button } from "@/client/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/client/components/ui/tabs";
 import { EnvelopeSimpleIcon, GoogleLogoIcon } from "@phosphor-icons/react";
 import { dehydrate, HydrationBoundary, useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Link, redirect, useLocation, useSearchParams } from "react-router";
 
 import { m } from "@/paraglide/messages.js";
@@ -17,6 +17,7 @@ import { authClient } from "../lib/auth-client";
 import { errorCodeOf, errorMessage } from "../lib/auth-errors";
 import { getRenderApi } from "../lib/browser";
 import { safeNextPath } from "../lib/next-path";
+import { NonceContext } from "../lib/nonce";
 import { googleRedirects, signedInHref } from "../lib/require-user";
 import { canonicalLink, localeAlternates, originFrom } from "../lib/seo";
 import { loginOptionsQuery } from "../queries/login-options";
@@ -63,7 +64,32 @@ export default function Login({ loaderData }: Route.ComponentProps) {
 const loginMethods = ["password", "qq", "email", "totp"] as const;
 type FormLoginMethod = typeof loginMethods[number];
 
+// 在浏览器解析到按钮之前接住首击。只在当前注册区暂存最后选择，不从链接或存储恢复授权操作。
+const signupBoot = `(() => {
+  const section = document.currentScript.parentElement;
+  const status = section.querySelector("output");
+  const message = status.textContent;
+  let selected;
+  function remember(event) {
+    const button = event.target.closest("button");
+    if (!button || button.disabled || !section.contains(button)) return;
+    event.stopPropagation();
+    selected = button;
+    status.textContent = button.textContent.trim() + " · " + message;
+    status.hidden = false;
+  }
+  section.addEventListener("click", remember, true);
+  section.addEventListener("signup-ready", () => {
+    section.removeEventListener("click", remember, true);
+    status.hidden = true;
+    status.textContent = message;
+    if (selected && section.contains(selected) && !selected.disabled) selected.click();
+  }, { once: true });
+})();`;
+
 function LoginContent({ signedIn }: { signedIn: boolean }) {
+  const nonce = useContext(NonceContext);
+  const signup = useRef<HTMLElement>(null);
   const { data: options, refetch: refreshOptions, isFetching: refreshingOptions, isRefetchError } = useQuery(loginOptionsQuery(getRenderApi()));
   const [params] = useSearchParams();
   const { hash } = useLocation();
@@ -73,6 +99,10 @@ function LoginContent({ signedIn }: { signedIn: boolean }) {
   useEffect(() => {
     setPreferredMethod(loginMethods.find(method => hash === `#login-${method}`) ?? "password");
   }, [hash]);
+  useEffect(() => {
+    // 等深链接的默认选项处理完，再由原按钮处理用户的选择，沿用表单、限流和 OAuth 回跳逻辑。
+    signup.current?.dispatchEvent(new Event("signup-ready"));
+  }, []);
   const next = safeNextPath(params.get("next"), localizeHref("/"));
   const reauth = params.get("reauth") === "1";
   const callbackError = params.get("error");
@@ -181,9 +211,13 @@ function LoginContent({ signedIn }: { signedIn: boolean }) {
   return (
     <main className="community-auth-page">
       {!reauth && !signedIn ? (
-        <section className="community-signup" aria-labelledby="signup-title">
+        <section ref={signup} className="community-signup" aria-labelledby="signup-title">
           <h2 id="signup-title">{m.signup_title()}</h2>
-          <p className="text-muted-foreground">{m.signup_hint()}</p>
+          <p className="text-muted-foreground">
+            <span>{m.signup_hint()}</span>
+            <output hidden suppressHydrationWarning className="text-primary">{m.login_working()}</output>
+          </p>
+          <script nonce={nonce} suppressHydrationWarning>{signupBoot}</script>
           <div className="community-signup-methods">
             <SocialSignIn next={next} reauth={false} signup />
             <SocialSignIn next={next} reauth={false} provider="awmc" signup disabled={!options.awmc?.available} />

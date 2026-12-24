@@ -231,7 +231,10 @@ html:has(.community-shell.is-login) { scroll-padding:.5rem 0; }
 .community-auth-page { display:grid; align-items:start; gap:1.5rem; }
 .community-signup { width:100%; max-width:26rem; margin-inline:auto; min-width:0; padding:1rem; border-radius:.5rem; background:color-mix(in srgb,var(--primary) 6%,var(--card)); }
 .community-signup h2 { font-size:1.25rem; line-height:1.4; font-weight:600; }
-.community-signup p { margin-block:.25rem 1rem; font-size:.875rem; line-height:1.5; }
+.community-signup p { display:grid; margin-block:.25rem 1rem; font-size:.875rem; line-height:1.5; }
+/* Keep the buttons in place while the loading message replaces the hint. */
+.community-signup p > * { grid-area:1 / 1; }
+.community-signup p:has(output:not([hidden])) span { visibility:hidden; }
 .community-signup-methods { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:.5rem; }
 .community-signup-methods [data-slot="button"] { width:100%; min-width:0; padding-inline:.5rem; overflow-wrap:anywhere; justify-content:center; }
 .community-auth-layout { width:100%; max-width:26rem; min-width:0; margin-inline:auto; display:grid; gap:1rem; }

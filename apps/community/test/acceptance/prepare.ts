@@ -47,6 +47,9 @@ async function env(name: string, values: Record<string, string>) {
 }
 await env("web", {
   ...common, COMMUNITY_ADMIN_PUBLIC_IDS: "1",
+  // Only enable the controls. The sign-up browser test intercepts auth requests before they reach the server.
+  AWMC_CLIENT_ID: "isolated-fixture", AWMC_CLIENT_SECRET: randomBytes(32).toString("hex"),
+  EMAIL_LOGIN_RESEND_API_KEY: "isolated-fixture", EMAIL_LOGIN_FROM: "fixture@example.test",
   STORAGE_WEB_ACCESS_KEY_ID: roles.STORAGE_WEB_ACCESS_KEY_ID!, STORAGE_WEB_SECRET_ACCESS_KEY: roles.STORAGE_WEB_SECRET_ACCESS_KEY!,
 });
 await env("media", {
