@@ -22,6 +22,7 @@
 - 对照：同一线上页先等水合（262 ms），再输入 `PANDORA` 能搜到 2 条；水合后搜索框仍不在任何 `<form>` 里。说明问题只在「水合前输入」这一段。见 `evidence/production-control-after-hydration.txt`。
 - 修复后的静态构建（`NEXT_PUBLIC_INOTE_LOCALE=zh bun run build:locale`，本机回环 3317）：全部场景通过，页面错误为空。见 `evidence/fixed-build-local.txt`。
 - 单元测试 `catalog-browser.test.tsx` 断言服务端 HTML 是 `method="get"` 的 `role="search"` 表单、输入框 `name="q"` 且表单里没有其他 `name`。
+- 发布后线上复验（2026-12-25 05:29–05:32 +08:00）：源仓 `main` 构建 run `51665299627`（`885fe34c`）经 `inote-zh` run `51669988724` 发布后，线上 `/charts` 的 HTML 已是 `method="get"` 的搜索表单，同一脚本全部场景通过。见 `evidence/production-after-release.txt`。其余八个语言站随后用同一个包依次发布（每站间隔 4 分钟，`deploy_wait_minutes=45`），`/charts` 同样带上了表单。真机 iPad 上的键盘与输入法仍待人工确认。
 
 ## 复用
 
