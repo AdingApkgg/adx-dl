@@ -41,8 +41,8 @@ concurrency:
 
 jobs:
   check:
-    # 公开仓库的 PR 留在 GitHub runner；自托管 runner 另有主机侧事件白名单。
-    runs-on: ${{ fromJSON(((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && contains(fromJSON('["refs/heads/main","refs/heads/dev"]'), github.ref)) && '["self-hosted","linux","x64","astrodx-ci"]' || '["ubuntu-26.04"]') }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -54,7 +54,6 @@ jobs:
           # 用的也是那个提交当时固定的版本。
           bun-version-file: package.json
 
-      # 自托管镜像不预装系统 Node；依赖安装和 CLI 的 node shebang 都需要它。
       - name: Setup Node
         uses: actions/setup-node@v7.1.0
         with:
