@@ -205,7 +205,7 @@ web 投递的队列必须已经在了。worker 启动时也会调一次 `ensureQ
 pg-boss 的表和队列还没建好时，web 的 `jobs` 就绪检查不过，`/readyz` 返回 503。已经存在的队列不会被改，
 改队列的选项要另写一次性的 `updateQueue`（`policy` 改不了）。
 
-**升级 pg-boss 要单独部署一次，先备份。** 它的 schema 只往上迁（12.35.0 是第 43 版）：`db:migrate` 和 worker 启动时会把库里
+**升级 pg-boss 要单独部署一次，先备份。** 它的 schema 只往上迁（12.35.0 是第 43 版，12.43.0 是第 49 版）：`db:migrate` 和 worker 启动时会把库里
 的 schema 升到新版本，但没有降级。升级之后再回滚到旧代码，网页进程的发送端会报 `pg-boss database requires migrations`
 （`/readyz` 的 `jobs` 不过，注销投递不了），worker 则是旧代码跑在新 schema 上。这样的部署出了问题只能往前修，或者从备份恢复。
 
