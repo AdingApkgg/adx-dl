@@ -394,7 +394,10 @@ export function CatalogBrowser({
   // biome-ignore lint/correctness/useExhaustiveDependencies: one-time mount effect; the bounds and name sets it resolves against are derived from `entries`, fixed for the page
   React.useLayoutEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const q = params.get("q");
+    // The static page accepts input while the catalog JS is still downloading.
+    // Keep that edit instead of painting the empty initial state over it.
+    const typed = searchInputRef.current?.value;
+    const q = typed || params.get("q");
     const pageParam = Number(params.get("page") ?? "");
     // Each dimension param is a comma-separated list; the home page still
     // deep-links a single genre id, which parses as a one-item set.
@@ -474,7 +477,7 @@ export function CatalogBrowser({
     }
     const sortFromUrl = parseCatalogSortId(params.get("sort"));
     if (sortFromUrl) setSort(sortFromUrl);
-    if (Number.isInteger(pageParam) && pageParam > 1) {
+    if (!typed && Number.isInteger(pageParam) && pageParam > 1) {
       setCurrentPage(pageParam);
     }
     // A batch selection survives leaving the page (opening a chart to check a
@@ -533,13 +536,18 @@ export function CatalogBrowser({
     [commitQuery]
   );
 
-  const clearSearch = React.useCallback(() => {
+  const finishSearch = React.useCallback((value: string) => {
+    isComposingRef.current = false;
     if (debounceRef.current !== null) window.clearTimeout(debounceRef.current);
     debounceRef.current = null;
-    setInputValue("");
-    commitQuery("");
+    setInputValue(value);
+    if (value !== query) commitQuery(value);
+  }, [commitQuery, query]);
+
+  const clearSearch = React.useCallback(() => {
+    finishSearch("");
     searchInputRef.current?.focus();
-  }, [commitQuery]);
+  }, [finishSearch]);
 
   // Cheap now: buildCatalogSearchWithMatches defers both its Fuse index and its
   // substring haystack to the first non-empty query, so a browse page whose
@@ -922,10 +930,7 @@ export function CatalogBrowser({
   };
 
   const clearAllFilters = () => {
-    if (debounceRef.current !== null) window.clearTimeout(debounceRef.current);
-    debounceRef.current = null;
-    setInputValue("");
-    setQuery("");
+    finishSearch("");
     setVersionSet(new Set());
     setVersionMode("include");
     setDanSet(new Set());
@@ -1266,13 +1271,21 @@ export function CatalogBrowser({
       <div className="flex items-center gap-2">
       {/* A real search landmark with an accessible name — a placeholder is not a
           label, and it disappears the moment anything is typed. */}
-      <div role="search" aria-label={dictionary.searchLabel} className="relative min-w-0 flex-1">
+      <form role="search" method="get" aria-label={dictionary.searchLabel} className="relative min-w-0 flex-1"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (searchInputRef.current) finishSearch(searchInputRef.current.value);
+        }}>
         <SearchIcon
           aria-hidden="true"
           className="pointer-events-none absolute top-1/2 left-3 size-6 -translate-y-1/2 text-muted-foreground"
         />
         <Input
           ref={searchInputRef}
+          name="q"
+          enterKeyHint="search"
+          autoCapitalize="none"
+          autoCorrect="off"
           // Deliberately not type="search": WebKit would draw its own clear
           // glyph on top of the custom one positioned below.
           aria-label={dictionary.searchLabel}
@@ -1287,16 +1300,23 @@ export function CatalogBrowser({
             setInputValue(nextValue);
             // Mid-composition updates are IME buffer states (e.g. "dongfang"
             // on the way to 东方) — commit only once composition ends.
-            if (isComposingRef.current) return;
+            const composing = (event.nativeEvent as InputEvent).isComposing;
+            if (composing ?? isComposingRef.current) return;
+            isComposingRef.current = false;
             scheduleCommit(nextValue);
           }}
           onCompositionStart={() => {
             isComposingRef.current = true;
+            if (debounceRef.current !== null) window.clearTimeout(debounceRef.current);
+            debounceRef.current = null;
           }}
           onCompositionEnd={(event) => {
             isComposingRef.current = false;
+            setInputValue(event.currentTarget.value);
             scheduleCommit(event.currentTarget.value);
           }}
+          // Dismissing the iPad keyboard can end the edit without compositionend.
+          onBlur={(event) => finishSearch(event.currentTarget.value)}
         />
         {inputValue ? (
           <button
@@ -1308,7 +1328,7 @@ export function CatalogBrowser({
             <XIcon className="size-6" />
           </button>
         ) : null}
-      </div>
+      </form>
       {/* Draws from what is on screen once anything is filtered — "random" from
           the whole library is not what someone who just narrowed to 宴会場 13+
           is asking for. Unfiltered, it keeps the lazy slugs.json path. */}

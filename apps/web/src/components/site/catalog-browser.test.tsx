@@ -214,6 +214,27 @@ describe("CatalogBrowser", () => {
     expect(html).toContain('aria-label="Search charts"');
   });
 
+  test("ships the search box as a native GET form for the pre-hydration page", () => {
+    const html = renderCatalog(
+      <CatalogBrowser entries={[buildEntry({})]} locale="en" detailPathPrefix="/charts" />
+    );
+    // The static page accepts input before the catalog JS loads (an iPad on a
+    // slow link): Enter must still submit as a plain navigation, and iOS must
+    // not rewrite the query with autocapitalization or autocorrect.
+    const form = /<form[^>]*role="search"[^>]*>[\s\S]*?<\/form>/.exec(html)?.[0] ?? "";
+    expect(form).not.toBe("");
+    expect(form).toMatch(/^<form[^>]*method="get"/);
+    // Attribute names are case-insensitive; React's static markup keeps the
+    // camelCase spellings of the iOS hints.
+    const input = /<input[^>]*>/.exec(form)?.[0] ?? "";
+    expect(input).toMatch(/ name="q"/);
+    expect(input).toMatch(/ enterKeyHint="search"/i);
+    expect(input).toMatch(/ autoCapitalize="none"/i);
+    expect(input).toMatch(/ autoCorrect="off"/i);
+    // The only named control: a native submit sends just the query.
+    expect(form.match(/ name="[^"]*"/gi)).toEqual([' name="q"']);
+  });
+
   test("renders the sort picker with its current option spelled out in the static HTML", () => {
     const html = renderCatalog(
       <CatalogBrowser entries={[buildEntry({})]} locale="en" detailPathPrefix="/charts" />

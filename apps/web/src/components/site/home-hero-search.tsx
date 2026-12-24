@@ -99,6 +99,7 @@ export function HomeHeroSearch({
 
   const isComposingRef = React.useRef(false);
   const debounceRef = React.useRef<number | null>(null);
+  const inputRef = React.useRef<HTMLInputElement>(null);
   const listboxId = React.useId();
 
   const { data: index } = useSWR<CatalogSearchIndexEntry[]>(
@@ -112,6 +113,14 @@ export function HomeHeroSearch({
     },
     []
   );
+
+  // The static page accepts input while this component's JS is still
+  // downloading. Keep that edit as the query: otherwise Enter after hydration
+  // opens the unfiltered catalog and the placeholder overlay covers the text.
+  React.useLayoutEffect(() => {
+    const typed = inputRef.current?.value;
+    if (typed && typed !== initialQuery) setQuery(typed);
+  }, [initialQuery]);
 
   // Lead with the real placeholder so the hydration handoff to the overlay is
   // invisible, then rotate through the example queries.
@@ -232,6 +241,7 @@ export function HomeHeroSearch({
             aria-hidden="true"
           />
           <Input
+            ref={inputRef}
             type="search"
             name="q"
             value={query}
