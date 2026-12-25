@@ -1,0 +1,77 @@
+{
+  "source": "https://simaihub.dev/",
+  "retrieved": "2026-12-25",
+  "member": "maidata.txt",
+  "files": 3,
+  "slots": 7,
+  "charts": [
+    {
+      "id": 12077,
+      "title": "What's up? Pop!",
+      "file": "simaihub/12077/maidata.txt",
+      "bytes": 16250,
+      "sha256": "edc5c25d40afa69130395d8134f9c3708273afc47235575611d5b88a08bf2995",
+      "base_zip_sha256": "83a785796a0b327a22d00f988c9830c83560ffd9620202373bd67ff5cb52caab",
+      "catalog_txt_sha256": "edc5c25d40afa69130395d8134f9c3708273afc47235575611d5b88a08bf2995",
+      "slots": [
+        {
+          "source_slot": 2,
+          "catalog_slot": 2,
+          "level": "6"
+        },
+        {
+          "source_slot": 3,
+          "catalog_slot": 3,
+          "level": "8.5"
+        },
+        {
+          "source_slot": 4,
+          "catalog_slot": 4,
+          "level": "12"
+        },
+        {
+          "source_slot": 5,
+          "catalog_slot": 5,
+          "level": "13.9"
+        },
+        {
+          "source_slot": 6,
+          "catalog_slot": 6,
+          "level": "14.7"
+        }
+      ]
+    },
+    {
+      "id": 110070,
+      "title": "[蛸]ジングルベル",
+      "file": "simaihub/110070/maidata.txt",
+      "bytes": 2004,
+      "sha256": "18b27c063b19ae1eb0293538b22817699e714c338f3d380f0bd171aa5d34c927",
+      "base_zip_sha256": "50b0da1e46d3d591036669dec4b20c79d0734d0c74c374f887e3e9feb228a237",
+      "catalog_txt_sha256": "18b27c063b19ae1eb0293538b22817699e714c338f3d380f0bd171aa5d34c927",
+      "slots": [
+        {
+          "source_slot": 2,
+          "catalog_slot": 2,
+          "level": "13"
+        }
+      ]
+    },
+    {
+      "id": 111206,
+      "title": "[蔵]BATTLE NO.1",
+      "file": "simaihub/111206/maidata.txt",
+      "bytes": 5259,
+      "sha256": "ff0240a4fd1c60b6b4b1409c734190c677f6b64ae986f9ce1ca676016628aef2",
+      "base_zip_sha256": "409cf14da2b81e15336ef47ba6e96e69264fac941b6b7cdc6f14dbe34766c6c4",
+      "catalog_txt_sha256": "ff0240a4fd1c60b6b4b1409c734190c677f6b64ae986f9ce1ca676016628aef2",
+      "slots": [
+        {
+          "source_slot": 2,
+          "catalog_slot": 2,
+          "level": "14"
+        }
+      ]
+    }
+  ]
+}

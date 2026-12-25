@@ -1,0 +1,158 @@
+{
+  "source": "https://simaihub.dev/",
+  "retrieved": "2026-12-25",
+  "validator": "site preview engine (@lxns-network/maimai-chart-engine via apps/web/scripts/enrich-chart-details.ts); MuConvert strict parse and MA2 round-trip not run this round",
+  "sega_sha256": "49254573f44f0f2748f46c60e4f97a793a1d96f45abe05554abc79dfb5e1c889",
+  "catalog_before": {
+    "bytes": 7484478,
+    "sha256": "054d03475204637f12961b4612ef9daf84a6a87fd050e52011bb0235e34e6d6a"
+  },
+  "catalog_after": {
+    "bytes": 7494095,
+    "sha256": "7d841b938aef199f53ac4f782473263facd63cd7f5d5831915814caff1e61d80"
+  },
+  "archive": null,
+  "charts": [
+    {
+      "id": 12077,
+      "title": "What's up? Pop!",
+      "source_package_sha256": "83a785796a0b327a22d00f988c9830c83560ffd9620202373bd67ff5cb52caab",
+      "pv_source": "SimaiHub",
+      "files": {
+        "maidata.txt": {
+          "bytes": 16250,
+          "sha256": "edc5c25d40afa69130395d8134f9c3708273afc47235575611d5b88a08bf2995"
+        },
+        "track.mp3": {
+          "bytes": 6608684,
+          "sha256": "5cc778bb57801bc926e32a489d6f31ea1d5a3bb6bbbd0ea6b00402cb1d18b2b6"
+        },
+        "bg.png": {
+          "bytes": 236991,
+          "sha256": "623066c12282e3ee386b6e28667c4ae82783b1e30420936d1ef2cf183d8db4bf"
+        },
+        "bg.avif": {
+          "bytes": 41240,
+          "sha256": "f116337f4321b62637bc3ef949818697fd8dc0067217177c49dc92daa0191f43"
+        },
+        "bg.webp": {
+          "bytes": 33280,
+          "sha256": "d5c4e32526e28bdea2cd02971ff3ee3dca3d73cebec2cc07b4beffed9385c8f2"
+        },
+        "pv.mp4": {
+          "bytes": 9400815,
+          "sha256": "3c8f19e0eb47c51440aff3e6efb6619cf1e2b6911e85b52a24cf284a94b2e22c"
+        }
+      },
+      "last_judgement_ms": 159407,
+      "preview_duration_ms": 164282,
+      "audio_ms": 165158,
+      "video_ms": 165167,
+      "slots": [
+        {
+          "slot": 2,
+          "level": "6",
+          "preview_notes": 270
+        },
+        {
+          "slot": 3,
+          "level": "8.5",
+          "preview_notes": 458
+        },
+        {
+          "slot": 4,
+          "level": "12",
+          "preview_notes": 621
+        },
+        {
+          "slot": 5,
+          "level": "13.9",
+          "preview_notes": 944
+        },
+        {
+          "slot": 6,
+          "level": "14.7",
+          "preview_notes": 1239
+        }
+      ]
+    },
+    {
+      "id": 110070,
+      "title": "[蛸]ジングルベル",
+      "source_package_sha256": "50b0da1e46d3d591036669dec4b20c79d0734d0c74c374f887e3e9feb228a237",
+      "pv_source": null,
+      "files": {
+        "maidata.txt": {
+          "bytes": 2004,
+          "sha256": "18b27c063b19ae1eb0293538b22817699e714c338f3d380f0bd171aa5d34c927"
+        },
+        "track.mp3": {
+          "bytes": 3904364,
+          "sha256": "f248ec25d69ade699a4b00378f73078223d50d6e5b61782a10df230c961fe88c"
+        },
+        "bg.png": {
+          "bytes": 230838,
+          "sha256": "93b639ecc551d50ceef6f4fd76f30b09b83da50e4a3398743ec2d45e2f10db09"
+        },
+        "bg.avif": {
+          "bytes": 23230,
+          "sha256": "adb46bc81bfeb910e6e911a9b2f8edf0e8fbb1ac0b570350d1e0cf77f3dab088"
+        },
+        "bg.webp": {
+          "bytes": 16928,
+          "sha256": "9de02eb3031bbad617d51b4e959527533fc8beb9a2f2761baf3d0308418876f4"
+        }
+      },
+      "last_judgement_ms": 95775,
+      "preview_duration_ms": 95775,
+      "audio_ms": 97537,
+      "video_ms": null,
+      "slots": [
+        {
+          "slot": 2,
+          "level": "13",
+          "preview_notes": 347
+        }
+      ]
+    },
+    {
+      "id": 111206,
+      "title": "[蔵]BATTLE NO.1",
+      "source_package_sha256": "409cf14da2b81e15336ef47ba6e96e69264fac941b6b7cdc6f14dbe34766c6c4",
+      "pv_source": null,
+      "files": {
+        "maidata.txt": {
+          "bytes": 5259,
+          "sha256": "ff0240a4fd1c60b6b4b1409c734190c677f6b64ae986f9ce1ca676016628aef2"
+        },
+        "track.mp3": {
+          "bytes": 5281964,
+          "sha256": "9df16ef8c3d04753f549571cb2f3d17f17a1b0b8ea669e93b920d5fdf3c7b07a"
+        },
+        "bg.png": {
+          "bytes": 260706,
+          "sha256": "d6d5b6ec80dc9e8c936bba9c83479389167af0beab3e318dc3ecce454875b764"
+        },
+        "bg.avif": {
+          "bytes": 41035,
+          "sha256": "396702254dc7bd1b0493257a22f3be627b39ff05771e52392de36d79eb3b5d89"
+        },
+        "bg.webp": {
+          "bytes": 38056,
+          "sha256": "2c8fca5c820517c3133f88eba946e362b387403de3061773cb24f129cdda32ef"
+        }
+      },
+      "last_judgement_ms": 129375,
+      "preview_duration_ms": 129450,
+      "audio_ms": 131993,
+      "video_ms": null,
+      "slots": [
+        {
+          "slot": 2,
+          "level": "14",
+          "preview_notes": 1182
+        }
+      ]
+    }
+  ]
+}
