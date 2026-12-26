@@ -12,7 +12,16 @@
 .simai-bar { justify-content: space-between; }
 .simai-studio :is(button, summary) { cursor: pointer; }
 .simai-studio button:disabled { cursor: default; }
-.simai-studio h2 svg { width: 1.375rem; }
+.simai-title h2 { flex: 1 1 10rem; flex-wrap: nowrap; }
+.simai-title h2 svg { flex: none; width: 1.375rem; color: var(--primary); }
+.simai-title h2 span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.simai-title [role="status"]:empty { display: none; }
+.simai-commands { justify-content: flex-end; }
+.simai-files [data-variant="ghost"] { padding-inline: .5rem; }
+.simai-asset button { flex-shrink: 0; }
+.simai-studio :is(textarea, input, select, button, summary) {
+  scroll-margin-block: calc(var(--community-header-height, 3.5rem) + .75rem) calc(var(--community-bottom-space, 4rem) + .75rem);
+}
 .simai-hint { font-size: .875rem; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
 .simai-project {
   min-width: 0;
@@ -30,7 +39,7 @@
   font-size: .875rem;
   padding-inline-start: .625rem;
   background: var(--muted);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg, .5rem);
 }
 .simai-asset > span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; max-width: 14rem; }
 .simai-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr)); gap: .75rem; }
@@ -43,16 +52,16 @@
 }
 .simai-workspace { gap: 1rem; grid-template-columns: minmax(0, 1fr); }
 .simai-editor .community-select { max-inline-size: min(12rem, 100%); inline-size: auto; }
-.simai-modes { padding: .1875rem; border-radius: var(--radius); background: var(--muted); gap: 0; }
-.simai-modes button, .simai-grid .simai-row button {
+.simai-modes { padding: .1875rem; border-radius: var(--radius-lg, .5rem); background: var(--muted); gap: 0; }
+.simai-modes button, .simai-grid .simai-row button[data-mode] {
   min-height: 2.25rem;
   padding-inline: .75rem;
   font-size: .875rem;
   font-weight: 600;
   color: var(--muted-foreground);
-  border-radius: calc(var(--radius) * .8);
+  border-radius: var(--radius-md, .375rem);
 }
-.simai-modes button[aria-pressed=true], .simai-grid .simai-row button[aria-pressed=true] {
+.simai-modes button[aria-pressed=true], .simai-grid .simai-row button[data-mode][aria-pressed=true] {
   background: var(--primary);
   color: var(--primary-foreground);
 }
@@ -62,7 +71,7 @@
   height: clamp(17rem, 39dvh, 31rem);
   border: 1px solid var(--border);
   background: var(--background);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg, .5rem);
   overflow: hidden;
   resize: vertical;
   min-height: 12rem;
@@ -109,7 +118,9 @@
 .simai-issues button { text-align: start; padding: .375rem 0; font-size: .875rem; color: var(--destructive); }
 .simai-issues button:not(:disabled) { text-decoration: underline; text-underline-offset: .25em; }
 .simai-grid-controls { font-size: .875rem; font-variant-numeric: tabular-nums; }
-.simai-grid .simai-row button { border: 1px solid var(--border); }
+.simai-grid .simai-row button[data-mode] { border: 1px solid var(--border); }
+.simai-grid .simai-row button[data-mode]:hover:not([aria-pressed=true]),
+.simai-modes button:hover:not([aria-pressed=true]) { color: var(--foreground); background: var(--simai-selected); }
 .simai-matrix { display: grid; grid-template-columns: 1.25rem repeat(8, minmax(1.75rem, 1fr)); overflow-x: auto; gap: .1875rem; }
 .simai-lanes, .simai-column { display: grid; grid-template-rows: repeat(9, 2.125rem); gap: .1875rem; }
 @media (max-width: 767px) {
@@ -122,7 +133,25 @@
     grid-template-columns: repeat(auto-fit, minmax(4.4rem, 1fr));
     gap: .25rem;
   }
-  .simai-grid .simai-row:not(.simai-clock) button { padding-inline: .125rem; }
+  .simai-grid .simai-row button[data-mode], .simai-modes button { min-height: 2.75rem; padding-inline: .375rem; }
+  .simai-grid .simai-row button[data-mode] { padding-inline: .125rem; }
+  .simai-title { gap: .375rem; }
+  .simai-title h2 { font-size: 1.0625rem; flex-basis: 6rem; }
+  .simai-commands { flex: 1 0 100%; gap: .25rem; }
+  .simai-commands button { flex: 1; justify-content: center; padding-inline: .375rem; }
+  .simai-project { gap: .25rem; padding-block: .375rem; }
+  .simai-files { gap: .25rem; }
+  .simai-files > button { padding-inline: .375rem; }
+  .simai-files > button[data-variant="ghost"] { min-width: 2.75rem; padding-inline: .25rem; justify-content: center; gap: .25rem; }
+  .simai-files > .simai-asset { order: 1; }
+  .simai-project summary { min-height: 2.75rem; align-content: center; }
+  .simai-difficulty, .simai-difficulty .simai-row { gap: .25rem; }
+  /* Let the history controls wrap before clipping a difficulty or its level. */
+  .simai-difficulty .simai-row:first-child { flex: 1 1 auto; flex-wrap: nowrap; }
+  .simai-difficulty .community-select { field-sizing: content; flex: 1 1 auto; min-width: 0; padding-inline: .25rem; }
+  .simai-difficulty .simai-row:last-child { margin-inline-start: auto; }
+  .simai-difficulty .simai-row:last-child button { min-inline-size: 2.75rem; }
+  .simai-code .simai-lines, .simai-code .simai-text :is(pre, textarea) { padding-inline: .5rem; }
 }
 .simai-lanes > span, .simai-column > button {
   display: grid;
@@ -133,7 +162,13 @@
   font-variant-numeric: tabular-nums;
 }
 .simai-column > button { background: var(--muted); }
-.simai-column[data-active=true] > button { background: var(--simai-selected); color: var(--primary); }
+html[data-mode="dark"] .simai-studio {
+  --simai-selected: color-mix(in srgb, var(--primary) 35%, var(--card));
+}
+html[data-mode="dark"] .simai-column:not([data-active=true]) > button:not([data-mode]) {
+  background: color-mix(in srgb, var(--foreground) 10%, var(--card));
+}
+.simai-column[data-active=true] > button { background: var(--simai-selected); color: var(--text-color-kumo-link); }
 .simai-column > button:is(:hover, :focus-visible) { box-shadow: inset 0 0 0 2px var(--primary); }
 .simai-column > button[data-mode] { color: white; font-size: 1.125rem; }
 .simai-column > button[data-mode=Tap] { background: #a93768; }
@@ -152,3 +187,19 @@
 .simai-clock label { display: flex; align-items: center; font-size: .875rem; gap: .25rem; }
 .simai-clock input[data-slot="input"] { width: 6rem; padding-inline: .5rem; }
 .simai-clock input[name="divisor"] { width: 4.25rem; }
+
+@media (pointer: coarse) {
+  .simai-shortcuts { display: none; }
+}
+/* The floating button can cover the last lane and the source locator on small screens. */
+@media (max-width: 63.99rem) {
+  .community-shell:has(.simai-studio) .community-back-to-top {
+    position: static;
+    align-self: flex-end;
+    margin: 0 1rem 1rem;
+  }
+}
+@container (max-width: 19.75rem) {
+  .simai-files > button[data-variant="ghost"] svg { display: none; }
+  .simai-difficulty .simai-row:first-child { flex-basis: 100%; }
+}

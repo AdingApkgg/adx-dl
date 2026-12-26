@@ -74,6 +74,7 @@ export default function SimaiStudio({ value, onChange, onApply, onSave, onCancel
   const [confirm, setConfirm] = useState<File | "cancel" | null>(null);
   const [problem, setProblem] = useState<string>();
   const [grid, setGrid] = useState(false);
+  const preview = useRef<HTMLElement>(null);
   const [offset, setOffset] = useState(() => Math.max(0, source.indexOf(",")));
   const [priorOffset, setPriorOffset] = useState(offset);
   const [slot, setSlot] = useState<ChartDifficulty>();
@@ -213,21 +214,21 @@ export default function SimaiStudio({ value, onChange, onApply, onSave, onCancel
   }
 
   return <section className="community-draft-panel simai-studio" aria-labelledby={id} onKeyDown={shortcut}>
-    <div className="simai-bar">
-      <h2 className="community-section-title" id={id}><Music2Icon aria-hidden="true" />{m.studio_open()}</h2>
-      <div className="simai-row">
+    <div className="simai-bar simai-title">
+      <h2 className="community-section-title" id={id}>
+        <Music2Icon aria-hidden="true" />
+        <span>{fieldValue(source, "title").trim() || m.studio_untitled()}</span>
+      </h2>
+      <span className="simai-hint" role="status">{busy ? m.ui_author_draft_checking() : status}</span>
+      <div className="simai-row simai-commands">
         <Button type="button" variant="ghost" disabled={disabled} onClick={() => setConfirm("cancel")}>{m.studio_close()}</Button>
         <Button type="button" variant="outline" disabled={disabled || !dirty} onClick={onSave}>{m.local_chart_draft_save()}</Button>
-        <Button type="button" disabled={disabled || !canApply} onClick={() => pack(true)}>{m.studio_apply()}</Button>
+        <Button type="button" aria-describedby={`${id}-hint`} disabled={disabled || !canApply} onClick={() => pack(true)}>{m.studio_apply()}</Button>
       </div>
-    </div>
-    <div className="simai-bar simai-hint">
-      <p>{m.studio_hint()}</p>
-      <span role="status">{busy ? m.ui_author_draft_checking() : status}</span>
     </div>
     {error || problem ? <Alert role="alert" variant="destructive">{error || problem}</Alert> : null}
     <fieldset disabled={disabled} className="simai-project">
-      <div className="simai-row">
+      <div className="simai-row simai-files">
         <FilePickerButton id={`${id}-open`} label={m.studio_import()} accept=".txt,.adx,.zip"
           onFiles={([file]) => { if (file) setConfirm(file); }} />
         <FilePickerButton id={`${id}-audio`} label={m.chart_audio()} accept={CHART_AUDIO_ACCEPT}
@@ -239,6 +240,7 @@ export default function SimaiStudio({ value, onChange, onApply, onSave, onCancel
       </div>
       <details>
         <summary>{m.studio_properties()}</summary>
+        <p id={`${id}-hint`} className="simai-hint">{m.studio_hint()}</p>
         <div className="simai-fields">
           {field(m.chart_title_label(), "title")}
           {field(m.chart_artist_label(), "artist")}
@@ -260,7 +262,7 @@ export default function SimaiStudio({ value, onChange, onApply, onSave, onCancel
 
     <div className="simai-workspace">
       <div className="simai-editor">
-        <div className="simai-bar">
+        <div className="simai-bar simai-difficulty">
           <div className="simai-row">
             {tracks.length > 0 && <Select aria-label={m.studio_difficulty()} disabled={disabled || pending}
               value={currentSlot} onChange={event => {
@@ -280,7 +282,7 @@ export default function SimaiStudio({ value, onChange, onApply, onSave, onCancel
                 const next = addDifficulty(source, Number(event.target.value) as ChartDifficulty, track?.chart?.bpm ?? 120);
                 if (next) change(next);
               }}>
-              <option disabled value="">＋ {m.studio_add()}</option>
+              <option disabled value="">{m.studio_add()}</option>
               {remaining.map(number => <option key={number} value={number}>{publicDifficultyName(number)}</option>)}
             </Select>}
           </div>
@@ -298,7 +300,14 @@ export default function SimaiStudio({ value, onChange, onApply, onSave, onCancel
               onClick={() => setGrid(true)}>{m.studio_grid()}</button>
           </div>
           <Button type="button" variant="outline" disabled={pending || !track?.chart || !cell}
-            onClick={() => { if (cell) setSeek({ ms: cell.chartSeconds * 1000, play: true }); }}>
+            onClick={() => {
+              if (!cell) return;
+              setSeek({ ms: cell.chartSeconds * 1000, play: true });
+              const stage = preview.current;
+              if (stage && stage.getBoundingClientRect().top > window.innerHeight * 0.6) {
+                stage.scrollIntoView?.({ block: "center" });
+              }
+            }}>
             <PlayIcon />{m.studio_play_here()}
           </Button>
         </div>
@@ -323,12 +332,12 @@ export default function SimaiStudio({ value, onChange, onApply, onSave, onCancel
         </ul> : null}
         {analysis?.legacy ? <p className="simai-hint">{m.chart_warning_legacy()}</p> : null}
       </div>
-      <StudioPlayer chart={track?.chart ?? null} durationMs={track?.durationMs ?? 0} audio={media.audio}
+      <StudioPlayer ref={preview} chart={track?.chart ?? null} durationMs={track?.durationMs ?? 0} audio={media.audio}
         seek={seek} onLocate={ms => {
           if (track && !pending) locate(cellAtChartTime(track, ms / 1000)?.start ?? track.start);
         }} />
     </div>
-    <p className="simai-hint">{m.studio_shortcuts()}</p>
+    <p className="simai-hint simai-shortcuts">{m.studio_shortcuts()}</p>
 
     <ConfirmationDialog open={!!confirm} onOpenChange={next => { if (!next) setConfirm(null); }}
       title={confirm === "cancel" ? m.studio_close() : m.studio_import()}

@@ -22,10 +22,26 @@ import { chartErrorMessage } from "../lib/chart-errors";
 import { inspectLocalChart } from "../lib/local-chart-inspection";
 import { localDraftQuery, localDraftsKey, type LocalDraftPublishProgress, publishLocalDraft } from "../queries/local-drafts";
 import { refreshMe } from "../queries/me";
+import { PageTitle } from "./page-title";
+import { ArrowLeftIcon } from "./ui/icons";
 import { LocalDraftFiles, packDraftFile } from "./local-draft-files";
 import { LocalDraftPreview, localDraftPreviewId } from "./local-draft-preview";
 
 const SimaiStudio = lazy(() => import("./simai-studio"));
+
+export function DraftPageHeader({ replacing, studio }: { replacing: boolean; studio: boolean }) {
+  const back = <Link to={localizeHref("/me/workbench")} className="community-inline-action justify-start">
+    <ArrowLeftIcon aria-hidden="true" className="size-4" />{m.author_workbench()}
+  </Link>;
+  if (studio) return <header className="flex flex-wrap items-center justify-between gap-2">
+    <PageTitle>{m.studio_open()}</PageTitle>
+    {back}
+  </header>;
+  return <header className="community-draft-page-header">
+    {back}
+    <PageTitle description={m.ui_author_draft_intro()}>{replacing ? m.local_chart_draft_replace() : m.chart_new()}</PageTitle>
+  </header>;
+}
 
 function draftErrorMessage(error: unknown) {
   if (error instanceof Error && error.message === "LOCAL_DRAFT_CHANGED") return m.local_chart_draft_conflict();
@@ -252,6 +268,7 @@ export function LocalDraftEditor({ ownerId, initial, chart, startStudio }: { own
   const previewFile = busy === "packing" ? null : draft.file;
   const readinessHint = !draft.file ? m.ui_author_draft_need_file() : !hasTitle ? m.ui_author_draft_need_title() : null;
   return <>
+    <DraftPageHeader replacing={!!draft.target} studio={!!draft.studio && !draft.submitted} />
     {draft.studio && !draft.submitted ? <Suspense fallback={<p role="status">{m.ui_route_loading()}</p>}>
       <SimaiStudio value={draft.studio} onChange={value => update("studio", value)} onApply={applyStudio}
         onCancel={() => update("studio", undefined)} onSave={save} locked={locked}

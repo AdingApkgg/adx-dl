@@ -314,10 +314,12 @@ test("studio saves even unfinished simai locally, restores it, and publishes onl
   const view = setup(publish, entry);
   const restored = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: m.studio_source() });
   expect(restored.value).toBe(broken);
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(m.studio_open());
   const fixed = broken.replace("9", "2");
   fireEvent.change(restored, { target: { value: fixed } });
   fireEvent.click(screen.getByRole("button", { name: m.studio_apply() }));
   await screen.findByText("chart.zip");
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(m.chart_new());
   expect(screen.getByRole<HTMLInputElement>("textbox", { name: m.chart_title_label() }).value).toBe("Draft A");
   expect(view.fetch.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
   await confirmPublish();

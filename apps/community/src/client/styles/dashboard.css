@@ -255,7 +255,8 @@
 .community-author-workspace { container: author-workspace / inline-size; }
 .community-author-workspace :where(input, textarea, select, [data-slot="button"]) { border-radius: var(--dash-radius); }
 .workspace-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin: 0; }
-.workspace-metrics > div { min-inline-size: 0; padding-block: .75rem; border-block-start: 1px solid var(--dash-outline); }
+/* Contain the stretched link inside its metric, away from workbench actions. */
+.workspace-metrics > div { position: relative; min-inline-size: 0; padding-block: .75rem; border-block-start: 1px solid var(--dash-outline); }
 .workspace-metrics dt { color: var(--text-color-kumo-subtle); }
 .workspace-metrics dd { margin: .25rem 0 0; font-weight: 500; font-variant-numeric: tabular-nums; }
 .workspace-attention { display: grid; gap: .25rem; }

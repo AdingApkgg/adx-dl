@@ -2,6 +2,31 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { chooseFiles, publishLocalChartDraft, saveLocalChartDraft } from "./browser-input.mjs";
 
+// Check the actual workbench hit target. A stretched metric link once covered
+// the toolbar without changing the visible layout at any breakpoint.
+export async function exerciseStudioWorkbench(page, origin) {
+  const button = name => page.getByRole("button", { name, exact: true });
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(new URL("/me/workbench", origin).href, { waitUntil: "domcontentloaded" });
+    await page.locator(".workspace-metrics").waitFor();
+    await page.getByRole("link", { name: "在线写谱", exact: true }).click();
+    await page.getByRole("heading", { name: "在线写谱", level: 1, exact: true }).waitFor();
+    const source = page.getByRole("textbox", { name: "simai 源码" });
+    await source.waitFor();
+    assert.equal(await button("用于投稿").isDisabled(), true);
+    await button("网格打点").click();
+    await button("Touch").click();
+    await page.locator(".simai-column").nth(7).getByRole("button").last().click();
+    await page.locator(".simai-column button[data-mode='Touch']").waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "studio at " + width);
+    await button("源码").click();
+    assert.match(await source.inputValue(), /B8,/);
+    await button("撤销").click();
+    assert.doesNotMatch(await source.inputValue(), /B8,/);
+  }
+}
+
 /** Complete author writes run only in the disposable synthetic acceptance project. */
 export async function exerciseLocalChartDrafts({ owner, other, anonymous, origin, step, zip, evidenceDirectory }) {
   const page = await other.newPage();
@@ -121,6 +146,7 @@ export async function exerciseLocalChartDrafts({ owner, other, anonymous, origin
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${prefix}${path} at ${width}px`);
       }
     }
+    await step("author_studio_workbench_entry_and_grid", () => exerciseStudioWorkbench(page, origin));
     assert.deepEqual(errors, []);
   } catch (error) {
     if (evidenceDirectory) await page.screenshot({ path: join(evidenceDirectory, "author-failure.png"), fullPage: true, timeout: 5000 }).catch(() => {});

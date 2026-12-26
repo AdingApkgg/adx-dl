@@ -1,5 +1,5 @@
 import type { Chart } from "@lxns-network/maimai-chart-engine";
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, type Ref, useRef, useState } from "react";
 import { m } from "@/paraglide/messages.js";
 import { PREVIEW_RATES, previewTime } from "../lib/chart-preview-controls";
 import { createPreviewPlayer, type StudioPreviewPlayer } from "../lib/chart-preview-player";
@@ -10,6 +10,7 @@ import { PauseIcon, PlayIcon, SkipBackIcon, SkipForwardIcon, Volume2Icon, Volume
 import "./studio-player.css";
 
 type StudioPlayerProps = {
+  ref?: Ref<HTMLElement>;
   chart: Chart | null;
   audio: File | null;
   /** All positions include the chart engine's four-beat lead-in. */
@@ -23,7 +24,7 @@ function readout(seconds: number) {
   return `${previewTime(ticks / 100)}.${String(ticks % 100).padStart(2, "0")}`;
 }
 
-export function StudioPlayer({ chart, audio, durationMs, seek, onLocate }: StudioPlayerProps) {
+export function StudioPlayer({ ref, chart, audio, durationMs, seek, onLocate }: StudioPlayerProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const current = useRef<StudioPreviewPlayer | null>(null);
   const applied = useRef<StudioPlayerProps["seek"]>(null);
@@ -108,7 +109,7 @@ export function StudioPlayer({ chart, audio, durationMs, seek, onLocate }: Studi
     if (playing) ready?.pause();
     else void ready?.play();
   }
-  return <section className="studio-player" aria-label={m.studio_player_title()}>
+  return <section ref={ref} className="studio-player" aria-label={m.studio_player_title()}>
     <div className="studio-player-heading">
       <h3>{m.studio_player_title()}</h3>
       <Button type="button" variant="ghost" size="sm" disabled={disabled} onClick={() => {
