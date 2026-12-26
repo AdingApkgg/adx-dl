@@ -3,7 +3,7 @@
 #   1. 拉 main 分支（git pull --ff-only）；
 #   2. 检查 compose 的变量，在生产机以固定限额构建该提交的镜像；
 #   3. 跑迁移（docker compose run --rm migrate），失败就停：web 和 worker 不动，旧版本照常服务；
-#   4. 重启 web 和 worker；
+#   4. 对齐 Valkey，核对服务身份后重启应用进程；
 #   5. /readyz 后写 .serving-revision；验证公开首页和 API。
 #   6. 验收通过后才推进 .deploy-revision 并标记发布完成；正式调用方为 scripts/remote/community-deploy.py。
 # 回滚：先确认迁移与认证日志格式兼容，再检出兼容提交并通过正式入口 --no-pull 部署；不自动启动旧读者。
@@ -123,6 +123,19 @@ if [ "$legacy_offline" = 0 ]; then
   docker compose run --rm --no-deps --pull never storage-config
   docker compose up -d --no-build seaweedfs
 fi
+# migrate 只依赖 PostgreSQL，下面的应用切换也不会启动依赖。显式对齐缓存，
+# 让 Compose 在镜像与配置未变时保留现有实例和未过期的键。
+echo "== 检查 Valkey"
+docker compose up -d --pull missing --no-build --no-deps --wait --wait-timeout 45 redis
+fi
+
+# 旧 Redis 同样能通过应用的 PING 检查。复验当前版本时也检查实际服务身份。
+if ! docker compose exec -T redis valkey-cli --raw INFO server | tr -d '\r' | grep -Fx 'server_name:valkey'; then
+  echo "未确认 Valkey 服务，停止发布。" >&2
+  exit 1
+fi
+
+if [ "$verify_current" != 1 ]; then
 echo "== 重启 web、worker 和 media-worker"
 docker compose up -d --pull never --no-build --no-deps web worker media-worker
 

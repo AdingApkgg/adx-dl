@@ -72,6 +72,8 @@ bun run test:http    # 启动构建产物，做页面和接口的 HTTP 级测试
 
 Compose 中缓存上限为 256 MiB，沿用 `allkeys-lru`，不启用 RDB 或 AOF。替换实例会重置在线人数、限流计数和未用的验证码，
 登录会话仍在 PostgreSQL。上线前确认无外接持久化卷，按正式发布流程切换，不直接加载旧 Redis 8 的数据文件。
+正式部署在切换应用前单独执行缓存服务的 Compose 更新，等待健康检查，并通过 `INFO server` 确认运行的是 Valkey。
+`--verify-current` 只读检查缓存身份。若需回退到旧部署脚本，旧脚本不会切换缓存，须在原 Compose overlay 下单独核对和处理。
 详见 [Valkey 迁移说明](https://valkey.io/topics/migration/)。
 
 ## 目录约定
