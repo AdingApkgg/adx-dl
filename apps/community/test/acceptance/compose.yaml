@@ -37,13 +37,13 @@ services:
       retries: 30
 
   redis:
-    image: redis:8
+    image: valkey/valkey:9.2.2-alpine
     cpus: 0.5
     mem_limit: 320m
     pids_limit: 64
-    command: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru", "--save", "", "--appendonly", "no"]
+    command: ["valkey-server", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru", "--save", "", "--appendonly", "no"]
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD", "valkey-cli", "ping"]
       interval: 2s
       timeout: 2s
       retries: 30

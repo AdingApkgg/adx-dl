@@ -6,7 +6,7 @@
 
 ```bash
 cd apps/community
-docker compose -f compose.dev.yaml up -d   # PG 18（127.0.0.1:55432）和 Redis 8（127.0.0.1:56379）
+docker compose -f compose.dev.yaml up -d   # PG 18（127.0.0.1:55432）和 Valkey 9.2（127.0.0.1:56379）
 cp .env.example .env && ops/fill-secrets.sh  # 补上随机密钥（只打印变量名）；再填 Google 的两项，见下
 bun run db:migrate
 bun run dev                                # http://localhost:5373
@@ -39,14 +39,14 @@ bun run build
 bun run test:http    # 启动构建产物，做页面和接口的 HTTP 级测试，并检查构建产物只 import 生产依赖
 ```
 
-`test:http` 启动的构建产物用同一个 Redis 的 1 号库（每次启动前清空）：`napcat:health`、`rl:*` 是固定的键名，
+`test:http` 启动的构建产物用同一个 Valkey 的 1 号库（每次启动前清空）：`napcat:health`、`rl:*` 是固定的键名，
 和开发服务器（0 号库）共用会互相串。
 
 部署和备份的 shell 脚本（`deploy.sh`、`ops/*.sh`）的测试在 `test/ops`：把脚本拷进临时目录，`PATH` 最前面放一组假的
 `git`、`docker`、`curl`、`pg_dump`、`restic`（`test/ops/fake-commands.ts`），只看脚本按什么顺序调了什么，不连 Docker、
 不碰数据库。`check` 和 `test` 脚本都跑它们。
 
-集成测试默认连 `compose.dev.yaml` 起的测试库 `community_test` 和 Redis；
+集成测试默认连 `compose.dev.yaml` 起的测试库 `community_test` 和 Valkey；
 用 `TEST_DATABASE_URL`、`TEST_REDIS_URL` 可以改。
 
 `test` 和 `check` 使用 Bun 的 `--isolate`。每个调用 `resetTestDatabase()` 的文件都会独立重建测试表并重新跑迁移，
@@ -64,9 +64,21 @@ bun run test:http    # 启动构建产物，做页面和接口的 HTTP 级测试
 （vitest 要求 ^22.12、^24 或 >=26），CI 也用 24。其余测试照旧用 `bun test`：脚本只给它 `src`、`test/ops` 和 `test/http` 这几个路径，它扫不到 `test/dom`；
 在这个目录下直接跑不带参数的 `bun test` 会把交互测试也拉进来，跑不通。
 
+## Valkey
+
+开发、CI、隔离验收和生产配置共用 Valkey。保留 Compose 服务名 `redis`、`REDIS_URL`、
+`TEST_REDIS_URL`、`redis://` 和就绪检查字段 `redis`，现有 Bun 客户端和服务发现无需改动。
+用 `docker compose exec -T redis valkey-cli INFO server` 核对 `server_name` 和 `valkey_version`。
+
+Compose 中缓存上限为 256 MiB，沿用 `allkeys-lru`，不启用 RDB 或 AOF。替换实例会重置在线人数、限流计数和未用的验证码，
+登录会话仍在 PostgreSQL。上线前确认无外接持久化卷，按正式发布流程切换，不直接加载旧 Redis 8 的数据文件。
+正式部署在切换应用前单独执行缓存服务的 Compose 更新，等待健康检查，并通过 `INFO server` 确认运行的是 Valkey。
+`--verify-current` 只读检查缓存身份。若需回退到旧部署脚本，旧脚本不会切换缓存，须在原 Compose overlay 下单独核对和处理。
+详见 [Valkey 迁移说明](https://valkey.io/topics/migration/)。
+
 ## 目录约定
 
-- `src/server`：Hono 应用、接口、数据库、Redis、任务队列。
+- `src/server`：Hono 应用、接口、数据库、Valkey、任务队列。
 - `src/client`：React Router 应用。**不能引用 `src/server`**（Biome 会报错），
   例外是 `import type` 自 `@/server/api/app-type` 和 `@/server/auth/auth-type`（都只有类型）。
 - `src/shared`：两边都要用的代码，不能引用 `src/server` 和 `src/client`，
@@ -97,9 +109,9 @@ bun run test:http    # 启动构建产物，做页面和接口的 HTTP 级测试
 
 - Better Auth 1.7.6 挂在 `/api/auth/*`，配置全在 `src/server/auth/auth.ts`。`better-auth` 和
   `@better-auth/passkey` 必须同版本、精确锁版本，一起升级。
-- 会话只存 PG，不给 Better Auth 配 Redis 缓存：Redis 满了会淘汰键，可能只丢掉"这个用户有哪些会话"那个键，
+- 会话只存 PG，不给 Better Auth 配 Valkey 缓存：Valkey 满了会淘汰键，可能只丢掉"这个用户有哪些会话"那个键，
   之后"退出其他设备"、删除用户就作废不了缓存里的旧会话（已经撤销的会话照样能用），而撤销必须立即生效；
-  Redis 断线时还会全站 401。代价是每个带 Cookie 的请求多查一次 PG。
+  Valkey 断线时还会全站 401。代价是每个带 Cookie 的请求多查一次 PG。
 - 往 Better Auth 的表（`src/server/db/schema/auth.ts`）加列：列要可空或带默认值，并同步改
   `src/server/auth/fields.ts`（或插件的 `schema`）。Better Auth 启动时会逐列比对，对不上时所有认证请求都会失败。
 - 登录方式列表、登录设备和踢下线用我们自己的 `/api/v1/me/*`；Better Auth 自带的会话列表、改资料等接口都关掉了
@@ -266,7 +278,7 @@ pg-boss 的表和队列还没建好时，web 的 `jobs` 就绪检查不过，`/r
 | `napcat` | `mlikiowa/napcat-docker:v4.18.32` | `127.0.0.1:12705`（WebUI） | 社区站专用的机器人；HTTP 3000、WebSocket 3001 只在内部网络 |
 | `umami` | `ghcr.io/umami-software/umami:3.4.0` | `127.0.0.1:12704` | 管理后台经隧道对外（`adxc-umami.saop.cc`，Cloudflare Access） |
 | `postgres` | `postgres:18` | 无 | `community`、`umami` 两个库，数据在卷 `pgdata` |
-| `redis` | `redis:8` | 无 | 不持久化 |
+| `redis` | `valkey/valkey:9.2.2-alpine` | 无 | 不持久化 |
 | `backup` | `ops/backup/Dockerfile`（postgres:18 加 restic） | 无 | `profiles: [tools]`，systemd 定时器每天跑 |
 
 - 端口一律只绑 127.0.0.1：g510 上的 cloudflared 跑在宿主机上，经回环地址连进来。绑到 0.0.0.0 等于让局域网绕过

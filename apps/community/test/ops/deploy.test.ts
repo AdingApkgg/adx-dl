@@ -29,6 +29,10 @@ if [ "$*" = "compose ps -q web" ]; then [ -n "\${FAKE_SERVING_IMAGE:-}" ] && ech
 if [ "$*" = "inspect --format {{.Image}} serving" ]; then echo "$FAKE_SERVING_IMAGE"; exit 0; fi
 if [ "$*" = "image inspect astrodx-community:rollback-aaaaaaa" ]; then exit "\${FAKE_ROLLBACK_INSPECT_EXIT:-1}"; fi
 if [ "$*" = "compose exec -T media-worker bun src/server/storage/health.ts media" ]; then exit "\${FAKE_MEDIA_HEALTH_EXIT:-0}"; fi
+if [ "$*" = "compose up -d --pull missing --no-build --no-deps --wait --wait-timeout 45 redis" ]; then exit "\${FAKE_CACHE_EXIT:-0}"; fi
+if [ "$*" = "compose exec -T redis valkey-cli --raw INFO server" ]; then
+  printf 'server_name:%s\\r\\n' "\${FAKE_CACHE_NAME:-valkey}"; exit 0
+fi
 [ "$*" = "compose run --rm --pull never migrate" ] && exit "\${FAKE_MIGRATE_EXIT:-0}"
 exit 0`,
   date: `[ "$*" = '+%s' ] || exit 1
@@ -101,6 +105,8 @@ describe("deploy.sh", () => {
       "docker compose run --rm --pull never migrate",
       "docker compose run --rm --no-deps --pull never storage-config",
       "docker compose up -d --no-build seaweedfs",
+      "docker compose up -d --pull missing --no-build --no-deps --wait --wait-timeout 45 redis",
+      "docker compose exec -T redis valkey-cli --raw INFO server",
       "docker compose up -d --pull never --no-build --no-deps web worker media-worker",
       "docker compose exec -T media-worker bun src/server/storage/health.ts media",
     ]);
@@ -138,6 +144,17 @@ describe("deploy.sh", () => {
     ]);
     expect(await commands(["curl"])).toEqual([]);
   });
+
+  test.each([{ key: "FAKE_CACHE_EXIT", value: "1" }, { key: "FAKE_CACHE_NAME", value: "redis" }])(
+    "缓存启动失败或仍为 Redis 时不切换应用 %j",
+    async ({ key, value }) => {
+      const script = await setup();
+      expect((await sandbox.run(script, [], { [key]: value })).code).toBe(1);
+      expect(await deployedRevision()).toBe("aaaaaaa\n");
+      expect((await sandbox.calls()).some(call => call.endsWith("web worker media-worker"))).toBe(false);
+      expect(await commands(["curl"])).toEqual([]);
+    }
+  );
 
   test("限额构建失败时不迁移、不切换镜像", async () => {
     const script = await setup();
@@ -340,6 +357,7 @@ describe("formal production HTTP check", () => {
     expect(result.code).toBe(0);
     expect(await deployedRevision()).toBe("ccccccc\n");
     expect((await sandbox.calls()).some(call => /compose (build|run|up)/.test(call))).toBe(false);
+    expect(await sandbox.calls()).toContain("docker compose exec -T redis valkey-cli --raw INFO server");
     expect((await sandbox.calls()).includes("gate --complete ccccccc")).toBe(true);
   });
 });

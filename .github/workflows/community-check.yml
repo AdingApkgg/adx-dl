@@ -55,9 +55,9 @@ jobs:
         ports:
           - 5432:5432
       redis:
-        image: redis:8
+        image: valkey/valkey:9.2.2-alpine
         options: >-
-          --health-cmd "redis-cli ping"
+          --health-cmd "valkey-cli ping"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -117,6 +117,14 @@ jobs:
           bun test --timeout 30000 src/server/chat
           bun test --timeout 30000 src/server/storage/deletion.test.ts
           bun test --timeout 30000 ops/backup/chat-replay.test.ts
+
+      - name: Valkey rate limits and verification codes
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        working-directory: apps/community
+        run: |
+          bun test --isolate --timeout 30000 \
+            src/server/middleware/rate-limit.redis.test.ts \
+            src/server/auth/qq/codes.test.ts
 
       - name: Online presence and community chat
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}

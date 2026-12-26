@@ -14,9 +14,9 @@ jobs:
     timeout-minutes: 10
     services:
       redis:
-        image: redis:8
+        image: valkey/valkey:9.2.2-alpine
         options: >-
-          --health-cmd "redis-cli ping"
+          --health-cmd "valkey-cli ping"
           --health-interval 2s
           --health-timeout 2s
           --health-retries 15
@@ -72,7 +72,7 @@ jobs:
           printf '%s\n' "$probe_value" > "$probe_dir/input"
           docker run --rm --user "$(id -u):$(id -g)" \
             --mount "type=bind,source=$probe_dir,target=/probe" \
-            redis:8 sh -ec '
+            valkey/valkey:9.2.2-alpine sh -ec '
               test "$(cat /probe/input)" = "$1"
               printf "%s\n" "$1" > /probe/output
             ' sh "$probe_value"

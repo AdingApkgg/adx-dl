@@ -259,13 +259,13 @@ services:
       retries: 10
 
   redis:
-    image: redis:8
+    image: valkey/valkey:9.2.2-alpine
     restart: unless-stopped
     logging: *logging
     # spec 第 9.4 节：可淘汰、不持久化。
-    command: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru", "--save", "", "--appendonly", "no"]
+    command: ["valkey-server", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru", "--save", "", "--appendonly", "no"]
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD", "valkey-cli", "ping"]
       interval: 10s
       timeout: 5s
       retries: 10
