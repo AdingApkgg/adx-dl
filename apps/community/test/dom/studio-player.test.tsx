@@ -116,3 +116,29 @@ test("an invalidated document disposes the controller and ignores late audio dec
   await pending.promise;
   expect(start).not.toHaveBeenCalled();
 });
+
+test("cursor following leaves playback and loops alone, hiding preview pauses without discarding the track", async () => {
+  const { decode, start, stop } = setup();
+  const audio = new File([new Uint8Array([0])], "track.mp3");
+  const props = { chart, audio, durationMs: 16000, onLocate: vi.fn() };
+  const view = render(<StudioPlayer {...props} seek={{ ms: 3500, play: true }} />);
+  await waitFor(() => expect(start).toHaveBeenCalledOnce());
+  const follow = { ms: 12000, follow: true };
+  view.rerender(<StudioPlayer {...props} seek={follow} />);
+  expect(slider().value).toBe("3.5");
+  expect(button(m.chart_pause())).toBeTruthy();
+  view.rerender(<StudioPlayer {...props} hidden seek={follow} />);
+  expect(stop).toHaveBeenCalledOnce();
+  view.rerender(<StudioPlayer {...props} seek={follow} />);
+  expect(slider().value).toBe("3.5");
+  expect(button(m.chart_play())).toBeTruthy();
+  fireEvent.click(button(m.chart_preview_loop()));
+  view.rerender(<StudioPlayer {...props} seek={{ ms: 15000, follow: true }} />);
+  expect(button(m.chart_preview_loop()).getAttribute("aria-pressed")).toBe("true");
+  expect(slider().value).toBe("3.5");
+  fireEvent.click(button(m.chart_preview_loop()));
+  view.rerender(<StudioPlayer {...props} seek={{ ms: 7000, follow: true }} />);
+  expect(slider().value).toBe("7");
+  expect(decode).toHaveBeenCalledOnce();
+  expect(renderer.create).toHaveBeenCalledOnce();
+});

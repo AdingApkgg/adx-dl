@@ -6,16 +6,18 @@ import { createPreviewPlayer, type StudioPreviewPlayer } from "../lib/chart-prev
 import { buildDensity, initialPreviewRange, normalizePreviewRange, type PreviewRange } from "../lib/chart-preview-practice";
 import { Button } from "./ui/button";
 import { Select } from "./ui/form-controls";
-import { PauseIcon, PlayIcon, SkipBackIcon, SkipForwardIcon, Volume2Icon, VolumeXIcon, XIcon } from "./ui/icons";
+import { ArrowLeftIcon, PauseIcon, PlayIcon, SkipBackIcon, SkipForwardIcon, Volume2Icon, VolumeXIcon, XIcon } from "./ui/icons";
 import "./studio-player.css";
 
 type StudioPlayerProps = {
   ref?: Ref<HTMLElement>;
+  hidden?: boolean;
+  onBack?(): void;
   chart: Chart | null;
   audio: File | null;
   /** All positions include the chart engine's four-beat lead-in. */
   durationMs: number;
-  seek?: { ms: number; play?: boolean } | null;
+  seek?: { ms: number; play?: boolean; follow?: boolean } | null;
   onLocate(ms: number): void;
 };
 
@@ -24,7 +26,7 @@ function readout(seconds: number) {
   return `${previewTime(ticks / 100)}.${String(ticks % 100).padStart(2, "0")}`;
 }
 
-export function StudioPlayer({ ref, chart, audio, durationMs, seek, onLocate }: StudioPlayerProps) {
+export function StudioPlayer({ ref, hidden, onBack, chart, audio, durationMs, seek, onLocate }: StudioPlayerProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const current = useRef<StudioPreviewPlayer | null>(null);
   const applied = useRef<StudioPlayerProps["seek"]>(null);
@@ -85,10 +87,12 @@ export function StudioPlayer({ ref, chart, audio, durationMs, seek, onLocate }: 
   useEffect(() => {
     if (!seek || applied.current === seek || !ready || current.current !== ready || !Number.isFinite(seek.ms)) return;
     applied.current = seek;
+    if (seek.follow && (playing || loop)) return;
     ready.pause();
     ready.seek(seek.ms / 1000);
-    if (seek.play) void ready.play();
-  }, [ready, seek]);
+    if (seek.play && !hidden) void ready.play();
+  }, [ready, seek, hidden, playing, loop]);
+  useEffect(() => { if (hidden) current.current?.pause(); }, [hidden]);
 
   function chooseRange(value: PreviewRange | null, enabled = loop) {
     const next = value && normalizePreviewRange(value, duration);
@@ -109,7 +113,7 @@ export function StudioPlayer({ ref, chart, audio, durationMs, seek, onLocate }: 
     if (playing) ready?.pause();
     else void ready?.play();
   }
-  return <section ref={ref} className="studio-player" aria-label={m.studio_player_title()}>
+  return <section ref={ref} hidden={hidden} className="studio-player" aria-label={m.studio_player_title()}>
     <div className="studio-player-heading">
       <h3>{m.studio_player_title()}</h3>
       <Button type="button" variant="ghost" size="sm" disabled={disabled} onClick={() => {
@@ -117,10 +121,12 @@ export function StudioPlayer({ ref, chart, audio, durationMs, seek, onLocate }: 
         onLocate((ready?.position() ?? position) * 1000);
       }}>{m.studio_player_locate()}</Button>
     </div>
-    <div className="studio-player-stage">
-      <canvas ref={canvas} aria-label={m.studio_player_title()} />
-      {disabled ? <p role="status">{!playable ? m.chart_unsupported()
-        : failed ? m.ui_author_draft_preview_failed() : m.chart_preview_loading()}</p> : null}
+    <div className="studio-player-viewport">
+      <div className="studio-player-stage">
+        <canvas ref={canvas} aria-label={m.studio_player_title()} />
+        {disabled ? <p role="status">{!playable ? m.chart_unsupported()
+          : failed ? m.ui_author_draft_preview_failed() : m.chart_preview_loading()}</p> : null}
+      </div>
     </div>
     {silent ? <p role="status" className="text-muted-foreground">{m.studio_player_audio_error()}</p> : null}
     <div className="studio-player-time">
@@ -150,48 +156,53 @@ export function StudioPlayer({ ref, chart, audio, durationMs, seek, onLocate }: 
         }}
         step={0.001} value={Math.min(position, duration)} disabled={disabled} onChange={event => ready?.seek(Number(event.target.value))} />
     </div>
-    <div className="studio-player-controls" role="group" aria-label={m.chart_preview_controls()}>
-      <Button type="button" variant="ghost" size="icon-touch" title={m.chart_preview_previous_measure()}
-        aria-label={m.chart_preview_previous_measure()} disabled={disabled} onClick={() => ready?.stepMeasure(-1)}>
-        <SkipBackIcon aria-hidden="true" />
-      </Button>
-      <Button type="button" size="icon-touch" title={playbackLabel} aria-label={playbackLabel} disabled={disabled}
-        onClick={togglePlayback}>
-        {playing ? <PauseIcon aria-hidden="true" /> : <PlayIcon aria-hidden="true" />}
-      </Button>
-      <Button type="button" variant="ghost" size="icon-touch" title={m.chart_preview_next_measure()}
-        aria-label={m.chart_preview_next_measure()} disabled={disabled} onClick={() => ready?.stepMeasure(1)}>
-        <SkipForwardIcon aria-hidden="true" />
-      </Button>
-      <Select aria-label={m.chart_preview_rate()} value={rate} disabled={disabled} onChange={event => {
-        const next = Number(event.target.value);
-        setRate(next); ready?.setRate(next);
-      }}>
-        {PREVIEW_RATES.map(speed => <option key={speed} value={speed}>{speed}×</option>)}
-      </Select>
-      <Button type="button" variant="ghost" size="icon-touch" disabled={disabled || !audio || silent}
-        aria-label={muteLabel} title={muteLabel} onClick={() => { ready?.setVolume(muted ? 0.8 : 0); setMuted(!muted); }}>
-        {muted ? <VolumeXIcon aria-hidden="true" /> : <Volume2Icon aria-hidden="true" />}
-      </Button>
+    <div className="studio-player-transport">
+      <div className="studio-player-controls" role="group" aria-label={m.chart_preview_controls()}>
+        <Button type="button" variant="ghost" size="icon-touch" title={m.chart_preview_previous_measure()}
+          aria-label={m.chart_preview_previous_measure()} disabled={disabled} onClick={() => ready?.stepMeasure(-1)}>
+          <SkipBackIcon aria-hidden="true" />
+        </Button>
+        <Button type="button" size="icon-touch" title={playbackLabel} aria-label={playbackLabel} disabled={disabled}
+          onClick={togglePlayback}>
+          {playing ? <PauseIcon aria-hidden="true" /> : <PlayIcon aria-hidden="true" />}
+        </Button>
+        <Button type="button" variant="ghost" size="icon-touch" title={m.chart_preview_next_measure()}
+          aria-label={m.chart_preview_next_measure()} disabled={disabled} onClick={() => ready?.stepMeasure(1)}>
+          <SkipForwardIcon aria-hidden="true" />
+        </Button>
+        <Select aria-label={m.chart_preview_rate()} value={rate} disabled={disabled} onChange={event => {
+          const next = Number(event.target.value);
+          setRate(next); ready?.setRate(next);
+        }}>
+          {PREVIEW_RATES.map(speed => <option key={speed} value={speed}>{speed}×</option>)}
+        </Select>
+        <Button type="button" variant="ghost" size="icon-touch" disabled={disabled || !audio || silent}
+          aria-label={muteLabel} title={muteLabel} onClick={() => { ready?.setVolume(muted ? 0.8 : 0); setMuted(!muted); }}>
+          {muted ? <VolumeXIcon aria-hidden="true" /> : <Volume2Icon aria-hidden="true" />}
+        </Button>
+      </div>
+      <div className="studio-player-controls studio-player-loop" role="group" aria-label={m.chart_preview_practice()}>
+        <Button type="button" variant="outline" size="sm" disabled={disabled}
+          title={m.chart_preview_set_a()} aria-label={m.chart_preview_set_a()} onClick={() => mark("start")}>
+          A {range ? readout(range.start) : "—"}
+        </Button>
+        <Button type="button" variant="outline" size="sm" disabled={disabled}
+          title={m.chart_preview_set_b()} aria-label={m.chart_preview_set_b()} onClick={() => mark("end")}>
+          B {range ? readout(range.end) : "—"}
+        </Button>
+        <Button type="button" variant={loop ? "default" : "outline"} size="sm" disabled={disabled}
+          title={m.chart_preview_loop()} aria-label={m.chart_preview_loop()} aria-pressed={loop}
+          onClick={() => chooseRange(range ?? initialPreviewRange(ready?.position() ?? position, duration), !loop)}>
+          {m.studio_player_loop()}
+        </Button>
+        {range ? <Button type="button" variant="ghost" size="icon-touch" disabled={disabled}
+          title={m.chart_preview_clear_range()} aria-label={m.chart_preview_clear_range()} onClick={() => chooseRange(null)}>
+          <XIcon aria-hidden="true" />
+        </Button> : null}
+      </div>
     </div>
-    <div className="studio-player-controls studio-player-loop" role="group" aria-label={m.chart_preview_practice()}>
-      <Button type="button" variant="outline" size="sm" disabled={disabled}
-        title={m.chart_preview_set_a()} aria-label={m.chart_preview_set_a()} onClick={() => mark("start")}>
-        A {range ? readout(range.start) : "—"}
-      </Button>
-      <Button type="button" variant="outline" size="sm" disabled={disabled}
-        title={m.chart_preview_set_b()} aria-label={m.chart_preview_set_b()} onClick={() => mark("end")}>
-        B {range ? readout(range.end) : "—"}
-      </Button>
-      <Button type="button" variant={loop ? "default" : "outline"} size="sm" disabled={disabled}
-        title={m.chart_preview_loop()} aria-label={m.chart_preview_loop()} aria-pressed={loop}
-        onClick={() => chooseRange(range ?? initialPreviewRange(ready?.position() ?? position, duration), !loop)}>
-        {m.studio_player_loop()}
-      </Button>
-      {range ? <Button type="button" variant="ghost" size="icon-touch" disabled={disabled}
-        title={m.chart_preview_clear_range()} aria-label={m.chart_preview_clear_range()} onClick={() => chooseRange(null)}>
-        <XIcon aria-hidden="true" />
-      </Button> : null}
-    </div>
+    {onBack && <Button variant="secondary" type="button" className="studio-player-back" onClick={onBack}>
+      <ArrowLeftIcon />{m.studio_edit_back()}
+    </Button>}
   </section>;
 }

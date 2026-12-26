@@ -268,7 +268,7 @@ export function LocalDraftEditor({ ownerId, initial, chart, startStudio }: { own
   const previewFile = busy === "packing" ? null : draft.file;
   const readinessHint = !draft.file ? m.ui_author_draft_need_file() : !hasTitle ? m.ui_author_draft_need_title() : null;
   return <>
-    <DraftPageHeader replacing={!!draft.target} studio={!!draft.studio && !draft.submitted} />
+    {(!draft.studio || draft.submitted) && <DraftPageHeader replacing={!!draft.target} studio={false} />}
     {draft.studio && !draft.submitted ? <Suspense fallback={<p role="status">{m.ui_route_loading()}</p>}>
       <SimaiStudio value={draft.studio} onChange={value => update("studio", value)} onApply={applyStudio}
         onCancel={() => update("studio", undefined)} onSave={save} locked={locked}

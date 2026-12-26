@@ -6,24 +6,64 @@ import { chooseFiles, publishLocalChartDraft, saveLocalChartDraft } from "./brow
 // the toolbar without changing the visible layout at any breakpoint.
 export async function exerciseStudioWorkbench(page, origin) {
   const button = name => page.getByRole("button", { name, exact: true });
-  for (const width of [1280, 390, 320]) {
+  for (const width of [1280, 1024, 390, 320]) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto(new URL("/me/workbench", origin).href, { waitUntil: "domcontentloaded" });
     await page.locator(".workspace-metrics").waitFor();
     await page.getByRole("link", { name: "在线写谱", exact: true }).click();
     await page.getByRole("heading", { name: "在线写谱", level: 1, exact: true }).waitFor();
     const source = page.getByRole("textbox", { name: "simai 源码" });
-    await source.waitFor();
-    assert.equal(await button("用于投稿").isDisabled(), true);
+    if (width < 768) {
+      await page.locator(".simai-pad").waitFor();
+      assert.equal(await button("圆盘").getAttribute("aria-pressed"), "true");
+      await button("文件与设置").click();
+      assert.equal(await button("用于投稿").isDisabled(), true);
+      await button("关闭面板").click();
+    } else {
+      await source.waitFor();
+      assert.equal(await button("用于投稿").isDisabled(), true);
+      const split = page.getByRole("separator", { name: "调整编辑区和预览的宽度" });
+      await split.press("ArrowRight");
+      assert.ok(Number(await split.getAttribute("aria-valuenow")) > 50);
+      await split.press("Enter");
+      const code = await source.boundingBox(), stage = await page.locator(".studio-player-stage").boundingBox();
+      const { height } = page.viewportSize();
+      assert.ok(code.x + code.width < stage.x && stage.x + stage.width <= width, "two separate columns");
+      assert.ok(code.y < height / 3 && code.height >= height / 2 && code.y + code.height <= height);
+      assert.ok(stage.height >= 320 && stage.y < code.y + code.height / 2 && stage.y + stage.height <= height);
+      assert.ok(Math.abs(stage.width - stage.height) < 1, "the entire square preview fits");
+    }
     await button("网格打点").click();
     await button("Touch").click();
-    await page.locator(".simai-column").nth(7).getByRole("button").last().click();
+    const columns = page.locator(".simai-column");
+    if (await columns.count() === 4) await page.locator(".simai-grid-controls button").nth(1).click();
+    const lane = columns.last().getByRole("button").last();
+    const { width: hitWidth, height: hitHeight } = await lane.boundingBox();
+    assert.ok(hitWidth >= 44 && hitHeight >= 44);
+    const top = await page.evaluate(() => scrollY);
+    const visible = control => control.evaluate(node => {
+      const rect = node.getBoundingClientRect();
+      return node.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+    });
+    await lane.click();
     await page.locator(".simai-column button[data-mode='Touch']").waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "studio at " + width);
+    assert.ok(await visible(button("撤销")), "undo should be directly reachable");
     await button("源码").click();
     assert.match(await source.inputValue(), /B8,/);
     await button("撤销").click();
     assert.doesNotMatch(await source.inputValue(), /B8,/);
+    assert.equal(await page.evaluate(() => scrollY), top, "editor should stay put at " + width);
+    await button("圆盘").click();
+    await page.locator(".simai-pad > button").first().click();
+    if (width < 768) {
+      await button("预览").click();
+      await page.locator(".studio-player-stage").waitFor();
+      assert.ok(await visible(button("继续编辑")), "return to editing should clear the site navigation");
+      await button("继续编辑").click();
+      assert.equal(await button("圆盘").getAttribute("aria-pressed"), "true");
+    }
+    await button("撤销").click();
   }
 }
 

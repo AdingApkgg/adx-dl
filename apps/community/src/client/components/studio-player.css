@@ -1,8 +1,12 @@
 .studio-player {
   container-type: inline-size;
   display: grid;
-  align-content: start;
-  gap: .5rem;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(8rem, 1fr);
+  overflow: auto;
+  padding: 1px;
+  min-block-size: 0;
+  gap: .375rem;
   min-inline-size: 0;
   font-variant-numeric: tabular-nums;
 }
@@ -19,9 +23,17 @@
 
 .studio-player-heading h3 { font-size: 1rem; font-weight: 600; }
 
+.studio-player-viewport {
+  display: grid;
+  place-items: center;
+  container-type: size;
+  overflow: hidden;
+  background: black;
+  border-radius: .625rem;
+}
 .studio-player-stage {
   position: relative;
-  inline-size: min(100%, 22rem, max(13rem, 42dvh));
+  inline-size: min(100cqi, 100cqb);
   margin-inline: auto;
   aspect-ratio: 1;
   overflow: hidden;
@@ -48,7 +60,7 @@
 }
 
 .studio-player-time {
-  font-size: .875rem;
+  font-size: .8125rem;
   line-height: 1.3;
 }
 
@@ -108,6 +120,7 @@
 }
 
 .studio-player-loop [data-size="sm"] {
+  white-space: nowrap;
   flex: 1 0 auto;
   justify-content: center;
   padding-inline: .5rem;
@@ -115,14 +128,23 @@
   font-variant-numeric: tabular-nums;
 }
 
-@container (max-width: 18.5rem) {
-  .studio-player-controls:not(.studio-player-loop) {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    justify-items: center;
-  }
-  .studio-player-controls .community-select {
-    grid-column: span 2;
-    inline-size: 100%;
-  }
+.studio-player-heading { min-block-size: 2.625rem; }
+.studio-player-heading [data-slot=button] { color: var(--text-color-kumo-link); }
+.studio-player-transport {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .375rem;
+}
+.studio-player-controls { flex: 1 0 auto; }
+.studio-player-loop { flex: 1 0 auto; }
+.studio-player .studio-player-back { width: 100%; justify-content: center; min-block-size: 2.75rem; }
+@container (max-width: 23rem) {
+  .studio-player-time { gap: .125rem; font-size: .75rem; }
+  .studio-player-controls .community-select { inline-size: 4.75rem; }
+  .studio-player-loop [data-size="sm"] { padding-inline: .375rem; font-size: .8125rem; }
+  .studio-player-controls { gap: .125rem; }
+}
+@media (max-height: 46rem) {
+  .studio-player { gap: .1875rem; }
 }

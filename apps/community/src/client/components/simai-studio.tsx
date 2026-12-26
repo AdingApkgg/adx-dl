@@ -1,9 +1,11 @@
-import { type KeyboardEvent, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { type CSSProperties, type KeyboardEvent, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { Link } from "react-router";
+import { localizeHref } from "@/paraglide/runtime.js";
 import { m } from "@/paraglide/messages.js";
 import { CHART_AUDIO_ACCEPT } from "@/shared/chart-audio";
 import type { ChartDifficulty } from "@/shared/charts";
 import { cellAtChartTime, cellAtOffset, trackAtOffset } from "../author/studio-analysis";
-import { addDifficulty, type Edit, fieldValue, setField, slots, type StudioDocument } from "../author/studio-document";
+import { addDifficulty, blankStudio, type Edit, fieldValue, openingClock, placeNote, setField, setOpeningClock, slots, type StudioDocument } from "../author/studio-document";
 import { packStudioArchive, readStudioArchive, readStudioSource, validateStudioMedia } from "../author/studio-files";
 import { useStudioAnalysis } from "../author/use-studio-analysis";
 import { errorCodeOf } from "../lib/auth-errors";
@@ -11,13 +13,15 @@ import { chartErrorMessage } from "../lib/chart-errors";
 import { FilePickerButton } from "./local-draft-files";
 import { publicDifficultyName } from "./public-chart-card";
 import { StudioGrid } from "./studio-grid";
+import { StudioDivider, StudioPresets, useStudioLayout } from "./studio-layout";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "./ui/sheet";
 import { StudioPlayer } from "./studio-player";
 import { StudioSource } from "./studio-source";
 import { Alert } from "./ui/alert";
 import { Button } from "./ui/button";
 import { ConfirmationDialog } from "./ui/confirmation-dialog";
 import { Select } from "./ui/form-controls";
-import { DownloadIcon, Music2Icon, PlayIcon, RefreshCwIcon, RotateCcwIcon, XIcon } from "./ui/icons";
+import { ArrowLeftIcon, DownloadIcon, EyeIcon, FolderInputIcon, MaximizeIcon, MinimizeIcon, PlayIcon, PlusIcon, RefreshCwIcon, RotateCcwIcon, XIcon } from "./ui/icons";
 import { Input } from "./ui/input";
 import "./simai-studio.css";
 
@@ -73,25 +77,46 @@ export default function SimaiStudio({ value, onChange, onApply, onSave, onCancel
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<File | "cancel" | null>(null);
   const [problem, setProblem] = useState<string>();
-  const [grid, setGrid] = useState(false);
-  const preview = useRef<HTMLElement>(null);
+  const layout = useStudioLayout();
+  const [project, setProject] = useState(false);
+  const [mode, setMode] = useState<"source" | "grid" | "pad">();
+  const grid = mode === "grid" || mode === "pad";
+  useLayoutEffect(() => {
+    if (layout.measured && mode === undefined) {
+      setMode(layout.compact && source === blankStudio().source ? "pad" : "source");
+    }
+  }, [layout.measured, layout.compact, mode, source]);
+  const [projection, setProjection] = useState<ReturnType<typeof placeNote>>(null);
   const [offset, setOffset] = useState(() => Math.max(0, source.indexOf(",")));
   const [priorOffset, setPriorOffset] = useState(offset);
   const [slot, setSlot] = useState<ChartDifficulty>();
-  const [seek, setSeek] = useState<{ ms: number; play?: boolean }>();
+  const [seek, setSeek] = useState<{ ms: number; play?: boolean; follow?: boolean }>();
   const { pending, analysis, analyzedSource } = useStudioAnalysis(source, grid);
   const tracks = analysis?.difficulties ?? [];
-  const track = (analysis && !pending ? trackAtOffset(analysis, offset) : undefined) ??
+  const projected = pending && projection?.next.source === source ? projection.track : undefined;
+  const track = projected ?? (analysis && !pending ? trackAtOffset(analysis, offset) : undefined) ??
     tracks.find(row => row.difficulty === slot) ?? tracks.find(row => row.chart) ?? tracks[0];
-  const cell = track && (cellAtOffset(track, pending ? priorOffset : offset) ?? track.cells[0]);
+  const cell = track && (cellAtOffset(track, pending && !projected ? priorOffset : offset) ?? track.cells[0]);
   const issues = analysis?.diagnostics ?? [];
   const disabled = locked || busy;
   const canApply = analysis && !pending && !issues.length && tracks.some(row => row.noteCount > 0);
   const showGrid = grid && track && track.cells.length > 0;
+  const clock = track && !pending ? openingClock(source, track.start) : null;
   const currentSlot = track?.difficulty ?? 5;
   const remaining = slots.filter(number => !tracks.some(row => row.difficulty === number));
 
   useEffect(() => () => active.current?.abort(), []);
+  useEffect(() => { if (!pending) setProjection(null); }, [pending]);
+  useEffect(() => {
+    if ((!layout.focus && !layout.watch) || project || confirm) return;
+    const exit = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || document.querySelector('[role="dialog"]')) return;
+      if (layout.watch) layout.setWatch(false);
+      else layout.setFocus(false);
+    };
+    document.addEventListener("keydown", exit);
+    return () => document.removeEventListener("keydown", exit);
+  }, [layout.watch, layout.focus, layout.setWatch, layout.setFocus, project, confirm]);
   useLayoutEffect(() => {
     const field = textarea.current;
     if (!field) return;
@@ -107,21 +132,25 @@ export default function SimaiStudio({ value, onChange, onApply, onSave, onCancel
     field.setSelectionRange(next, next);
     const top = (source.slice(0, next).split("\n").length - 1) * parseFloat(getComputedStyle(field).lineHeight);
     if (top < field.scrollTop || top + 36 > field.scrollTop + field.clientHeight) field.scrollTop = Math.max(0, top - field.clientHeight / 3);
-    field.scrollIntoView?.({ block: "nearest" });
   });
 
   function cursor(next: number) {
+    if (next !== offset && track && !pending) {
+      const point = cellAtOffset(track, next);
+      if (point && point !== cell) setSeek({ ms: point.chartSeconds * 1000, follow: true });
+    }
     setOffset(next);
     if (analysis && !pending) setSlot(trackAtOffset(analysis, next)?.difficulty ?? track?.difficulty);
   }
 
   function locate(next: number) {
     restore.current = next;
-    setGrid(false);
+    layout.setWatch(false);
+    setMode("source");
     cursor(next);
     // Re-select even if the playhead is already on the active cell.
-    if (!showGrid && next === offset && textarea.current) {
-      textarea.current.focus();
+    if (!layout.watch && !showGrid && next === offset && textarea.current) {
+      textarea.current.focus({ preventScroll: true });
       textarea.current.setSelectionRange(next, next);
       restore.current = null;
     }
@@ -152,13 +181,19 @@ export default function SimaiStudio({ value, onChange, onApply, onSave, onCancel
     onChange({ ...value, source: next.source });
   }
 
+  function audition() {
+    if (pending || !cell || !track?.chart) return;
+    if (layout.compact) layout.setWatch(true);
+    setSeek({ ms: cell.chartSeconds * 1000, play: true });
+  }
+
   function shortcut(event: KeyboardEvent) {
     if (disabled || event.nativeEvent.isComposing || !(event.ctrlKey || event.metaKey) || event.altKey) return;
     const key = event.key.toLowerCase();
     if (key === "s") { event.preventDefault(); if (dirty) onSave(); }
     if (key === "enter") {
       event.preventDefault();
-      if (!pending && cell && track?.chart) setSeek({ ms: cell.chartSeconds * 1000, play: true });
+      audition();
     }
     if ((key === "z" || key === "y") && !(event.target instanceof HTMLInputElement)) {
       event.preventDefault();
@@ -191,7 +226,8 @@ export default function SimaiStudio({ value, onChange, onApply, onSave, onCancel
         ? { source: await readStudioSource(file, signal), media } : await readStudioArchive(file, signal);
       if (signal.aborted) return;
       history.current = { undo: [], redo: [], typedAt: 0 };
-      setGrid(false);
+      layout.setWatch(false);
+      setMode("source");
       setSlot(undefined);
       setSeek(undefined);
       setOffset(Math.max(next.source.indexOf(","), 0));
@@ -213,131 +249,183 @@ export default function SimaiStudio({ value, onChange, onApply, onSave, onCancel
       onChange={event => change(setField(source, offset, key, event.target.value), true, false)} /></label>;
   }
 
-  return <section className="community-draft-panel simai-studio" aria-labelledby={id} onKeyDown={shortcut}>
-    <div className="simai-bar simai-title">
-      <h2 className="community-section-title" id={id}>
-        <Music2Icon aria-hidden="true" />
-        <span>{fieldValue(source, "title").trim() || m.studio_untitled()}</span>
-      </h2>
-      <span className="simai-hint" role="status">{busy ? m.ui_author_draft_checking() : status}</span>
-      <div className="simai-row simai-commands">
-        <Button type="button" variant="ghost" disabled={disabled} onClick={() => setConfirm("cancel")}>{m.studio_close()}</Button>
-        <Button type="button" variant="outline" disabled={disabled || !dirty} onClick={onSave}>{m.local_chart_draft_save()}</Button>
-        <Button type="button" aria-describedby={`${id}-hint`} disabled={disabled || !canApply} onClick={() => pack(true)}>{m.studio_apply()}</Button>
+  const title = fieldValue(source, "title").trim() || m.studio_untitled();
+  const focusLabel = layout.focus ? m.studio_exit_focus() : m.studio_focus();
+  const apply = <Button type="button" variant="outline" title={m.studio_hint()} disabled={disabled || !canApply}
+    onClick={() => { setProject(false); pack(true); }}>{m.studio_apply()}</Button>;
+  const style = {
+    "--studio-chrome": !layout.focus && !layout.keyboardHeight && layout.chromeHeight !== undefined
+      ? `${layout.chromeHeight}px` : undefined,
+    "--editor-share": layout.ratio / 100,
+    "--studio-viewport": layout.keyboardHeight ? `${layout.keyboardHeight}px` : undefined,
+  } as CSSProperties;
+  return <section className="community-draft-panel simai-studio" aria-labelledby={id} onKeyDown={shortcut}
+    style={style} data-focus={layout.focus} data-keyboard={!!layout.keyboardHeight} data-compact={layout.compact}>
+    <header className="simai-title">
+      <Link to={localizeHref("/me/workbench")} aria-label={m.author_workbench()} title={m.author_workbench()}
+        className="community-inline-action simai-back"><ArrowLeftIcon aria-hidden="true" /></Link>
+      <div className="simai-name">
+        <div><h1 id={id}>{m.studio_open()}</h1><strong title={title}>{title}</strong></div>
+        <span role="status" data-dirty={dirty}>{busy ? m.ui_author_draft_checking() : status}</span>
       </div>
-    </div>
-    {error || problem ? <Alert role="alert" variant="destructive">{error || problem}</Alert> : null}
-    <fieldset disabled={disabled} className="simai-project">
-      <div className="simai-row simai-files">
-        <FilePickerButton id={`${id}-open`} label={m.studio_import()} accept=".txt,.adx,.zip"
-          onFiles={([file]) => { if (file) setConfirm(file); }} />
-        <FilePickerButton id={`${id}-audio`} label={m.chart_audio()} accept={CHART_AUDIO_ACCEPT}
-          onFiles={([file]) => { if (file) attach("audio", file); }} />
-        {asset("audio")}
-        <Button type="button" variant="ghost" disabled={!source} onClick={() =>
-          download(new File([source], "maidata.txt", { type: "text/plain;charset=utf-8" }))}><DownloadIcon />TXT</Button>
-        <Button type="button" variant="ghost" disabled={!source.trim()} onClick={() => pack(false)}><DownloadIcon />ZIP</Button>
-      </div>
-      <details>
-        <summary>{m.studio_properties()}</summary>
-        <p id={`${id}-hint`} className="simai-hint">{m.studio_hint()}</p>
-        <div className="simai-fields">
-          {field(m.chart_title_label(), "title")}
-          {field(m.chart_artist_label(), "artist")}
-          {field(m.studio_first(), "first")}
-          {field(m.studio_level({ name: publicDifficultyName(currentSlot) }), `lv_${currentSlot}`)}
-          {field(m.chart_metadata_designer(), `des_${currentSlot}`)}
-        </div>
-        <div className="simai-row">
-          <FilePickerButton id={`${id}-cover`} label={m.chart_cover()} accept=".jpg,.jpeg,.png,.webp"
-            onFiles={([file]) => { if (file) attach("cover", file); }} />
-          {asset("cover")}
-          <FilePickerButton id={`${id}-video`} label="PV" accept=".mp4,.webm"
-            onFiles={([file]) => { if (file) attach("video", file); }} />
-          {asset("video")}
-        </div>
-        <p className="simai-hint">{m.chart_parts_hint()}</p>
-      </details>
-    </fieldset>
-
-    <div className="simai-workspace">
-      <div className="simai-editor">
-        <div className="simai-bar simai-difficulty">
-          <div className="simai-row">
-            {tracks.length > 0 && <Select aria-label={m.studio_difficulty()} disabled={disabled || pending}
-              value={currentSlot} onChange={event => {
-                const row = tracks.find(entry => entry.difficulty === Number(event.target.value))!;
-                const next = row.cells[0]?.start ?? row.start;
-                setSlot(row.difficulty);
-                setSeek({ ms: 0 });
-                if (showGrid && row.cells.length) setOffset(next);
-                else locate(next);
+      {!layout.compact && <StudioPresets layout={layout} />}
+      <Sheet open={project} onOpenChange={setProject}>
+        <SheetTrigger asChild>
+          <Button type="button" variant="outline" className="simai-open" aria-label={m.studio_project()} title={m.studio_project()}>
+            <FolderInputIcon aria-hidden="true" /><span>{m.studio_files()}</span>
+          </Button>
+        </SheetTrigger>
+        <SheetContent closeLabel={m.studio_close_panel()} side={layout.compact ? "bottom" : "right"} className="simai-sheet">
+          <SheetHeader>
+            <SheetTitle>{m.studio_project()}</SheetTitle>
+            <SheetDescription>{m.studio_hint()}</SheetDescription>
+          </SheetHeader>
+          {problem && <Alert role="alert" variant="destructive">{problem}</Alert>}
+          <fieldset disabled={disabled} className="simai-project">
+            <div className="simai-row simai-files">
+              <FilePickerButton id={`${id}-open`} label={m.studio_import()} accept=".txt,.adx,.zip"
+                onFiles={([file]) => { if (file) { setProject(false); setConfirm(file); } }} />
+              <FilePickerButton id={`${id}-audio`} label={m.chart_audio()} accept={CHART_AUDIO_ACCEPT}
+                onFiles={([file]) => { if (file) attach("audio", file); }} />
+              {asset("audio")}
+              <Button type="button" variant="ghost" disabled={!source} onClick={() =>
+                download(new File([source], "maidata.txt", { type: "text/plain;charset=utf-8" }))}><DownloadIcon />TXT</Button>
+              <Button type="button" variant="ghost" disabled={!source.trim()} onClick={() => pack(false)}><DownloadIcon />ZIP</Button>
+            </div>
+            {clock && <form className="simai-clock simai-row" key={`${track.difficulty}-${clock.bpm}-${clock.divisor}`}
+              onSubmit={event => {
+                event.preventDefault();
+                const fields = new FormData(event.currentTarget);
+                const next = setOpeningClock(source, clock, String(fields.get("bpm")), String(fields.get("divisor")));
+                if (!disabled && next) { change(next, false, false); setProject(false); }
               }}>
-              {tracks.map(row => <option key={row.difficulty} value={row.difficulty}>
-                {publicDifficultyName(row.difficulty)} {row.level}
-              </option>)}
-            </Select>}
-            {!analysis?.legacy && remaining.length > 0 && <Select aria-label={m.studio_add()} disabled={disabled || pending}
-              value="" onChange={event => {
-                const next = addDifficulty(source, Number(event.target.value) as ChartDifficulty, track?.chart?.bpm ?? 120);
-                if (next) change(next);
-              }}>
-              <option disabled value="">{m.studio_add()}</option>
-              {remaining.map(number => <option key={number} value={number}>{publicDifficultyName(number)}</option>)}
-            </Select>}
-          </div>
-          <div className="simai-row">
-            <Button type="button" variant="ghost" size="icon" aria-label={m.studio_undo()} title={m.studio_undo()}
-              disabled={disabled || !history.current.undo.length} onClick={() => undo(false)}><RotateCcwIcon /></Button>
-            <Button type="button" variant="ghost" size="icon" aria-label={m.studio_redo()} title={m.studio_redo()}
-              disabled={disabled || !history.current.redo.length} onClick={() => undo(true)}><RefreshCwIcon /></Button>
-          </div>
-        </div>
-        <div className="simai-bar">
+              <label>{m.studio_bpm()}<Input name="bpm" type="number" required min="0.001" step="any" defaultValue={clock.bpm} /></label>
+              <label>{m.studio_division()}<Input name="divisor" type="number" required min="1" step="1" defaultValue={clock.divisor} /></label>
+              <Button type="submit" variant="outline" disabled={disabled}>{m.studio_clock_apply()}</Button>
+            </form>}
+            <details>
+              <summary>{m.studio_properties()}</summary>
+              <div className="simai-fields">
+                {field(m.chart_title_label(), "title")}
+                {field(m.chart_artist_label(), "artist")}
+                {field(m.studio_first(), "first")}
+                {field(m.studio_level({ name: publicDifficultyName(currentSlot) }), `lv_${currentSlot}`)}
+                {field(m.chart_metadata_designer(), `des_${currentSlot}`)}
+              </div>
+              <div className="simai-row">
+                <FilePickerButton id={`${id}-cover`} label={m.chart_cover()} accept=".jpg,.jpeg,.png,.webp"
+                  onFiles={([file]) => { if (file) attach("cover", file); }} />
+                {asset("cover")}
+                <FilePickerButton id={`${id}-video`} label="PV" accept=".mp4,.webm"
+                  onFiles={([file]) => { if (file) attach("video", file); }} />
+                {asset("video")}
+              </div>
+              <p className="simai-hint">{m.chart_parts_hint()}</p>
+            </details>
+            <details>
+              <summary>{m.studio_help()}</summary>
+              <p className="simai-hint">{m.studio_grid_hint()} {m.studio_locked()}</p>
+              <p className="simai-hint">{m.studio_pad_hint()}</p>
+              <p className="simai-hint">{m.studio_shortcuts()}</p>
+            </details>
+            <div className="simai-row simai-project-actions">
+              <Button type="button" variant="outline" onClick={() => { setProject(false); setConfirm("cancel"); }}>{m.studio_close()}</Button>
+              {layout.compact && apply}
+            </div>
+          </fieldset>
+        </SheetContent>
+      </Sheet>
+      <Button type="button" aria-label={m.local_chart_draft_save()} title={m.local_chart_draft_save()}
+        disabled={disabled || !dirty} onClick={onSave}>{m.site_save()}</Button>
+      {!layout.compact && apply}
+      <Button type="button" size="icon-touch" variant="ghost" title={focusLabel} aria-label={focusLabel}
+        aria-pressed={layout.focus} onClick={() => layout.setFocus(!layout.focus)}>
+        {layout.focus ? <MinimizeIcon /> : <MaximizeIcon />}
+      </Button>
+    </header>
+    <div className="simai-workspace" data-watch={layout.watch} ref={layout.workspace}>
+      <div className="simai-editor" id={`${id}-editor`} hidden={layout.watch}>
+        <div className="simai-difficulty">
           <div className="simai-modes">
             <button type="button" aria-pressed={!showGrid} onClick={() => locate(offset)}>{m.studio_text()}</button>
-            <button type="button" aria-pressed={!!showGrid} disabled={pending || !track?.cells.length}
-              onClick={() => setGrid(true)}>{m.studio_grid()}</button>
+            <button type="button" aria-label={m.studio_grid()} aria-pressed={!!showGrid && mode === "grid"}
+              disabled={(!projected && pending) || !track?.cells.length} onClick={() => setMode("grid")}>{m.studio_grid_short()}</button>
+            <button type="button" aria-pressed={!!showGrid && mode === "pad"}
+              disabled={(!projected && pending) || !track?.cells.length} onClick={() => setMode("pad")}>{m.studio_pad()}</button>
           </div>
-          <Button type="button" variant="outline" disabled={pending || !track?.chart || !cell}
-            onClick={() => {
-              if (!cell) return;
-              setSeek({ ms: cell.chartSeconds * 1000, play: true });
-              const stage = preview.current;
-              if (stage && stage.getBoundingClientRect().top > window.innerHeight * 0.6) {
-                stage.scrollIntoView?.({ block: "center" });
-              }
+          {tracks.length > 0 && <Select aria-label={m.studio_difficulty()} disabled={disabled || pending}
+            value={currentSlot} onChange={event => {
+              const row = tracks.find(entry => entry.difficulty === Number(event.target.value))!;
+              const next = row.cells[0]?.start ?? row.start;
+              setSlot(row.difficulty);
+              setSeek({ ms: 0 });
+              if (showGrid && row.cells.length) setOffset(next);
+              else locate(next);
             }}>
-            <PlayIcon />{m.studio_play_here()}
-          </Button>
+            {tracks.map(row => <option key={row.difficulty} value={row.difficulty}>
+              {publicDifficultyName(row.difficulty)} {row.level}
+            </option>)}
+          </Select>}
+          {!analysis?.legacy && remaining.length > 0 && <div className="simai-add"><PlusIcon aria-hidden="true" /><Select title={m.studio_add()} aria-label={m.studio_add()} disabled={disabled || pending}
+            value="" onChange={event => {
+              const next = addDifficulty(source, Number(event.target.value) as ChartDifficulty, track?.chart?.bpm ?? 120);
+              if (next) change(next);
+            }}>
+            <option disabled value="">{m.studio_add()}</option>
+            {remaining.map(number => <option key={number} value={number}>{publicDifficultyName(number)}</option>)}
+          </Select></div>}
         </div>
-        {showGrid && track ? <StudioGrid source={analyzedSource ?? source} track={track} cell={cell} disabled={disabled || pending}
-          edit={change} locate={(point, show) => {
+        {showGrid && track ? <StudioGrid source={projected ? source : analyzedSource ?? source} track={track} cell={cell}
+          pad={mode === "pad"} disabled={disabled || (pending && !projected)}
+          edit={change} place={(index, lane, tool, advance) => {
+            if (disabled || (pending && !projected)) return;
+            const update = placeNote(source, track, index, lane, tool, advance);
+            if (!update) return;
+            setProjection(update);
+            setSeek({ ms: track.cells[index].chartSeconds * 1000, follow: true });
+            change(update.next);
+          }} locate={(point, show) => {
             if (show) locate(point.start);
             else { cursor(point.start); setSeek({ ms: point.chartSeconds * 1000 }); }
-          }} /> : <StudioSource source={source} textarea={textarea} edit={change} onCursor={cursor} disabled={disabled} />}
-        <div className="simai-bar simai-hint">
-          <span>{pending ? m.studio_checking() : track?.chart ? m.chart_notes({ count: String(track.noteCount) }) : null}</span>
-          {!pending && cell && <span>{cell.bpm} BPM · 1/{cell.divisor} · {cell.seconds.toFixed(3)} s</span>}
+          }} /> : <StudioSource source={source} offset={offset} textarea={textarea} edit={change} onCursor={cursor} disabled={disabled} />}
+        <div className="simai-feedback">
+          {!project && (error || problem) ? <Alert role="alert" variant="destructive">{error || problem}</Alert> : null}
+          {!pending && !analysis ? <Alert role="alert">{m.author_analysis_failed()}</Alert> : null}
+          {!pending && analysis && !canApply && !issues.length && !showGrid ? <p className="simai-hint">{m.studio_empty()}</p> : null}
+          {!pending && issues.length > 0 ? <ul className="simai-issues" aria-label={m.chart_warnings()}>
+            {issues.map((issue, index) => <li key={index}>
+              <button type="button" disabled={issue.offset === undefined} onClick={() => locate(issue.offset!)}>
+                {issue.difficulty ? publicDifficultyName(issue.difficulty) : null} {issue.line ? `${issue.line}:${issue.column} · ` : null}
+                {diagnostic(issue.code)}
+              </button>
+            </li>)}
+          </ul> : null}
+          {analysis?.legacy ? <p className="simai-hint">{m.chart_warning_legacy()}</p> : null}
         </div>
-        {!pending && !analysis ? <Alert role="alert">{m.author_analysis_failed()}</Alert> : null}
-        {!pending && analysis && !canApply && !issues.length ? <p className="simai-hint">{m.studio_empty()}</p> : null}
-        {!pending && issues.length > 0 ? <ul className="simai-issues" aria-label={m.chart_warnings()}>
-          {issues.map((issue, index) => <li key={index}>
-            <button type="button" disabled={issue.offset === undefined} onClick={() => locate(issue.offset!)}>
-              {issue.difficulty ? publicDifficultyName(issue.difficulty) : null} {issue.line ? `${issue.line}:${issue.column} · ` : null}
-              {diagnostic(issue.code)}
-            </button>
-          </li>)}
-        </ul> : null}
-        {analysis?.legacy ? <p className="simai-hint">{m.chart_warning_legacy()}</p> : null}
+        <div className="simai-dock">
+          <Button type="button" variant="ghost" size="icon-touch" aria-label={m.studio_undo()} title={m.studio_undo()}
+            disabled={disabled || !history.current.undo.length} onClick={() => undo(false)}><RotateCcwIcon /></Button>
+          <Button type="button" variant="ghost" size="icon-touch" aria-label={m.studio_redo()} title={m.studio_redo()}
+            disabled={disabled || !history.current.redo.length} onClick={() => undo(true)}><RefreshCwIcon /></Button>
+          <button type="button" className="simai-tempo" onClick={() => setProject(true)} aria-label={m.studio_clock()} title={m.studio_clock()}>
+            <span>{cell ? `${cell.bpm} BPM · 1/${cell.divisor}` : m.studio_clock()}</span>
+            <span>{cell && `${cell.seconds.toFixed(3)} s`}{track?.chart && <small> · {m.chart_notes({ count: String(track.noteCount) })}</small>}</span>
+          </button>
+          {layout.compact && <Button type="button" variant="outline" className="simai-watch" aria-label={m.studio_watch()}
+            title={m.studio_watch()} onClick={() => layout.setWatch(true)}><EyeIcon /><span>{m.studio_watch()}</span></Button>}
+          <Button type="button" className="simai-play" aria-label={m.studio_play_here()} title={m.studio_play_here()}
+            disabled={pending || !track?.chart || !cell} onClick={audition}>
+            <PlayIcon /><span>{layout.compact ? m.studio_short_play() : m.studio_play_here()}</span>
+          </Button>
+        </div>
       </div>
-      <StudioPlayer ref={preview} chart={track?.chart ?? null} durationMs={track?.durationMs ?? 0} audio={media.audio}
+      {!layout.compact && <StudioDivider layout={layout} editorId={`${id}-editor`} />}
+      <StudioPlayer hidden={layout.compact && !layout.watch} onBack={layout.compact ? () => layout.setWatch(false) : undefined}
+        chart={track?.chart ?? null} durationMs={track?.durationMs ?? 0} audio={media.audio}
         seek={seek} onLocate={ms => {
           if (track && !pending) locate(cellAtChartTime(track, ms / 1000)?.start ?? track.start);
         }} />
     </div>
-    <p className="simai-hint simai-shortcuts">{m.studio_shortcuts()}</p>
 
     <ConfirmationDialog open={!!confirm} onOpenChange={next => { if (!next) setConfirm(null); }}
       title={confirm === "cancel" ? m.studio_close() : m.studio_import()}

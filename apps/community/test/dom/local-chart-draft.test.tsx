@@ -349,3 +349,30 @@ test("grid edits, undo and difficulty creation preserve existing notation", asyn
   expect(editor.value).toContain("&inote_4=(120)");
   expect(screen.getByRole<HTMLSelectElement>("combobox", { name: m.studio_difficulty() }).value).toBe("4");
 });
+
+test("pad and grid share the selected cell, tool and undo history without moving the source", async () => {
+  setup(alreadyPublished, "/me/charts/new?studio=1");
+  const source = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: m.studio_source() });
+  const original = source.value;
+  const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+  press(m.studio_pad());
+  press("Break");
+  press(m.studio_note({ index: 1, lane: 2, note: "Break" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: m.studio_auto_step() }));
+  press(m.studio_note({ index: 1, lane: 6, note: "Break" }));
+  const pad = screen.getByRole("group", { name: m.studio_pad() });
+  fireEvent.keyDown(pad, { key: "7" });
+  press(m.studio_grid());
+  expect(screen.getByRole("button", { name: "Break" }).getAttribute("aria-pressed")).toBe("true");
+  expect(document.querySelector(".simai-column[data-active=true]")?.firstElementChild?.textContent).toBe("3");
+  press(m.studio_undo());
+  press(m.studio_text());
+  const restored = screen.getByRole<HTMLTextAreaElement>("textbox", { name: m.studio_source() });
+  expect(restored.value).toBe(original.replace(",", "2b/6b,"));
+  press(m.studio_redo());
+  expect(restored.value).toBe(original.replace(",,", "2b/6b,7b,"));
+  press(m.studio_focus());
+  expect(document.querySelector(".simai-studio")?.getAttribute("data-focus")).toBe("true");
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(document.querySelector(".simai-studio")?.getAttribute("data-focus")).toBe("false");
+});

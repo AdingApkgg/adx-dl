@@ -1,5 +1,5 @@
 import type { ChartDifficulty } from "@/shared/charts";
-import type { StudioCell } from "./studio-analysis";
+import type { StudioCell, StudioTrack } from "./studio-analysis";
 import type { StudioMedia } from "./studio-files";
 
 export type StudioDocument = { source: string; media: StudioMedia };
@@ -60,7 +60,7 @@ export function extendGrid(source: string, end: number): Edit | null {
 }
 
 type GridNote = { lane: number; text: string; tool: NoteTool };
-type GridCell = { notes: GridNote[]; start: number; end: number };
+export type GridCell = { notes: GridNote[]; start: number; end: number };
 
 // Restrict grid edits to an unambiguous subset. A slide, a comment, a timing
 // directive we don't recognize, etc. always remains available in source view.
@@ -104,4 +104,26 @@ export function setOpeningClock(source: string, clock: NonNullable<ReturnType<ty
     !/^\d+$/.test(divisor) || !(Number(divisor) > 0) || !Number.isSafeInteger(Number(divisor))) return null;
   const replacement = `(${bpm}){${divisor}}`;
   return { source: source.slice(0, clock.start) + replacement + source.slice(clock.end), offset: clock.start + replacement.length };
+}
+
+export function cellCount(source: string, track: StudioTrack) {
+  const last = track.cells.at(-1);
+  return track.cells.length - (last && /^E,?$/.test(source.slice(last.start, last.end).trim()) ? 1 : 0);
+}
+
+// A tap changes only text between the timing prefix and a comma. Keep those
+// spans usable while the worker parses the new snapshot, even for rapid chords.
+// Playback, diagnostics and submission still wait for the authoritative parse.
+export function placeNote(source: string, track: StudioTrack, index: number, lane: number, tool: NoteTool, advance: boolean) {
+  const point = track.cells[index];
+  const grid = point && gridCell(source, point);
+  if (!grid || !Number.isInteger(lane) || lane < 1 || lane > 8) return null;
+  const next = toggleNote(source, grid, lane, tool);
+  const delta = next.source.length - source.length;
+  const cells = delta ? track.cells.map((cell, i) => i < index ? cell : {
+    ...cell, start: i === index ? cell.start : cell.start + delta, end: cell.end + delta,
+  }) : track.cells;
+  const removed = grid.notes.some(note => note.lane === lane && note.tool === tool);
+  if (advance && !removed && index + 1 < cellCount(source, track)) next.offset = cells[index + 1].start;
+  return { next, track: { ...track, end: track.end + delta, cells } };
 }

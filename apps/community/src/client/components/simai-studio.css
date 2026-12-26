@@ -1,82 +1,230 @@
-.simai-studio {
-  container-type: inline-size;
-  --simai-selected: color-mix(in srgb, var(--primary) 13%, var(--background));
-}
-.simai-bar, .simai-row, .simai-studio h2, .simai-grid-controls, .simai-snippets, .simai-modes {
+/* Keep the real site navigation around the workspace. Only an explicit focus
+   action or an open software keyboard should take over the whole viewport. */
+html:has(.simai-studio) { scroll-padding-block: 0; }
+.community-content .simai-studio [id] { scroll-margin: 0; }
+.community-kumo .community-layout.is-workspace:has(.simai-studio) {
+  --studio-inset: 10px;
+  width: 100%;
+  max-width: 116rem;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: .5rem;
-  min-inline-size: 0;
+  flex-direction: column;
+  align-items: stretch;
+  padding: var(--studio-inset) max(var(--studio-inset), env(safe-area-inset-right, 0px))
+    var(--studio-inset) max(var(--studio-inset), env(safe-area-inset-left, 0px));
 }
-.simai-bar { justify-content: space-between; }
-.simai-studio :is(button, summary) { cursor: pointer; }
+.community-draft-page:has(.simai-studio) { max-inline-size: none; width: 100%; }
+.community-layout:has(.simai-studio) .community-workspace-nav { order: 1; }
+.community-shell:has(.simai-studio) .community-back-to-top,
+.community-shell:has(.simai-studio) .community-download-dock { position: static; }
+.community-kumo .community-shell:has(.simai-studio:is([data-focus=true], [data-keyboard=true])) {
+  --community-header-height: env(safe-area-inset-top, 0px);
+  --community-bottom-space: env(safe-area-inset-bottom, 0px);
+  display: block;
+  padding-block-start: var(--community-header-height);
+}
+.community-shell:has(.simai-studio:is([data-focus=true], [data-keyboard=true]))
+  :is(.community-header, .community-site-navigation, .community-bottom-nav, .community-workspace-nav,
+    .community-footer, .community-back-to-top, .community-download-dock, .community-notice-banner,
+    .community-app-canvas > [role=status][lang], .community-selection-bar) { display: none; }
+
+.community-draft-panel.simai-studio {
+  --simai-selected: color-mix(in srgb, var(--primary) 12%, var(--card));
+  container: studio / inline-size;
+  --studio-default-chrome: calc(var(--community-header-height, 3.5rem) + var(--community-bottom-space, 0px) + 1px);
+  block-size: calc(var(--studio-viewport, 100dvh) - var(--studio-chrome, var(--studio-default-chrome)) - 2 * var(--studio-inset, 10px));
+  min-block-size: 26rem;
+  padding: .5rem .75rem .625rem;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  gap: .5rem;
+}
+.simai-studio :is(button, summary), .simai-sheet summary { cursor: pointer; }
 .simai-studio button:disabled { cursor: default; }
-.simai-title h2 { flex: 1 1 10rem; flex-wrap: nowrap; }
-.simai-title h2 svg { flex: none; width: 1.375rem; color: var(--primary); }
-.simai-title h2 span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
-.simai-title [role="status"]:empty { display: none; }
-.simai-commands { justify-content: flex-end; }
-.simai-files [data-variant="ghost"] { padding-inline: .5rem; }
-.simai-asset button { flex-shrink: 0; }
-.simai-studio :is(textarea, input, select, button, summary) {
-  scroll-margin-block: calc(var(--community-header-height, 3.5rem) + .75rem) calc(var(--community-bottom-space, 4rem) + .75rem);
-}
-.simai-hint { font-size: .875rem; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
-.simai-project {
-  min-width: 0;
-  display: grid;
-  gap: .5rem;
-  border-block: 1px solid var(--border);
-  padding-block: .625rem;
-}
-.simai-project summary { font-size: .9375rem; padding-block: .375rem; font-weight: 500; }
-.simai-project details[open] > :not(summary) { margin-block: .625rem; }
-.simai-asset {
-  display: inline-flex;
+.simai-studio [hidden] { display: none; }
+.simai-studio :is(button, a, select) { touch-action: manipulation; }
+.simai-title, .simai-name > div, .simai-row, .simai-difficulty, .simai-dock,
+.simai-grid-controls, .simai-step, .simai-snippets, .simai-modes, .simai-presets {
+  display: flex;
   align-items: center;
-  max-width: 100%;
-  font-size: .875rem;
-  padding-inline-start: .625rem;
-  background: var(--muted);
-  border-radius: var(--radius-lg, .5rem);
-}
-.simai-asset > span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; max-width: 14rem; }
-.simai-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr)); gap: .75rem; }
-.simai-fields label { display: grid; gap: .25rem; font-size: .875rem; min-width: 0; }
-.simai-workspace, .simai-editor, .simai-grid {
-  display: grid;
-  align-content: start;
   min-inline-size: 0;
-  gap: .75rem;
+  gap: .5rem;
 }
-.simai-workspace { gap: 1rem; grid-template-columns: minmax(0, 1fr); }
-.simai-editor .community-select { max-inline-size: min(12rem, 100%); inline-size: auto; }
-.simai-modes { padding: .1875rem; border-radius: var(--radius-lg, .5rem); background: var(--muted); gap: 0; }
-.simai-modes button, .simai-grid .simai-row button[data-mode] {
+.simai-title {
+  padding-block-end: .4375rem;
+  border-block-end: 1px solid var(--border);
+}
+.simai-title > :not(.simai-name), .simai-dock > button { flex-shrink: 0; }
+.simai-title .simai-back { display: grid; place-items: center; inline-size: 2.75rem; min-height: 2.75rem; padding: 0; }
+.simai-back svg { inline-size: 1.25rem; }
+.simai-name { flex: 1; min-inline-size: 0; }
+.simai-name h1 { font-size: .8125rem; color: var(--muted-foreground); white-space: nowrap; }
+.simai-name strong, .simai-name [role=status] { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.simai-name strong { font-size: 1rem; font-weight: 600; }
+.simai-name [role=status] { font-size: .75rem; line-height: 1.25; color: var(--muted-foreground); }
+.simai-name [role=status][data-dirty=true]::before {
+  content: ""; display: inline-block; inline-size: .42rem; block-size: .42rem;
+  border-radius: 50%; margin-inline-end: .3rem; background: var(--primary);
+}
+.simai-presets, .simai-modes {
+  border-radius: .5rem;
+  background: var(--muted);
+  gap: .125rem;
+  padding: .1875rem;
+}
+.simai-presets { margin-inline-end: .75rem; }
+.simai-presets button, .simai-modes button, .simai-tools button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .375rem;
   min-height: 2.25rem;
   padding-inline: .75rem;
+  border-radius: .375rem;
   font-size: .875rem;
   font-weight: 600;
   color: var(--muted-foreground);
-  border-radius: var(--radius-md, .375rem);
 }
-.simai-modes button[aria-pressed=true], .simai-grid .simai-row button[data-mode][aria-pressed=true] {
-  background: var(--primary);
-  color: var(--primary-foreground);
+.simai-presets button { padding-inline: .5625rem; }
+.simai-presets button[aria-pressed=true], .simai-modes button[aria-pressed=true] {
+  color: var(--text-color-kumo-link);
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--border), 0 1px 2px #0001;
 }
+.simai-studio button:not(:disabled):focus-visible, .simai-divider:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.simai-workspace, .simai-editor, .simai-grid, .simai-source-pane {
+  display: grid;
+  min-inline-size: 0;
+  min-block-size: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.simai-workspace {
+  grid-template-columns: calc((100% - 24px) * var(--editor-share)) 24px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.simai-studio[data-compact=true] .simai-workspace { grid-template-columns: minmax(0, 1fr); }
+.simai-divider {
+  display: grid;
+  place-items: center;
+  position: relative;
+  cursor: col-resize;
+  user-select: none;
+  touch-action: none;
+  border-radius: .5rem;
+}
+.simai-divider::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inline-size: 1px;
+  background: var(--border);
+}
+.simai-divider span {
+  position: relative;
+  inline-size: .625rem;
+  block-size: 3.75rem;
+  border-radius: 2rem;
+  background: var(--muted);
+  border: 1px solid var(--border);
+}
+.simai-divider span::before {
+  content: "";
+  position: absolute;
+  inset: 30% 38%;
+  background: var(--muted-foreground);
+  border-radius: 1px;
+}
+.simai-divider:is(:hover, :active, :focus-visible) span,
+.simai-divider:is(:hover, :active, :focus-visible)::before { background: var(--primary); }
+.simai-editor {
+  container: editor / inline-size;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+}
+.simai-difficulty { padding-block-end: .5rem; }
+.simai-difficulty .community-select {
+  inline-size: auto; max-inline-size: 12rem; min-inline-size: 0;
+  min-block-size: 2.625rem; padding-inline: .5rem;
+}
+.simai-difficulty > .community-select { margin-inline-start: auto; }
+.simai-add { position: relative; display: grid; flex-shrink: 0; }
+.simai-add svg { display: none; }
+.simai-dock {
+  padding-block-start: .375rem;
+  gap: .25rem;
+  font-variant-numeric: tabular-nums;
+}
+.simai-dock .simai-tempo {
+  display: grid;
+  flex: 1;
+  align-content: center;
+  min-inline-size: 0;
+  min-block-size: 2.75rem;
+  text-align: start;
+  font-size: .8125rem;
+  line-height: 1.35;
+  border-radius: .375rem;
+  padding-inline: .5rem;
+}
+.simai-tempo span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.simai-tempo span + span { font-size: .75rem; color: var(--muted-foreground); }
+.simai-tempo small { font-size: inherit; }
+.simai-dock :is(.simai-watch, .simai-play) { min-height: 2.75rem; }
+.simai-studio[data-compact=true] .simai-dock :is(.simai-watch, .simai-play) {
+  justify-content: center; padding-inline: .5rem; gap: .25rem; min-inline-size: 2.75rem;
+}
+.simai-feedback { max-block-size: min(15dvh, 7.5rem); overflow-y: auto; overscroll-behavior: contain; }
+.simai-feedback:not(:empty) { margin-block-start: .375rem; }
+.simai-hint { font-size: .875rem; color: var(--muted-foreground); }
+.simai-issues button { text-align: start; padding: .375rem .125rem; font-size: .875rem; color: var(--destructive); }
+.simai-issues button:not(:disabled) { text-decoration: underline; text-underline-offset: .25em; }
+.simai-row { flex-wrap: wrap; }
+.simai-sheet .simai-project { display: grid; min-width: 0; gap: 1rem; padding: 0 1.25rem calc(1rem + env(safe-area-inset-bottom, 0px)); }
+.simai-sheet .simai-project > * { min-width: 0; }
+.simai-sheet .simai-project :is(button, summary, input:not([type=file])) { min-block-size: 2.75rem; }
+.simai-project summary { font-size: .9375rem; align-content: center; font-weight: 600; }
+.simai-project details { border-block-start: 1px solid var(--border); }
+.simai-project details[open] > :not(summary) { margin-block: .625rem; }
+.simai-project-actions { justify-content: space-between; }
+.simai-project .simai-files { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+.simai-project .simai-files > button {
+  inline-size: 100%;
+  height: auto;
+  justify-content: center;
+  white-space: normal;
+  padding-inline: .5rem;
+}
+.simai-files .simai-asset { order: 1; grid-column: 1 / -1; justify-content: space-between; }
+.simai-asset { display: inline-flex; align-items: center; max-width: 100%; padding-inline-start: .625rem; background: var(--muted); border-radius: .5rem; }
+.simai-asset > span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; max-width: 14rem; font-size: .875rem; }
+.simai-asset button { flex-shrink: 0; }
+.simai-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr)); gap: .75rem; }
+.simai-fields label, .simai-clock label { display: grid; gap: .25rem; font-size: .875rem; min-width: 0; }
+.simai-clock { align-items: end; }
+.simai-clock label { flex: 1 0 6rem; }
+.simai-source-pane { grid-template-rows: minmax(0, 1fr) auto; gap: .5rem; }
 .simai-code {
+  position: relative;
   display: flex;
   min-width: 0;
-  height: clamp(17rem, 39dvh, 31rem);
+  min-height: 0;
   border: 1px solid var(--border);
   background: var(--background);
   border-radius: var(--radius-lg, .5rem);
   overflow: hidden;
-  resize: vertical;
-  min-height: 12rem;
 }
-.simai-code:focus-within { outline: 2px solid var(--ring); outline-offset: 1px; }
+.simai-code:focus-within { outline: 2px solid var(--primary); outline-offset: 1px; }
+.simai-code[data-highlight=true]::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: calc(.75rem + var(--active-line) * 1.6rem - var(--source-scroll, 0px));
+  block-size: 1.6rem;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
+  border-inline-start: 3px solid var(--primary);
+}
 .simai-text { position: relative; flex: 1; min-width: 0; }
 .simai-code .simai-lines, .simai-code .simai-text :is(pre, textarea) {
   box-sizing: border-box;
@@ -112,94 +260,293 @@
 .simai-code pre [data-token="&"] { color: var(--primary); }
 .simai-code pre :is([data-token="("], [data-token="{"], [data-token="["]) { color: light-dark(#a54205, #ffb271); }
 .simai-code pre :is([data-token="|"], [data-token=","], [data-token="/"]) { color: var(--muted-foreground); }
-.simai-snippets { gap: .3125rem; font-family: ui-monospace, monospace; }
-.simai-snippets .community-button { padding-inline: .5rem; }
-.simai-issues { max-height: 10rem; overflow: auto; }
-.simai-issues button { text-align: start; padding: .375rem 0; font-size: .875rem; color: var(--destructive); }
-.simai-issues button:not(:disabled) { text-decoration: underline; text-underline-offset: .25em; }
-.simai-grid-controls { font-size: .875rem; font-variant-numeric: tabular-nums; }
-.simai-grid .simai-row button[data-mode] { border: 1px solid var(--border); }
-.simai-grid .simai-row button[data-mode]:hover:not([aria-pressed=true]),
-.simai-modes button:hover:not([aria-pressed=true]) { color: var(--foreground); background: var(--simai-selected); }
-.simai-matrix { display: grid; grid-template-columns: 1.25rem repeat(8, minmax(1.75rem, 1fr)); overflow-x: auto; gap: .1875rem; }
-.simai-lanes, .simai-column { display: grid; grid-template-rows: repeat(9, 2.125rem); gap: .1875rem; }
-@media (max-width: 767px) {
-  /* Match the community shell's minimum button height, including the row labels. */
-  .simai-lanes, .simai-column { grid-template-rows: repeat(9, 2.75rem); }
+
+.simai-symbols { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .25rem; }
+.simai-symbols > button { align-self: end; }
+.simai-symbols[data-expanded=false] > button svg { transform: rotate(180deg); }
+.simai-symbols[data-expanded=true] .simai-snippets { flex-wrap: wrap; max-block-size: min(10rem, 25dvh); overflow: auto; }
+.simai-snippets {
+  overflow-x: auto;
+  padding: .125rem;
+  gap: .375rem;
+  scrollbar-width: thin;
+  overscroll-behavior-inline: contain;
+  font-family: ui-monospace, monospace;
 }
-@container (max-width: 26rem) {
-  .simai-grid .simai-row:not(.simai-clock) {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(4.4rem, 1fr));
-    gap: .25rem;
-  }
-  .simai-grid .simai-row button[data-mode], .simai-modes button { min-height: 2.75rem; padding-inline: .375rem; }
-  .simai-grid .simai-row button[data-mode] { padding-inline: .125rem; }
-  .simai-title { gap: .375rem; }
-  .simai-title h2 { font-size: 1.0625rem; flex-basis: 6rem; }
-  .simai-commands { flex: 1 0 100%; gap: .25rem; }
-  .simai-commands button { flex: 1; justify-content: center; padding-inline: .375rem; }
-  .simai-project { gap: .25rem; padding-block: .375rem; }
-  .simai-files { gap: .25rem; }
-  .simai-files > button { padding-inline: .375rem; }
-  .simai-files > button[data-variant="ghost"] { min-width: 2.75rem; padding-inline: .25rem; justify-content: center; gap: .25rem; }
-  .simai-files > .simai-asset { order: 1; }
-  .simai-project summary { min-height: 2.75rem; align-content: center; }
-  .simai-difficulty, .simai-difficulty .simai-row { gap: .25rem; }
-  /* Let the history controls wrap before clipping a difficulty or its level. */
-  .simai-difficulty .simai-row:first-child { flex: 1 1 auto; flex-wrap: nowrap; }
-  .simai-difficulty .community-select { field-sizing: content; flex: 1 1 auto; min-width: 0; padding-inline: .25rem; }
-  .simai-difficulty .simai-row:last-child { margin-inline-start: auto; }
-  .simai-difficulty .simai-row:last-child button { min-inline-size: 2.75rem; }
-  .simai-code .simai-lines, .simai-code .simai-text :is(pre, textarea) { padding-inline: .5rem; }
+.simai-snippets [data-slot=button] { flex: none; min-inline-size: 2.5rem; padding-inline: .5rem; }
+.simai-grid { gap: .375rem; grid-template-rows: auto auto minmax(0, 1fr); }
+.simai-grid[data-pad=true] { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+.simai-grid [data-mode=Tap] { --note: #a93768; }
+.simai-grid [data-mode=Break] { --note: #ab4316; }
+.simai-grid [data-mode=Hold] { --note: #7045aa; }
+.simai-grid [data-mode=Touch] { --note: #006b81; }
+.simai-tools, .simai-beats { display: grid; gap: .25rem; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.simai-tools button { border: 1px solid var(--border); min-height: 2.625rem; padding-inline: .125rem; color: var(--foreground); }
+.simai-tools button span { color: var(--note); }
+.simai-tools button[aria-pressed=true], .simai-pad button[data-mode], .simai-column button[data-mode] {
+  background: var(--note); color: white; border-color: var(--note);
 }
-.simai-lanes > span, .simai-column > button {
-  display: grid;
-  place-content: center;
+.simai-tools button[aria-pressed=true] span { color: inherit; }
+.simai-grid-controls {
+  justify-content: center;
   font-size: .875rem;
-  border-radius: .3125rem;
+  font-variant-numeric: tabular-nums;
+  gap: .375rem;
+}
+.simai-grid-controls > span { text-align: center; flex: 1; white-space: nowrap; }
+.simai-grid-controls > button:last-child { padding-inline: .625rem; min-block-size: 2.75rem; }
+.simai-matrix {
+  display: grid;
+  grid-template-columns: 1.25rem repeat(var(--columns), minmax(2.75rem, 1fr));
+  overflow: auto;
+  overscroll-behavior: contain;
+  gap: .1875rem;
+}
+.simai-lanes, .simai-column { display: grid; grid-template-rows: repeat(9, minmax(2.75rem, 1fr)); gap: .1875rem; }
+.simai-lanes > span, .simai-column > button, .simai-beats button {
+  display: grid;
+  place-items: center;
+  font-size: .875rem;
+  border-radius: .375rem;
   color: var(--muted-foreground);
   font-variant-numeric: tabular-nums;
 }
-.simai-column > button { background: var(--muted); }
-html[data-mode="dark"] .simai-studio {
-  --simai-selected: color-mix(in srgb, var(--primary) 35%, var(--card));
+.simai-column > button, .simai-beats button { background: var(--muted); }
+.simai-column .simai-column-time, .simai-lanes > span:first-child {
+  position: sticky; inset-block-start: 0; z-index: 1; font-weight: 600; background: var(--card);
 }
-html[data-mode="dark"] .simai-column:not([data-active=true]) > button:not([data-mode]) {
-  background: color-mix(in srgb, var(--foreground) 10%, var(--card));
+.simai-column[data-active=true] button:not([data-mode], .simai-column-time) { background: var(--simai-selected); color: var(--text-color-kumo-link); }
+.simai-column[data-active=true] .simai-column-time, .simai-beats button[aria-pressed=true] {
+  background: var(--primary); color: var(--primary-foreground);
 }
-.simai-column[data-active=true] > button { background: var(--simai-selected); color: var(--text-color-kumo-link); }
-.simai-column > button:is(:hover, :focus-visible) { box-shadow: inset 0 0 0 2px var(--primary); }
-.simai-column > button[data-mode] { color: white; font-size: 1.125rem; }
-.simai-column > button[data-mode=Tap] { background: #a93768; }
-.simai-column > button[data-mode=Break] { background: #ab4316; }
-.simai-column > button[data-mode=Hold] { background: #7045aa; }
-.simai-column > button[data-mode=Touch] { background: #006b81; }
+.simai-column > button[data-mode] { font-size: 1.125rem; }
 .simai-complex { grid-row: span 8; writing-mode: vertical-rl; overflow: hidden; }
-@container (min-width: 47rem) {
-  .simai-workspace { grid-template-columns: minmax(0, 1fr) minmax(19rem, 37%); }
-  .simai-workspace .studio-player { padding-left: 1rem; border-left: 1px solid var(--border); }
+.simai-beats { grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); }
+.simai-beats button { position: relative; min-block-size: 2.75rem; }
+.simai-beats button[data-filled=true]::after {
+  content: ""; position: absolute; bottom: .25rem; inline-size: .35rem;
+  block-size: .35rem; background: currentColor; border-radius: 50%;
+}
+.simai-pad-stage {
+  display: grid;
+  container-type: size;
+  overflow: auto;
+  place-items: safe center;
+  background: radial-gradient(ellipse at center, var(--simai-selected), transparent 72%);
+}
+.simai-pad {
+  position: relative;
+  inline-size: clamp(10.5rem, min(100cqi, 100cqb), 32rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  user-select: none;
+}
+.simai-pad::before {
+  content: "";
+  position: absolute;
+  inset: 12%;
+  border-radius: 50%;
+  border: 2px dashed color-mix(in srgb, var(--foreground) 20%, transparent);
+}
+.simai-pad > button {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  background: var(--card);
+  inline-size: max(2.75rem, 22%);
+  aspect-ratio: 1;
+  font-size: clamp(1.25rem, 6cqi, 1.75rem);
+  font-weight: 600;
+  box-shadow: 0 3px 0 var(--border);
+}
+.simai-pad > button > span { position: absolute; inset: auto auto 1% 50%; font-size: .625rem; transform: translateX(-50%); }
+.simai-pad > button:active:not(:disabled) { box-shadow: none; transform: translate(-50%, -47%); }
+.simai-pad > button:disabled { opacity: .5; }
+.simai-pad-center {
+  position: absolute;
+  inset: 29%;
+  display: grid;
+  align-content: center;
+  text-align: center;
+  font-size: .8125rem;
+  color: var(--muted-foreground);
+}
+.simai-pad-center strong {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+  font: 600 1.125rem/1.3 ui-monospace, monospace;
+}
+.simai-pad-center button { font-size: .875rem; color: var(--text-color-kumo-link); text-decoration: underline; }
+.simai-step { justify-content: space-between; }
+.simai-step label { display: flex; gap: .375rem; min-height: 2.75rem; font-size: .875rem; align-items: center; cursor: pointer; }
+.simai-step input { accent-color: var(--primary); inline-size: 1.125rem; block-size: 1.125rem; }
+.simai-step .simai-grid-controls { flex: 1; max-inline-size: 22rem; }
+@media (hover: hover) {
+  .simai-tools button:hover:not([aria-pressed=true]), .simai-presets button:hover:not([aria-pressed=true]),
+  .simai-modes button:hover:not([aria-pressed=true]), .simai-tempo:hover { background: var(--simai-selected); }
+  .simai-column > button:hover, .simai-beats button:hover, .simai-pad > button:hover { box-shadow: inset 0 0 0 2px var(--primary); }
 }
 @media (forced-colors: active) {
   .simai-code pre { display: none; }
   .simai-code[data-highlight=true] textarea { color: CanvasText; }
+  .simai-studio [aria-pressed=true] { outline: 2px solid Highlight; outline-offset: -3px; }
 }
-.simai-clock label { display: flex; align-items: center; font-size: .875rem; gap: .25rem; }
-.simai-clock input[data-slot="input"] { width: 6rem; padding-inline: .5rem; }
-.simai-clock input[name="divisor"] { width: 4.25rem; }
-
-@media (pointer: coarse) {
-  .simai-shortcuts { display: none; }
+@container studio (max-width: 55rem) {
+  .simai-name h1 { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .simai-title { gap: .25rem; }
+  .simai-title .simai-open, .simai-title > [data-slot=button]:not([data-size=icon-touch]) { padding-inline: .625rem; }
+  .simai-presets { margin-inline-end: .25rem; }
 }
-/* The floating button can cover the last lane and the source locator on small screens. */
-@media (max-width: 63.99rem) {
-  .community-shell:has(.simai-studio) .community-back-to-top {
-    position: static;
-    align-self: flex-end;
-    margin: 0 1rem 1rem;
+@container editor (max-width: 34rem) {
+  .simai-difficulty { gap: .25rem; }
+  .simai-add { inline-size: 2.75rem; block-size: 2.75rem; place-items: center; border-radius: .5rem; border: 1px solid var(--border); }
+  .simai-add svg { display: block; inline-size: 1.125rem; }
+  .simai-add:focus-within { outline: 2px solid var(--ring); }
+  .simai-add .community-select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+  .simai-modes button { padding-inline: .5rem; }
+  .simai-tools button { gap: .1875rem; }
+}
+@container editor (max-width: 27rem) {
+  .simai-dock { gap: .125rem; }
+  .simai-tempo small { display: none; }
+  .simai-dock .simai-tempo { padding-inline: .25rem; }
+  .simai-step .simai-grid-controls button:last-child span { display: none; }
+  .simai-step .simai-grid-controls button:last-child { width: 2.75rem; padding-inline: 0; justify-content: center; }
+  .simai-difficulty > .community-select { flex: 1; max-width: 10rem; padding-inline: .25rem; }
+  .simai-modes button { min-width: 2.75rem; min-height: 2.75rem; padding-inline: .3125rem; }
+  .simai-grid-controls { font-size: .8125rem; gap: .25rem; }
+  .simai-code .simai-lines, .simai-code .simai-text :is(pre, textarea) { padding-inline: .5rem; }
+}
+@container editor (max-width: 22rem) {
+  .simai-dock :is(.simai-watch, .simai-play) span { display: none; }
+  .simai-dock :is(.simai-watch, .simai-play) { width: 2.75rem; padding-inline: 0; justify-content: center; }
+  .simai-step { gap: .1875rem; }
+  .simai-step label { gap: .25rem; font-size: .75rem; }
+  .simai-step .simai-grid-controls { gap: .125rem; font-size: .75rem; }
+  .simai-tools button { font-size: .8125rem; }
+  .simai-tempo span { font-size: .75rem; }
+  .simai-dock .simai-tempo { padding: 0; }
+  .simai-grid-controls button:last-child span { display: none; }
+}
+@media (max-width: 48rem) {
+  .community-kumo .community-layout.is-workspace:has(.simai-studio) { --studio-inset: 0px; }
+  .community-draft-panel.simai-studio {
+    border-inline: 0;
+    border-block-start: 0;
+    border-radius: 0;
+    padding: .25rem .5rem .375rem;
+    gap: .375rem;
   }
+  .simai-title { padding-block-end: .25rem; }
+  .simai-difficulty { padding-block-end: .375rem; }
+  .simai-title .simai-open svg { display: none; }
+  .simai-name strong { font-size: .9375rem; }
+  .simai-symbols [data-slot=button] { min-width: 2.75rem; }
+  .simai-sheet .simai-project { padding-inline: 1rem; }
 }
-@container (max-width: 19.75rem) {
-  .simai-files > button[data-variant="ghost"] svg { display: none; }
-  .simai-difficulty .simai-row:first-child { flex-basis: 100%; }
+@media (pointer: coarse) {
+  .simai-studio :is(.simai-title, .simai-difficulty, .simai-symbols, .simai-grid) :is(button, select) {
+    min-height: 2.75rem; min-width: 2.75rem;
+  }
+  .simai-snippets { scrollbar-width: none; }
+}
+.community-draft-panel.simai-studio[data-keyboard=true] { min-block-size: 14rem; grid-template-rows: minmax(0, 1fr); }
+.simai-studio[data-keyboard=true] .simai-title { display: none; }
+
+/* On short landscape phones put controls alongside the surface. The site
+   navigation remains reachable in normal flow instead of covering the dock. */
+@media (max-height: 32rem) and (max-width: 63.99rem) {
+  .community-kumo .community-shell:has(.simai-studio) { --community-bottom-space: env(safe-area-inset-bottom, 0px); }
+  .community-kumo .community-layout.is-workspace:has(.simai-studio) { --studio-inset: 0px; }
+  .community-shell:has(.simai-studio) .community-bottom-nav { position: static; }
+  .simai-dock .simai-watch span { display: none; }
+  .community-draft-panel.simai-studio {
+    min-block-size: 16.25rem;
+    padding: .1875rem .5rem .25rem;
+    gap: .25rem;
+  }
+  .simai-title { padding-block-end: .1875rem; }
+  .simai-editor {
+    grid-template-columns: 10.5rem minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    column-gap: .5rem;
+  }
+  .simai-difficulty { grid-area: 1 / 1; flex-wrap: wrap; gap: .25rem; padding: 0; }
+  .simai-difficulty .simai-modes { inline-size: 100%; }
+  .simai-modes button { flex: 1; min-height: 2.75rem; padding-inline: .125rem; }
+  .simai-difficulty > .community-select { flex: 1; padding-inline: .25rem; }
+  .simai-add { inline-size: 2.75rem; block-size: 2.75rem; place-items: center; border-radius: .5rem; border: 1px solid var(--border); }
+  .simai-add svg { display: block; inline-size: 1.125rem; }
+  .simai-add:focus-within { outline: 2px solid var(--ring); }
+  .simai-add .community-select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+  .simai-dock {
+    display: grid;
+    gap: .125rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-area: 2 / 1 / 4;
+    align-content: end;
+    justify-items: center;
+    padding: 0;
+  }
+  .simai-dock .simai-play, .simai-dock .simai-tempo {
+    grid-column: 1 / -1;
+    inline-size: 100%; justify-content: center; text-align: center;
+  }
+  .simai-dock .simai-tempo { order: 1; }
+  .simai-dock .simai-tempo small { display: none; }
+  .simai-editor :is(.simai-source-pane, .simai-grid) { grid-area: 1 / 2 / 3; }
+  .simai-feedback { grid-area: 3 / 2; max-block-size: 2.75rem; }
+  .simai-grid {
+    grid-template-columns: minmax(0, 1fr) 10.25rem;
+    grid-template-rows: auto minmax(0, 1fr);
+    overflow: auto;
+  }
+  .simai-grid[data-pad=true] { grid-template-rows: auto auto minmax(0, 1fr); }
+  .simai-grid :is(.simai-matrix, .simai-pad-stage) { grid-area: 1 / 1 / -1; }
+  .simai-grid .simai-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .simai-step { flex-direction: column; align-items: stretch; gap: .125rem; }
+  .simai-step label { justify-content: center; }
+  .simai-grid-controls { gap: .125rem; font-size: .75rem; flex-wrap: wrap; align-content: center; }
+  .simai-grid-controls > span { order: -1; flex-basis: 100%; }
+  .simai-grid-controls button:last-child { inline-size: 2.75rem; justify-content: center; }
+  .simai-grid-controls button:last-child span { display: none; }
+  .simai-grid .simai-beats { gap: .125rem; }
+  .simai-grid .simai-beats button { min-width: 0; }
+  .simai-studio .studio-player {
+    grid-template-columns: minmax(0, 1fr) minmax(19rem, 47%);
+    grid-template-rows: auto;
+    align-content: safe center;
+    gap: .25rem .625rem;
+  }
+  .studio-player .studio-player-viewport { grid-area: 1 / 1 / span 5; block-size: 100%; }
+  .studio-player > :not(.studio-player-viewport) { grid-column: 2; }
+  .studio-player .studio-player-transport { row-gap: .125rem; }
+}
+
+@media (max-height: 22.75rem) and (max-width: 63.99rem) {
+  .simai-dock .simai-tempo, .simai-grid[data-pad=true] .simai-beats,
+  .simai-step .simai-grid-controls > span { display: none; }
+  .simai-grid[data-pad=true] { grid-template-rows: auto minmax(0, 1fr); }
+  .simai-step { justify-content: end; }
+  .simai-step .simai-grid-controls { flex: 0; }
+  .simai-studio:has(.simai-workspace[data-watch=true]) { grid-template-rows: minmax(0, 1fr); }
+  .simai-studio:has(.simai-workspace[data-watch=true]) .simai-title { display: none; }
+}
+
+@media (max-height: 45rem) and (max-width: 63.99rem) {
+  .community-app-canvas:has(.simai-studio) > [role=status][lang] { order: 1; }
+}
+@media (max-height: 39rem) and (min-height: 32.01rem) {
+  .simai-grid[data-pad=true] { grid-template-rows: auto minmax(0, 1fr) auto; gap: .125rem; }
+  .simai-grid[data-pad=true] .simai-beats { display: none; }
+  .simai-studio .simai-editor .simai-difficulty { padding-block-end: .125rem; }
+  .simai-studio .simai-dock { padding-block-start: .125rem; }
+  .community-draft-panel.simai-studio { gap: .125rem; padding-block: .125rem; }
 }
