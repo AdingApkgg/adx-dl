@@ -16,7 +16,7 @@ import { StudioGrid } from "./studio-grid";
 import { StudioDivider, StudioPresets, useStudioLayout } from "./studio-layout";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "./ui/sheet";
 import { StudioPlayer } from "./studio-player";
-import { StudioSource } from "./studio-source";
+import { revealCaret, StudioSource } from "./studio-source";
 import { Alert } from "./ui/alert";
 import { Button } from "./ui/button";
 import { ConfirmationDialog } from "./ui/confirmation-dialog";
@@ -79,6 +79,9 @@ export default function SimaiStudio({ value, onChange, onApply, onSave, onCancel
   const [problem, setProblem] = useState<string>();
   const layout = useStudioLayout();
   const [project, setProject] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(true);
+  const inline = layout.compact && !layout.watch && previewOpen;
+  const followEdit = useRef(false);
   const [mode, setMode] = useState<"source" | "grid" | "pad">();
   const grid = mode === "grid" || mode === "pad";
   useLayoutEffect(() => {
@@ -105,6 +108,14 @@ export default function SimaiStudio({ value, onChange, onApply, onSave, onCancel
   const currentSlot = track?.difficulty ?? 5;
   const remaining = slots.filter(number => !tracks.some(row => row.difficulty === number));
 
+  // A text edit can change the timing map. Follow the caret only once the
+  // worker has parsed this exact document, without interrupting playback.
+  useEffect(() => {
+    if (!followEdit.current || pending) return;
+    followEdit.current = false;
+    if (cell) setSeek({ ms: cell.chartSeconds * 1000, follow: true });
+  }, [pending, cell, source]);
+
   useEffect(() => () => active.current?.abort(), []);
   useEffect(() => { if (!pending) setProjection(null); }, [pending]);
   useEffect(() => {
@@ -130,8 +141,7 @@ export default function SimaiStudio({ value, onChange, onApply, onSave, onCancel
     restore.current = null;
     field.focus({ preventScroll: true });
     field.setSelectionRange(next, next);
-    const top = (source.slice(0, next).split("\n").length - 1) * parseFloat(getComputedStyle(field).lineHeight);
-    if (top < field.scrollTop || top + 36 > field.scrollTop + field.clientHeight) field.scrollTop = Math.max(0, top - field.clientHeight / 3);
+    revealCaret(field);
   });
 
   function cursor(next: number) {
@@ -165,6 +175,7 @@ export default function SimaiStudio({ value, onChange, onApply, onSave, onCancel
     setSlot(track?.difficulty);
     if (!pending) setPriorOffset(offset);
     if (focus) restore.current = next.offset;
+    followEdit.current = !showGrid && !project;
     setOffset(next.offset);
     onChange({ ...value, source: next.source });
   }
@@ -177,13 +188,14 @@ export default function SimaiStudio({ value, onChange, onApply, onSave, onCancel
     stack.typedAt = 0;
     if (!pending) setPriorOffset(offset);
     if (!showGrid) restore.current = next.offset;
+    followEdit.current = true;
     setOffset(next.offset);
     onChange({ ...value, source: next.source });
   }
 
   function audition() {
     if (pending || !cell || !track?.chart) return;
-    if (layout.compact) layout.setWatch(true);
+    if (layout.compact) setPreviewOpen(true);
     setSeek({ ms: cell.chartSeconds * 1000, play: true });
   }
 
@@ -229,6 +241,7 @@ export default function SimaiStudio({ value, onChange, onApply, onSave, onCancel
       layout.setWatch(false);
       setMode("source");
       setSlot(undefined);
+      followEdit.current = true;
       setSeek(undefined);
       setOffset(Math.max(next.source.indexOf(","), 0));
       onChange(next);
@@ -343,7 +356,8 @@ export default function SimaiStudio({ value, onChange, onApply, onSave, onCancel
         {layout.focus ? <MinimizeIcon /> : <MaximizeIcon />}
       </Button>
     </header>
-    <div className="simai-workspace" data-watch={layout.watch} ref={layout.workspace}>
+    <div className="simai-workspace" data-watch={layout.watch} data-inline={inline}
+      data-surface={showGrid ? mode : "source"} ref={layout.workspace}>
       <div className="simai-editor" id={`${id}-editor`} hidden={layout.watch}>
         <div className="simai-difficulty">
           <div className="simai-modes">
@@ -386,7 +400,7 @@ export default function SimaiStudio({ value, onChange, onApply, onSave, onCancel
             change(update.next);
           }} locate={(point, show) => {
             if (show) locate(point.start);
-            else { cursor(point.start); setSeek({ ms: point.chartSeconds * 1000 }); }
+            else { cursor(point.start); setSeek({ ms: point.chartSeconds * 1000, follow: true }); }
           }} /> : <StudioSource source={source} offset={offset} textarea={textarea} edit={change} onCursor={cursor} disabled={disabled} />}
         <div className="simai-feedback">
           {!project && (error || problem) ? <Alert role="alert" variant="destructive">{error || problem}</Alert> : null}
@@ -412,7 +426,10 @@ export default function SimaiStudio({ value, onChange, onApply, onSave, onCancel
             <span>{cell && `${cell.seconds.toFixed(3)} s`}{track?.chart && <small> · {m.chart_notes({ count: String(track.noteCount) })}</small>}</span>
           </button>
           {layout.compact && <Button type="button" variant="outline" className="simai-watch" aria-label={m.studio_watch()}
-            title={m.studio_watch()} onClick={() => layout.setWatch(true)}><EyeIcon /><span>{m.studio_watch()}</span></Button>}
+            title={previewOpen ? m.studio_hide_preview() : m.studio_show_preview()}
+            aria-pressed={previewOpen} onClick={() => setPreviewOpen(open => !open)}>
+            <EyeIcon /><span>{m.studio_watch()}</span>
+          </Button>}
           <Button type="button" className="simai-play" aria-label={m.studio_play_here()} title={m.studio_play_here()}
             disabled={pending || !track?.chart || !cell} onClick={audition}>
             <PlayIcon /><span>{layout.compact ? m.studio_short_play() : m.studio_play_here()}</span>
@@ -420,7 +437,9 @@ export default function SimaiStudio({ value, onChange, onApply, onSave, onCancel
         </div>
       </div>
       {!layout.compact && <StudioDivider layout={layout} editorId={`${id}-editor`} />}
-      <StudioPlayer hidden={layout.compact && !layout.watch} onBack={layout.compact ? () => layout.setWatch(false) : undefined}
+      <StudioPlayer hidden={layout.compact && !layout.watch && !previewOpen}
+        onExpand={inline ? () => layout.setWatch(true) : undefined}
+        onBack={layout.watch ? () => layout.setWatch(false) : undefined}
         chart={track?.chart ?? null} durationMs={track?.durationMs ?? 0} audio={media.audio}
         seek={seek} onLocate={ms => {
           if (track && !pending) locate(cellAtChartTime(track, ms / 1000)?.start ?? track.start);

@@ -462,7 +462,7 @@ html:has(.simai-studio) { scroll-padding-block: 0; }
 
 /* On short landscape phones put controls alongside the surface. The site
    navigation remains reachable in normal flow instead of covering the dock. */
-@media (max-height: 32rem) and (max-width: 63.99rem) {
+@media (max-height: 32rem) and (35.5rem <= width < 64rem) {
   .community-kumo .community-shell:has(.simai-studio) { --community-bottom-space: env(safe-area-inset-bottom, 0px); }
   .community-kumo .community-layout.is-workspace:has(.simai-studio) { --studio-inset: 0px; }
   .community-shell:has(.simai-studio) .community-bottom-nav { position: static; }
@@ -530,7 +530,7 @@ html:has(.simai-studio) { scroll-padding-block: 0; }
   .studio-player .studio-player-transport { row-gap: .125rem; }
 }
 
-@media (max-height: 22.75rem) and (max-width: 63.99rem) {
+@media (max-height: 22.75rem) and (35.5rem <= width < 64rem) {
   .simai-dock .simai-tempo, .simai-grid[data-pad=true] .simai-beats,
   .simai-step .simai-grid-controls > span { display: none; }
   .simai-grid[data-pad=true] { grid-template-rows: auto minmax(0, 1fr); }
@@ -543,10 +543,195 @@ html:has(.simai-studio) { scroll-padding-block: 0; }
 @media (max-height: 45rem) and (max-width: 63.99rem) {
   .community-app-canvas:has(.simai-studio) > [role=status][lang] { order: 1; }
 }
-@media (max-height: 39rem) and (min-height: 32.01rem) {
+@media (32rem < height <= 39rem), (width < 35.5rem) and (max-height: 32rem) {
   .simai-grid[data-pad=true] { grid-template-rows: auto minmax(0, 1fr) auto; gap: .125rem; }
   .simai-grid[data-pad=true] .simai-beats { display: none; }
   .simai-studio .simai-editor .simai-difficulty { padding-block-end: .125rem; }
   .simai-studio .simai-dock { padding-block-start: .125rem; }
   .community-draft-panel.simai-studio { gap: .125rem; padding-block: .125rem; }
+}
+
+/* Portrait phones use a single live player above the editing surface. Both
+   layouts size the canvas through the same viewport and ResizeObserver. */
+.community-draft-panel.simai-studio[data-compact=true] { container: studio editor / size; }
+.simai-dock .simai-watch[aria-pressed=true] {
+  color: var(--text-color-kumo-link);
+  border-color: color-mix(in srgb, var(--primary) 35%, var(--border));
+  background: var(--simai-selected);
+}
+.simai-workspace[data-inline=true] {
+  --live-size: clamp(7.5rem, min(29cqb, 100cqi - 12rem, 100cqb - 27.75rem), 14rem);
+  grid-template-rows: var(--live-size) minmax(0, 1fr);
+  gap: .375rem;
+}
+.simai-workspace[data-inline=true] .simai-editor { grid-row: 2; }
+.simai-studio .studio-player[data-inline=true] {
+  grid-area: 1 / 1;
+  grid-template-columns: var(--live-size) minmax(0, 1fr) 2.75rem;
+  grid-template-rows: minmax(0, 1fr) 2.75rem 2.75rem;
+  padding: 0;
+  gap: .25rem .375rem;
+  align-content: stretch;
+  overflow: visible;
+}
+.studio-player[data-inline=true] .studio-player-viewport { grid-area: 1 / 1 / -1; }
+.studio-player[data-inline=true] .studio-player-stage p {
+  line-height: 1.25;
+  font-size: .75rem;
+  padding: .25rem;
+  overflow: auto;
+}
+.studio-player[data-inline=true] .studio-player-time {
+  grid-area: 1 / 2 / 2 / -1;
+  flex-direction: column-reverse;
+  align-items: start;
+  justify-content: center;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.studio-player[data-inline=true] .studio-player-time span:last-child { font-weight: 600; }
+.studio-player[data-inline=true] .studio-player-timeline { grid-area: 2 / 2 / 3 / -1; }
+.studio-player[data-inline=true] .studio-player-transport {
+  grid-area: 3 / 2;
+  justify-content: center;
+  gap: .125rem;
+}
+.studio-player[data-inline=true] .studio-player-expand { grid-area: 3 / 3; }
+.studio-player[data-inline=true] :is(.studio-player-heading, .studio-player-loop, .community-select, .studio-player-controls button:last-child) {
+  display: none;
+}
+.studio-player[data-inline=true] .studio-player-controls {
+  flex: 1;
+  flex-wrap: nowrap;
+  gap: .125rem;
+  justify-content: space-between;
+}
+.studio-player[data-inline=true] .studio-player-controls > button { flex-shrink: 0; }
+.studio-player[data-inline=true] .studio-player-toggle {
+  block-size: 2.75rem;
+  aspect-ratio: auto;
+}
+.studio-player[data-inline=true] .studio-player-error {
+  position: absolute;
+  clip-path: inset(50%);
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+}
+@container studio (max-width: 19.6rem) {
+  .studio-player[data-inline=true] .studio-player-controls button:not(.studio-player-toggle) { display: none; }
+  .studio-player[data-inline=true] .studio-player-toggle { flex: 1; justify-content: center; }
+}
+@container studio (max-height: 41.5rem) {
+  .simai-workspace[data-inline=true] .simai-grid[data-pad=true] { grid-template-rows: auto minmax(0, 1fr) auto; }
+  .simai-workspace[data-inline=true] .simai-beats { display: none; }
+  .studio-player[data-inline=true] .studio-player-time span:first-child { display: none; }
+}
+@container studio (max-height: 35.25rem) {
+  .simai-workspace[data-inline=true] .simai-grid { gap: .1875rem; }
+  .simai-workspace[data-inline=true] .simai-dock { padding-block-start: .125rem; }
+  .simai-workspace[data-inline=true] .simai-difficulty { padding-block-end: .125rem; }
+}
+/* With the keyboard up or a short phone, share one row with the mode picker.
+   The editor gets the entire width below it, including the symbol shortcuts. */
+@media (height > 32rem), (width < 35.5rem) {
+  @container studio (max-height: 35.25rem) {
+    .simai-studio .simai-workspace[data-inline=true] {
+      --top-row: clamp(6.25rem, min(25cqb, 100cqi - 12.125rem), 8rem);
+      grid-template-columns: calc(var(--top-row) + 3rem) minmax(0, 1fr);
+      grid-template-rows: var(--top-row) minmax(0, 1fr) auto auto;
+      gap: .25rem;
+    }
+    .simai-workspace[data-inline=true] .simai-editor { display: contents; container: none; }
+    .simai-workspace[data-inline=true] .simai-difficulty {
+      grid-area: 1 / 2;
+      padding: 0;
+      flex-wrap: wrap;
+      gap: .125rem;
+      align-content: center;
+    }
+    .simai-workspace[data-inline=true] .simai-modes { inline-size: 100%; }
+    .simai-workspace[data-inline=true] .simai-modes button { flex: 1; padding-inline: 0; }
+    .simai-workspace[data-inline=true] .simai-difficulty > .community-select {
+      flex: 1; max-inline-size: 100%; min-block-size: 2.75rem;
+    }
+    .simai-workspace[data-inline=true] :is(.simai-source-pane, .simai-grid) { grid-area: 2 / 1 / 3 / -1; }
+    .simai-workspace[data-inline=true] .simai-feedback { grid-area: 3 / 1 / 4 / -1; max-block-size: 2.75rem; }
+    .simai-workspace[data-inline=true] .simai-dock { grid-area: 4 / 1 / 5 / -1; padding: 0; }
+    .simai-studio .studio-player[data-inline=true] {
+      grid-template-columns: minmax(0, 1fr) 2.75rem;
+      grid-template-rows: 1fr 1fr;
+      gap: .25rem;
+    }
+    .studio-player[data-inline=true] .studio-player-expand { grid-area: 1 / 2; align-self: start; }
+    .studio-player[data-inline=true] .studio-player-transport { grid-area: 2 / 2; align-self: end; }
+    .studio-player[data-inline=true] :is(.studio-player-time, .studio-player-timeline, .studio-player-controls button:not(.studio-player-toggle)) {
+      display: none;
+    }
+    .simai-workspace[data-inline=true] .simai-symbols[data-expanded=true] .simai-snippets {
+      max-block-size: min(6.25rem, 24cqb);
+    }
+  }
+  /* On the smallest screens put the two circles side by side, keeping the
+     eight input targets at least 44 px without covering them with a float. */
+  @container studio (max-height: 30.75rem) {
+    .simai-studio .simai-workspace[data-inline=true][data-surface=pad] {
+      grid-template-columns: min(40%, 100cqi - 11.125rem) minmax(0, 1fr);
+      grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
+      gap: .125rem .25rem;
+    }
+    [data-inline=true][data-surface=pad] .simai-difficulty {
+      grid-area: 1 / 1 / 2 / -1;
+      flex-wrap: nowrap;
+    }
+    [data-inline=true][data-surface=pad] .simai-modes { inline-size: auto; }
+    [data-inline=true][data-surface=pad] .simai-modes button { flex: none; padding-inline: .25rem; }
+    [data-inline=true][data-surface=pad] .simai-difficulty > .community-select { max-inline-size: 10rem; }
+    [data-inline=true][data-surface=pad] .simai-grid { display: contents; }
+    [data-inline=true][data-surface=pad] .simai-tools { grid-area: 2 / 1 / 3 / -1; }
+    [data-inline=true][data-surface=pad] .simai-pad-stage { grid-area: 3 / 2; }
+    [data-inline=true][data-surface=pad] .simai-step { grid-area: 4 / 1 / 5 / -1; }
+    [data-inline=true][data-surface=pad] .simai-feedback { grid-area: 5 / 1 / 6 / -1; }
+    [data-inline=true][data-surface=pad] .simai-dock { grid-area: 6 / 1 / 7 / -1; }
+    .simai-studio [data-surface=pad] .studio-player[data-inline=true] {
+      grid-area: 3 / 1;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: minmax(0, 1fr) 2.75rem;
+      align-self: center;
+      block-size: min(100%, 40cqi + 3rem);
+    }
+    [data-surface=pad] .studio-player[data-inline=true] .studio-player-viewport { grid-area: 1 / 1 / 2 / -1; }
+    [data-surface=pad] .studio-player[data-inline=true] .studio-player-transport { grid-area: 2 / 1; }
+    [data-surface=pad] .studio-player[data-inline=true] .studio-player-expand { grid-area: 2 / 2; justify-self: end; }
+  }
+}
+/* Side by side when the device is on its long edge. */
+@media (max-height: 32rem) and (35.5rem <= width < 64rem) {
+  .simai-studio[data-compact=true] .simai-workspace[data-inline=true] {
+    grid-template-columns: minmax(0, 1fr) clamp(5.75rem, min(26cqi, 100cqi - 31rem), 16rem);
+    grid-template-rows: minmax(0, 1fr);
+    gap: .375rem;
+  }
+  .simai-workspace[data-inline=true] .simai-editor { grid-area: 1 / 1; }
+  .simai-studio .studio-player[data-inline=true] {
+    grid-area: 1 / 2;
+    grid-template-columns: minmax(0, 1fr) 2.75rem;
+    grid-template-rows: minmax(0, 1fr) 2.75rem;
+    gap: .25rem;
+  }
+  .studio-player[data-inline=true] :is(.studio-player-timeline, .studio-player-time) { display: none; }
+  .studio-player[data-inline=true] .studio-player-viewport { grid-area: 1 / 1 / 2 / -1; }
+  .studio-player[data-inline=true] .studio-player-controls button:not(.studio-player-toggle) { display: none; }
+  .studio-player[data-inline=true] .studio-player-toggle { flex: 1; justify-content: center; }
+  .studio-player[data-inline=true] .studio-player-transport { grid-area: 2 / 1; }
+  .studio-player[data-inline=true] .studio-player-expand { grid-area: 2 / 2; }
+  .simai-workspace[data-inline=true] .simai-grid[data-pad=true] { grid-template-rows: auto minmax(0, 1fr); }
+  .simai-workspace[data-inline=true] .simai-editor {
+    grid-template-columns: 9rem minmax(0, 1fr);
+    column-gap: .25rem;
+  }
+  .simai-workspace[data-inline=true] .simai-grid { grid-template-columns: minmax(0, 1fr) 8.5rem; gap: .125rem; }
+  .simai-workspace[data-inline=true] .simai-tools button { font-size: .8125rem; }
+  .simai-workspace[data-inline=true] .simai-step { justify-content: end; }
+  .simai-workspace[data-inline=true] .simai-grid-controls { flex: none; }
 }

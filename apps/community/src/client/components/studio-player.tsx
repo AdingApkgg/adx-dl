@@ -6,13 +6,14 @@ import { createPreviewPlayer, type StudioPreviewPlayer } from "../lib/chart-prev
 import { buildDensity, initialPreviewRange, normalizePreviewRange, type PreviewRange } from "../lib/chart-preview-practice";
 import { Button } from "./ui/button";
 import { Select } from "./ui/form-controls";
-import { ArrowLeftIcon, PauseIcon, PlayIcon, SkipBackIcon, SkipForwardIcon, Volume2Icon, VolumeXIcon, XIcon } from "./ui/icons";
+import { ArrowLeftIcon, MaximizeIcon, PauseIcon, PlayIcon, SkipBackIcon, SkipForwardIcon, Volume2Icon, VolumeXIcon, XIcon } from "./ui/icons";
 import "./studio-player.css";
 
 type StudioPlayerProps = {
   ref?: Ref<HTMLElement>;
   hidden?: boolean;
   onBack?(): void;
+  onExpand?(): void;
   chart: Chart | null;
   audio: File | null;
   /** All positions include the chart engine's four-beat lead-in. */
@@ -26,7 +27,7 @@ function readout(seconds: number) {
   return `${previewTime(ticks / 100)}.${String(ticks % 100).padStart(2, "0")}`;
 }
 
-export function StudioPlayer({ ref, hidden, onBack, chart, audio, durationMs, seek, onLocate }: StudioPlayerProps) {
+export function StudioPlayer({ ref, hidden, onBack, onExpand, chart, audio, durationMs, seek, onLocate }: StudioPlayerProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const current = useRef<StudioPreviewPlayer | null>(null);
   const applied = useRef<StudioPlayerProps["seek"]>(null);
@@ -113,7 +114,7 @@ export function StudioPlayer({ ref, hidden, onBack, chart, audio, durationMs, se
     if (playing) ready?.pause();
     else void ready?.play();
   }
-  return <section ref={ref} hidden={hidden} className="studio-player" aria-label={m.studio_player_title()}>
+  return <section ref={ref} hidden={hidden} className="studio-player" data-inline={!!onExpand} aria-label={m.studio_player_title()}>
     <div className="studio-player-heading">
       <h3>{m.studio_player_title()}</h3>
       <Button type="button" variant="ghost" size="sm" disabled={disabled} onClick={() => {
@@ -128,7 +129,7 @@ export function StudioPlayer({ ref, hidden, onBack, chart, audio, durationMs, se
           : failed ? m.ui_author_draft_preview_failed() : m.chart_preview_loading()}</p> : null}
       </div>
     </div>
-    {silent ? <p role="status" className="text-muted-foreground">{m.studio_player_audio_error()}</p> : null}
+    {silent ? <p role="status" className="studio-player-error text-muted-foreground">{m.studio_player_audio_error()}</p> : null}
     <div className="studio-player-time">
       <span>{!audio || silent ? m.studio_player_silent() :
         `${m.chart_audio()} ${readout(Math.min(audioDuration || Infinity, Math.max(0, position - leadIn)))}`}</span>
@@ -162,7 +163,8 @@ export function StudioPlayer({ ref, hidden, onBack, chart, audio, durationMs, se
           aria-label={m.chart_preview_previous_measure()} disabled={disabled} onClick={() => ready?.stepMeasure(-1)}>
           <SkipBackIcon aria-hidden="true" />
         </Button>
-        <Button type="button" size="icon-touch" title={playbackLabel} aria-label={playbackLabel} disabled={disabled}
+        <Button type="button" className="studio-player-toggle" size="icon-touch"
+          title={playbackLabel} aria-label={playbackLabel} disabled={disabled}
           onClick={togglePlayback}>
           {playing ? <PauseIcon aria-hidden="true" /> : <PlayIcon aria-hidden="true" />}
         </Button>
@@ -201,6 +203,10 @@ export function StudioPlayer({ ref, hidden, onBack, chart, audio, durationMs, se
         </Button> : null}
       </div>
     </div>
+    {onExpand && <Button type="button" variant="outline" size="icon-touch" className="studio-player-expand"
+      aria-label={m.studio_expand_preview()} title={m.studio_expand_preview()} onClick={onExpand}>
+      <MaximizeIcon aria-hidden="true" />
+    </Button>}
     {onBack && <Button variant="secondary" type="button" className="studio-player-back" onClick={onBack}>
       <ArrowLeftIcon />{m.studio_edit_back()}
     </Button>}

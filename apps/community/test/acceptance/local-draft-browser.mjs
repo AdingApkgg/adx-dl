@@ -13,12 +13,24 @@ export async function exerciseStudioWorkbench(page, origin) {
     await page.getByRole("link", { name: "在线写谱", exact: true }).click();
     await page.getByRole("heading", { name: "在线写谱", level: 1, exact: true }).waitFor();
     const source = page.getByRole("textbox", { name: "simai 源码" });
+    const visible = control => control.evaluate(node => {
+      const rect = node.getBoundingClientRect();
+      return node.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+    });
+    const stage = page.locator(".studio-player-stage");
     if (width < 768) {
       await page.locator(".simai-pad").waitFor();
+      await stage.waitFor();
+      assert.equal(await button("预览").getAttribute("aria-pressed"), "true");
+      for (const key of await page.locator(".simai-pad > button").all()) {
+        const box = await key.boundingBox();
+        assert.ok(box.width >= 44 && box.height >= 44 && await visible(key), "pad key reachable beside live preview");
+      }
       assert.equal(await button("圆盘").getAttribute("aria-pressed"), "true");
       await button("文件与设置").click();
       assert.equal(await button("用于投稿").isDisabled(), true);
       await button("关闭面板").click();
+      await page.locator(".simai-sheet").waitFor({ state: "hidden" });
     } else {
       await source.waitFor();
       assert.equal(await button("用于投稿").isDisabled(), true);
@@ -26,12 +38,12 @@ export async function exerciseStudioWorkbench(page, origin) {
       await split.press("ArrowRight");
       assert.ok(Number(await split.getAttribute("aria-valuenow")) > 50);
       await split.press("Enter");
-      const code = await source.boundingBox(), stage = await page.locator(".studio-player-stage").boundingBox();
+      const code = await source.boundingBox(), preview = await stage.boundingBox();
       const { height } = page.viewportSize();
-      assert.ok(code.x + code.width < stage.x && stage.x + stage.width <= width, "two separate columns");
+      assert.ok(code.x + code.width < preview.x && preview.x + preview.width <= width, "two separate columns");
       assert.ok(code.y < height / 3 && code.height >= height / 2 && code.y + code.height <= height);
-      assert.ok(stage.height >= 320 && stage.y < code.y + code.height / 2 && stage.y + stage.height <= height);
-      assert.ok(Math.abs(stage.width - stage.height) < 1, "the entire square preview fits");
+      assert.ok(preview.height >= 320 && preview.y < code.y + code.height / 2 && preview.y + preview.height <= height);
+      assert.ok(Math.abs(preview.width - preview.height) < 1, "the entire square preview fits");
     }
     await button("网格打点").click();
     await button("Touch").click();
@@ -41,26 +53,59 @@ export async function exerciseStudioWorkbench(page, origin) {
     const { width: hitWidth, height: hitHeight } = await lane.boundingBox();
     assert.ok(hitWidth >= 44 && hitHeight >= 44);
     const top = await page.evaluate(() => scrollY);
-    const visible = control => control.evaluate(node => {
-      const rect = node.getBoundingClientRect();
-      return node.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
-    });
+    assert.equal(top, 0, "opening the grid should keep the player in view");
+    assert.ok(await visible(stage), "grid and preview should be visible together");
     await lane.click();
     await page.locator(".simai-column button[data-mode='Touch']").waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "studio at " + width);
     assert.ok(await visible(button("撤销")), "undo should be directly reachable");
     await button("源码").click();
+    assert.ok(await visible(stage), "source and preview should be visible together");
+    if (width < 768) {
+      await source.focus();
+      await page.evaluate(() => {
+        Object.defineProperty(visualViewport, "height", { configurable: true, value: 420 });
+        visualViewport.dispatchEvent(new Event("resize"));
+      });
+      try {
+        await page.locator('.simai-studio[data-keyboard="true"]').waitFor();
+        assert.ok(await visible(stage) && await visible(source), "keyboard leaves the live editor usable");
+        await button("从光标试听").click();
+        await button("暂停").click();
+        assert.ok(await source.evaluate(node => document.activeElement === node), "playback keeps keyboard and caret");
+      } finally {
+        await page.evaluate(() => {
+          delete visualViewport.height;
+          visualViewport.dispatchEvent(new Event("resize"));
+        });
+      }
+    }
     assert.match(await source.inputValue(), /B8,/);
     await button("撤销").click();
     assert.doesNotMatch(await source.inputValue(), /B8,/);
     assert.equal(await page.evaluate(() => scrollY), top, "editor should stay put at " + width);
+    // Undo reparses the document. Wait for the editor to enable the tool
+    // before clicking so an automation retry cannot scroll the page.
+    await page.locator(".simai-modes button:last-child:enabled").waitFor();
     await button("圆盘").click();
     await page.locator(".simai-pad > button").first().click();
     if (width < 768) {
+      const pad = page.locator(".simai-pad");
       await button("预览").click();
-      await page.locator(".studio-player-stage").waitFor();
+      assert.ok(await stage.isHidden() && await pad.isVisible());
+      await page.locator(".simai-play:enabled").waitFor();
+      await button("从光标试听").click();
+      await button("暂停").waitFor();
+      assert.ok(await visible(stage) && await visible(pad), "audition should keep editing available");
+      await page.locator(".simai-pad > button").last().click();
+      assert.ok(await button("暂停").isVisible(), "editing should preserve playback");
+      await button("暂停").click();
+      await button("撤销").click();
+      await button("放大预览").click();
+      assert.ok(await pad.isHidden());
       assert.ok(await visible(button("继续编辑")), "return to editing should clear the site navigation");
       await button("继续编辑").click();
+      assert.ok(await visible(stage) && await visible(pad));
       assert.equal(await button("圆盘").getAttribute("aria-pressed"), "true");
     }
     await button("撤销").click();

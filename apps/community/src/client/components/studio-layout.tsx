@@ -70,8 +70,9 @@ export function useStudioLayout() {
     if (!viewport || !compact) { setKeyboardHeight(0); return; }
     const update = () => {
       const typing = document.activeElement?.matches(".simai-code textarea");
-      setKeyboardHeight(typing && viewport.scale === 1 && window.innerHeight - viewport.height > 100
-        ? Math.round(viewport.height) : 0);
+      // Embedded browsers can resize the layout viewport as well.
+      const reduced = window.innerHeight - viewport.height > 100 || (window.innerWidth < 568 && window.innerHeight <= 512);
+      setKeyboardHeight(typing && viewport.scale === 1 && reduced ? Math.round(viewport.height) : 0);
     };
     update();
     viewport.addEventListener("resize", update);
@@ -83,6 +84,18 @@ export function useStudioLayout() {
       document.removeEventListener("focusout", update);
     };
   }, [compact]);
+
+  // A blur between touch down and click resizes the viewport, moving the
+  // playback button away from the finger. Keep typing until the action fires.
+  useEffect(() => {
+    const node = workspace.current;
+    if (!keyboardHeight || !node) return;
+    const keepCaret = (event: MouseEvent) => {
+      if (event.target instanceof Element && event.target.closest("button")) event.preventDefault();
+    };
+    node.addEventListener("mousedown", keepCaret);
+    return () => node.removeEventListener("mousedown", keepCaret);
+  }, [keyboardHeight]);
 
   function resize(value: number, commit = true) {
     const next = limit(Math.round(value * 10) / 10, min, max);

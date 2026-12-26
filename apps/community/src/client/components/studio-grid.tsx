@@ -25,7 +25,9 @@ export function StudioGrid({ track, cell, source, disabled, pad, edit, locate, p
   useLayoutEffect(() => {
     if (!root.current || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(([entry]) => {
-      if (entry.contentRect.width > 0) setSize(entry.contentRect.width < 400 ? 4 : 8);
+      const width = entry.contentRect.width;
+      // Leave room for the lane labels and 44 px targets beside a landscape preview.
+      if (width > 0) setSize(width < 208 ? 2 : width < 400 ? 4 : 8);
     });
     observer.observe(root.current);
     return () => observer.disconnect();

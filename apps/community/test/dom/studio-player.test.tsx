@@ -117,6 +117,29 @@ test("an invalidated document disposes the controller and ignores late audio dec
   expect(start).not.toHaveBeenCalled();
 });
 
+test("a phone can expand and restore the running inline preview without reloading its canvas or audio", async () => {
+  const { decode, start, stop } = setup();
+  const audio = new File([new Uint8Array([0])], "track.mp3");
+  const props = { chart, audio, durationMs: 16000, onLocate: vi.fn(), seek: { ms: 3500, play: true } };
+  const expand = vi.fn(), back = vi.fn();
+  const view = render(<StudioPlayer {...props} onExpand={expand} />);
+  const canvas = view.container.querySelector("canvas");
+  await waitFor(() => expect(start).toHaveBeenCalledOnce());
+  fireEvent.click(button(m.studio_expand_preview()));
+  expect(expand).toHaveBeenCalledOnce();
+  view.rerender(<StudioPlayer {...props} onBack={back} />);
+  expect(view.container.querySelector("canvas")).toBe(canvas);
+  fireEvent.click(button(m.studio_edit_back()));
+  expect(back).toHaveBeenCalledOnce();
+  view.rerender(<StudioPlayer {...props} onExpand={expand} />);
+  expect(view.container.querySelector("canvas")).toBe(canvas);
+  expect(button(m.chart_pause())).toBeTruthy();
+  expect(slider().value).toBe("3.5");
+  expect(stop).not.toHaveBeenCalled();
+  expect(decode).toHaveBeenCalledOnce();
+  expect(renderer.create).toHaveBeenCalledOnce();
+});
+
 test("cursor following leaves playback and loops alone, hiding preview pauses without discarding the track", async () => {
   const { decode, start, stop } = setup();
   const audio = new File([new Uint8Array([0])], "track.mp3");

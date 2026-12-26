@@ -1,4 +1,4 @@
-import { type CSSProperties, type RefObject, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type RefObject, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { m } from "@/paraglide/messages.js";
 import type { Edit } from "../author/studio-document";
 import { Button } from "./ui/button";
@@ -14,6 +14,16 @@ function highlight(source: string) {
     ? <span key={index} data-token={text[0]}>{text}</span> : text);
 }
 
+export function revealCaret(field: HTMLTextAreaElement) {
+  const style = getComputedStyle(field);
+  const lineHeight = parseFloat(style.lineHeight);
+  const line = field.value.slice(0, field.selectionStart).split("\n").length - 1;
+  const top = line * lineHeight + parseFloat(style.paddingTop);
+  if (top < field.scrollTop || top + lineHeight > field.scrollTop + field.clientHeight) {
+    field.scrollTop = Math.max(0, top - field.clientHeight / 3);
+  }
+}
+
 export function StudioSource({ source, offset, textarea, edit, onCursor, disabled }: {
   source: string;
   offset: number;
@@ -23,6 +33,16 @@ export function StudioSource({ source, offset, textarea, edit, onCursor, disable
   disabled: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
+  useLayoutEffect(() => {
+    const field = textarea.current;
+    if (!field || typeof ResizeObserver === "undefined") return;
+    // A keyboard or an expanded toolbar can shrink the text area after focus.
+    const observer = new ResizeObserver(() => {
+      if (field.clientHeight && document.activeElement === field) revealCaret(field);
+    });
+    observer.observe(field);
+    return () => observer.disconnect();
+  }, [textarea]);
   const activeLine = useMemo(() => {
     if (source.length > 65_536) return -1;
     let line = 0;
