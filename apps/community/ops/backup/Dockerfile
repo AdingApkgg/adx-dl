@@ -22,7 +22,7 @@ COPY packages/maimai-chart-engine/package.json packages/maimai-chart-engine/
 RUN bun install --frozen-lockfile --production --filter community
 
 FROM restic/restic:0.20.0@sha256:93999df80d4ac6cb148e82d2ef1fe6a81996f17ff535e772723538211b31555a AS restic
-FROM postgres:18@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336
+FROM postgres:18@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
 COPY --from=dependencies /usr/local/bin/bun /usr/local/bin/bun
 COPY --from=dependencies /repo /repo
 COPY --from=restic /usr/bin/restic /usr/local/bin/restic
