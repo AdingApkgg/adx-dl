@@ -6,8 +6,8 @@ import { chooseFiles, publishLocalChartDraft, saveLocalChartDraft } from "./brow
 // the toolbar without changing the visible layout at any breakpoint.
 export async function exerciseStudioWorkbench(page, origin) {
   const button = name => page.getByRole("button", { name, exact: true });
-  for (const width of [1280, 1024, 390, 320]) {
-    await page.setViewportSize({ width, height: 844 });
+  for (const [width, height] of [[1280, 844], [1024, 844], [430, 800], [390, 844], [320, 568]]) {
+    await page.setViewportSize({ width, height });
     await page.goto(new URL("/me/workbench", origin).href, { waitUntil: "domcontentloaded" });
     await page.locator(".workspace-metrics").waitFor();
     await page.getByRole("link", { name: "在线写谱", exact: true }).click();
@@ -22,6 +22,8 @@ export async function exerciseStudioWorkbench(page, origin) {
       await page.locator(".simai-pad").waitFor();
       await stage.waitFor();
       assert.equal(await button("预览").getAttribute("aria-pressed"), "true");
+      assert.ok(await page.locator(".simai-pad-stage").evaluate(node =>
+        node.scrollWidth <= node.clientWidth + 2 && node.scrollHeight <= node.clientHeight + 2), "all lanes fit without scrolling");
       for (const key of await page.locator(".simai-pad > button").all()) {
         const box = await key.boundingBox();
         assert.ok(box.width >= 44 && box.height >= 44 && await visible(key), "pad key reachable beside live preview");
@@ -39,7 +41,6 @@ export async function exerciseStudioWorkbench(page, origin) {
       assert.ok(Number(await split.getAttribute("aria-valuenow")) > 50);
       await split.press("Enter");
       const code = await source.boundingBox(), preview = await stage.boundingBox();
-      const { height } = page.viewportSize();
       assert.ok(code.x + code.width < preview.x && preview.x + preview.width <= width, "two separate columns");
       assert.ok(code.y < height / 3 && code.height >= height / 2 && code.y + code.height <= height);
       assert.ok(preview.height >= 320 && preview.y < code.y + code.height / 2 && preview.y + preview.height <= height);

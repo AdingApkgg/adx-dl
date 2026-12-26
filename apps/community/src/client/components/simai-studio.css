@@ -560,7 +560,9 @@ html:has(.simai-studio) { scroll-padding-block: 0; }
   background: var(--simai-selected);
 }
 .simai-workspace[data-inline=true] {
-  --live-size: clamp(7.5rem, min(29cqb, 100cqi - 12rem, 100cqb - 27.75rem), 14rem);
+  /* Budget for the title, edit controls and a full eight-button pad. */
+  --edit-space: 31rem;
+  --live-size: clamp(7.5rem, min(29cqb, 100cqi - 12rem, 100cqb - var(--edit-space)), 14rem);
   grid-template-rows: var(--live-size) minmax(0, 1fr);
   gap: .375rem;
 }
@@ -623,6 +625,7 @@ html:has(.simai-studio) { scroll-padding-block: 0; }
   .studio-player[data-inline=true] .studio-player-toggle { flex: 1; justify-content: center; }
 }
 @container studio (max-height: 41.5rem) {
+  .simai-workspace[data-inline=true] { --edit-space: 27.75rem; }
   .simai-workspace[data-inline=true] .simai-grid[data-pad=true] { grid-template-rows: auto minmax(0, 1fr) auto; }
   .simai-workspace[data-inline=true] .simai-beats { display: none; }
   .studio-player[data-inline=true] .studio-player-time span:first-child { display: none; }
