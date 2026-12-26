@@ -30,6 +30,25 @@ bun run worker                             # 另开一个终端：注销的清�
 生产环境必须在 `.env` 填写 `PUBLIC_CONTACT_EMAIL`，该邮箱会公开展示在页面上；本机开发可不填。
 Google OAuth 的生产首页应介绍当前开放的功能并链接隐私说明。
 
+## 在线写谱与投稿
+
+登录后在谱面工作台点「在线写谱」进入 `/me/charts/new?studio=1`。已有谱面可从上传页拖入
+单个 ADX / ZIP，或一起拖入 TXT 和可选的音乐、曲绘、视频，再点「编辑这份谱面」。
+
+- **源码和网格**共用同一份 UTF-8 文本。每列对应一个逗号，支持 Tap、Break、单拍 Hold 和 B 区 Touch。
+  点复杂记号跳回源码修改。网格只修改选中的格子。开头为 `(BPM){细分}` 时可在网格调整起始节拍。
+- **试听**用 Ctrl / ⌘ + Enter 从光标播放，「定位到源码」跳回播放位置。预览时间含四拍预备，
+  音乐时间会扣除预备并加上 `&first`。解析器会报告不支持的记号，游戏端兼容性需另行验证。
+- **本机草稿**用 Ctrl / ⌘ + S 保存到当前账号的 IndexedDB，可保存未完成或存在错误的谱面。
+  新开浏览器或清理站点数据前请导出。TXT 只含谱面，ZIP 会保留支持的素材并使用标准文件名。
+  含额外文件或同类素材不止一个的包无法直接编辑，仍可走原包上传流程。
+- **投稿**点「用于投稿」在本机打包，回到原表单核对资料。仅在确认发布后上传。
+  编辑中的草稿不能提交旧包，发布结果未确认的草稿沿用原内容重试。
+
+交互参考 [MajdataEdit](https://github.com/LingFeng-bbben/MajdataEdit)、
+[Web mai Chart X](https://github.com/Susuy0725/web-mai-chart-x)
+和 [majdata-web](https://github.com/mr-eRrion/majdata-web)。解析、渲染和归档使用仓库现有引擎与 Worker。
+
 ## 检查和测试
 
 ```bash

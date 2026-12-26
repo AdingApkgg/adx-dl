@@ -1,0 +1,154 @@
+.simai-studio {
+  container-type: inline-size;
+  --simai-selected: color-mix(in srgb, var(--primary) 13%, var(--background));
+}
+.simai-bar, .simai-row, .simai-studio h2, .simai-grid-controls, .simai-snippets, .simai-modes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  min-inline-size: 0;
+}
+.simai-bar { justify-content: space-between; }
+.simai-studio :is(button, summary) { cursor: pointer; }
+.simai-studio button:disabled { cursor: default; }
+.simai-studio h2 svg { width: 1.375rem; }
+.simai-hint { font-size: .875rem; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.simai-project {
+  min-width: 0;
+  display: grid;
+  gap: .5rem;
+  border-block: 1px solid var(--border);
+  padding-block: .625rem;
+}
+.simai-project summary { font-size: .9375rem; padding-block: .375rem; font-weight: 500; }
+.simai-project details[open] > :not(summary) { margin-block: .625rem; }
+.simai-asset {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  font-size: .875rem;
+  padding-inline-start: .625rem;
+  background: var(--muted);
+  border-radius: var(--radius);
+}
+.simai-asset > span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; max-width: 14rem; }
+.simai-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr)); gap: .75rem; }
+.simai-fields label { display: grid; gap: .25rem; font-size: .875rem; min-width: 0; }
+.simai-workspace, .simai-editor, .simai-grid {
+  display: grid;
+  align-content: start;
+  min-inline-size: 0;
+  gap: .75rem;
+}
+.simai-workspace { gap: 1rem; grid-template-columns: minmax(0, 1fr); }
+.simai-editor .community-select { max-inline-size: min(12rem, 100%); inline-size: auto; }
+.simai-modes { padding: .1875rem; border-radius: var(--radius); background: var(--muted); gap: 0; }
+.simai-modes button, .simai-grid .simai-row button {
+  min-height: 2.25rem;
+  padding-inline: .75rem;
+  font-size: .875rem;
+  font-weight: 600;
+  color: var(--muted-foreground);
+  border-radius: calc(var(--radius) * .8);
+}
+.simai-modes button[aria-pressed=true], .simai-grid .simai-row button[aria-pressed=true] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.simai-code {
+  display: flex;
+  min-width: 0;
+  height: clamp(17rem, 39dvh, 31rem);
+  border: 1px solid var(--border);
+  background: var(--background);
+  border-radius: var(--radius);
+  overflow: hidden;
+  resize: vertical;
+  min-height: 12rem;
+}
+.simai-code:focus-within { outline: 2px solid var(--ring); outline-offset: 1px; }
+.simai-text { position: relative; flex: 1; min-width: 0; }
+.simai-code .simai-lines, .simai-code .simai-text :is(pre, textarea) {
+  box-sizing: border-box;
+  white-space: pre;
+  font: 1rem/1.6 ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-variant-ligatures: none;
+  tab-size: 4;
+  letter-spacing: 0;
+  padding: .75rem;
+  margin: 0;
+  border: 0;
+  overflow: hidden;
+}
+.simai-lines {
+  text-align: right;
+  color: var(--muted-foreground);
+  background: var(--muted);
+  user-select: none;
+}
+.simai-code .simai-text :is(pre, textarea) {
+  position: absolute;
+  inset: 0;
+  resize: none;
+  width: 100%;
+  height: 100%;
+  color: var(--foreground);
+  background: transparent;
+  outline: none;
+}
+.simai-code .simai-text textarea { overflow: auto; }
+.simai-code[data-highlight=true] textarea { color: transparent; caret-color: var(--foreground); }
+.simai-code pre { pointer-events: none; }
+.simai-code pre [data-token="&"] { color: var(--primary); }
+.simai-code pre :is([data-token="("], [data-token="{"], [data-token="["]) { color: light-dark(#a54205, #ffb271); }
+.simai-code pre :is([data-token="|"], [data-token=","], [data-token="/"]) { color: var(--muted-foreground); }
+.simai-snippets { gap: .3125rem; font-family: ui-monospace, monospace; }
+.simai-snippets .community-button { padding-inline: .5rem; }
+.simai-issues { max-height: 10rem; overflow: auto; }
+.simai-issues button { text-align: start; padding: .375rem 0; font-size: .875rem; color: var(--destructive); }
+.simai-issues button:not(:disabled) { text-decoration: underline; text-underline-offset: .25em; }
+.simai-grid-controls { font-size: .875rem; font-variant-numeric: tabular-nums; }
+.simai-grid .simai-row button { border: 1px solid var(--border); }
+.simai-matrix { display: grid; grid-template-columns: 1.25rem repeat(8, minmax(1.75rem, 1fr)); overflow-x: auto; gap: .1875rem; }
+.simai-lanes, .simai-column { display: grid; grid-template-rows: repeat(9, 2.125rem); gap: .1875rem; }
+@media (max-width: 767px) {
+  /* Match the community shell's minimum button height, including the row labels. */
+  .simai-lanes, .simai-column { grid-template-rows: repeat(9, 2.75rem); }
+}
+@container (max-width: 26rem) {
+  .simai-grid .simai-row:not(.simai-clock) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(4.4rem, 1fr));
+    gap: .25rem;
+  }
+  .simai-grid .simai-row:not(.simai-clock) button { padding-inline: .125rem; }
+}
+.simai-lanes > span, .simai-column > button {
+  display: grid;
+  place-content: center;
+  font-size: .875rem;
+  border-radius: .3125rem;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+.simai-column > button { background: var(--muted); }
+.simai-column[data-active=true] > button { background: var(--simai-selected); color: var(--primary); }
+.simai-column > button:is(:hover, :focus-visible) { box-shadow: inset 0 0 0 2px var(--primary); }
+.simai-column > button[data-mode] { color: white; font-size: 1.125rem; }
+.simai-column > button[data-mode=Tap] { background: #a93768; }
+.simai-column > button[data-mode=Break] { background: #ab4316; }
+.simai-column > button[data-mode=Hold] { background: #7045aa; }
+.simai-column > button[data-mode=Touch] { background: #006b81; }
+.simai-complex { grid-row: span 8; writing-mode: vertical-rl; overflow: hidden; }
+@container (min-width: 47rem) {
+  .simai-workspace { grid-template-columns: minmax(0, 1fr) minmax(19rem, 37%); }
+  .simai-workspace .studio-player { padding-left: 1rem; border-left: 1px solid var(--border); }
+}
+@media (forced-colors: active) {
+  .simai-code pre { display: none; }
+  .simai-code[data-highlight=true] textarea { color: CanvasText; }
+}
+.simai-clock label { display: flex; align-items: center; font-size: .875rem; gap: .25rem; }
+.simai-clock input[data-slot="input"] { width: 6rem; padding-inline: .5rem; }
+.simai-clock input[name="divisor"] { width: 4.25rem; }

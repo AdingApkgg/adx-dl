@@ -122,3 +122,13 @@ test("an empty loose asset has an actionable empty-file error rather than a size
   try { chartInput.packChartParts({ maidata: new File([], "empty.txt") }); } catch (error) { failure = error; }
   expect(failure).toMatchObject({ code: "CHART_PART_EMPTY" });
 });
+
+test("dragging a group of loose assets recognizes one chart in any order and rejects ambiguous groups", () => {
+  const maidata = file("custom.TXT"), audio = file("Song.Flac"), cover = file("Cover.webp"), video = file("bg.webm");
+  expect(chartInput.droppedChartParts([video, audio, maidata, cover])).toEqual({ maidata, audio, cover, video });
+  expect(chartInput.droppedChartParts([maidata])).toEqual({ maidata });
+  for (const files of [[audio], [maidata, file("other.txt")], [maidata, audio, file("b.ogg")],
+    [file("foo.zip"), maidata], [maidata, file("description.md")]]) {
+    expect(chartInput.droppedChartParts(files)).toBeNull();
+  }
+});

@@ -16,30 +16,43 @@ export type PreviewPlayer = {
   exportGif(range: PreviewRange, signal: AbortSignal, progress: (value: number) => void): Promise<Blob>;
   dispose(): void;
 };
-type Options = {
-  id: string; versionId: string; difficulty: ChartDifficulty; duration: number; summary: ChartImportSummary;
-  canvas: HTMLCanvasElement; rate: number; volume: number; mirror: MirrorMode;
+type PlaybackOptions = {
+  duration: number; canvas: HTMLCanvasElement; rate: number; volume: number; mirror: MirrorMode;
   onReady(ready: boolean): void; onPlaying(playing: boolean): void; onPosition(position: number): void;
-  onNotes(notes: readonly Note[]): void; onSilent(): void; onCoverFailed(): void;
-  onLoopDisabled(): void; onError(error: unknown): void;
+  onSilent(): void; onLoopDisabled(): void; onError(error: unknown): void;
+};
+type Options = PlaybackOptions & {
+  id: string; versionId: string; difficulty: ChartDifficulty; summary: ChartImportSummary;
+  onNotes(notes: readonly Note[]): void; onCoverFailed(): void;
 } & ({ localAssets: LocalPreviewAssets; assetUrl?: never } | { localAssets?: undefined; assetUrl: AssetUrl });
+type StudioOptions = PlaybackOptions & {
+  studio: Chart; localAssets: { audio?: Blob }; onAudioDuration(seconds: number): void;
+};
+export type StudioPreviewPlayer = PreviewPlayer & {
+  replaceChart(chart: Chart, duration: number): void;
+};
 /** One instance owns all async work. No shared clock, chart or authorization resolver. */
-export function createPreviewPlayer(options: Options): PreviewPlayer {
-  const { id, versionId, difficulty, duration, summary, canvas } = options;
+export function createPreviewPlayer(options: Options): PreviewPlayer;
+export function createPreviewPlayer(options: StudioOptions): StudioPreviewPlayer;
+export function createPreviewPlayer(options: Options | StudioOptions): StudioPreviewPlayer {
+  const { canvas } = options;
+  let duration = options.duration;
   const aborter = new AbortController();
   const loadAsset = async (role: ChartAssetRole, signal = aborter.signal) => {
     if (options.localAssets) {
-      const file = options.localAssets[role];
+      const local: LocalPreviewAssets = options.localAssets;
+      const file = local[role];
       if (!file) throw new Error(`Missing local preview asset: ${role}`);
       return file;
     }
-    return expectOk(await fetch(options.assetUrl(id, versionId, role), { signal, cache: "no-store" }));
+    return expectOk(await fetch(options.assetUrl(options.id, options.versionId, role), { signal, cache: "no-store" }));
   };
   let disposed = false, ready = false, running = false, wantsToPlay = false;
   let time = 0, anchor = 0, started = 0, generation = 0, frame = 0, lastUpdate = 0;
   let speed = options.rate, volume = options.volume, mirror = options.mirror;
   let range: PreviewRange | null = null, loop = false;
-  let chart: Chart | undefined;
+  let chart: Chart | undefined = "studio" in options ? options.studio : undefined;
+  let buildTimeline: typeof import("@lxns-network/maimai-chart-engine").TimingTimeline.fromChart | undefined;
   let renderer: import("@lxns-network/maimai-chart-engine").MainRenderer | undefined;
   let timeline: import("@lxns-network/maimai-chart-engine").TimingTimeline | undefined;
   let resize: ResizeObserver | undefined, coverUrl: string | undefined;
@@ -112,7 +125,9 @@ export function createPreviewPlayer(options: Options): PreviewPlayer {
       if (disposed || !audio) return;
       const bytes = audio; audio = undefined;
       const buffer = await context.decodeAudioData(bytes);
-      if (!disposed) decoded = buffer;
+      if (disposed) return;
+      decoded = buffer;
+      if ("studio" in options) options.onAudioDuration(buffer.duration);
     })().catch(() => { closeAudio(); audio = undefined; if (!disposed) options.onSilent(); });
     return preparing ?? Promise.resolve();
   };
@@ -121,7 +136,27 @@ export function createPreviewPlayer(options: Options): PreviewPlayer {
     if (document.hidden && loop && wantsToPlay) pause();
   };
   document.addEventListener("visibilitychange", onVisibility);
-  const player: PreviewPlayer = {
+  const player: StudioPreviewPlayer = {
+    replaceChart(next, seconds) {
+      if (!("studio" in options) || disposed || (chart === next && duration === seconds)) return;
+      // Keep the decoded track, renderer and playhead across edits. Only reschedule
+      // audio when the media offset or active playback window actually changes.
+      const resync = chart?.bpm !== next.bpm || chart?.firstMs !== next.firstMs ||
+        player.position() >= seconds || Boolean(loop && range && range.end > seconds);
+      const resume = wantsToPlay;
+      if (resync) pause();
+      duration = seconds;
+      chart = next;
+      timeline = buildTimeline?.(chart);
+      if (range && range.end > duration) range = normalizePreviewRange(range, duration);
+      if (resync) {
+        time = Math.min(time, duration);
+        if (loop && range && (time < range.start || time >= range.end)) time = range.start;
+        options.onPosition(time);
+      }
+      render();
+      if (resync && resume && time < duration) void player.play();
+    },
     async play() {
       if (disposed || !ready || running || exporting) return;
       wantsToPlay = true; options.onPlaying(true);
@@ -179,7 +214,7 @@ export function createPreviewPlayer(options: Options): PreviewPlayer {
     },
     setMirror(value) { mirror = value; if (!disposed) { renderer?.setMirrorMode(mirror); render(); } },
     async exportGif(selection, signal, progress) {
-      if (options.localAssets || disposed || !ready || !chart || exporting || signal.aborted) throw new DOMException("Export unavailable", "AbortError");
+      if ("studio" in options || options.localAssets || disposed || !ready || !chart || exporting || signal.aborted) throw new DOMException("Export unavailable", "AbortError");
       pause();
       const job = new AbortController(); exporting = job;
       const cancel = () => job.abort(); signal.addEventListener("abort", cancel, { once: true });
@@ -188,7 +223,7 @@ export function createPreviewPlayer(options: Options): PreviewPlayer {
         const bytes = await (await loadAsset("maidata", job.signal)).arrayBuffer();
         if (job.signal.aborted || disposed) throw new DOMException("Export cancelled", "AbortError");
         const engine = await import("@lxns-network/maimai-chart-engine");
-        const currentChart = engine.parseSimaiChart(normalizeChartMaidata(new TextDecoder("utf-8", { fatal: true }).decode(bytes)).text, difficulty, { maxNotes: 100000, maxDurationMs: 3600000 });
+        const currentChart = engine.parseSimaiChart(normalizeChartMaidata(new TextDecoder("utf-8", { fatal: true }).decode(bytes)).text, options.difficulty, { maxNotes: 100000, maxDurationMs: 3600000 });
         const { exportPreviewGif } = await import("./export-preview-gif");
         return await exportPreviewGif({ chart: currentChart, duration, range: selection, mirror, signal: job.signal, onProgress: progress });
       } catch (failure) {
@@ -206,14 +241,18 @@ export function createPreviewPlayer(options: Options): PreviewPlayer {
   void (async () => {
     const [engine, maidata] = await Promise.all([
       import("@lxns-network/maimai-chart-engine"),
-      loadAsset("maidata").then(asset => asset.arrayBuffer()),
+      "studio" in options ? null : loadAsset("maidata").then(asset => asset.arrayBuffer()),
     ]);
     if (disposed) return;
-    chart = engine.parseSimaiChart(normalizeChartMaidata(new TextDecoder("utf-8", { fatal: true }).decode(maidata)).text, difficulty, { maxNotes: 100000, maxDurationMs: 3600000 });
-    timeline = engine.TimingTimeline.fromChart(chart);
+    if (!("studio" in options)) {
+      chart = engine.parseSimaiChart(normalizeChartMaidata(new TextDecoder("utf-8", { fatal: true }).decode(maidata!)).text, options.difficulty, { maxNotes: 100000, maxDurationMs: 3600000 });
+    }
+    if (!chart) return;
+    buildTimeline = engine.TimingTimeline.fromChart;
+    timeline = buildTimeline(chart);
     renderer = new engine.MainRenderer(canvas, { sensorImagePath: "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=", showStatistics: false });
     renderer.setJudgmentLineDesign("simple"); renderer.setMirrorMode(mirror); render();
-    options.onNotes(chart.notes);
+    if (!("studio" in options)) options.onNotes(chart.notes);
     resize = new ResizeObserver(() => { renderer?.resize(); render(); }); resize.observe(canvas.parentElement!);
     async function loadCover() {
       try {
@@ -230,7 +269,7 @@ export function createPreviewPlayer(options: Options): PreviewPlayer {
         if (disposed) return;
         if (failure instanceof ApiError && failure.status < 500) throw failure;
         if (coverUrl) { URL.revokeObjectURL(coverUrl); coverUrl = undefined; }
-        options.onCoverFailed();
+        if (!("studio" in options)) options.onCoverFailed();
       }
     }
     async function loadAudio() {
@@ -245,8 +284,8 @@ export function createPreviewPlayer(options: Options): PreviewPlayer {
       }
     }
     await Promise.all([
-      summary.hasCover ? loadCover() : null,
-      summary.audio ? loadAudio() : null,
+      !("studio" in options) && options.summary.hasCover ? loadCover() : null,
+      ("studio" in options ? options.localAssets.audio : options.summary.audio) ? loadAudio() : null,
     ]);
     if (disposed) return;
     ready = true; options.onReady(true);

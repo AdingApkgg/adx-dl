@@ -30,27 +30,50 @@ export function packChartFolder(files: readonly File[], signal?: AbortSignal): P
   return packEntries(entries, `${entries[0]!.path.split("/")[0]!.replace(/\.zip$/i, "")}.zip`, signal);
 }
 
+const partRules: Record<keyof ChartParts, { stem: string; extensions: string[]; limit: number }> = {
+  maidata: { stem: "maidata", extensions: ["txt"], limit: 1_048_576 },
+  audio: { stem: "track", extensions: CHART_AUDIO_EXTENSIONS, limit: 33_554_432 },
+  cover: { stem: "bg", extensions: ["jpg", "jpeg", "png", "webp"], limit: 8_388_608 },
+  video: { stem: "pv", extensions: ["mp4", "webm"], limit: CHART_ZIP_LIMIT },
+};
+
+/** A drop must describe exactly one score. Never choose between two possible tracks. */
+export function droppedChartParts(files: readonly File[]): ChartParts | null {
+  if (files.length > 4) return null;
+  const parts: ChartParts = {};
+  const roles = Object.keys(partRules) as (keyof ChartParts)[];
+  for (const file of files) {
+    const extension = /\.([^.]+)$/.exec(file.name)?.[1].toLowerCase();
+    const role = extension && roles.find(key => partRules[key].extensions.includes(extension));
+    if (!role || parts[role]) return null;
+    parts[role] = file;
+  }
+  return parts.maidata ? parts : null;
+}
+
+/** Check a single selection before reading it and return its canonical package path. */
+export function validateChartPart(role: keyof ChartParts, file: File) {
+  const { stem, extensions, limit } = partRules[role];
+  const extension = file.name.split(".").pop()!.toLowerCase();
+  if (!extensions.includes(extension))
+    throw new ApiError(422, "CHART_PART_TYPE_INVALID", "Unsupported file type for this chart asset");
+  if (!file.size) throw new ApiError(422, "CHART_PART_EMPTY", "Choose a non-empty asset");
+  if (file.size > limit) throw new ApiError(422, "CHART_PART_TOO_LARGE", "Chart asset exceeds its per-file limit");
+  return `${stem}.${extension}`;
+}
+
 /** Canonical names make independently selected assets one deterministic, resumable chart. */
 export function packChartParts(parts: ChartParts, signal?: AbortSignal): Promise<File> {
   if (!parts.maidata) throw new ApiError(422, "CHART_MAIDATA_MISSING", "Choose a score file");
   const entries: FolderFile[] = [];
   let total = 0;
-  for (const [role, stem, extensions, limit] of [
-    ["maidata", "maidata", ["txt"], 1_048_576],
-    ["audio", "track", CHART_AUDIO_EXTENSIONS, 33_554_432],
-    ["cover", "bg", ["jpg", "jpeg", "png", "webp"], 8_388_608],
-    ["video", "pv", ["mp4", "webm"], CHART_ZIP_LIMIT],
-  ] as const) {
+  for (const role of Object.keys(partRules) as (keyof ChartParts)[]) {
     const file = parts[role];
     if (!file) continue;
-    const extension = file.name.split(".").pop()!.toLowerCase();
-    if (!(extensions as readonly string[]).includes(extension))
-      throw new ApiError(422, "CHART_PART_TYPE_INVALID", "Unsupported file type for this chart asset");
-    if (!file.size) throw new ApiError(422, "CHART_PART_EMPTY", "Choose a non-empty asset");
-    if (file.size > limit) throw new ApiError(422, "CHART_PART_TOO_LARGE", "Chart asset exceeds its per-file limit");
+    const path = validateChartPart(role, file);
     total += file.size;
     if (total > CHART_ZIP_LIMIT) throw new ApiError(422, "FILE_TOO_LARGE", "Chart package is too large");
-    entries.push({ file, path: `${stem}.${extension}` });
+    entries.push({ file, path });
   }
   entries.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
   return packEntries(entries, "chart.zip", signal);

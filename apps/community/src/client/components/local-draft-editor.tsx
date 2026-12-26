@@ -5,13 +5,14 @@ import { Input } from "@/client/components/ui/input";
 import { Textarea } from "@/client/components/ui/textarea";
 import { toast } from "@/client/components/ui/sonner";
 import { useQueryClient } from "@tanstack/react-query";
-import { type ChangeEvent, useEffect, useId, useRef, useState } from "react";
+import { type ChangeEvent, lazy, Suspense, useEffect, useId, useRef, useState } from "react";
 import { Link, useBeforeUnload, useBlocker, useLocation, useNavigate } from "react-router";
 import { m } from "@/paraglide/messages.js";
 import { localizeHref } from "@/paraglide/runtime.js";
 import { ApiError } from "@/shared/api-client";
 import type { ChartDto } from "@/shared/charts";
 import { archiveDraft, type DraftFields, draftPublishInput, type LocalChartDraft } from "../author/local-draft";
+import { blankStudio, fieldValue, type StudioDocument } from "../author/studio-document";
 import { removeLocalDraft, saveLocalDraft } from "../author/local-drafts-db";
 import type { ImportSelection } from "../imports/model";
 import { accountErrorRedirect } from "../lib/account-errors";
@@ -24,10 +25,13 @@ import { refreshMe } from "../queries/me";
 import { LocalDraftFiles, packDraftFile } from "./local-draft-files";
 import { LocalDraftPreview, localDraftPreviewId } from "./local-draft-preview";
 
+const SimaiStudio = lazy(() => import("./simai-studio"));
+
 function draftErrorMessage(error: unknown) {
   if (error instanceof Error && error.message === "LOCAL_DRAFT_CHANGED") return m.local_chart_draft_conflict();
   if (error instanceof DOMException && error.name !== "AbortError") return m.local_chart_draft_storage_error();
   const code = errorCodeOf(error);
+  if (code === "STUDIO_EXTRA_FILES") return m.studio_extra_files();
   if (code === "CHART_PACKAGE_INVALID" || code === "CHART_ARCHIVE_UNSUPPORTED") return m.ui_author_archive_invalid();
   if (code === "CHART_DIRECT_UPLOAD_FAILED") return m.ui_author_draft_upload_failed();
   return chartErrorMessage(error);
@@ -42,12 +46,13 @@ function publishStatus(progress: LocalDraftPublishProgress) {
   }
 }
 
-export function LocalDraftEditor({ ownerId, initial, chart }: { ownerId: string; initial: LocalChartDraft; chart?: ChartDto }) {
+export function LocalDraftEditor({ ownerId, initial, chart, startStudio }: { ownerId: string; initial: LocalChartDraft; chart?: ChartDto; startStudio?: boolean }) {
   const fieldId = useId();
   const client = useQueryClient();
   const location = useLocation();
   const navigate = useNavigate();
-  const [draft, setDraft] = useState(initial);
+  const [draft, setDraft] = useState<LocalChartDraft>(() => startStudio && !initial.submitted && !initial.file
+    ? { ...initial, studio: blankStudio(initial.fields.title, initial.fields.artist) } : initial);
   const [fileRevision, setFileRevision] = useState(0);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState<"packing" | "saving" | "publishing" | "deleting" | null>(null);
@@ -68,7 +73,7 @@ export function LocalDraftEditor({ ownerId, initial, chart }: { ownerId: string;
   useBeforeUnload(event => { if (dirty || busy === "publishing") event.preventDefault(); });
   const changed = draft.target && chart && draft.target.expectedRevision !== chart.revision;
   const hasTitle = Boolean(draft.fields.title.trim());
-  const canPublish = Boolean(draft.file && hasTitle && (!changed || draft.submitted));
+  const canPublish = Boolean(!draft.studio && draft.file && hasTitle && (!changed || draft.submitted));
   const locked = Boolean(busy || draft.submitted);
 
   function update<K extends keyof LocalChartDraft>(key: K, value: LocalChartDraft[K]) {
@@ -98,20 +103,39 @@ export function LocalDraftEditor({ ownerId, initial, chart }: { ownerId: string;
     }
   }
 
+  function openStudio() {
+    if (!draft.file) {
+      update("studio", blankStudio(draft.fields.title, draft.fields.artist));
+      return;
+    }
+    const file = draft.file;
+    void run("packing", async signal => {
+      const { readStudioArchive } = await import("../author/studio-files");
+      const studio = await readStudioArchive(file, signal);
+      if (!signal.aborted) update("studio", studio);
+    });
+  }
+
+  function applyStudio(file: File, studio: StudioDocument) {
+    const title = fieldValue(studio.source, "title").trim();
+    const artist = fieldValue(studio.source, "artist").trim();
+    setDraft(current => archiveDraft(file, current, { title, artist }));
+    setFileRevision(revision => revision + 1);
+    setDirty(true);
+    setError(undefined);
+    setFileError(undefined);
+    requestAnimationFrame(() => document.getElementById("local-draft-details")?.scrollIntoView?.({ block: "nearest" }));
+  }
+
   function choose(selections: ImportSelection[]) {
     const selection = selections[0];
     if (!selection) return;
     void run("packing", async signal => {
       const file = await packDraftFile(selection, signal);
-      const existingTitle = draft.fields.title.trim() ? draft.fields.title : "";
-      const next = archiveDraft(file, { ...draft, fields: { ...draft.fields, title: existingTitle } });
+      const next = archiveDraft(file, draft);
       const metadata = await inspectLocalChart(file, signal);
       if (signal.aborted) return;
-      setDraft({ ...next, fields: {
-        ...next.fields,
-        title: existingTitle || metadata.title || next.fields.title,
-        artist: draft.fields.artist.trim() ? draft.fields.artist : metadata.artist,
-      } });
+      setDraft(archiveDraft(file, draft, { title: metadata.title || next.fields.title, artist: metadata.artist }));
       setFileRevision(revision => revision + 1);
       setDirty(true);
     });
@@ -164,7 +188,10 @@ export function LocalDraftEditor({ ownerId, initial, chart }: { ownerId: string;
         }
         // A first publication also created a local draft. Give it a reloadable URL.
         if (!new URLSearchParams(location.search).has("draft") && !accountErrorRedirect(failure, `${location.pathname}${location.search}`)) {
-          await replaceLocation(`/me/charts/new?draft=${submitted.id}`, { localDraftError: draftErrorMessage(failure) });
+          // The first save can keep this editor mounted. Also pass the error to a replacement instance.
+          const message = draftErrorMessage(failure);
+          setError(message);
+          await replaceLocation(`/me/charts/new?draft=${submitted.id}`, { localDraftError: message });
           return;
         }
         throw failure;
@@ -224,13 +251,24 @@ export function LocalDraftEditor({ ownerId, initial, chart }: { ownerId: string;
         : dirty ? m.ui_author_draft_unsaved() : null;
   const previewFile = busy === "packing" ? null : draft.file;
   const readinessHint = !draft.file ? m.ui_author_draft_need_file() : !hasTitle ? m.ui_author_draft_need_title() : null;
-  return <div className="community-draft-layout">
+  return <>
+    {draft.studio && !draft.submitted ? <Suspense fallback={<p role="status">{m.ui_route_loading()}</p>}>
+      <SimaiStudio value={draft.studio} onChange={value => update("studio", value)} onApply={applyStudio}
+        onCancel={() => update("studio", undefined)} onSave={save} locked={locked}
+        status={status} error={error} dirty={dirty} />
+    </Suspense> : <div className="community-draft-layout">
     <div className="community-draft-content">
       <section id="local-draft-source" className="community-draft-panel" aria-labelledby="local-draft-source-title"
         aria-busy={busy === "packing"}>
         <div className="community-draft-panel-heading">
           <h2 id="local-draft-source-title" className="community-section-title">{m.ui_author_draft_source()}</h2>
           <Link to={localizeHref("/help/upload")} className="community-inline-action">{m.chart_upload_help()}</Link>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="outline" disabled={locked} onClick={openStudio}>
+            {draft.file ? m.studio_edit() : m.studio_open()}
+          </Button>
+          <p className="min-w-0 flex-1 basis-56 text-sm text-muted-foreground">{m.studio_entry_hint()}</p>
         </div>
         <LocalDraftFiles disabled={locked} onSelect={choose} selectedFile={draft.file}
           onRemoveFile={() => update("file", null)} />
@@ -284,6 +322,8 @@ export function LocalDraftEditor({ ownerId, initial, chart }: { ownerId: string;
       </div>
     </section>
 
+    </div>}
+
     <ConfirmationDialog open={confirm !== null} onOpenChange={open => { if (!open) setConfirm(null); }}
       title={confirm === "delete" ? m.local_chart_draft_delete() : m.chart_publication_confirm()}
       description={confirm === "delete" ? m.local_chart_draft_delete_hint() : m.local_chart_draft_publish_hint()}
@@ -300,5 +340,5 @@ export function LocalDraftEditor({ ownerId, initial, chart }: { ownerId: string;
       description={busy === "publishing" ? m.ui_author_draft_leave_pending() : m.chart_metadata_unsaved()}
       confirmLabel={m.chart_metadata_leave()} cancelLabel={m.dash_cancel()} pending={false}
       onConfirm={() => { if (blocker.state === "blocked") blocker.proceed(); }} />
-  </div>;
+  </>;
 }
