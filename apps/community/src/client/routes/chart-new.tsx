@@ -1,13 +1,12 @@
 import { Alert } from "@/client/components/ui/alert";
 import { dehydrate, HydrationBoundary, useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
 import { Link, useSearchParams } from "react-router";
 import { m } from "@/paraglide/messages.js";
 import { localizeHref } from "@/paraglide/runtime.js";
 import { queryClientContext } from "@/shared/router-context";
 import { newLocalDraft } from "../author/local-draft";
-import { LocalDraftEditor } from "../components/local-draft-editor";
-import { ArrowLeftIcon } from "../components/ui/icons";
-import { PageTitle } from "../components/page-title";
+import { DraftPageHeader, LocalDraftEditor } from "../components/local-draft-editor";
 import { LoadingState } from "../components/ui-states";
 import { getRenderApi } from "../lib/browser";
 import { chartErrorMessage } from "../lib/chart-errors";
@@ -35,23 +34,22 @@ function NewChart({ actor }: { actor: string }) {
   const draft = useQuery({ ...localDraftQuery(actor, id ?? ""), enabled: Boolean(allowed && hydrated && id) });
   const chartId = id ? draft.data?.target?.chartId : requestedChart;
   const chart = useQuery({ ...authorChartQuery(getRenderApi(), actor, chartId ?? ""), enabled: Boolean(allowed && hydrated && chartId) });
+  // Keep the editor mounted (including undo history) when its first save adds ?draft=.
+  const studio = !id && params.get("studio") === "1";
+  const draftId = useMemo(() => id ?? (hydrated ? newLocalDraft().id : ""), [id, hydrated, requestedChart, studio]);
   if (!allowed) return me === undefined ? <LoadingState label={m.ui_route_loading()} /> : null;
   const loading = !hydrated || id && draft.isPending || chartId && chart.isPending;
-  const title = chartId ? m.local_chart_draft_replace() : m.chart_new();
+  const editable = !loading && (draft.data || !id && (!chartId || chart.data));
   return <main className="community-author-page community-draft-page">
-    <header className="community-draft-page-header">
-      <Link to={localizeHref("/me/workbench")} className="community-inline-action justify-start">
-        <ArrowLeftIcon aria-hidden="true" className="size-4" />{m.author_workbench()}
-      </Link>
-      <PageTitle description={m.ui_author_draft_intro()}>{title}</PageTitle>
-    </header>
+    {!editable ? <DraftPageHeader replacing={!!chartId} studio={studio} /> : null}
     {loading ? <LoadingState label={m.ui_route_loading()} /> : null}
     {!loading && id && !draft.data ? <Alert role="alert" variant="destructive">
       {draft.error ? m.local_chart_draft_storage_error() : m.local_chart_draft_missing()}{" "}
       <Link to={localizeHref("/me/charts/new")} className="community-inline-action">{m.chart_new()}</Link>
     </Alert> : null}
     {!loading && chart.error ? <Alert role="alert" variant="destructive">{chartErrorMessage(chart.error)}</Alert> : null}
-    {!loading && (draft.data || !id && (!chartId || chart.data)) ? <LocalDraftEditor key={`${actor}/${id ?? chartId ?? "new"}`} ownerId={actor} initial={draft.data ?? newLocalDraft(chart.data)} chart={chart.data} /> : null}
+    {editable ? <LocalDraftEditor key={`${actor}/${draftId}`} ownerId={actor} startStudio={studio}
+      initial={draft.data ?? { ...newLocalDraft(chart.data), id: draftId }} chart={chart.data} /> : null}
 
   </main>;
 }

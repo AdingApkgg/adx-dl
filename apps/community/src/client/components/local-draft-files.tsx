@@ -7,7 +7,7 @@ import { m } from "@/paraglide/messages.js";
 import { CHART_AUDIO_ACCEPT } from "@/shared/chart-audio";
 import { formatDownloadBytes } from "../downloads/presentation";
 import type { ImportSelection } from "../imports/model";
-import { type ChartParts, packChartFolder, packChartParts } from "../lib/chart-input";
+import { type ChartParts, droppedChartParts, packChartFolder, packChartParts } from "../lib/chart-input";
 
 const archiveTypes = ".adx,.zip,application/zip";
 const directoryAttributes = { webkitdirectory: "", directory: "" };
@@ -23,7 +23,7 @@ function takeFiles(input: HTMLInputElement) {
   return files;
 }
 
-function FilePickerButton({ id, label, accept, directory = false, primary = false, describedBy, onFiles }: {
+export function FilePickerButton({ id, label, accept, directory = false, primary = false, describedBy, onFiles }: {
   id: string;
   label: string;
   accept?: string;
@@ -67,11 +67,12 @@ function fileDrag(transfer: DataTransfer) {
   return Array.from(transfer.types ?? []).includes("Files") || Boolean(transfer.files?.length);
 }
 
-function ArchivePicker({ id, disabled, describedBy, onPick }: {
+function ArchivePicker({ id, disabled, describedBy, onPick, onParts }: {
   id: string;
   disabled: boolean;
   describedBy?: string;
   onPick: (file: File) => void;
+  onParts: (parts: ChartParts) => void;
 }) {
   const dragDepth = useRef(0);
   const [dragging, setDragging] = useState(false);
@@ -90,12 +91,11 @@ function ArchivePicker({ id, disabled, describedBy, onPick }: {
     dragDepth.current = 0;
     setDragging(false);
     if (disabled) return;
-    const [file, ...others] = Array.from(event.dataTransfer.files);
-    if (!file || others.length || !/\.(?:adx|zip)$/i.test(file.name)) {
-      setInvalidDrop(true);
-      return;
-    }
-    pick(file);
+    const files = Array.from(event.dataTransfer.files);
+    if (files.length === 1 && /\.(?:adx|zip)$/i.test(files[0].name)) return pick(files[0]);
+    const parts = droppedChartParts(files);
+    setInvalidDrop(!parts);
+    if (parts) onParts(parts);
   }
 
   return (
@@ -237,7 +237,8 @@ export function LocalDraftFiles({ disabled, multiple = false, onSelect, selected
         </div>
         <DraftParts id={id} multiple onSelect={onSelect} />
       </> : <>
-        <ArchivePicker id={zipId} disabled={disabled} describedBy={describedBy} onPick={file => onSelect([{ file }])} />
+        <ArchivePicker id={zipId} disabled={disabled} describedBy={describedBy} onPick={file => onSelect([{ file }])}
+          onParts={parts => onSelect([{ parts }])} />
         {selectedFile ? <SelectedFileRow file={selectedFile} onRemove={removeArchive} slot="draft-selected-file" /> : null}
         <Accordion.Root className="community-kumo-accordion">
           <Accordion.Item value="other-sources">

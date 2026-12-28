@@ -5,6 +5,7 @@ import { m } from "@/paraglide/messages.js";
 import { localizeHref } from "@/paraglide/runtime.js";
 import { getRenderApi } from "../lib/browser";
 import { useHydrated } from "../lib/use-hydrated";
+import { fieldValue } from "../author/studio-document";
 import { localDraftsQuery } from "../queries/local-drafts";
 import { meQuery } from "../queries/me";
 import { textLinkClass } from "./page-title";
@@ -22,7 +23,10 @@ export function LocalDraftList({ actor }: { actor: string }) {
     {!hydrated || drafts.isPending ? <LoadingState label={m.ui_route_loading()} framed={false} /> : null}
     {drafts.data?.length === 0 ? <p className="text-base text-muted-foreground">{m.local_chart_drafts_empty()}</p> : null}
     {drafts.data?.length ? <ul className="space-y-2">{drafts.data.map(draft => <li key={draft.id} className="space-y-1 break-words">
-      <Link className={textLinkClass} to={localizeHref(`/me/charts/new?draft=${draft.id}`)}>{draft.fields.title.trim() || draft.file?.name || m.chart_new()}</Link>
+      <Link className={textLinkClass} to={localizeHref(`/me/charts/new?draft=${draft.id}`)}>{draft.studio
+        ? fieldValue(draft.studio.source, "title").trim() || draft.fields.title.trim() || m.studio_untitled()
+        : draft.fields.title.trim() || draft.file?.name || m.chart_new()}</Link>
+      {draft.studio ? <span className="ml-2 text-sm text-muted-foreground">{m.studio_open()} · {new Date(draft.updatedAt).toLocaleString()}</span> : null}
       {draft.submitted ? <p className="text-base text-muted-foreground">{m.local_chart_draft_publish_retry()}</p> : null}
     </li>)}</ul> : null}
   </section>;

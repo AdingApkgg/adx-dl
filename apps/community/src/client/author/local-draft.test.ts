@@ -26,3 +26,12 @@ describe("local chart draft", () => {
     expect(() => draftPublishInput({ ...draft, fields: emptyDraftFields() })).toThrow("CHART_METADATA_INVALID");
   });
 });
+
+test("replacing a score refreshes inferred fields and keeps the author's own title", () => {
+  const draft = archiveDraft(file, undefined, { title: "Score A", artist: "Artist A" });
+  draft.fields.title = "My own title";
+  const next = archiveDraft(file, draft, { title: "Score B", artist: "Artist B" });
+  expect(next.fields).toMatchObject({ title: "My own title", artist: "Artist B" });
+  expect(() => draftPublishInput({ ...next, studio: { source: "unfinished", media: { audio: null, cover: null, video: null } } }))
+    .toThrow("CHART_PACKAGE_INVALID");
+});

@@ -474,6 +474,8 @@ export class MainRenderer {
 
   /** 渲染当前节拍的单帧画面（背景、判定线、HUD、Note、烟花与特效）。 */
   renderFrame(chart: Chart, currentBeats: number, beatsPerMeasure: number): void {
+    // 手机编辑时预览可能还没显示。等首次有效 resize 再绘制，避免零尺寸的离屏画布。
+    if (this.logicalSize <= 0) return;
     this.profileBegin();
     const prepared = this.getPreparedRenderNotes(chart.notes);
     const timingTimeline = this.getTimingTimeline(chart);

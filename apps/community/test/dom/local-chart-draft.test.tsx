@@ -282,3 +282,106 @@ test("a known first publish rejection returns an editable local draft that can b
   expect(retry.payload).toMatchObject({ draftId: first.payload.draftId, title: "Corrected title" });
   expect(storage.size).toBe(0);
 });
+
+// Use the same analysis as the worker. Archive round trips run separately with real workers.
+vi.mock("@/client/author/use-studio-analysis", async () => {
+  const { analyzeStudio } = await import("@/client/author/studio-analysis");
+  return { useStudioAnalysis: (source: string) => ({ pending: false, analysis: analyzeStudio(source), analyzedSource: source }) };
+});
+vi.mock("@/client/components/studio-player", () => ({ StudioPlayer: () => null }));
+vi.mock("@/client/author/studio-files", async importOriginal => ({
+  ...await importOriginal<typeof import("@/client/author/studio-files")>(),
+  packStudioArchive: async (source: string) => new File([source], "chart.zip"),
+}));
+
+test("studio saves even unfinished simai locally, restores it, and publishes only the applied score after review", async () => {
+  const publish = vi.fn((_: RequestInit) => alreadyPublished());
+  const original = setup(publish, "/me/charts/new?studio=1");
+  const source = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: m.studio_source() }, { timeout: 4000 });
+  const broken = "&title=Draft A\n&artist=Artist A\n&inote_5=(120){8}1,9,3,E";
+  fireEvent.click(screen.getByRole("button", { name: m.studio_raw() }));
+  fireEvent.change(source, { target: { value: broken } });
+  fireEvent.click(screen.getByText(new RegExp(m.studio_lane_invalid())));
+  expect(source.selectionStart).toBe(broken.indexOf("9"));
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: m.studio_apply() }).disabled).toBe(true);
+  expect(screen.queryByRole("button", { name: m.chart_publication() })).toBeNull();
+  fireEvent.keyDown(source, { ctrlKey: true, key: "s" });
+  await waitFor(() => expect(original.router.state.location.search).toMatch(/^\?draft=/));
+  expect([...storage.values()][0].studio?.source).toBe(broken);
+  expect(original.fetch.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+  const entry = original.router.state.location.pathname + original.router.state.location.search;
+  original.unmount();
+
+  const view = setup(publish, entry);
+  const restored = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: m.studio_source() });
+  expect(restored.value).toBe("(120){8}1,9,3,E");
+  fireEvent.click(screen.getByRole("button", { name: m.studio_raw() }));
+  expect(restored.value).toBe(broken);
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(m.studio_open());
+  const fixed = broken.replace("9", "2");
+  fireEvent.change(restored, { target: { value: fixed } });
+  fireEvent.click(screen.getByRole("button", { name: m.studio_apply() }));
+  await screen.findByText("chart.zip");
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(m.chart_new());
+  expect(screen.getByRole<HTMLInputElement>("textbox", { name: m.chart_title_label() }).value).toBe("Draft A");
+  expect(view.fetch.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+  await confirmPublish();
+  await screen.findByRole("heading", { name: "Author chart" });
+  expect(await unpack.mock.calls[0][0].text()).toBe(fixed);
+  expect(publication(publish.mock.calls[0][0]).payload).toMatchObject({ title: "Draft A", artist: "Artist A" });
+  expect(storage.size).toBe(0);
+});
+
+test("grid edits, undo and difficulty creation preserve existing notation", async () => {
+  setup(alreadyPublished);
+  fireEvent.click(await screen.findByRole("button", { name: m.studio_open() }));
+  const source = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: m.studio_source() });
+  const original = source.value;
+  fireEvent.click(screen.getByRole("button", { name: m.studio_grid() }));
+  fireEvent.click(screen.getByRole("button", { name: "Hold" }));
+  fireEvent.click(screen.getByRole("button", { name: m.studio_note({ index: 1, lane: 4, note: "Hold" }) }));
+  fireEvent.click(screen.getByRole("button", { name: m.studio_text() }));
+  const editor = screen.getByRole<HTMLTextAreaElement>("textbox", { name: m.studio_source() });
+  expect(editor.value).toBe(original.replace(",", "4h[4:1],"));
+  fireEvent.click(screen.getByRole("button", { name: m.studio_undo() }));
+  expect(editor.value).toBe(original);
+  fireEvent.click(screen.getByRole("button", { name: m.studio_redo() }));
+  const toggle = () => fireEvent.click(screen.getByRole("button", { name: m.studio_raw() }));
+  toggle();
+  const master = editor.value;
+  expect(master).toContain("&inote_5=(120){8}\n4h[4:1],");
+  toggle();
+  fireEvent.change(screen.getByRole("combobox", { name: m.studio_add() }), { target: { value: "4" } });
+  expect(editor.value).toBe(original);
+  toggle();
+  expect(editor.value.startsWith(master)).toBe(true);
+  expect(editor.value).toContain("&inote_4=(120)");
+  expect(screen.getByRole<HTMLSelectElement>("combobox", { name: m.studio_difficulty() }).value).toBe("4");
+});
+
+test("pad and grid share the selected cell, tool and undo history without moving the source", async () => {
+  setup(alreadyPublished, "/me/charts/new?studio=1");
+  const source = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: m.studio_source() });
+  const original = source.value;
+  const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+  press(m.studio_pad());
+  press("Break");
+  press(m.studio_note({ index: 1, lane: 2, note: "Break" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: m.studio_auto_step() }));
+  press(m.studio_note({ index: 1, lane: 6, note: "Break" }));
+  const pad = screen.getByRole("group", { name: m.studio_pad() });
+  fireEvent.keyDown(pad, { key: "7" });
+  press(m.studio_grid());
+  expect(screen.getByRole("button", { name: "Break" }).getAttribute("aria-pressed")).toBe("true");
+  expect(document.querySelector(".simai-column[data-active=true]")?.firstElementChild?.textContent).toBe("3");
+  press(m.studio_undo());
+  press(m.studio_text());
+  const restored = screen.getByRole<HTMLTextAreaElement>("textbox", { name: m.studio_source() });
+  expect(restored.value).toBe(original.replace(",", "2b/6b,"));
+  press(m.studio_redo());
+  expect(restored.value).toBe(original.replace(",,", "2b/6b,7b,"));
+  press(m.studio_focus());
+  expect(document.querySelector(".simai-studio")?.getAttribute("data-focus")).toBe("true");
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(document.querySelector(".simai-studio")?.getAttribute("data-focus")).toBe("false");
+});
