@@ -16,7 +16,9 @@ const proxy = env.https_proxy || env.HTTPS_PROXY;
 assert.ok(proxy, 'CONFIGURED_PROXY_REQUIRED');
 // A new private directory prevents overwriting another run or following output symlinks.
 await mkdir(output, { mode: 0o700 });
-const steps = [], pageErrors = [], blockedWrites = [];
+const steps = [], pageErrors = [];
+const blockedBackgroundRequests = { presenceHeartbeat: 0, profileObservation: 0 };
+let blockedBusinessWrites = 0;
 const routeFailureSamples = [];
 const staticCache = new Map();
 let staticBytes = 0, cacheHits = 0, routeFailures = 0, targetPath = null;
@@ -33,6 +35,17 @@ let bridgeKey, sessionRevoked = false;
 const role = env.PRODUCTION_AUTH_ROLE || 'admin';
 let storageState;
 const secrets = [];
+// These automatic fetches are still aborted. Only their exact empty payloads
+// count as background activity, never a profile edit or a location update.
+function backgroundRequest(request, url, signedIn) {
+  const heartbeat = url.href === origin + '/api/v1/presence/heartbeat';
+  const observation = signedIn && url.href === origin + '/api/v1/me/profile/observation';
+  if ((!heartbeat && !observation) || request.method() !== 'POST' || request.resourceType() !== 'fetch') return null;
+  const headers = request.headers();
+  if (headers['content-type'] !== 'application/json' || request.postData() !== '{}') return null;
+  if (heartbeat) return 'presenceHeartbeat';
+  return headers['x-astrodx-actor'] ? 'profileObservation' : null;
+}
 function isSuccessfulResponseForPath(response, path) {
   if (response.status() !== 200) return false;
   for (let request = response.request(); request; request = request.redirectedFrom()) {
@@ -57,7 +70,7 @@ async function result(status) {
     productionRevision: env.PRODUCTION_EXPECT_REVISION || null, sessionRevoked, steps,
     failedStage: status === 'failed' ? phase : null, failedPath: status === 'failed' ? targetPath : null,
     routeFailureSamples, staticCacheHits: cacheHits, routeFailures,
-    pageErrors: pageErrors.length, blockedBusinessWrites: blockedWrites.length,
+    pageErrors: pageErrors.length, blockedBusinessWrites, blockedBackgroundRequests,
     businessWrites: false,
   }, null, 2);
   await writeFile(join(output, 'result.json'), `${report}\n`, { mode: 0o600 });
@@ -117,10 +130,15 @@ try {
           !url.search && r.method() === 'POST' && r.postData() === '{"publicIds":["1"]}') {
           return route.continue();
         }
-        if (url.origin !== origin || url.pathname.startsWith('/_s/') || url.pathname.startsWith('/cdn-cgi/')) return route.abort('blockedbyclient');
+        if (url.pathname.startsWith('/_s/') || url.pathname.startsWith('/cdn-cgi/')) return route.abort('blockedbyclient');
+        // Count unexpected writes before rejecting foreign origins, including signed upload PUTs.
         if (!['GET', 'HEAD', 'OPTIONS'].includes(r.method())) {
-          blockedWrites.push(r.method()); return route.abort('blockedbyclient');
+          const background = backgroundRequest(r, url, Boolean(state || viaBridge));
+          if (background) blockedBackgroundRequests[background]++;
+          else blockedBusinessWrites++;
+          return route.abort('blockedbyclient');
         }
+        if (url.origin !== origin) return route.abort('blockedbyclient');
         // Published preview media follows the real browser's public HTTPS path.
         // Relaying large audio through production -> Mac -> builder adds a second
         // download and can exhaust the bridge's upstream timeout. Keep private
@@ -681,7 +699,7 @@ try {
   }
   assert.equal(routeFailures, 0, 'BROWSER_REQUEST_FAILURES');
   assert.equal(pageErrors.length, 0, 'BROWSER_PAGE_ERRORS');
-  assert.equal(blockedWrites.length, 0, 'UNEXPECTED_BUSINESS_WRITE_ATTEMPT');
+  assert.equal(blockedBusinessWrites, 0, 'UNEXPECTED_BUSINESS_WRITE_ATTEMPT');
   await result('passed'); console.log(`PRODUCTION_SMOKE_PASSED authenticated=${authenticated}`);
 } catch (error) {
   let detail = String(error.stack || error.name);
