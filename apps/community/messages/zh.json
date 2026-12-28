@@ -38,6 +38,7 @@
   "studio_exit_focus": "退出专注模式",
   "studio_split": "调整编辑区和预览的宽度",
   "studio_split_hint": "拖动调整宽度，双击平分。也可以使用方向键和回车。",
+  "studio_landscape_hint": "左右拖动调整宽度，双击恢复横屏默认比例。也可以用左右键和回车。",
   "studio_height": "调整预览和编辑区的高度",
   "studio_height_hint": "上下拖动调整高度，双击恢复默认。也可以用上下键和回车。",
   "studio_split_value": "编辑 {left}% · 预览 {right}%",

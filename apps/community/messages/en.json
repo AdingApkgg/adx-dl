@@ -38,6 +38,7 @@
   "studio_exit_focus": "Exit focus mode",
   "studio_split": "Resize editor and preview",
   "studio_split_hint": "Drag to resize or double-click to balance. Arrow keys and Enter also work.",
+  "studio_landscape_hint": "Drag left or right to resize. Double-tap to reset the landscape split. The arrow keys and Enter also work.",
   "studio_height": "Resize preview and editor vertically",
   "studio_height_hint": "Drag up or down to resize. Double-click to reset. You can also use the up and down arrows and Enter.",
   "studio_split_value": "Editor {left}% · preview {right}%",

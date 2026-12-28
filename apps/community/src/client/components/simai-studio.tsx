@@ -442,7 +442,8 @@ export default function SimaiStudio({ value, onChange, onApply, onSave, onCancel
         </div>
       </div>
       {!layout.compact && <StudioDivider layout={layout} paneId={`${id}-editor`} />}
-      {inline && preview.max > preview.min && <StudioDivider horizontal layout={preview} paneId={`${id}-preview`} />}
+      {inline && preview.max > preview.min && <StudioDivider
+        mode={layout.landscape ? "landscape" : "portrait"} layout={preview} paneId={`${id}-preview`} />}
       <StudioPlayer id={`${id}-preview`} hidden={layout.compact && !layout.watch && !previewOpen}
         onExpand={inline ? () => layout.setWatch(true) : undefined}
         onBack={layout.watch ? () => layout.setWatch(false) : undefined}

@@ -18,13 +18,14 @@ export async function exerciseStudioWorkbench(page, origin) {
       return node.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
     });
     const stage = page.locator(".studio-player-stage");
+    const side = page.getByRole("separator", { name: "调整编辑区和预览的宽度" });
     const grip = page.getByRole("separator", { name: "调整预览和编辑区的高度" });
-    async function dragPreviewBy(pixels) {
-      const handle = await grip.boundingBox();
+    async function dragPreviewBy(divider, dx, dy) {
+      const handle = await divider.boundingBox();
       const x = handle.x + handle.width / 2, y = handle.y + handle.height / 2;
       await page.mouse.move(x, y);
       await page.mouse.down();
-      await page.mouse.move(x, y + pixels, { steps: 5 });
+      await page.mouse.move(x + dx, y + dy, { steps: 5 });
       await page.mouse.up();
     }
     if (width < 768) {
@@ -35,7 +36,8 @@ export async function exerciseStudioWorkbench(page, origin) {
       assert.ok(await visible(grip), "the phone grip must be hittable");
       if (width === 390) {
         const before = await stage.boundingBox();
-        await dragPreviewBy(84);
+        const portraitDefault = await grip.getAttribute("aria-valuenow");
+        await dragPreviewBy(grip, 0, 84);
         const selected = await grip.getAttribute("aria-valuenow");
         const enlarged = await stage.boundingBox();
         assert.ok(Math.abs(enlarged.height - before.height - 84) < 2, "preview follows vertical drag");
@@ -44,7 +46,33 @@ export async function exerciseStudioWorkbench(page, origin) {
         assert.equal(await grip.getAttribute("aria-valuenow"), selected);
         assert.ok(Math.abs((await stage.boundingBox()).height - enlarged.height) < 2);
         assert.ok(await visible(grip) && await visible(stage));
+
+        // Wait for both the site navigation and the observed workspace to resize.
+        const restored = (axis, value) => page.locator(
+          `.simai-divider[aria-orientation="${axis}"][aria-valuenow="${value}"]`,
+        ).waitFor();
+        await page.setViewportSize({ width: height, height: width });
+        await side.waitFor();
+        assert.equal(await side.getAttribute("aria-orientation"), "vertical");
+        assert.ok(await visible(side));
+        const landscape = await stage.boundingBox();
+        await dragPreviewBy(side, -48, 0);
+        const wide = await stage.boundingBox();
+        assert.ok(Math.abs(wide.width - landscape.width - 48) < 2, "dragging left enlarges the right preview");
+        const share = await side.getAttribute("aria-valuenow");
+        await page.reload({ waitUntil: "domcontentloaded" });
+        await page.locator(".simai-pad").waitFor();
+        assert.equal(await side.getAttribute("aria-valuenow"), share);
+        assert.ok(Math.abs((await stage.boundingBox()).width - wide.width) < 2);
+        await page.setViewportSize({ width, height });
+        await restored("horizontal", selected);
         await grip.press("Enter");
+        await page.setViewportSize({ width: height, height: width });
+        await restored("vertical", share);
+        await side.press("Enter");
+        assert.ok(Math.abs((await stage.boundingBox()).width - landscape.width) < 2);
+        await page.setViewportSize({ width, height });
+        await restored("horizontal", portraitDefault);
         assert.ok(Math.abs((await stage.boundingBox()).height - before.height) < 2, "reset to automatic height");
       }
       assert.ok(await page.locator(".simai-pad-stage").evaluate(node =>
@@ -89,10 +117,11 @@ export async function exerciseStudioWorkbench(page, origin) {
     assert.ok(await visible(stage), "source and preview should be visible together");
     if (width < 768) {
       await source.focus();
-      await page.evaluate(() => {
-        Object.defineProperty(visualViewport, "height", { configurable: true, value: 420 });
+      const keyboard = available => page.evaluate(value => {
+        Object.defineProperty(visualViewport, "height", { configurable: true, value });
         visualViewport.dispatchEvent(new Event("resize"));
-      });
+      }, available);
+      await keyboard(420);
       try {
         await page.locator('.simai-studio[data-keyboard="true"]').waitFor();
         assert.ok(await visible(stage) && await visible(source), "keyboard leaves the live editor usable");
@@ -100,9 +129,28 @@ export async function exerciseStudioWorkbench(page, origin) {
           const selection = node => [document.activeElement === node, node.selectionStart, node.selectionEnd];
           const caret = await source.evaluate(selection);
           const before = await stage.boundingBox();
-          await dragPreviewBy(44);
+          await dragPreviewBy(grip, 0, 44);
           assert.deepEqual(await source.evaluate(selection), caret, "resizing keeps focus and selection");
           assert.ok(Math.abs((await stage.boundingBox()).height - before.height - 44) < 2);
+          async function landscapeKeyboard(w, h, available) {
+            await page.setViewportSize({ width: w, height: h });
+            await keyboard(available);
+            await side.waitFor();
+            await page.waitForFunction(px =>
+              Math.abs(document.querySelector(".simai-studio").getBoundingClientRect().height - px) < 2, available);
+            assert.ok(await visible(source) && await visible(button("撤销")));
+            const play = await button("从光标试听").boundingBox();
+            assert.ok(play.y + play.height <= available, "landscape controls fit above the keyboard");
+          }
+          await landscapeKeyboard(667, 375, 280);
+          await landscapeKeyboard(height, width, 190);
+          const wide = await stage.boundingBox();
+          await dragPreviewBy(side, 28, 0);
+          assert.deepEqual(await source.evaluate(selection), caret, "landscape resizing keeps focus and selection");
+          assert.ok(Math.abs(wide.width - (await stage.boundingBox()).width - 28) < 2);
+          await page.setViewportSize({ width, height });
+          await keyboard(420);
+          await grip.waitFor();
         }
         await button("从光标试听").click();
         await button("暂停").click();

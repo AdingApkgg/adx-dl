@@ -463,7 +463,10 @@ html:has(.simai-studio) { scroll-padding-block: 0; }
 /* On short landscape phones put controls alongside the surface. The site
    navigation remains reachable in normal flow instead of covering the dock. */
 @media (max-height: 32rem) and (35.5rem <= width < 64rem) {
-  .community-kumo .community-shell:has(.simai-studio) { --community-bottom-space: env(safe-area-inset-bottom, 0px); }
+  .community-kumo .community-shell:has(.simai-studio) {
+    --community-bottom-space: env(safe-area-inset-bottom, 0px);
+    overflow-anchor: none;
+  }
   .community-kumo .community-layout.is-workspace:has(.simai-studio) { --studio-inset: 0px; }
   .community-shell:has(.simai-studio) .community-bottom-nav { position: static; }
   .simai-dock .simai-watch span { display: none; }
@@ -530,6 +533,12 @@ html:has(.simai-studio) { scroll-padding-block: 0; }
   .studio-player .studio-player-transport { row-gap: .125rem; }
 }
 
+/* Browser bars can leave under 320px in landscape. Keep the editor toolbar
+   visible and the site header reachable by scrolling past the workspace. */
+@media (height < 20rem) and (35.5rem <= width < 64rem) {
+  .community-kumo .community-shell:has(.simai-studio) .community-header { order: 1; position: static; }
+}
+
 @media (max-height: 22.75rem) and (35.5rem <= width < 64rem) {
   .simai-dock .simai-tempo, .simai-grid[data-pad=true] .simai-beats,
   .simai-step .simai-grid-controls > span { display: none; }
@@ -566,6 +575,8 @@ html:has(.simai-studio) { scroll-padding-block: 0; }
 .simai-divider[aria-orientation=horizontal] {
   grid-area: 2 / 1 / 3 / -1;
   cursor: row-resize;
+}
+.simai-divider[data-readout] {
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
@@ -574,9 +585,12 @@ html:has(.simai-studio) { scroll-padding-block: 0; }
   inline-size: auto;
   block-size: 1px;
 }
-.simai-divider[aria-orientation=horizontal]:is([data-dragging=true], :focus-visible)::after {
+.simai-divider[data-readout]:is([data-dragging=true], :focus-visible)::after {
   content: attr(data-readout);
   position: absolute;
+  pointer-events: none;
+  white-space: nowrap;
+  z-index: 2;
   inset-inline-end: .25rem;
   padding: .125rem .375rem;
   border-radius: .375rem;
@@ -585,21 +599,21 @@ html:has(.simai-studio) { scroll-padding-block: 0; }
   font-size: .75rem;
   font-variant-numeric: tabular-nums;
 }
-.simai-divider[aria-orientation=horizontal] span {
+.simai-divider[data-readout] span {
   display: grid;
   place-items: center;
   inline-size: 4.25rem;
   block-size: 1.125rem;
   color: var(--muted-foreground);
 }
-.simai-divider[aria-orientation=horizontal] span::before {
+.simai-divider[data-readout] span::before {
   inset: auto;
   inline-size: 2rem;
   block-size: 3px;
   border-radius: 3px;
   background: currentColor;
 }
-.simai-divider[aria-orientation=horizontal]:is(:hover, :active, :focus-visible, [data-dragging=true]) span {
+.simai-divider[data-readout]:is(:hover, :active, :focus-visible, [data-dragging=true]) span {
   color: var(--primary-foreground);
 }
 .simai-studio .studio-player[data-inline=true] {
@@ -760,25 +774,42 @@ html:has(.simai-studio) { scroll-padding-block: 0; }
 }
 /* Side by side when the device is on its long edge. */
 @media (max-height: 32rem) and (35.5rem <= width < 64rem) {
-  .simai-divider[aria-orientation=horizontal], .simai-workspace[data-inline=true] .simai-beats { display: none; }
+  .simai-workspace[data-inline=true] .simai-beats { display: none; }
   .simai-studio[data-compact=true] .simai-workspace[data-inline=true] {
-    grid-template-columns: minmax(0, 1fr) clamp(5.75rem, min(26cqi, 100cqi - 31rem), 16rem);
+    grid-template-columns: minmax(0, 1fr) var(--preview-grip) var(--live-size);
     grid-template-rows: minmax(0, 1fr);
-    gap: .375rem;
+  }
+  .simai-divider[data-readout] { grid-area: 1 / 2; }
+  .simai-divider[data-readout] span { inline-size: 1.125rem; block-size: 4.25rem; }
+  .simai-divider[data-readout] span::before { inline-size: 3px; block-size: 2rem; }
+  .simai-divider[data-readout]:is([data-dragging=true], :focus-visible)::after {
+    inset-inline-end: auto;
+    inset-block-start: .25rem;
   }
   .simai-workspace[data-inline=true] .simai-editor { grid-area: 1 / 1; }
   .simai-studio .studio-player[data-inline=true] {
-    grid-area: 1 / 2;
+    grid-area: 1 / 3;
     grid-template-columns: minmax(0, 1fr) 2.75rem;
     grid-template-rows: minmax(0, 1fr) 2.75rem;
     gap: .25rem;
   }
   .studio-player[data-inline=true] :is(.studio-player-timeline, .studio-player-time) { display: none; }
-  .studio-player[data-inline=true] .studio-player-viewport { grid-area: 1 / 1 / 2 / -1; }
-  .studio-player[data-inline=true] .studio-player-controls button:not(.studio-player-toggle) { display: none; }
-  .studio-player[data-inline=true] .studio-player-toggle { flex: 1; justify-content: center; }
+  .studio-player[data-inline=true] .studio-player-viewport {
+    grid-area: 1 / 1 / 2 / -1;
+    align-self: center;
+    block-size: min(100%, var(--live-size));
+  }
+  [data-transport=below] .studio-player-controls button:not(.studio-player-toggle) { display: none; }
+  [data-transport=below] .studio-player-toggle { flex: 1; justify-content: center; }
   .studio-player[data-inline=true] .studio-player-transport { grid-area: 2 / 1; }
   .studio-player[data-inline=true] .studio-player-expand { grid-area: 2 / 2; }
+  [data-transport=rail] .studio-player[data-inline=true] .studio-player-viewport {
+    grid-area: 1 / 1 / -1;
+    block-size: min(100%, var(--live-size) - 3rem);
+  }
+  [data-transport=rail] .studio-player[data-inline=true] .studio-player-transport { grid-area: 1 / 2; }
+  [data-transport=rail] .studio-player[data-inline=true] .studio-player-controls { flex-direction: column; }
+  [data-transport=rail] .studio-player-toggle { flex: none; }
   .simai-workspace[data-inline=true] .simai-grid[data-pad=true] { grid-template-rows: auto minmax(0, 1fr); }
   .simai-workspace[data-inline=true] .simai-editor {
     grid-template-columns: 9rem minmax(0, 1fr);
@@ -788,4 +819,34 @@ html:has(.simai-studio) { scroll-padding-block: 0; }
   .simai-workspace[data-inline=true] .simai-tools button { font-size: .8125rem; }
   .simai-workspace[data-inline=true] .simai-step { justify-content: end; }
   .simai-workspace[data-inline=true] .simai-grid-controls { flex: none; }
+
+  /* Some landscape keyboards leave only three rows of touch targets. */
+  .community-draft-panel.simai-studio[data-keyboard=true] { min-block-size: 9.5rem; }
+  @container studio (height < 15rem) {
+    .simai-dock .simai-tempo { display: none; }
+  }
+  @container studio (height < 12rem) {
+    .simai-difficulty > :not(.simai-modes),
+    .studio-player[data-inline=true] .studio-player-controls button:not(.studio-player-toggle) { display: none; }
+    .simai-feedback { max-block-size: 1.5rem; margin-block-start: 0; }
+    .simai-issues button { min-block-size: 1.5rem; padding-block: 0; }
+    .simai-symbols { grid-template-columns: minmax(0, 1fr); }
+    .simai-symbols > button { display: none; }
+    .simai-symbols[data-expanded=true] .simai-snippets { flex-wrap: nowrap; }
+  }
+
+  /* Preserve the pad's 168px diameter and 44px touch targets on narrow splits. */
+  @container editor (width < 28.375rem) {
+    .simai-workspace[data-inline=true] .simai-grid[data-pad=true] {
+      grid-template-columns: minmax(0, 1fr) max(5.75rem, 100cqi - 19.875rem);
+    }
+    .simai-grid[data-pad=true] .simai-tools { gap: .125rem; }
+    .simai-workspace[data-inline=true] .simai-grid[data-pad=true] .simai-tools button { font-size: .75rem; }
+    .simai-grid[data-pad=true] .simai-tools button span { display: none; }
+    .simai-step { display: grid; grid-template-columns: repeat(2, 1fr); align-self: end; }
+    .simai-step label { flex-direction: column; line-height: 1; gap: .1875rem; font-size: .6875rem; }
+    .simai-step .simai-grid-controls { display: contents; }
+    .simai-step .simai-grid-controls > span { display: none; }
+    .simai-step .simai-grid-controls > button { justify-self: center; }
+  }
 }

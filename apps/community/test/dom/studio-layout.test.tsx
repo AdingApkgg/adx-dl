@@ -10,7 +10,8 @@ function Workspace() {
     <div id="editor" />
     {layout.compact
       ? <>
-        {!layout.watch && preview.max > preview.min && <StudioDivider horizontal layout={preview} paneId="editor" />}
+        {!layout.watch && preview.max > preview.min && <StudioDivider
+          mode={layout.landscape ? "landscape" : "portrait"} layout={preview} paneId="editor" />}
         <button type="button" onClick={() => layout.setWatch(!layout.watch)}>{layout.watch ? "back" : "watch"}</button>
       </>
       : <>
@@ -22,6 +23,7 @@ function Workspace() {
 
 const key = "inote.studio.editorWidth";
 const heightKey = "inote.studio.previewHeight";
+const landscapeKey = "inote.studio.landscapePreviewWidth";
 const grip = () => screen.getByRole("separator", { name: m.studio_height() });
 const height = () => Number(grip().getAttribute("aria-valuenow"));
 const split = () => screen.getByRole("separator", { name: m.studio_split() });
@@ -40,10 +42,17 @@ function setup() {
   return { ...result, setWidth: (width: number, height?: number) => act(() => resize(width, height)) };
 }
 
+function viewport(width: number, height: number) {
+  vi.stubGlobal("innerWidth", width);
+  vi.stubGlobal("innerHeight", height);
+  fireEvent(window, new Event("resize"));
+}
+
 afterEach(() => {
   vi.restoreAllMocks();
   localStorage.removeItem(key);
   localStorage.removeItem(heightKey);
+  localStorage.removeItem(landscapeKey);
   vi.unstubAllGlobals();
 });
 
@@ -148,4 +157,62 @@ test("phone split is adjustable and bounded even when browser storage is blocked
   expect(height()).toBe(Number(grip().getAttribute("aria-valuemax")));
   fireEvent.keyDown(grip(), { key: "Enter" });
   expect(height()).toBe(28);
+});
+
+test("landscape drag grows the right pane to the left and remembers only the released width across rotations", () => {
+  localStorage.setItem(key, "62");
+  localStorage.setItem(landscapeKey, "invalid");
+  const { setWidth, unmount } = setup();
+  viewport(390, 844);
+  setWidth(374, 632);
+  fireEvent.keyDown(grip(), { key: "ArrowDown" });
+  expect(height()).toBe(30);
+  viewport(848, 406);
+  setWidth(832, 288);
+  const handle = split();
+  const pointer = { pointerId: 5, isPrimary: true, button: 0, pointerType: "touch" };
+  handle.setPointerCapture = vi.fn();
+  expect(handle.getAttribute("aria-orientation")).toBe("vertical");
+  const initial = ratio();
+  fireEvent.pointerDown(handle, { ...pointer, clientX: 540, clientY: 195 });
+  fireEvent.pointerMove(handle, { ...pointer, clientX: 492, clientY: 217 });
+  expect(ratio()).toBeCloseTo(initial + 6);
+  expect(localStorage.getItem(landscapeKey)).toBe("invalid");
+  fireEvent.pointerUp(handle, { ...pointer, clientX: 492, clientY: 217 });
+  const saved = ratio();
+  expect(localStorage.getItem(landscapeKey)).toBe(String(saved));
+  expect(handle.getAttribute("aria-valuetext")).toBe(m.studio_split_value({ left: String(100 - saved), right: String(saved) }));
+
+  fireEvent.pointerDown(handle, { ...pointer, clientX: 492 });
+  fireEvent.pointerMove(handle, { ...pointer, clientX: 540 });
+  expect(ratio()).toBe(initial);
+  viewport(390, 844);
+  setWidth(374, 632);
+  expect(height()).toBe(30);
+  viewport(568, 320);
+  setWidth(552, 202);
+  expect(ratio()).toBeLessThan(saved);
+  expect(Number(split().getAttribute("aria-valuemax"))).toBeGreaterThan(Number(split().getAttribute("aria-valuemin")));
+  expect(localStorage.getItem(landscapeKey)).toBe(String(saved));
+  viewport(848, 406);
+  setWidth(832, 288);
+  expect(ratio()).toBe(saved);
+  unmount();
+
+  const restored = setup();
+  restored.setWidth(832, 288);
+  expect(ratio()).toBe(saved);
+  fireEvent.keyDown(split(), { key: "ArrowRight" });
+  fireEvent.keyDown(split(), { key: "ArrowUp" });
+  expect(ratio()).toBeCloseTo(saved - 2);
+  fireEvent.keyDown(split(), { key: "ArrowLeft" });
+  expect(ratio()).toBe(saved);
+  fireEvent.keyDown(split(), { key: "Enter" });
+  expect(ratio()).toBe(initial);
+  expect(localStorage.getItem(landscapeKey)).toBeNull();
+  expect(localStorage.getItem(heightKey)).toBe("30");
+  viewport(1280, 844);
+  restored.setWidth(1224);
+  expect(ratio()).toBe(62);
+  expect(localStorage.getItem(key)).toBe("62");
 });
