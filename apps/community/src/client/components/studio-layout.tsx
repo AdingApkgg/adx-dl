@@ -1,38 +1,59 @@
 import { type KeyboardEvent, type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { m } from "@/paraglide/messages.js";
 
-const ratioKey = "inote.studio.editorWidth";
+const widthKey = "inote.studio.editorWidth";
+const heightKey = "inote.studio.previewHeight";
 const gutter = 24;
 const limit = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+const tenth = (value: number) => Math.round(value * 10) / 10;
 
-function savedWidth() {
-  try {
-    const value = Number(localStorage.getItem(ratioKey));
-    if (value >= 28 && value <= 72) return value;
-  } catch { /* Storage is optional. */ }
-  return 50;
+// A smaller viewport can constrain either split. Only a deliberate adjustment
+// replaces the preference, never a resize, a cancelled drag or a mode change.
+function useSplit(key: string, initial: number, min: number, max: number, span: number) {
+  const [preferred, setPreferred] = useState<number | null>(null);
+  const [draft, setDraft] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    try {
+      const value = Number(localStorage.getItem(key));
+      const valid = key === widthKey ? value >= 28 && value <= 72 : value > 0 && value < 100;
+      if (valid) setPreferred(tenth(value));
+    } catch { /* Storage is optional. */ }
+  }, [key]);
+
+  function resize(value: number | null, commit = true) {
+    const next = value === null ? null : limit(tenth(value), min, max);
+    if (!commit) { setDraft(next); return; }
+    setDraft(null);
+    setPreferred(next);
+    try {
+      if (next === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, String(next));
+    } catch { /* Keep the in-memory preference. */ }
+  }
+
+  return { ratio: limit(draft ?? preferred ?? initial, min, max), min, max, resize, span, setDraft, dragging: draft !== null };
 }
 
 // Use the space inside the site rail, not a device breakpoint. Clamping for a
 // narrower window should never overwrite the user's preferred split.
 export function useStudioLayout() {
   const workspace = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
+  const [{ width, height }, setSize] = useState({ width: 0, height: 0 });
   const [chromeHeight, setChromeHeight] = useState<number>();
   const [short, setShort] = useState(false);
-  const [preferred, setPreferred] = useState(50);
   const [focus, setFocus] = useState(false);
   const [watch, setWatch] = useState(false);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   useLayoutEffect(() => {
-    setPreferred(savedWidth());
     const node = workspace.current;
     if (!node || typeof ResizeObserver === "undefined") return;
     const update = () => setShort(window.innerHeight <= 512 && window.innerWidth < 1024);
     update();
     window.addEventListener("resize", update);
-    setWidth(node.clientWidth);
-    const observer = new ResizeObserver(([entry]) => setWidth(Math.floor(entry.contentRect.width)));
+    setSize({ width: node.clientWidth, height: node.clientHeight });
+    const observer = new ResizeObserver(([{ contentRect }]) => {
+      setSize({ width: Math.floor(contentRect.width), height: Math.floor(contentRect.height) });
+    });
     observer.observe(node);
     return () => { observer.disconnect(); window.removeEventListener("resize", update); };
   }, []);
@@ -59,8 +80,7 @@ export function useStudioLayout() {
 
   const compact = short || (width > 0 && width < 724);
   const min = Math.min(50, Math.max(28, Math.ceil(31200 / Math.max(1, width - gutter))));
-  const max = 100 - min;
-  const ratio = limit(preferred, min, max);
+  const columns = useSplit(widthKey, 50, min, 100 - min, width - gutter);
   useEffect(() => { if (!compact) setWatch(false); }, [compact]);
 
   // Mobile keyboards can shrink just the visual viewport. Keep the input and
@@ -97,17 +117,8 @@ export function useStudioLayout() {
     return () => node.removeEventListener("mousedown", keepCaret);
   }, [keyboardHeight]);
 
-  function resize(value: number, commit = true) {
-    const next = limit(Math.round(value * 10) / 10, min, max);
-    setPreferred(next);
-    if (commit) {
-      try { localStorage.setItem(ratioKey, String(next)); }
-      catch { /* Keep the in-memory preference. */ }
-    }
-  }
-
   return {
-    workspace, ratio, min, max, resize, compact, measured: width > 0, chromeHeight,
+    workspace, width, height, ...columns, compact, measured: width > 0, chromeHeight,
     focus, setFocus, watch: compact && watch, setWatch,
     keyboardHeight: compact ? keyboardHeight : 0,
   };
@@ -115,36 +126,128 @@ export function useStudioLayout() {
 
 type Layout = ReturnType<typeof useStudioLayout>;
 
-export function StudioDivider({ layout, editorId }: { layout: Layout; editorId: string }) {
-  const { ratio, min, max, resize } = layout;
-  const drag = useRef<{ pointer: number; x: number; width: number; value: number } | null>(null);
-  function move(event: PointerEvent<HTMLDivElement>, commit: boolean) {
+// Keep a square preview and reserve room for playback, the dock and the
+// selected tool. Short phones share the first row with the mode picker.
+export function usePreviewSplit({ width, height, compact, workspace }: Layout, surface: "source" | "grid" | "pad") {
+  // Diagnostics and expanded snippets take space from the preview first.
+  // Observe just these controls, whose heights are independent of the split.
+  const [extra, setExtra] = useState(0);
+  useLayoutEffect(() => {
+    if (!compact || typeof ResizeObserver === "undefined") return;
+    const feedback = workspace.current?.querySelector<HTMLElement>(".simai-feedback");
+    const symbols = workspace.current?.querySelector<HTMLElement>(".simai-symbols");
+    if (!feedback) return;
+    const measure = () => {
+      const margin = parseFloat(getComputedStyle(feedback).marginBlockStart) || 0;
+      setExtra(feedback.offsetHeight + margin + Math.max(0, (symbols?.offsetHeight ?? 0) - 48));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(feedback);
+    if (symbols) observer.observe(symbols);
+    return () => observer.disconnect();
+  }, [compact, surface, workspace]);
+
+  const tight = height < 550;
+  // With 148px of height the playback buttons can go below the mode picker.
+  // Narrower handsets must keep a separate 48px column for those buttons.
+  const canStack = width >= 194 + 148;
+  const controls = tight ? (canStack ? 146 : 194) : 56;
+  const picker = tight ? 0 : 58;
+  const editor = picker + extra + { pad: 236, grid: tight ? 248 : 292, source: 184 }[surface];
+  // In a very short keyboard viewport, return the grip's space to the code.
+  const adjustable = height - editor > 96 + 32 && width - controls > 96;
+  const grip = adjustable ? 32 : 4;
+  const span = Math.max(1, height - grip);
+  const min = Math.ceil(96 * 1000 / span) / 10;
+  const max = adjustable ? Math.floor(Math.min(width - controls, span - editor) * 1000 / span) / 10 : min;
+  const initial = Math.min(28, 100 * Math.min(224, width - 192) / span);
+  const split = useSplit(heightKey, tenth(initial), min, max, span);
+  const size = Math.round(span * split.ratio / 100);
+  const remaining = span - size - picker - extra;
+  const transport = tight
+    ? (canStack && width - size < 194 ? "below" : "mini")
+    : width - size >= 192 ? "full" : size >= 196 ? "rail" : "pair";
+  return {
+    ...split, size, tight, grip, transport,
+    pad: remaining < 318 ? "side" : remaining < 370 ? "compact" : "full",
+  };
+}
+
+export function StudioDivider({ layout, paneId, horizontal = false }: {
+  layout: ReturnType<typeof useSplit>;
+  paneId: string;
+  horizontal?: boolean;
+}) {
+  const { ratio, min, max, resize, span, setDraft } = layout;
+  const drag = useRef<{ pointer: number; start: number; value: number; moved: boolean } | null>(null);
+  const tap = useRef<{ at: number; x: number; y: number } | null>(null);
+  useLayoutEffect(() => () => {
+    drag.current = null;
+    tap.current = null;
+    setDraft(null);
+  }, [span, horizontal, setDraft]);
+
+  function cancel(event: PointerEvent) {
+    if (drag.current?.pointer !== event.pointerId) return;
+    drag.current = null;
+    tap.current = null;
+    setDraft(null);
+  }
+  function move(event: PointerEvent, commit: boolean) {
     const start = drag.current;
     if (!start || start.pointer !== event.pointerId) return;
-    resize(start.value + (event.clientX - start.x) * 100 / start.width, commit);
+    const delta = (horizontal ? event.clientY : event.clientX) - start.start;
+    const next = limit(tenth(start.value + delta * 100 / span), min, max);
     if (commit) drag.current = null;
+    if (horizontal && event.pointerType === "touch") {
+      if (Math.abs(delta) >= 3) start.moved = true;
+      if (start.moved) tap.current = null;
+      else {
+        // Mobile WebKit does not reliably synthesize dblclick on a separator.
+        if (!commit) return;
+        const { timeStamp: at, clientX: x, clientY: y } = event;
+        const last = tap.current;
+        if (last && at - last.at < 350 && Math.hypot(x - last.x, y - last.y) < 24) {
+          tap.current = null;
+          resize(null);
+        } else tap.current = { at, x, y };
+        return;
+      }
+    }
+    if (next === start.value) setDraft(null);
+    else resize(next, commit);
   }
   function key(event: KeyboardEvent) {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     const step = event.shiftKey ? 10 : 2;
-    const value = { ArrowLeft: ratio - step, ArrowRight: ratio + step, Home: min, End: max, Enter: 50 }[event.key];
+    const value = {
+      [horizontal ? "ArrowUp" : "ArrowLeft"]: ratio - step,
+      [horizontal ? "ArrowDown" : "ArrowRight"]: ratio + step,
+      Home: min, End: max, Enter: null,
+    }[event.key];
     if (value === undefined) return;
     event.preventDefault();
     resize(value);
   }
-  return <div className="simai-divider" role="separator" tabIndex={0} aria-orientation="vertical"
-    aria-controls={editorId} aria-label={m.studio_split()} title={m.studio_split_hint()}
+  const other = tenth(100 - ratio);
+  const label = horizontal ? m.studio_height() : m.studio_split();
+  const hint = horizontal ? m.studio_height_hint() : m.studio_split_hint();
+  return <div className="simai-divider" role="separator" tabIndex={0}
+    aria-orientation={horizontal ? "horizontal" : "vertical"}
+    data-dragging={layout.dragging} data-readout={horizontal ? `${m.studio_watch()} ${ratio}%` : undefined}
+    aria-controls={paneId} aria-label={label} title={hint}
     aria-valuemin={min} aria-valuemax={max} aria-valuenow={ratio}
-    aria-valuetext={m.studio_split_value({ left: String(ratio), right: String(Math.round((100 - ratio) * 10) / 10) })}
+    aria-valuetext={m.studio_split_value({ left: String(horizontal ? other : ratio), right: String(horizontal ? ratio : other) })}
     onPointerDown={event => {
-      const node = layout.workspace.current;
-      if (!node || event.button !== 0 || !event.isPrimary || drag.current) return;
+      if (span <= 0 || event.button !== 0 || !event.isPrimary || drag.current) return;
+      if (horizontal) event.preventDefault(); // Keep the keyboard and the current text selection.
       event.currentTarget.setPointerCapture(event.pointerId);
-      drag.current = { pointer: event.pointerId, x: event.clientX, width: node.clientWidth - gutter, value: ratio };
+      drag.current = { pointer: event.pointerId, start: horizontal ? event.clientY : event.clientX, value: ratio, moved: false };
     }}
     onPointerMove={event => move(event, false)} onPointerUp={event => move(event, true)}
-    onLostPointerCapture={() => { if (drag.current) { resize(drag.current.value, false); drag.current = null; } }}
-    onKeyDown={key} onDoubleClick={() => resize(50)}><span /></div>;
+    onPointerCancel={cancel} onLostPointerCapture={cancel}
+    onKeyDown={key} onDoubleClick={() => resize(null)}><span /></div>;
 }
 
 export function StudioPresets({ layout }: { layout: Layout }) {

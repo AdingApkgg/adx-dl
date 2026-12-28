@@ -1,40 +1,49 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { StudioDivider, StudioPresets, useStudioLayout } from "@/client/components/studio-layout";
+import { StudioDivider, StudioPresets, usePreviewSplit, useStudioLayout } from "@/client/components/studio-layout";
 import { m } from "@/paraglide/messages.js";
 
 function Workspace() {
   const layout = useStudioLayout();
+  const preview = usePreviewSplit(layout, "pad");
   return <div ref={layout.workspace}>
     <div id="editor" />
     {layout.compact
-      ? <button type="button" onClick={() => layout.setWatch(!layout.watch)}>{layout.watch ? "back" : "watch"}</button>
+      ? <>
+        {!layout.watch && preview.max > preview.min && <StudioDivider horizontal layout={preview} paneId="editor" />}
+        <button type="button" onClick={() => layout.setWatch(!layout.watch)}>{layout.watch ? "back" : "watch"}</button>
+      </>
       : <>
-        <StudioDivider layout={layout} editorId="editor" />
+        <StudioDivider layout={layout} paneId="editor" />
         <StudioPresets layout={layout} />
       </>}
   </div>;
 }
 
 const key = "inote.studio.editorWidth";
+const heightKey = "inote.studio.previewHeight";
+const grip = () => screen.getByRole("separator", { name: m.studio_height() });
+const height = () => Number(grip().getAttribute("aria-valuenow"));
 const split = () => screen.getByRole("separator", { name: m.studio_split() });
 const ratio = () => Number(split().getAttribute("aria-valuenow"));
 function setup() {
-  let resize: (width: number) => void;
+  let resize: (width: number, height?: number) => void;
   vi.stubGlobal("ResizeObserver", class {
     constructor(callback: ResizeObserverCallback) {
-      resize = width => callback([{ contentRect: { width } } as ResizeObserverEntry], this as ResizeObserver);
+      resize = (width, height = 632) => callback([{ contentRect: { width, height } } as ResizeObserverEntry], this as ResizeObserver);
     }
     observe() { resize(1224); }
     disconnect() {}
     unobserve() {}
   });
   const result = render(<Workspace />);
-  return { ...result, setWidth: (value: number) => act(() => resize(value)) };
+  return { ...result, setWidth: (width: number, height?: number) => act(() => resize(width, height)) };
 }
 
 afterEach(() => {
+  vi.restoreAllMocks();
   localStorage.removeItem(key);
+  localStorage.removeItem(heightKey);
   vi.unstubAllGlobals();
 });
 
@@ -53,9 +62,11 @@ test("studio width is keyboard-adjustable, bounded by each pane and restored aft
   setWidth(770);
   expect(ratio()).toBe(42);
   setWidth(360);
-  expect(screen.queryByRole("separator")).toBeNull();
+  expect(screen.queryByRole("separator", { name: m.studio_split() })).toBeNull();
+  expect(grip().getAttribute("aria-orientation")).toBe("horizontal");
   fireEvent.click(screen.getByRole("button", { name: "watch" }));
   expect(screen.getByRole("button", { name: "back" })).toBeTruthy();
+  expect(screen.queryByRole("separator")).toBeNull();
   setWidth(1224);
   expect(ratio()).toBe(36);
   setWidth(360);
@@ -69,4 +80,72 @@ test("studio width is keyboard-adjustable, bounded by each pane and restored aft
   expect(ratio()).toBe(64);
   fireEvent.doubleClick(split());
   expect(ratio()).toBe(50);
+});
+
+test("vertical drag commits a share on release, restores it on remount and keeps desktop width separate", () => {
+  localStorage.setItem(key, "64");
+  localStorage.setItem(heightKey, "not-a-ratio");
+  const { setWidth, unmount } = setup();
+  setWidth(374, 632);
+  const handle = grip();
+  const pointer = { pointerId: 3, isPrimary: true, button: 0, pointerType: "touch" };
+  handle.setPointerCapture = vi.fn();
+  expect(height()).toBe(28);
+  fireEvent.pointerDown(handle, { ...pointer, clientY: 245 });
+  fireEvent.pointerMove(handle, { ...pointer, clientY: 305 });
+  expect(height()).toBe(38);
+  expect(handle.dataset.dragging).toBe("true");
+  expect(localStorage.getItem(heightKey)).toBe("not-a-ratio");
+  fireEvent.pointerUp(handle, { ...pointer, clientY: 305 });
+  expect(localStorage.getItem(heightKey)).toBe("38");
+  expect(handle.dataset.dragging).toBe("false");
+
+  fireEvent.pointerDown(handle, { ...pointer, clientY: 305 });
+  fireEvent.pointerMove(handle, { ...pointer, clientY: 215 });
+  expect(height()).toBe(23);
+  fireEvent.pointerCancel(handle, pointer);
+  expect(height()).toBe(38);
+  setWidth(304, 400);
+  expect(height()).toBeLessThan(38);
+  // A tap and a cancelled drag on a constrained screen must not save its limit.
+  fireEvent.pointerDown(handle, { ...pointer, clientY: 220 });
+  fireEvent.pointerUp(handle, { ...pointer, clientY: 219 });
+  fireEvent.pointerDown(handle, { ...pointer, clientY: 220 });
+  fireEvent.pointerMove(handle, { ...pointer, clientY: 200 });
+  fireEvent.lostPointerCapture(handle, pointer);
+  setWidth(374, 632);
+  expect(height()).toBe(38);
+  expect(localStorage.getItem(heightKey)).toBe("38");
+  setWidth(1224);
+  expect(ratio()).toBe(64);
+  expect(localStorage.getItem(key)).toBe("64");
+  unmount();
+  setup().setWidth(374, 732);
+  expect(height()).toBe(38);
+  grip().setPointerCapture = vi.fn();
+  for (const y of [347, 349]) {
+    fireEvent.pointerDown(grip(), { ...pointer, clientX: 164, clientY: y });
+    fireEvent.pointerUp(grip(), { ...pointer, clientX: 164, clientY: y });
+  }
+  expect(height()).toBe(26); // 182 px of the available 700 px after allowing for playback controls.
+  expect(localStorage.getItem(heightKey)).toBeNull();
+});
+
+test("phone split is adjustable and bounded even when browser storage is blocked", () => {
+  const denied = () => { throw new Error("storage blocked"); };
+  vi.spyOn(Storage.prototype, "getItem").mockImplementation(denied);
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(denied);
+  vi.spyOn(Storage.prototype, "removeItem").mockImplementation(denied);
+  const { setWidth } = setup();
+  setWidth(374);
+  fireEvent.keyDown(grip(), { key: "ArrowDown", shiftKey: true });
+  fireEvent.keyDown(grip(), { key: "ArrowUp" });
+  fireEvent.keyDown(grip(), { key: "ArrowRight" });
+  expect(height()).toBe(36);
+  fireEvent.keyDown(grip(), { key: "Home" });
+  expect(height()).toBe(Number(grip().getAttribute("aria-valuemin")));
+  fireEvent.keyDown(grip(), { key: "End" });
+  expect(height()).toBe(Number(grip().getAttribute("aria-valuemax")));
+  fireEvent.keyDown(grip(), { key: "Enter" });
+  expect(height()).toBe(28);
 });

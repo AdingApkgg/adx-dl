@@ -10,6 +10,7 @@ import { ArrowLeftIcon, MaximizeIcon, PauseIcon, PlayIcon, SkipBackIcon, SkipFor
 import "./studio-player.css";
 
 type StudioPlayerProps = {
+  id?: string;
   ref?: Ref<HTMLElement>;
   hidden?: boolean;
   onBack?(): void;
@@ -27,7 +28,7 @@ function readout(seconds: number) {
   return `${previewTime(ticks / 100)}.${String(ticks % 100).padStart(2, "0")}`;
 }
 
-export function StudioPlayer({ ref, hidden, onBack, onExpand, chart, audio, durationMs, seek, onLocate }: StudioPlayerProps) {
+export function StudioPlayer({ id, ref, hidden, onBack, onExpand, chart, audio, durationMs, seek, onLocate }: StudioPlayerProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const current = useRef<StudioPreviewPlayer | null>(null);
   const applied = useRef<StudioPlayerProps["seek"]>(null);
@@ -114,7 +115,7 @@ export function StudioPlayer({ ref, hidden, onBack, onExpand, chart, audio, dura
     if (playing) ready?.pause();
     else void ready?.play();
   }
-  return <section ref={ref} hidden={hidden} className="studio-player" data-inline={!!onExpand} aria-label={m.studio_player_title()}>
+  return <section id={id} ref={ref} hidden={hidden} className="studio-player" data-inline={!!onExpand} aria-label={m.studio_player_title()}>
     <div className="studio-player-heading">
       <h3>{m.studio_player_title()}</h3>
       <Button type="button" variant="ghost" size="sm" disabled={disabled} onClick={() => {

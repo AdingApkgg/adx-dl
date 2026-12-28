@@ -13,7 +13,7 @@ import { chartErrorMessage } from "../lib/chart-errors";
 import { FilePickerButton } from "./local-draft-files";
 import { publicDifficultyName } from "./public-chart-card";
 import { StudioGrid } from "./studio-grid";
-import { StudioDivider, StudioPresets, useStudioLayout } from "./studio-layout";
+import { StudioDivider, StudioPresets, usePreviewSplit, useStudioLayout } from "./studio-layout";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "./ui/sheet";
 import { StudioPlayer } from "./studio-player";
 import { revealCaret, StudioSource } from "./studio-source";
@@ -104,6 +104,8 @@ export default function SimaiStudio({ value, onChange, onApply, onSave, onCancel
   const disabled = locked || busy;
   const canApply = analysis && !pending && !issues.length && tracks.some(row => row.noteCount > 0);
   const showGrid = grid && track && track.cells.length > 0;
+  const surface = showGrid && mode ? mode : "source";
+  const preview = usePreviewSplit(layout, surface);
   const clock = track && !pending ? openingClock(source, track.start) : null;
   const currentSlot = track?.difficulty ?? 5;
   const remaining = slots.filter(number => !tracks.some(row => row.difficulty === number));
@@ -270,6 +272,8 @@ export default function SimaiStudio({ value, onChange, onApply, onSave, onCancel
     "--studio-chrome": !layout.focus && !layout.keyboardHeight && layout.chromeHeight !== undefined
       ? `${layout.chromeHeight}px` : undefined,
     "--editor-share": layout.ratio / 100,
+    "--live-size": inline ? `${preview.size}px` : undefined,
+    "--preview-grip": inline ? `${preview.grip}px` : undefined,
     "--studio-viewport": layout.keyboardHeight ? `${layout.keyboardHeight}px` : undefined,
   } as CSSProperties;
   return <section className="community-draft-panel simai-studio" aria-labelledby={id} onKeyDown={shortcut}
@@ -357,7 +361,8 @@ export default function SimaiStudio({ value, onChange, onApply, onSave, onCancel
       </Button>
     </header>
     <div className="simai-workspace" data-watch={layout.watch} data-inline={inline}
-      data-surface={showGrid ? mode : "source"} ref={layout.workspace}>
+      data-surface={surface} data-tight={inline && preview.tight} data-transport={inline ? preview.transport : undefined}
+      data-pad-layout={inline && surface === "pad" ? preview.pad : undefined} ref={layout.workspace}>
       <div className="simai-editor" id={`${id}-editor`} hidden={layout.watch}>
         <div className="simai-difficulty">
           <div className="simai-modes">
@@ -436,8 +441,9 @@ export default function SimaiStudio({ value, onChange, onApply, onSave, onCancel
           </Button>
         </div>
       </div>
-      {!layout.compact && <StudioDivider layout={layout} editorId={`${id}-editor`} />}
-      <StudioPlayer hidden={layout.compact && !layout.watch && !previewOpen}
+      {!layout.compact && <StudioDivider layout={layout} paneId={`${id}-editor`} />}
+      {inline && preview.max > preview.min && <StudioDivider horizontal layout={preview} paneId={`${id}-preview`} />}
+      <StudioPlayer id={`${id}-preview`} hidden={layout.compact && !layout.watch && !previewOpen}
         onExpand={inline ? () => layout.setWatch(true) : undefined}
         onBack={layout.watch ? () => layout.setWatch(false) : undefined}
         chart={track?.chart ?? null} durationMs={track?.durationMs ?? 0} audio={media.audio}

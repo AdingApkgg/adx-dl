@@ -38,6 +38,8 @@
   "studio_exit_focus": "集中モードを終了",
   "studio_split": "編集とプレビューの幅を調整",
   "studio_split_hint": "ドラッグで幅を調整、ダブルクリックで均等に。矢印キーと Enter も使えます。",
+  "studio_height": "プレビューと編集エリアの高さを調整",
+  "studio_height_hint": "上下にドラッグして調整、ダブルクリックで初期値に戻します。上下キーと Enter も使えます。",
   "studio_split_value": "編集 {left}%・プレビュー {right}%",
   "studio_wide_editor": "編集を広く",
   "studio_wide_player": "プレビューを広く",

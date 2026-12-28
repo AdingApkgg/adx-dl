@@ -18,10 +18,35 @@ export async function exerciseStudioWorkbench(page, origin) {
       return node.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
     });
     const stage = page.locator(".studio-player-stage");
+    const grip = page.getByRole("separator", { name: "调整预览和编辑区的高度" });
+    async function dragPreviewBy(pixels) {
+      const handle = await grip.boundingBox();
+      const x = handle.x + handle.width / 2, y = handle.y + handle.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x, y + pixels, { steps: 5 });
+      await page.mouse.up();
+    }
     if (width < 768) {
       await page.locator(".simai-pad").waitFor();
       await stage.waitFor();
       assert.equal(await button("预览").getAttribute("aria-pressed"), "true");
+      assert.equal(await grip.getAttribute("aria-orientation"), "horizontal");
+      assert.ok(await visible(grip), "the phone grip must be hittable");
+      if (width === 390) {
+        const before = await stage.boundingBox();
+        await dragPreviewBy(84);
+        const selected = await grip.getAttribute("aria-valuenow");
+        const enlarged = await stage.boundingBox();
+        assert.ok(Math.abs(enlarged.height - before.height - 84) < 2, "preview follows vertical drag");
+        await page.reload({ waitUntil: "domcontentloaded" });
+        await page.locator(".simai-pad").waitFor();
+        assert.equal(await grip.getAttribute("aria-valuenow"), selected);
+        assert.ok(Math.abs((await stage.boundingBox()).height - enlarged.height) < 2);
+        assert.ok(await visible(grip) && await visible(stage));
+        await grip.press("Enter");
+        assert.ok(Math.abs((await stage.boundingBox()).height - before.height) < 2, "reset to automatic height");
+      }
       assert.ok(await page.locator(".simai-pad-stage").evaluate(node =>
         node.scrollWidth <= node.clientWidth + 2 && node.scrollHeight <= node.clientHeight + 2), "all lanes fit without scrolling");
       for (const key of await page.locator(".simai-pad > button").all()) {
@@ -71,6 +96,14 @@ export async function exerciseStudioWorkbench(page, origin) {
       try {
         await page.locator('.simai-studio[data-keyboard="true"]').waitFor();
         assert.ok(await visible(stage) && await visible(source), "keyboard leaves the live editor usable");
+        if (width === 390) {
+          const selection = node => [document.activeElement === node, node.selectionStart, node.selectionEnd];
+          const caret = await source.evaluate(selection);
+          const before = await stage.boundingBox();
+          await dragPreviewBy(44);
+          assert.deepEqual(await source.evaluate(selection), caret, "resizing keeps focus and selection");
+          assert.ok(Math.abs((await stage.boundingBox()).height - before.height - 44) < 2);
+        }
         await button("从光标试听").click();
         await button("暂停").click();
         assert.ok(await source.evaluate(node => document.activeElement === node), "playback keeps keyboard and caret");
@@ -81,6 +114,7 @@ export async function exerciseStudioWorkbench(page, origin) {
         });
       }
     }
+    if (width === 390) await grip.press("Enter");
     assert.match(await source.inputValue(), /B8,/);
     await button("撤销").click();
     assert.doesNotMatch(await source.inputValue(), /B8,/);
