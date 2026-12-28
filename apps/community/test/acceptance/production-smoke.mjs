@@ -489,8 +489,10 @@ try {
     previewCoverage.maidataLoaded = true;
     assert.equal(createHash('md5').update(source).digest('base64'), chart.summary.maidataMd5Base64, 'PREVIEW_MAIDATA_SUMMARY_MISMATCH');
     previewCoverage.maidataMatchesSummary = true;
-    const controls = preview.getByRole('group', { name: '预览播放控制', exact: true });
-    const play = controls.getByRole('button', { name: '播放', exact: true });
+    // The step controls are separate from the primary play/pause button.
+    await preview.getByRole('group', { name: '预览播放控制', exact: true }).waitFor();
+    const play = preview.getByRole('button', { name: '播放', exact: true });
+    const pause = preview.getByRole('button', { name: '暂停', exact: true });
     await play.click({ trial: true, timeout: 60000 });
     const seek = preview.getByRole('slider', { name: '拖动预览时间轴', exact: true });
     assert.equal(await seek.isEnabled(), true, 'PREVIEW_SEEK_NOT_READY');
@@ -500,7 +502,7 @@ try {
     const beforePlay = await position();
     // A real scoped Play click supplies the audio user activation in headless Chromium.
     await play.click();
-    await controls.getByRole('button', { name: '暂停', exact: true }).waitFor();
+    await pause.waitFor();
     await page.waitForFunction(start => {
       const slider = document.querySelector('#chart-preview input[aria-label="拖动预览时间轴"]');
       return slider && Number(slider.value) > start + 0.25;
@@ -509,7 +511,7 @@ try {
     assert.ok(advanced > beforePlay + 0.25, 'PREVIEW_CLOCK_DID_NOT_ADVANCE');
     previewCoverage.clockAdvanced = true;
     await exerciseMotionPlayer({page,preview,playing:true});
-    await controls.getByRole('button', { name: '暂停', exact: true }).click();
+    await pause.click();
     await play.waitFor();
     const paused = await position();
     await page.waitForTimeout(500);
@@ -522,7 +524,7 @@ try {
     await seek.click({ position: { x: bounds.width * 0.45, y: bounds.height / 2 } });
     const afterSeek = await position(), duration = slot.durationMs / 1000;
     assert.ok(afterSeek > duration * 0.35 && afterSeek < duration * 0.55 && Math.abs(afterSeek - afterPause) > 0.1, 'PREVIEW_SEEK_FAILED');
-    assert.equal(await controls.getByRole('button', { name: '播放', exact: true }).isEnabled(), true);
+    assert.equal(await play.isEnabled(), true);
     assert.equal(await preview.getByRole('alert').count(), 0, 'PREVIEW_RENDER_ERROR');
     previewCoverage.seekSucceeded = true;
     previewCoverage.clockSeconds = { beforePlay, advanced, paused, afterPause, afterSeek };
