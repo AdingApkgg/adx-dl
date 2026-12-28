@@ -193,7 +193,7 @@ export function usePreviewSplit({ width, height, compact, landscape, workspace }
   const canStack = width >= 194 + 148;
   const controls = tight ? (canStack ? 146 : 194) : 56;
   const picker = tight ? 0 : 58;
-  const editor = picker + extra + { pad: 236, grid: tight ? 248 : 292, source: 184 }[surface];
+  const editor = picker + extra + { pad: 228, grid: tight ? 248 : 292, source: 184 }[surface];
   // In a very short keyboard viewport, return the grip's space to the code.
   const adjustable = height - editor > 96 + phoneGrip && width - controls > 96;
   const grip = adjustable ? phoneGrip : 4;

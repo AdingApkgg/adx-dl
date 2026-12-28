@@ -299,6 +299,7 @@ test("studio saves even unfinished simai locally, restores it, and publishes onl
   const original = setup(publish, "/me/charts/new?studio=1");
   const source = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: m.studio_source() }, { timeout: 4000 });
   const broken = "&title=Draft A\n&artist=Artist A\n&inote_5=(120){8}1,9,3,E";
+  fireEvent.click(screen.getByRole("button", { name: m.studio_raw() }));
   fireEvent.change(source, { target: { value: broken } });
   fireEvent.click(screen.getByText(new RegExp(m.studio_lane_invalid())));
   expect(source.selectionStart).toBe(broken.indexOf("9"));
@@ -313,6 +314,8 @@ test("studio saves even unfinished simai locally, restores it, and publishes onl
 
   const view = setup(publish, entry);
   const restored = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: m.studio_source() });
+  expect(restored.value).toBe("(120){8}1,9,3,E");
+  fireEvent.click(screen.getByRole("button", { name: m.studio_raw() }));
   expect(restored.value).toBe(broken);
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(m.studio_open());
   const fixed = broken.replace("9", "2");
@@ -343,8 +346,14 @@ test("grid edits, undo and difficulty creation preserve existing notation", asyn
   fireEvent.click(screen.getByRole("button", { name: m.studio_undo() }));
   expect(editor.value).toBe(original);
   fireEvent.click(screen.getByRole("button", { name: m.studio_redo() }));
+  const toggle = () => fireEvent.click(screen.getByRole("button", { name: m.studio_raw() }));
+  toggle();
   const master = editor.value;
+  expect(master).toContain("&inote_5=(120){8}\n4h[4:1],");
+  toggle();
   fireEvent.change(screen.getByRole("combobox", { name: m.studio_add() }), { target: { value: "4" } });
+  expect(editor.value).toBe(original);
+  toggle();
   expect(editor.value.startsWith(master)).toBe(true);
   expect(editor.value).toContain("&inote_4=(120)");
   expect(screen.getByRole<HTMLSelectElement>("combobox", { name: m.studio_difficulty() }).value).toBe("4");

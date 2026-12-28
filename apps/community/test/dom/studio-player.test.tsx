@@ -165,3 +165,39 @@ test("cursor following leaves playback and loops alone, hiding preview pauses wi
   expect(decode).toHaveBeenCalledOnce();
   expect(renderer.create).toHaveBeenCalledOnce();
 });
+
+test("studio waveform shares one decode, pins the selected beat, and preserves the sample across offsets", async () => {
+  const { decode, start } = setup();
+  const audio = new File(["click"], "click.wav");
+  const host = document.createElement("div");
+  const move = vi.fn(), setFirst = vi.fn();
+  const desk = {
+    host, cursor: 3, first: 0.25, following: true, editable: true, locked: false,
+    setFirst, setTempo: vi.fn(), setFollowing: vi.fn(), attach: vi.fn(), move, playing: vi.fn(),
+  };
+  const props = { chart, audio, durationMs: 16000, onLocate: vi.fn(), desk };
+  const view = render(<StudioPlayer {...props} />);
+  const wave = host.querySelector(".studio-wave")!;
+  const action = (selector: string) => fireEvent.click(host.querySelector(selector)!);
+  await waitFor(() => expect(slider().value).toBe("1.75"));
+  expect(wave.getAttribute("aria-valuenow")).toBe("0");
+  fireEvent.keyDown(wave, { key: "ArrowRight", shiftKey: true });
+  expect(move).toHaveBeenCalledWith(1.85, true);
+  action(".studio-sync");
+  move.mockClear();
+  fireEvent.keyDown(wave, { key: "ArrowLeft", altKey: true });
+  expect(move).not.toHaveBeenCalled();
+  action(".studio-align button:nth-child(2)");
+  expect(setFirst).toHaveBeenCalledWith(-0.901);
+  const adjusted = parseSimaiChart("&first=1.25\n&inote_4=(120){4}1,2,3,4,E", 4);
+  view.rerender(<StudioPlayer {...props} chart={adjusted} desk={{ ...desk, first: 1.25 }} />);
+  expect(Number(slider().value)).toBeCloseTo(0.849);
+  expect(wave.getAttribute("aria-valuenow")).toBe("99");
+  action(".studio-sync-play");
+  await waitFor(() => expect(start).toHaveBeenCalledOnce());
+  expect(start.mock.calls[0][1]).toBeCloseTo(0.099);
+  expect(move).not.toHaveBeenCalled();
+  action(".studio-sync");
+  await waitFor(() => expect(move).toHaveBeenCalled());
+  expect(decode).toHaveBeenCalledOnce();
+});

@@ -1,8 +1,9 @@
 import type { Chart, MirrorMode, Note } from "@lxns-network/maimai-chart-engine";
+import type { StudioCues } from "../author/studio-cues";
 import { ApiError, expectOk } from "@/shared/api-client";
 import type { ChartAssetRole, ChartDifficulty, ChartImportSummary } from "@/shared/charts";
 import { normalizeChartMaidata } from "@/shared/charts-maidata";
-import { PREVIEW_RATES, previewAudioStart } from "./chart-preview-controls";
+import { mediaOrigin, PREVIEW_RATES, previewAudioStart } from "./chart-preview-controls";
 import { loopPosition, normalizePreviewRange, type PreviewRange } from "./chart-preview-practice";
 
 type AssetUrl = (id: string, versionId: string, role: ChartAssetRole) => string;
@@ -27,6 +28,8 @@ type Options = PlaybackOptions & {
 } & ({ localAssets: LocalPreviewAssets; assetUrl?: never } | { localAssets?: undefined; assetUrl: AssetUrl });
 type StudioOptions = PlaybackOptions & {
   studio: Chart; localAssets: { audio?: Blob }; onAudioDuration(seconds: number): void;
+  /** The writing desk decodes the whole track once, even before the first Play gesture. */
+  waveform?: { decode(context: BaseAudioContext): Promise<AudioBuffer>; cues: StudioCues };
 };
 export type StudioPreviewPlayer = PreviewPlayer & {
   replaceChart(chart: Chart, duration: number): void;
@@ -36,6 +39,7 @@ export function createPreviewPlayer(options: Options): PreviewPlayer;
 export function createPreviewPlayer(options: StudioOptions): StudioPreviewPlayer;
 export function createPreviewPlayer(options: Options | StudioOptions): StudioPreviewPlayer {
   const { canvas } = options;
+  const wave = "studio" in options ? options.waveform : undefined;
   let duration = options.duration;
   const aborter = new AbortController();
   const loadAsset = async (role: ChartAssetRole, signal = aborter.signal) => {
@@ -52,6 +56,9 @@ export function createPreviewPlayer(options: Options | StudioOptions): StudioPre
   let speed = options.rate, volume = options.volume, mirror = options.mirror;
   let range: PreviewRange | null = null, loop = false;
   let chart: Chart | undefined = "studio" in options ? options.studio : undefined;
+  // An intro longer than the engine's lead-in still has a reachable start.
+  const minimum = () => wave && options.localAssets?.audio && chart ? Math.min(0, mediaOrigin(chart)) : 0;
+  const clampTime = (value: number) => Math.max(minimum(), Math.min(duration, value));
   let buildTimeline: typeof import("@lxns-network/maimai-chart-engine").TimingTimeline.fromChart | undefined;
   let renderer: import("@lxns-network/maimai-chart-engine").MainRenderer | undefined;
   let timeline: import("@lxns-network/maimai-chart-engine").TimingTimeline | undefined;
@@ -66,11 +73,11 @@ export function createPreviewPlayer(options: Options | StudioOptions): StudioPre
     return loop && range ? loopPosition(raw, range) : raw;
   };
   const render = () => { if (chart && timeline) renderer?.renderFrame(chart, timeline.beatFromMs(time * 1000), 4); };
-  const stopSource = () => { try { source?.stop(); } catch {} source?.disconnect(); source = undefined; sourceLoops = false; };
+  const stopSource = () => { wave?.cues.stop(); try { source?.stop(); } catch {} source?.disconnect(); source = undefined; sourceLoops = false; };
   const closeAudio = () => { stopSource(); gain?.disconnect(); gain = undefined; void context?.close().catch(() => {}); context = undefined; decoded = undefined; };
   const pause = () => {
     ++generation; wantsToPlay = false;
-    time = Math.max(0, Math.min(duration, current())); running = false;
+    time = clampTime(current()); running = false;
     cancelAnimationFrame(frame); stopSource(); renderer?.setIsPlaying(false);
     if (!disposed) { options.onPlaying(false); options.onPosition(time); render(); }
   };
@@ -91,8 +98,8 @@ export function createPreviewPlayer(options: Options | StudioOptions): StudioPre
     source = context.createBufferSource(); source.buffer = decoded;
     source.playbackRate.value = speed; source.connect(gain);
     if (loop && range) {
-      const mediaA = range.start - 240 / chart!.bpm + (chart!.firstMs ?? 0) / 1000;
-      const mediaB = range.end - 240 / chart!.bpm + (chart!.firstMs ?? 0) / 1000;
+      const mediaA = range.start - mediaOrigin(chart!);
+      const mediaB = range.end - mediaOrigin(chart!);
       // Native looping has no animation-frame gap. A range containing leading/trailing
       // silence needs the chart-clock fallback, since those samples aren't in this buffer.
       sourceLoops = mediaA >= 0 && mediaB <= decoded.duration;
@@ -101,39 +108,47 @@ export function createPreviewPlayer(options: Options | StudioOptions): StudioPre
     source.start(context.currentTime + delay, offset);
     if (loop && range && !sourceLoops) source.stop(context.currentTime + Math.max(0, range.end - time) / speed);
   };
+  const scheduleCues = () => {
+    if (wave && context) wave.cues.schedule(context, time, speed, loop && range ? range.end : duration);
+  };
   const tick = () => {
     if (disposed || !running) return;
     const at = clock();
     const raw = anchor + Math.max(0, at - started) * speed;
     const wrapped = loop && range && (raw >= range.end || raw < range.start);
-    time = wrapped && range ? loopPosition(raw, range) : Math.max(0, Math.min(duration, raw));
+    time = wrapped && range ? loopPosition(raw, range) : clampTime(raw);
     if (wrapped) {
+      wave?.cues.stop();
       anchor = time; started = at;
       if (!sourceLoops) { stopSource(); startSource(); }
     }
+    scheduleCues();
     render();
     const now = performance.now();
-    if (wrapped || now - lastUpdate >= 100 || time >= duration) { lastUpdate = now; options.onPosition(time); }
+    if (wrapped || now - lastUpdate >= (wave ? 32 : 100) || time >= duration) { lastUpdate = now; options.onPosition(time); }
     if (time >= duration) {
       running = false; wantsToPlay = false; stopSource(); renderer?.setIsPlaying(false); options.onPlaying(false);
     } else frame = requestAnimationFrame(tick);
   };
   const prepareAudio = () => {
-    if (!preparing && audio) preparing = (async () => {
-      context = new AudioContext(); gain = context.createGain(); gain.gain.value = volume; gain.connect(context.destination);
-      await context.resume();
-      if (disposed || !audio) return;
-      const bytes = audio; audio = undefined;
-      const buffer = await context.decodeAudioData(bytes);
-      if (disposed) return;
-      decoded = buffer;
-      if ("studio" in options) options.onAudioDuration(buffer.duration);
-    })().catch(() => { closeAudio(); audio = undefined; if (!disposed) options.onSilent(); });
+    if (!preparing && (audio || (wave && (options.localAssets?.audio || wave.cues.mode !== "off")))) {
+      preparing = (async () => {
+        context = new AudioContext(); gain = context.createGain(); gain.gain.value = volume; gain.connect(context.destination);
+        if (!wave) await context.resume();
+        if (disposed) return;
+        const bytes = audio; audio = undefined;
+        const buffer = wave && options.localAssets?.audio ? await wave.decode(context)
+          : bytes ? await context.decodeAudioData(bytes) : undefined;
+        if (disposed || !buffer) return;
+        decoded = buffer;
+        if ("studio" in options) options.onAudioDuration(buffer.duration);
+      })().catch(() => { closeAudio(); audio = undefined; if (!disposed) options.onSilent(); });
+    }
     return preparing ?? Promise.resolve();
   };
   const onVisibility = () => {
     // An explicit pause avoids invisible chart-clock advancement, including loops with silence.
-    if (document.hidden && loop && wantsToPlay) pause();
+    if (document.hidden && (loop || wave) && wantsToPlay) pause();
   };
   document.addEventListener("visibilitychange", onVisibility);
   const player: StudioPreviewPlayer = {
@@ -143,6 +158,7 @@ export function createPreviewPlayer(options: Options | StudioOptions): StudioPre
       // audio when the media offset or active playback window actually changes.
       const resync = chart?.bpm !== next.bpm || chart?.firstMs !== next.firstMs ||
         player.position() >= seconds || Boolean(loop && range && range.end > seconds);
+      const shift = wave && options.localAssets?.audio && chart ? mediaOrigin(next) - mediaOrigin(chart) : 0;
       const resume = wantsToPlay;
       if (resync) pause();
       duration = seconds;
@@ -150,7 +166,8 @@ export function createPreviewPlayer(options: Options | StudioOptions): StudioPre
       timeline = buildTimeline?.(chart);
       if (range && range.end > duration) range = normalizePreviewRange(range, duration);
       if (resync) {
-        time = Math.min(time, duration);
+        // Keep the sample under the playhead fixed while &first / BPM moves the notes.
+        time = clampTime(time + shift);
         if (loop && range && (time < range.start || time >= range.end)) time = range.start;
         options.onPosition(time);
       }
@@ -162,8 +179,11 @@ export function createPreviewPlayer(options: Options | StudioOptions): StudioPre
       wantsToPlay = true; options.onPlaying(true);
       const attempt = ++generation;
       if (loop && range && (time < range.start || time >= range.end)) time = range.start;
-      else if (time >= duration) time = 0;
-      await prepareAudio();
+      else if (time >= duration) time = minimum();
+      const prepared = prepareAudio();
+      // Unlock iOS audio in the user's gesture, before awaiting the decoder.
+      if (wave && context?.state === "suspended") void context.resume().catch(() => {});
+      await prepared;
       if (disposed || attempt !== generation || !wantsToPlay) return;
       if (context) {
         try { await context.resume(); }
@@ -171,13 +191,13 @@ export function createPreviewPlayer(options: Options | StudioOptions): StudioPre
       }
       if (disposed || attempt !== generation || !wantsToPlay) return;
       anchor = time; started = clock(); running = true;
-      renderer?.setIsPlaying(true); startSource(); options.onPlaying(true); frame = requestAnimationFrame(tick);
+      renderer?.setIsPlaying(true); startSource(); scheduleCues(); options.onPlaying(true); frame = requestAnimationFrame(tick);
     },
     pause,
-    position: () => Math.max(0, Math.min(duration, current())),
+    position: () => clampTime(current()),
     seek(seconds) {
       if (disposed || exporting || !Number.isFinite(seconds)) return;
-      const resume = wantsToPlay; pause(); time = Math.max(0, Math.min(duration, seconds));
+      const resume = wantsToPlay; pause(); time = clampTime(seconds);
       if (loop && range && (time < range.start || time >= range.end)) { loop = false; options.onLoopDisabled(); }
       render(); options.onPosition(time);
       if (resume && time < duration) void player.play();
@@ -274,6 +294,7 @@ export function createPreviewPlayer(options: Options | StudioOptions): StudioPre
     }
     async function loadAudio() {
       try {
+        if (wave) { void prepareAudio(); return; }
         const bytes = await (await loadAsset("audio")).arrayBuffer();
         if (disposed) return;
         audio = bytes;
@@ -288,6 +309,12 @@ export function createPreviewPlayer(options: Options | StudioOptions): StudioPre
       ("studio" in options ? options.localAssets.audio : options.summary.audio) ? loadAudio() : null,
     ]);
     if (disposed) return;
+    if (wave && options.localAssets?.audio) {
+      // The chart may have changed while loading the renderer. Resolve
+      // sample zero using the current map, independent of render timing.
+      time = clampTime(mediaOrigin(chart));
+      render(); options.onPosition(time);
+    }
     ready = true; options.onReady(true);
   })().catch(failure => {
     if (!disposed) { options.onReady(false); options.onError(failure); dispose(); }

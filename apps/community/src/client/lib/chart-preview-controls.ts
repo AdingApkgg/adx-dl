@@ -3,8 +3,12 @@ export function previewPosition(anchor: number, elapsed: number, rate: number, d
   return Math.max(0, Math.min(duration, anchor + Math.max(0, elapsed) * rate));
 }
 /** Source offsets are media seconds; scheduling delay is wall-clock seconds. */
+export function mediaOrigin(chart: { bpm: number; firstMs?: number }) {
+  return 240 / chart.bpm - (chart.firstMs ?? 0) / 1000;
+}
+
 export function previewAudioStart(chartSeconds: number, bpm: number, firstMs: number, rate: number): { delay: number; offset: number } {
-  const offset = chartSeconds - 240 / bpm + firstMs / 1000;
+  const offset = chartSeconds - mediaOrigin({ bpm, firstMs });
   return { delay: Math.max(0, -offset) / rate, offset: Math.max(0, offset) };
 }
 export function previewTime(seconds: number): string {

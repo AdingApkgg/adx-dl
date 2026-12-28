@@ -1,0 +1,209 @@
+.simai-scorebar:empty { display: none; }
+.simai-scorebar {
+  min-width: 0;
+  position: relative;
+  z-index: 3;
+  container: scorebar / inline-size;
+}
+.studio-timing-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  font-size: .8125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--foreground);
+  padding-block-start: .25rem;
+  border-top: 1px solid var(--border);
+  gap: .25rem;
+}
+.studio-wave {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: clamp(4.75rem, 9.5dvh, 7rem);
+  border-radius: .625rem;
+  background: linear-gradient(180deg, #18283f, #0d192a);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.studio-wave:active { cursor: grabbing; }
+.studio-wave:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.studio-timing-tools, .studio-offset, .studio-zoom, .studio-cues, .studio-tools-wide,
+.studio-sync-head, .studio-sync-groups, .studio-fine, .studio-align, .studio-taps {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: .25rem;
+}
+.studio-timing-bar button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: .25rem;
+  min-width: 2.25rem;
+  min-height: 2.25rem;
+  padding: .25rem .5rem;
+  border-radius: .5rem;
+  white-space: nowrap;
+  font-weight: 500;
+  line-height: 1.2;
+}
+.studio-timing-bar button svg { width: 1.125rem; height: 1.125rem; flex-shrink: 0; }
+.studio-timing-bar button:disabled { opacity: .45; }
+.studio-timing-bar :is(.studio-track-file, .studio-zoom, .studio-offset, .studio-sync, .studio-fine button, .studio-align button, .studio-taps button) {
+  background: var(--muted);
+}
+.studio-timing-bar :is(.studio-example, .studio-tap, button[aria-pressed=true], button[aria-expanded=true]) {
+  color: var(--text-color-kumo-link);
+  background: var(--simai-selected);
+  font-weight: 600;
+}
+.studio-timing-bar .studio-track-file {
+  max-width: min(22%, 18rem);
+  min-width: 2.5rem;
+  padding-inline: .625rem;
+}
+.studio-track-file span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.studio-tools-wide { margin-inline-start: auto; gap: .75rem; }
+.studio-zoom, .studio-offset { border-radius: .5rem; gap: 0; }
+.studio-offset > span { color: var(--muted-foreground); padding-inline-start: .75rem; }
+.studio-offset button:nth-child(3) { min-width: 4.25rem; font-weight: 600; }
+.studio-zoom button:nth-child(2) { min-width: 3rem; padding-inline: 0; }
+.studio-tools-small { display: none; }
+.studio-sync-panel {
+  position: absolute;
+  bottom: calc(100% + .375rem);
+  inset-inline-end: 0;
+  width: min(100%, 45rem);
+  max-height: min(54dvh, 28rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--card);
+  box-shadow: 0 4px 28px #071a3829;
+  border: 1px solid var(--border);
+  border-radius: .875rem;
+  padding: .625rem;
+}
+.studio-sync-head { gap: .5rem; margin-block-end: .375rem; }
+.studio-sync-head strong { flex-shrink: 0; font-size: .9375rem; }
+.studio-sync-head p { color: var(--muted-foreground); font-size: .8125rem; }
+.studio-sync-head button:last-child { margin-inline-start: auto; }
+.studio-sync-head .studio-sync-play {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+}
+.studio-sync-groups { flex-wrap: wrap; gap: .5rem; }
+.studio-sync-groups > div { justify-content: center; flex: 1 0 auto; }
+.studio-fine label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .1875rem;
+  padding-inline: .375rem;
+  border: 1px solid var(--border);
+  border-radius: .5rem;
+  color: var(--muted-foreground);
+  min-height: 2.75rem;
+}
+.studio-fine label:focus-within { outline: 2px solid var(--primary); }
+.studio-fine input { width: 5rem; text-align: end; font-size: 1rem; color: var(--foreground); background: transparent; outline: none; }
+.studio-sync-groups button { min-height: 2.75rem; min-width: 2.75rem; }
+.studio-taps .studio-tap { flex: 1; min-width: 7.5rem; }
+.studio-taps button:last-child, .studio-align button { flex: 1; }
+@media (hover: hover) {
+  .studio-timing-bar button:not(:disabled):hover { color: var(--text-color-kumo-link); background: var(--simai-selected); }
+}
+@media (pointer: coarse) {
+  .studio-timing-bar button { min-height: 2.75rem; min-width: 2.75rem; }
+}
+@container scorebar (width < 64rem) {
+  .studio-timing-tools > .studio-offset > span, .studio-tools-wide .studio-cues svg { display: none; }
+  .studio-timing-tools > .studio-track-file { max-width: 7.5rem; }
+  .studio-tools-wide { gap: .125rem; }
+}
+@container scorebar (width < 56rem) {
+  .studio-timing-tools > .studio-offset { display: none; }
+}
+@container scorebar (width < 46rem) {
+  .studio-timing-tools > .studio-track-file span { display: none; }
+  .studio-timing-bar button { padding-inline: .375rem; }
+}
+@container scorebar (width < 42rem) {
+  .studio-timing-tools > .studio-tools-wide { display: none; }
+  .studio-timing-tools > .studio-follow { margin-inline-start: auto; }
+  .studio-sync-groups > .studio-tools-small { display: flex; align-items: center; justify-content: space-between; width: 100%; }
+}
+.simai-studio[data-compact=true] .studio-timing-bar {
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding-block-start: 0;
+  border: 0;
+}
+.simai-studio[data-compact=true] .studio-wave {
+  grid-row: 1;
+  grid-column: 1;
+  height: 4rem;
+  align-self: center;
+}
+.simai-studio[data-compact=true] .studio-timing-tools { grid-column: 2; gap: .125rem; }
+.simai-studio[data-compact=true] .studio-timing-tools > :is(.studio-offset, .studio-tools-wide) { display: none; }
+.simai-studio[data-compact=true] .studio-timing-tools > button {
+  flex-direction: column;
+  gap: .1875rem;
+  min-width: 2.75rem;
+  min-height: 3rem;
+  padding-inline: .25rem;
+  font-size: .75rem;
+}
+.simai-studio[data-compact=true] .studio-timing-tools > .studio-track-file span { display: none; }
+.simai-studio[data-compact=true] .studio-timing-tools > .studio-example {
+  white-space: normal;
+  max-width: 3.75rem;
+  overflow-wrap: anywhere;
+}
+.simai-studio[data-compact=true] .studio-sync-groups > .studio-tools-small {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+.studio-timing-bar[data-open=true] .studio-offset { visibility: hidden; }
+.studio-timing-tools .studio-return:disabled { display: none; }
+.simai-studio[data-compact=true] .studio-timing-bar[data-audio=true] .studio-return:disabled { display: inline-flex; }
+.simai-studio[data-compact=true] .studio-timing-bar:has(.studio-example) .studio-track-file { display: none; }
+.simai-studio[data-compact=true] .studio-timing-bar:has(.studio-example) .studio-tools-small .studio-track-file { display: inline-flex; }
+@media (pointer: fine) and (min-width: 64rem) {
+  .simai-studio[data-compact=false] .studio-wave { height: clamp(4rem, 9dvh, 6.5rem); }
+  .simai-studio[data-compact=false] .studio-timing-bar { gap: .1875rem; padding-block-start: .1875rem; }
+}
+.simai-studio[data-compact=true] .studio-timing-bar[data-audio=true] .studio-timing-tools > .studio-track-file { display: none; }
+.simai-studio[data-compact=true] .studio-sync-panel { width: 100%; }
+.studio-tools-small .studio-track-file { max-width: 11rem; }
+@container scorebar (width < 35rem) {
+  .studio-sync-panel { padding: .375rem; }
+  .studio-sync-head { gap: .375rem; margin-block-end: .125rem; }
+  .studio-sync-head strong { display: none; }
+  .studio-sync-head p { font-size: .75rem; line-height: 1.35; }
+  .studio-sync-groups { gap: .3125rem; }
+  .studio-sync-groups .studio-fine { width: 100%; gap: .125rem; }
+  .studio-fine label { min-width: 0; flex: 1; }
+  .studio-fine input { min-width: 0; width: 100%; max-width: 7rem; }
+  .studio-tools-small .studio-track-file span, .studio-tools-small .studio-cues svg { display: none; }
+  .studio-tools-small { flex-wrap: wrap; gap: .125rem; }
+  .studio-sync-groups .studio-align { flex: 1 0 100%; }
+  .studio-tools-small .studio-zoom button { min-width: 2.75rem; }
+  .studio-tools-small .studio-cues { flex: 1; justify-content: center; gap: .125rem; }
+  .studio-tools-small .studio-cues button { padding-inline: .25rem; }
+}
+@media (max-height: 32rem) {
+  .simai-studio[data-compact=true] .studio-wave { height: 3rem; }
+  .simai-studio[data-compact=true] .studio-sync-panel { max-height: calc(100dvh - 8rem); }
+}
+@container studio (height < 35rem) {
+  .simai-studio[data-compact=true] .studio-wave { height: 3rem; }
+}
+@container studio (height < 18rem) {
+  .simai-studio[data-keyboard=true] .simai-scorebar { display: none; }
+}

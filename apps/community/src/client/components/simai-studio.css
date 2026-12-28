@@ -205,6 +205,7 @@ html:has(.simai-studio) { scroll-padding-block: 0; }
 .simai-clock label { flex: 1 0 6rem; }
 .simai-source-pane { grid-template-rows: minmax(0, 1fr) auto; gap: .5rem; }
 .simai-code {
+  container: score / size;
   position: relative;
   display: flex;
   min-width: 0;
@@ -213,6 +214,15 @@ html:has(.simai-studio) { scroll-padding-block: 0; }
   background: var(--background);
   border-radius: var(--radius-lg, .5rem);
   overflow: hidden;
+}
+.simai-code .simai-hint { display: none; pointer-events: none; }
+@container score (height >= 15rem) and (width >= 14rem) {
+  .simai-code .simai-hint {
+    display: block;
+    position: absolute;
+    inset-inline: 3rem .75rem;
+    inset-block-end: .75rem;
+  }
 }
 .simai-code:focus-within { outline: 2px solid var(--primary); outline-offset: 1px; }
 .simai-code[data-highlight=true]::before {
@@ -255,6 +265,24 @@ html:has(.simai-studio) { scroll-padding-block: 0; }
   outline: none;
 }
 .simai-code .simai-text textarea { overflow: auto; }
+.simai-text { overflow: hidden; }
+.simai-current-note {
+  pointer-events: none;
+  position: absolute;
+  font: 1rem/1.6 ui-monospace, SFMono-Regular, Consolas, monospace;
+  inset-inline-start: calc(.75rem + var(--note-column) * 1ch - var(--source-scroll-x, 0px));
+  inset-block-start: calc(.75rem + var(--active-line) * 1.6rem - var(--source-scroll, 0px));
+  inline-size: calc(var(--note-length) * 1ch);
+  block-size: 1.6rem;
+  background: #ffac253d;
+  border-block-end: 2px solid #e89509;
+  border-radius: .125rem;
+}
+.simai-symbols .simai-file-mode { width: auto; gap: .25rem; }
+@container editor (width <= 27rem) {
+  .simai-current-note { inset-inline-start: calc(.5rem + var(--note-column) * 1ch - var(--source-scroll-x, 0px)); }
+  .simai-file-mode span { display: none; }
+}
 .simai-code[data-highlight=true] textarea { color: transparent; caret-color: var(--foreground); }
 .simai-code pre { pointer-events: none; }
 .simai-code pre [data-token="&"] { color: var(--primary); }
@@ -457,7 +485,12 @@ html:has(.simai-studio) { scroll-padding-block: 0; }
   }
   .simai-snippets { scrollbar-width: none; }
 }
-.community-draft-panel.simai-studio[data-keyboard=true] { min-block-size: 14rem; grid-template-rows: minmax(0, 1fr); }
+.community-draft-panel.simai-studio[data-keyboard=true] {
+  min-block-size: 14rem;
+  grid-template-rows: minmax(0, 1fr);
+  padding-block: .125rem;
+  gap: .25rem;
+}
 .simai-studio[data-keyboard=true] .simai-title { display: none; }
 
 /* On short landscape phones put controls alongside the surface. The site
@@ -535,7 +568,7 @@ html:has(.simai-studio) { scroll-padding-block: 0; }
 
 /* Browser bars can leave under 320px in landscape. Keep the editor toolbar
    visible and the site header reachable by scrolling past the workspace. */
-@media (height < 20rem) and (35.5rem <= width < 64rem) {
+@media (height < 22.75rem) and (35.5rem <= width < 64rem) {
   .community-kumo .community-shell:has(.simai-studio) .community-header { order: 1; position: static; }
 }
 
@@ -560,6 +593,17 @@ html:has(.simai-studio) { scroll-padding-block: 0; }
   .community-draft-panel.simai-studio { gap: .125rem; padding-block: .125rem; }
 }
 
+/* Let the bottom navigation follow the workspace in document flow on
+   very short phones. Keep the draggable grip and full-size pad keys. */
+@media (max-width: 35.49rem) and (max-height: 43.75rem) {
+  .community-kumo .community-shell:has(.simai-studio) { --community-bottom-space: env(safe-area-inset-bottom, 0px); }
+  .community-shell:has(.simai-studio) .community-bottom-nav { position: static; }
+}
+@media (pointer: fine) {
+  .community-draft-panel.simai-studio[data-compact=false] { gap: .25rem; padding-block: .3125rem; }
+  .simai-studio[data-compact=false] :is(.simai-title, .simai-difficulty) { padding-block-end: .25rem; }
+  .simai-studio[data-compact=false] .simai-source-pane { gap: .25rem; }
+}
 /* Portrait phones use a single live player above the editing surface. Both
    layouts size the canvas through the same viewport and ResizeObserver. */
 .community-draft-panel.simai-studio[data-compact=true] { container: studio editor / size; }
@@ -822,10 +866,10 @@ html:has(.simai-studio) { scroll-padding-block: 0; }
 
   /* Some landscape keyboards leave only three rows of touch targets. */
   .community-draft-panel.simai-studio[data-keyboard=true] { min-block-size: 9.5rem; }
-  @container studio (height < 15rem) {
+  @container studio (height < 21.875rem) {
     .simai-dock .simai-tempo { display: none; }
   }
-  @container studio (height < 12rem) {
+  @container studio (height < 12.5rem) {
     .simai-difficulty > :not(.simai-modes),
     .studio-player[data-inline=true] .studio-player-controls button:not(.studio-player-toggle) { display: none; }
     .simai-feedback { max-block-size: 1.5rem; margin-block-start: 0; }

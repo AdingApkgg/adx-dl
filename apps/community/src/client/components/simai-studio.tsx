@@ -1,11 +1,13 @@
-import { type CSSProperties, type KeyboardEvent, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { type CSSProperties, type KeyboardEvent, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { localizeHref } from "@/paraglide/runtime.js";
 import { m } from "@/paraglide/messages.js";
 import { CHART_AUDIO_ACCEPT } from "@/shared/chart-audio";
 import type { ChartDifficulty } from "@/shared/charts";
 import { cellAtChartTime, cellAtOffset, trackAtOffset } from "../author/studio-analysis";
-import { addDifficulty, blankStudio, type Edit, fieldValue, openingClock, placeNote, setField, setOpeningClock, slots, type StudioDocument } from "../author/studio-document";
+import { addDifficulty, blankStudio, type Edit, editBody, fieldValue, openingClock, openingPosition, placeNote, scoreBody, setField, setOpeningClock, setTrackTempo, slots, type StudioDocument } from "../author/studio-document";
+import { timingExample } from "../author/studio-example";
+import { nearestCell } from "../author/studio-timing";
 import { packStudioArchive, readStudioArchive, readStudioSource, validateStudioMedia } from "../author/studio-files";
 import { useStudioAnalysis } from "../author/use-studio-analysis";
 import { errorCodeOf } from "../lib/auth-errors";
@@ -15,7 +17,7 @@ import { publicDifficultyName } from "./public-chart-card";
 import { StudioGrid } from "./studio-grid";
 import { StudioDivider, StudioPresets, usePreviewSplit, useStudioLayout } from "./studio-layout";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "./ui/sheet";
-import { StudioPlayer } from "./studio-player";
+import { type StudioCommands, StudioPlayer } from "./studio-player";
 import { revealCaret, StudioSource } from "./studio-source";
 import { Alert } from "./ui/alert";
 import { Button } from "./ui/button";
@@ -82,19 +84,22 @@ export default function SimaiStudio({ value, onChange, onApply, onSave, onCancel
   const [previewOpen, setPreviewOpen] = useState(true);
   const inline = layout.compact && !layout.watch && previewOpen;
   const followEdit = useRef(false);
-  const [mode, setMode] = useState<"source" | "grid" | "pad">();
+  const [host, setHost] = useState<HTMLDivElement | null>(null);
+  const [following, setFollowing] = useState(true);
+  const [playing, setPlaying] = useState(false);
+  const [raw, setRaw] = useState(false);
+  const commands = useRef<StudioCommands>(null);
+  const moving = useRef(false);
+  const [mode, setMode] = useState<"source" | "grid" | "pad">("source");
   const grid = mode === "grid" || mode === "pad";
-  useLayoutEffect(() => {
-    if (layout.measured && mode === undefined) {
-      setMode(layout.compact && source === blankStudio().source ? "pad" : "source");
-    }
-  }, [layout.measured, layout.compact, mode, source]);
   const [projection, setProjection] = useState<ReturnType<typeof placeNote>>(null);
-  const [offset, setOffset] = useState(() => Math.max(0, source.indexOf(",")));
+  const [initial] = useState(() => openingPosition(source));
+  const [offset, setOffset] = useState(initial.offset);
   const [priorOffset, setPriorOffset] = useState(offset);
-  const [slot, setSlot] = useState<ChartDifficulty>();
+  const [slot, setSlot] = useState<ChartDifficulty | undefined>(initial.slot);
   const [seek, setSeek] = useState<{ ms: number; play?: boolean; follow?: boolean }>();
-  const { pending, analysis, analyzedSource } = useStudioAnalysis(source, grid);
+  const [documentId, setDocumentId] = useState(0);
+  const { pending, analysis, analyzedSource } = useStudioAnalysis(source, grid, documentId);
   const tracks = analysis?.difficulties ?? [];
   const projected = pending && projection?.next.source === source ? projection.track : undefined;
   const track = projected ?? (analysis && !pending ? trackAtOffset(analysis, offset) : undefined) ??
@@ -107,7 +112,15 @@ export default function SimaiStudio({ value, onChange, onApply, onSave, onCancel
   const surface = showGrid && mode ? mode : "source";
   const preview = usePreviewSplit(layout, surface);
   const clock = track && !pending ? openingClock(source, track.start) : null;
-  const currentSlot = track?.difficulty ?? 5;
+  const currentSlot = track?.difficulty ?? slot ?? 5;
+  const section = useMemo(() => scoreBody(source, currentSlot), [source, currentSlot]);
+  const body = !raw && section && offset >= section.start && offset <= section.end ? section : null;
+  const base = body?.start ?? 0;
+  const localOffset = offset - base;
+  const emptyScore = source === blankStudio().source;
+  const canExample = emptyScore && !media.audio && !media.cover && !media.video;
+  const parsedFirst = Number(fieldValue(source, "first"));
+  const first = Number.isFinite(parsedFirst) ? parsedFirst : 0;
   const remaining = slots.filter(number => !tracks.some(row => row.difficulty === number));
 
   // A text edit can change the timing map. Follow the caret only once the
@@ -115,8 +128,8 @@ export default function SimaiStudio({ value, onChange, onApply, onSave, onCancel
   useEffect(() => {
     if (!followEdit.current || pending) return;
     followEdit.current = false;
-    if (cell) setSeek({ ms: cell.chartSeconds * 1000, follow: true });
-  }, [pending, cell, source]);
+    if (cell && !media.audio) setSeek({ ms: cell.chartSeconds * 1000, follow: true });
+  }, [pending, cell, source, media.audio]);
 
   useEffect(() => () => active.current?.abort(), []);
   useEffect(() => { if (!pending) setProjection(null); }, [pending]);
@@ -134,25 +147,52 @@ export default function SimaiStudio({ value, onChange, onApply, onSave, onCancel
     const field = textarea.current;
     if (!field) return;
     if (restore.current === null) {
-      // Opening a score or changing metadata moves the browser caret to EOF.
-      // Synchronize it without stealing focus or cancelling a text selection.
-      if (document.activeElement !== field && field.selectionStart !== offset) field.setSelectionRange(offset, offset);
+      // Following must not focus the field or open a software keyboard.
+      if (moving.current || (document.activeElement !== field && field.selectionStart !== localOffset)) {
+        field.setSelectionRange(localOffset, localOffset);
+        revealCaret(field);
+      }
+      moving.current = false;
       return;
     }
-    const next = restore.current;
+    const next = Math.max(0, restore.current - base);
     restore.current = null;
+    moving.current = false;
     field.focus({ preventScroll: true });
     field.setSelectionRange(next, next);
     revealCaret(field);
   });
 
   function cursor(next: number) {
-    if (next !== offset && track && !pending) {
+    if (!media.audio && next !== offset && track && !pending) {
       const point = cellAtOffset(track, next);
       if (point && point !== cell) setSeek({ ms: point.chartSeconds * 1000, follow: true });
     }
     setOffset(next);
     if (analysis && !pending) setSlot(trackAtOffset(analysis, next)?.difficulty ?? track?.difficulty);
+  }
+
+  function moveToTime(time: number, nearest: boolean) {
+    if (disabled || pending || !track || project || confirm) return;
+    const point = nearest ? nearestCell(track, time) : cellAtChartTime(track, time);
+    if (!point) return;
+    const prefix = /^(?:\s|\([\d.]+\)|\{[\d.]+\})*/.exec(source.slice(point.start, point.end))![0];
+    const next = point.start + prefix.length;
+    if (next === offset) return;
+    moving.current = !showGrid;
+    setOffset(next);
+  }
+
+  function seekCursor(local: number) {
+    if (!analysis || pending) return;
+    const next = local + base;
+    const target = trackAtOffset(analysis, next);
+    const point = target && cellAtOffset(target, next);
+    if (point) setSeek({ ms: point.chartSeconds * 1000 });
+  }
+
+  function freeCursor() {
+    if (playing && following) setFollowing(false);
   }
 
   function locate(next: number) {
@@ -163,13 +203,14 @@ export default function SimaiStudio({ value, onChange, onApply, onSave, onCancel
     // Re-select even if the playhead is already on the active cell.
     if (!layout.watch && !showGrid && next === offset && textarea.current) {
       textarea.current.focus({ preventScroll: true });
-      textarea.current.setSelectionRange(next, next);
+      textarea.current.setSelectionRange(next - base, next - base);
       restore.current = null;
     }
   }
 
   function change(next: Edit, typed = false, focus = !typed && !showGrid) {
     if (disabled || next.source === source) return;
+    if (typed && !project) freeCursor();
     const stack = history.current;
     if (!typed || Date.now() - stack.typedAt > 550) push(stack.undo, { source, offset });
     stack.typedAt = typed ? Date.now() : 0;
@@ -202,8 +243,19 @@ export default function SimaiStudio({ value, onChange, onApply, onSave, onCancel
   }
 
   function shortcut(event: KeyboardEvent) {
-    if (disabled || event.nativeEvent.isComposing || !(event.ctrlKey || event.metaKey) || event.altKey) return;
+    if (disabled || event.nativeEvent.isComposing || event.altKey || project || confirm) return;
     const key = event.key.toLowerCase();
+    const control = event.ctrlKey || event.metaKey;
+    if (event.target === textarea.current && event.shiftKey &&
+      ((!control && key === " ") || (control && ["x", "c", "enter"].includes(key)))) {
+      event.preventDefault();
+      if (event.repeat) return;
+      if (key === "enter") commands.current?.stop();
+      else if (key === "c") commands.current?.playStop();
+      else commands.current?.toggle();
+      return;
+    }
+    if (!control) return;
     if (key === "s") { event.preventDefault(); if (dirty) onSave(); }
     if (key === "enter") {
       event.preventDefault();
@@ -242,12 +294,30 @@ export default function SimaiStudio({ value, onChange, onApply, onSave, onCancel
       history.current = { undo: [], redo: [], typedAt: 0 };
       layout.setWatch(false);
       setMode("source");
-      setSlot(undefined);
+      setRaw(false);
+      setDocumentId(id => id + 1);
+      const opening = openingPosition(next.source);
+      setSlot(opening.slot);
       followEdit.current = true;
       setSeek(undefined);
-      setOffset(Math.max(next.source.indexOf(","), 0));
+      setOffset(opening.offset);
       onChange(next);
     });
+  }
+
+  function example() {
+    if (!canExample || disabled) return;
+    const sample = timingExample(m.studio_demo_title());
+    history.current = { undo: [], redo: [], typedAt: 0 };
+    setDocumentId(id => id + 1);
+    setFollowing(true);
+    setMode("source");
+    setRaw(false);
+    setSlot(5);
+    setSeek(undefined);
+    setOffset(openingPosition(sample.source).offset);
+    setPreviewOpen(true);
+    onChange(sample);
   }
 
   function pack(apply: boolean) {
@@ -344,6 +414,8 @@ export default function SimaiStudio({ value, onChange, onApply, onSave, onCancel
               <p className="simai-hint">{m.studio_grid_hint()} {m.studio_locked()}</p>
               <p className="simai-hint">{m.studio_pad_hint()}</p>
               <p className="simai-hint">{m.studio_shortcuts()}</p>
+              <p className="simai-hint">{m.studio_writing_hint()}</p>
+              <p className="simai-hint">{m.studio_wave_hint()}</p>
             </details>
             <div className="simai-row simai-project-actions">
               <Button type="button" variant="outline" onClick={() => { setProject(false); setConfirm("cancel"); }}>{m.studio_close()}</Button>
@@ -377,7 +449,7 @@ export default function SimaiStudio({ value, onChange, onApply, onSave, onCancel
               const row = tracks.find(entry => entry.difficulty === Number(event.target.value))!;
               const next = row.cells[0]?.start ?? row.start;
               setSlot(row.difficulty);
-              setSeek({ ms: 0 });
+              setSeek(media.audio ? undefined : { ms: 0 });
               if (showGrid && row.cells.length) setOffset(next);
               else locate(next);
             }}>
@@ -401,16 +473,29 @@ export default function SimaiStudio({ value, onChange, onApply, onSave, onCancel
             const update = placeNote(source, track, index, lane, tool, advance);
             if (!update) return;
             setProjection(update);
+            freeCursor();
             setSeek({ ms: track.cells[index].chartSeconds * 1000, follow: true });
             change(update.next);
           }} locate={(point, show) => {
+            freeCursor();
             if (show) locate(point.start);
             else { cursor(point.start); setSeek({ ms: point.chartSeconds * 1000, follow: true }); }
-          }} /> : <StudioSource source={source} offset={offset} textarea={textarea} edit={change} onCursor={cursor} disabled={disabled} />}
+          }} /> : <StudioSource source={body ? source.slice(body.start, body.end) : source}
+            empty={!!body && emptyScore} importSource={file => emptyScore ? open(file) : setConfirm(file)}
+            offset={localOffset} textarea={textarea} disabled={disabled} following={following && playing}
+            raw={!body} toggleRaw={section ? () => {
+              setRaw(!!body);
+              if (!body && (offset < section.start || offset > section.end)) setOffset(section.start);
+              moving.current = true;
+            } : undefined}
+            edit={(edit, typed) => {
+              if (body && /^\s*&[^=\n]+=/m.test(edit.source)) setRaw(true);
+              change(body ? editBody(source, body, edit) : edit, typed);
+            }}
+            onCursor={local => cursor(local + base)} onSeek={seekCursor} onInteract={freeCursor} />}
         <div className="simai-feedback">
           {!project && (error || problem) ? <Alert role="alert" variant="destructive">{error || problem}</Alert> : null}
           {!pending && !analysis ? <Alert role="alert">{m.author_analysis_failed()}</Alert> : null}
-          {!pending && analysis && !canApply && !issues.length && !showGrid ? <p className="simai-hint">{m.studio_empty()}</p> : null}
           {!pending && issues.length > 0 ? <ul className="simai-issues" aria-label={m.chart_warnings()}>
             {issues.map((issue, index) => <li key={index}>
               <button type="button" disabled={issue.offset === undefined} onClick={() => locate(issue.offset!)}>
@@ -448,10 +533,24 @@ export default function SimaiStudio({ value, onChange, onApply, onSave, onCancel
         onExpand={inline ? () => layout.setWatch(true) : undefined}
         onBack={layout.watch ? () => layout.setWatch(false) : undefined}
         chart={track?.chart ?? null} durationMs={track?.durationMs ?? 0} audio={media.audio}
+        commands={commands}
+        desk={{
+          host, cursor: cell?.chartSeconds, first, following, setFollowing, playing: setPlaying, move: moveToTime,
+          locked: disabled || !!analysis?.legacy, editable: !disabled && !pending && !!section,
+          setFirst: seconds => change(setField(source, offset, "first", String(seconds)), false, false),
+          setTempo: bpm => {
+            const next = setTrackTempo(source, offset, currentSlot, bpm);
+            if (next) change(next, false, false);
+          },
+          example: canExample ? example : undefined,
+          attach: file => attach("audio", file),
+        }}
         seek={seek} onLocate={ms => {
           if (track && !pending) locate(cellAtChartTime(track, ms / 1000)?.start ?? track.start);
         }} />
     </div>
+
+    <div ref={setHost} className="simai-scorebar" />
 
     <ConfirmationDialog open={!!confirm} onOpenChange={next => { if (!next) setConfirm(null); }}
       title={confirm === "cancel" ? m.studio_close() : m.studio_import()}

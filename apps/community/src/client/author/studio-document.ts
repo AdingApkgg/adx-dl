@@ -23,6 +23,37 @@ function fieldMatch(source: string, key: Field | `inote_${ChartDifficulty}`) {
   return new RegExp(`^[ \\t]*&[ \\t]*${key}[ \\t]*=`, "im").exec(source);
 }
 
+// Calculate the editable slice synchronously. The parser may still be working
+// on an older revision when the next keystroke arrives.
+export function scoreBody(source: string, slot: ChartDifficulty) {
+  const header = fieldMatch(source, `inote_${slot}`);
+  if (!header) return null;
+  const start = header.index + header[0].length;
+  const next = /\n[ \t]*&/g;
+  next.lastIndex = start;
+  const end = next.exec(source)?.index ?? source.length;
+  return { start, end };
+}
+
+// Titles and artists can contain commas. Start at the first populated
+// difficulty, keeping the empty first cell of a new chart writable.
+export function openingPosition(source: string) {
+  let first: { offset: number; slot: ChartDifficulty } | undefined;
+  for (const header of source.matchAll(/^[ \t]*&[ \t]*inote_([1-7])[ \t]*=/gim)) {
+    const slot = Number(header[1]) as ChartDifficulty;
+    const start = header.index + header[0].length;
+    first ??= { offset: start, slot };
+    const prefix = /^(?:\s|\([\d.]+\)|\{[\d.]+\})*/.exec(source.slice(start))![0];
+    const offset = start + prefix.length;
+    if (offset < source.length && source[offset] !== "&") return { offset, slot };
+  }
+  return first ?? { offset: Math.max(0, source.indexOf(",")), slot: undefined };
+}
+
+export function editBody(source: string, body: { start: number; end: number }, next: Edit): Edit {
+  return { source: source.slice(0, body.start) + next.source + source.slice(body.end), offset: body.start + next.offset };
+}
+
 export function fieldValue(source: string, key: Field) {
   const match = fieldMatch(source, key);
   if (!match) return "";
@@ -104,6 +135,20 @@ export function setOpeningClock(source: string, clock: NonNullable<ReturnType<ty
     !/^\d+$/.test(divisor) || !(Number(divisor) > 0) || !Number.isSafeInteger(Number(divisor))) return null;
   const replacement = `(${bpm}){${divisor}}`;
   return { source: source.slice(0, clock.start) + replacement + source.slice(clock.end), offset: clock.start + replacement.length };
+}
+
+/** Tap BPM affects only the opening tempo of the selected difficulty. */
+export function setTrackTempo(source: string, offset: number, slot: ChartDifficulty, bpm: number): Edit | null {
+  const body = scoreBody(source, slot);
+  if (!body || !Number.isFinite(bpm) || bpm <= 0 || bpm > 999) return null;
+  const match = /^(\s*)(?:\(\d+(?:\.\d+)?\))?/.exec(source.slice(body.start, body.end))!;
+  const start = body.start + match[1].length;
+  const end = body.start + match[0].length;
+  const replacement = `(${bpm})`;
+  return {
+    source: source.slice(0, start) + replacement + source.slice(end),
+    offset: offset < start ? offset : Math.max(start, offset + replacement.length - (end - start)),
+  };
 }
 
 export function cellCount(source: string, track: StudioTrack) {

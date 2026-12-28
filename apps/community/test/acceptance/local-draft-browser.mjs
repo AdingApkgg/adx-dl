@@ -28,7 +28,13 @@ export async function exerciseStudioWorkbench(page, origin) {
       await page.mouse.move(x + dx, y + dy, { steps: 5 });
       await page.mouse.up();
     }
+    await source.waitFor();
+    assert.ok((await source.inputValue()).startsWith("(120){8}"), "start with the editable difficulty");
+    await button("完整源码").click();
+    assert.match(await source.inputValue(), /&inote_5=/);
+    await button("完整源码").click();
     if (width < 768) {
+      await button("圆盘").click();
       await page.locator(".simai-pad").waitFor();
       await stage.waitFor();
       assert.equal(await button("预览").getAttribute("aria-pressed"), "true");
@@ -42,6 +48,8 @@ export async function exerciseStudioWorkbench(page, origin) {
         const enlarged = await stage.boundingBox();
         assert.ok(Math.abs(enlarged.height - before.height - 84) < 2, "preview follows vertical drag");
         await page.reload({ waitUntil: "domcontentloaded" });
+        await page.locator(".simai-modes button:last-child:enabled").waitFor();
+        await button("圆盘").click();
         await page.locator(".simai-pad").waitFor();
         assert.equal(await grip.getAttribute("aria-valuenow"), selected);
         assert.ok(Math.abs((await stage.boundingBox()).height - enlarged.height) < 2);
@@ -61,6 +69,8 @@ export async function exerciseStudioWorkbench(page, origin) {
         assert.ok(Math.abs(wide.width - landscape.width - 48) < 2, "dragging left enlarges the right preview");
         const share = await side.getAttribute("aria-valuenow");
         await page.reload({ waitUntil: "domcontentloaded" });
+        await page.locator(".simai-modes button:last-child:enabled").waitFor();
+        await button("圆盘").click();
         await page.locator(".simai-pad").waitFor();
         assert.equal(await side.getAttribute("aria-valuenow"), share);
         assert.ok(Math.abs((await stage.boundingBox()).width - wide.width) < 2);
@@ -192,6 +202,48 @@ export async function exerciseStudioWorkbench(page, origin) {
       assert.equal(await button("圆盘").getAttribute("aria-pressed"), "true");
     }
     await button("撤销").click();
+    if (width === 1280 || width === 390) {
+      await button("源码").click();
+      await button("试用示例").click();
+      const wave = page.locator(".studio-wave");
+      await page.waitForFunction(() => +document.querySelector(".studio-wave")?.dataset.peaks > 0);
+      assert.ok(await visible(wave) && await visible(stage) && await visible(source));
+      assert.equal(await wave.getAttribute("aria-valuenow"), "0");
+      assert.equal(await button("跟随播放定位谱文").getAttribute("aria-pressed"), "true");
+      await button("对音").click();
+      const offset = page.getByRole("textbox", { name: "首拍偏移（毫秒）" });
+      assert.equal(await offset.inputValue(), "250");
+      await page.locator(".studio-fine").getByRole("button", { name: "+10 ms", exact: true }).click();
+      await page.locator(".simai-play:enabled").waitFor();
+      assert.equal(await offset.inputValue(), "260");
+      assert.equal(await wave.getAttribute("aria-valuenow"), "0", "moving the notes keeps the current sample");
+      await button("关闭面板").click();
+      await button("完整源码").click();
+      assert.match(await source.inputValue(), /&first=0\.26\n/);
+      await button("完整源码").click();
+      await wave.press("PageUp");
+      const original = await source.inputValue();
+      await source.focus();
+      const caret = await source.evaluate(node => node.selectionStart);
+      assert.equal(caret, original.indexOf("8,\n1/5"), "scrub to the nearest note");
+      await page.keyboard.insertText("4/");
+      assert.equal(await source.inputValue(), original.slice(0, caret) + "4/" + original.slice(caret));
+      await button("撤销").click();
+      await page.locator(".simai-play:enabled").waitFor();
+      assert.equal(await source.inputValue(), original);
+      await source.press("Control+Enter");
+      await button("暂停").waitFor();
+      await page.waitForFunction(from => document.querySelector(".simai-code textarea").selectionStart > from, caret);
+      await button("跟随播放定位谱文").click();
+      const held = await source.evaluate(node => node.selectionStart);
+      const now = Number(await wave.getAttribute("aria-valuenow"));
+      await page.waitForFunction(t => +document.querySelector(".studio-wave").getAttribute("aria-valuenow") > t + 550, now);
+      await button("暂停").click();
+      await source.focus();
+      assert.equal(await source.evaluate(node => node.selectionStart), held);
+      await button("停止并回到试听起点").click();
+      assert.equal(await wave.getAttribute("aria-valuenow"), "3760");
+    }
   }
 }
 
