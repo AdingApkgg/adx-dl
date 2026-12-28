@@ -6,6 +6,7 @@ const source = readFileSync(new URL("../acceptance/production-smoke.mjs", import
 const origin = "https://adxc.saop.cc";
 const heartbeat = "/api/v1/presence/heartbeat";
 const observation = "/api/v1/me/profile/observation";
+const activity = "/api/v1/stats/activity";
 
 // SSH ships one file. Run its actual interception, report and final gate without
 // booting the production browser or reading the operator's environment.
@@ -24,6 +25,7 @@ const createSmoke = new Function("assert", "origin", `
   ${section("const steps =", "try {\n  const previewChart")}
   ${section("async function context(", "// Validate an explicitly supplied session")}
   return {
+    enter(name, preview) { phase = name; previewCoverage = preview ? { chart: preview } : null; },
     async handler(auth) {
       let handler;
       browser = { newContext: async () => ({
@@ -37,21 +39,26 @@ const createSmoke = new Function("assert", "origin", `
     async report() { await result("failed"); return report; },
   };
 `) as (assertion: typeof assert, base: string) => {
+  enter(name: string, preview?: string): void;
   handler(auth: "guest" | "state" | "bridge"): Promise<Route>;
   check(): void;
   report(): Promise<Record<string, unknown>>;
 };
 
-type Options = { method?: string; body?: string; type?: string; mime?: string; actor?: string };
+type Options = {
+  method?: string; body?: string; type?: string; mime?: string; actor?: string;
+  cookie?: string; authorization?: string;
+};
 function send(route: Route, path: string, opts: Options = {}) {
   return route({
     request: () => ({
       url: () => new URL(path, origin).href, method: () => opts.method ?? "POST",
       resourceType: () => opts.type ?? "fetch", postData: () => opts.body ?? "{}",
       headers: () => ({ "content-type": opts.mime ?? "application/json", "x-astrodx-actor": opts.actor }),
+      allHeaders: async () => ({ cookie: opts.cookie, authorization: opts.authorization }),
     }),
     abort: async (reason: string) => reason,
-    continue: async () => "continued",
+    continue: async (options?: { headers?: object }) => options?.headers ? "replaced-headers" : "continued",
     fetch: async () => "fetched",
   });
 }
@@ -68,6 +75,58 @@ test("background requests stay blocked across contexts without failing the read-
     blockedBusinessWrites: 0, businessWrites: false,
     blockedBackgroundRequests: { profileObservation: 1, presenceHeartbeat: 2 },
   });
+});
+
+test("opening the fixture and saving both formats blocks counters without failing the read-only gate", async () => {
+  const smoke = createSmoke(assert, origin);
+  const guest = await smoke.handler("guest");
+  const account = await smoke.handler("bridge");
+  smoke.enter("catalog_chart_comments_and_download_link");
+  const view = { body: '{"metric":"views","publicIds":["1"]}' };
+  const download = { body: '{"metric":"downloads","publicIds":["1"]}' };
+  expect(await send(guest, activity, view)).toBe("blockedbyclient");
+  expect(await send(guest, activity, download)).toBe("blockedbyclient");
+  expect(await send(guest, activity, download)).toBe("blockedbyclient");
+  smoke.enter("signed_in_notifications_forum_and_comment_composers");
+  expect(await send(account, activity, view)).toBe("blockedbyclient");
+  smoke.enter("production_required_chart_preview", "42");
+  expect(await send(guest, activity, { body: '{"metric":"views","publicIds":["42"]}' })).toBe("blockedbyclient");
+  expect(() => smoke.check()).not.toThrow();
+  expect(await smoke.report()).toMatchObject({
+    blockedBusinessWrites: 0, businessWrites: false,
+    blockedBackgroundRequests: { chartViews: 3, chartDownloads: 2 },
+  });
+});
+
+test("unrelated counters, likes, uploads and lookalike requests still fail the gate", async () => {
+  const smoke = createSmoke(assert, origin);
+  const guest = await smoke.handler("guest");
+  const body = '{"metric":"views","publicIds":["1"]}';
+  const download = { body: '{"metric":"downloads","publicIds":["1"]}' };
+  expect(await send(guest, activity, download)).toBe("blockedbyclient");
+  smoke.enter("catalog_chart_comments_and_download_link");
+  expect(await send(await smoke.handler("bridge"), activity, download)).toBe("blockedbyclient");
+  const attempts: [string, Options][] = [
+    [activity, { body: '{"metric":"views","publicIds":["42"]}' }],
+    [activity, { body: '{"metric":"downloads","publicIds":["1","2"]}' }],
+    [activity, { body: '{"metric":"views","publicIds":["1"],"extra":true}' }],
+    [activity, { body: '{"metric":"likes","publicIds":["1"]}' }],
+    [activity, { body, method: "PUT" }],
+    [activity, { body, type: "xhr" }],
+    [activity, { body, mime: "text/plain" }],
+    [activity + "?ref=test", { body }],
+    ["https://other.test" + activity, { body }],
+    ["/api/v1/stats/play", { body }],
+    ["/api/v1/stats/charts/1/like", { method: "PUT", body: '{"liked":true}' }],
+    ["/api/v1/me/charts/publish/complete", { body }],
+  ];
+  for (const [path, options] of attempts) expect(await send(guest, path, options)).toBe("blockedbyclient");
+  expect(() => smoke.check()).toThrow("UNEXPECTED_BUSINESS_WRITE_ATTEMPT");
+  const proof = await smoke.report();
+  expect(proof).toMatchObject({
+    blockedBusinessWrites: 14, blockedBackgroundRequests: { chartViews: 0, chartDownloads: 0 },
+  });
+  expect(JSON.stringify(proof)).not.toMatch(/publicIds|ref=test|liked/);
 });
 
 test("neither an explicit profile update nor a near match can use a background exception", async () => {
@@ -119,6 +178,28 @@ test("an upload PUT or a lookalike URL on another host cannot go unreported", as
     blockedBusinessWrites: 2, blockedBackgroundRequests: { profileObservation: 0, presenceHeartbeat: 0 },
   });
   expect(JSON.stringify(proof)).not.toContain("private-signature");
+});
+
+test("the signed-in bridge lets Chromium handle public preview redirects without overriding Origin", async () => {
+  const smoke = createSmoke(assert, origin);
+  const route = await smoke.handler("bridge");
+  for (const role of ["audio", "maidata", "cover"]) {
+    const url = "/api/v1/charts/1/versions/12345678-1234-4321-8321-123456789abc/assets/" + role;
+    expect(await send(route, url, { method: "GET" })).toBe("continued");
+  }
+  expect(() => smoke.check()).not.toThrow();
+});
+
+test("credential-bearing public media requests never leave a bridge browser", async () => {
+  const smoke = createSmoke(assert, origin);
+  const route = await smoke.handler("bridge");
+  const url = "/api/v1/charts/1/versions/12345678-1234-4321-8321-123456789abc/assets/audio";
+  expect(await send(route, url, { method: "GET", cookie: "private-cookie" })).toBe("failed");
+  expect(await send(route, url, { method: "GET", authorization: "private-auth" })).toBe("failed");
+  expect(() => smoke.check()).toThrow("BROWSER_REQUEST_FAILURES");
+  const proof = await smoke.report();
+  expect(proof).toMatchObject({ routeFailures: 2 });
+  expect(JSON.stringify(proof)).not.toMatch(/private-cookie|private-auth/);
 });
 
 test("only the existing anonymous download manifest fixture may pass through", async () => {

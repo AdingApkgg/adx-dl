@@ -13,13 +13,19 @@ outside the fixture.
   the dedicated Linux runner environment described in `run.sh`.
 - Optional read-only production browser diagnostics use
   `scripts/remote/community-smoke.sh` with an explicitly provisioned session.
-  The browser aborts automatic presence heartbeats and signed-in profile
-  observations before sending them. Only the expected same-origin JSON
-  fetches with an exact `{}` body and no query string are recorded under
-  `blockedBackgroundRequests` in `result.json`. A profile observation also
-  requires the actor header. Unexpected writes, including publication requests
-  and direct uploads, increment `blockedBusinessWrites` and fail the check.
+  The browser aborts automatic JSON POSTs before sending them and counts
+  exact same-origin matches in `blockedBackgroundRequests`. Heartbeats and
+  signed-in profile observations require an empty `{}` payload. Profile
+  observations also require the actor header. Chart views are limited to
+  fixture #1 or the requested chart in the anonymous preview step. Download
+  counters are limited to #1 in the anonymous format check. These statistics
+  never reach production. Unexpected writes, including other counters, likes,
+  publication requests and direct uploads, increment `blockedBusinessWrites`
+  and fail the check.
   The report stores counts without request bodies, headers or signed URLs.
+  In bridge mode, public preview requests carrying cookies or authorization
+  fail the check. Chromium follows credential-free media redirects with its
+  native headers so it can set the correct cross-origin `Origin`.
   The production release path performs HTTP probes without browser dependencies.
 
 The offline `verify-native-evidence.py` checker audits private native diagnostic JSONL samples and application tail logs. It requires explicit observation bounds; a finite healthy window without timestamped HTTP readiness, final health, and coverage through intentional shutdown is `incomplete`, never a native acceptance pass. A failed PG probe, missing role/container/cgroup, unhealthy role, observation gap, or application failure before shutdown fails the audit, including errors after the nominal finite window. Keep the collector and PG/application log followers alive until all applications have been explicitly stopped and their tail logs collected.

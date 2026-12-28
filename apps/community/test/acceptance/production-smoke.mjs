@@ -17,7 +17,7 @@ assert.ok(proxy, 'CONFIGURED_PROXY_REQUIRED');
 // A new private directory prevents overwriting another run or following output symlinks.
 await mkdir(output, { mode: 0o700 });
 const steps = [], pageErrors = [];
-const blockedBackgroundRequests = { presenceHeartbeat: 0, profileObservation: 0 };
+const blockedBackgroundRequests = { presenceHeartbeat: 0, profileObservation: 0, chartViews: 0, chartDownloads: 0 };
 let blockedBusinessWrites = 0;
 const routeFailureSamples = [];
 const staticCache = new Map();
@@ -35,16 +35,25 @@ let bridgeKey, sessionRevoked = false;
 const role = env.PRODUCTION_AUTH_ROLE || 'admin';
 let storageState;
 const secrets = [];
-// These automatic fetches are still aborted. Only their exact empty payloads
-// count as background activity, never a profile edit or a location update.
+// These requests are still aborted. Match the exact client payloads, including
+// the fixture chart, so the check cannot inflate counters or hide other writes.
 function backgroundRequest(request, url, signedIn) {
-  const heartbeat = url.href === origin + '/api/v1/presence/heartbeat';
-  const observation = signedIn && url.href === origin + '/api/v1/me/profile/observation';
-  if ((!heartbeat && !observation) || request.method() !== 'POST' || request.resourceType() !== 'fetch') return null;
+  if (url.origin !== origin || request.method() !== 'POST' || request.resourceType() !== 'fetch') return null;
   const headers = request.headers();
-  if (headers['content-type'] !== 'application/json' || request.postData() !== '{}') return null;
-  if (heartbeat) return 'presenceHeartbeat';
-  return headers['x-astrodx-actor'] ? 'profileObservation' : null;
+  if (headers['content-type'] !== 'application/json') return null;
+  if (url.href === origin + '/api/v1/stats/activity') {
+    const body = request.postData();
+    if (body === '{"metric":"views","publicIds":["1"]}') return 'chartViews';
+    if (!signedIn && phase === 'production_required_chart_preview' && previewCoverage &&
+        body === JSON.stringify({ metric: 'views', publicIds: [previewCoverage.chart] })) return 'chartViews';
+    if (!signedIn && phase === 'catalog_chart_comments_and_download_link' &&
+        body === '{"metric":"downloads","publicIds":["1"]}') return 'chartDownloads';
+    return null;
+  }
+  if (url.href === origin + '/api/v1/presence/heartbeat' && request.postData() === '{}') return 'presenceHeartbeat';
+  if (signedIn && url.href === origin + '/api/v1/me/profile/observation' &&
+      headers['x-astrodx-actor'] && request.postData() === '{}') return 'profileObservation';
+  return null;
 }
 function isSuccessfulResponseForPath(response, path) {
   if (response.status() !== 200) return false;
@@ -144,9 +153,11 @@ try {
         // download and can exhaust the bridge's upstream timeout. Keep private
         // pages/APIs on the authenticated bridge and reauthorize every media read.
         if (viaBridge && /^\/api\/v1\/charts\/[1-9]\d*\/versions\/[a-f0-9-]{36}\/assets\/(?:maidata|audio|cover)$/.test(url.pathname)) {
-          const headers = { ...r.headers() };
-          delete headers.cookie; delete headers.authorization;
-          return route.continue({ headers });
+          // Copying request headers also overrides the cross-origin redirect,
+          // which can lose Chromium's Origin header. The bridge owns the session.
+          const headers = await r.allHeaders();
+          assert.ok(!headers.cookie && !headers.authorization, 'PUBLIC_MEDIA_CREDENTIALS');
+          return route.continue();
         }
         const fetchOptions = { maxRedirects: 0, timeout: 30000 };
         if (viaBridge) {
