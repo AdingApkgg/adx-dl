@@ -23,7 +23,7 @@ import { Alert } from "./ui/alert";
 import { Button } from "./ui/button";
 import { ConfirmationDialog } from "./ui/confirmation-dialog";
 import { Select } from "./ui/form-controls";
-import { ArrowLeftIcon, DownloadIcon, EyeIcon, FolderInputIcon, MaximizeIcon, MinimizeIcon, PlayIcon, PlusIcon, RefreshCwIcon, RotateCcwIcon, XIcon } from "./ui/icons";
+import { ArrowLeftIcon, ChevronDownIcon, DownloadIcon, EyeIcon, FolderInputIcon, KeyboardIcon, MaximizeIcon, MinimizeIcon, PlayIcon, PlusIcon, RefreshCwIcon, RotateCcwIcon, XIcon } from "./ui/icons";
 import { Input } from "./ui/input";
 import "./simai-studio.css";
 
@@ -345,6 +345,7 @@ export default function SimaiStudio({ value, onChange, onApply, onSave, onCancel
     "--live-size": inline ? `${preview.size}px` : undefined,
     "--preview-grip": inline ? `${preview.grip}px` : undefined,
     "--studio-viewport": layout.keyboardHeight ? `${layout.keyboardHeight}px` : undefined,
+    "--studio-top": layout.keyboardHeight ? `${layout.keyboardTop}px` : undefined,
   } as CSSProperties;
   return <section className="community-draft-panel simai-studio" aria-labelledby={id} onKeyDown={shortcut}
     style={style} data-focus={layout.focus} data-keyboard={!!layout.keyboardHeight} data-compact={layout.compact}>
@@ -509,20 +510,25 @@ export default function SimaiStudio({ value, onChange, onApply, onSave, onCancel
         <div className="simai-dock">
           <Button type="button" variant="ghost" size="icon-touch" aria-label={m.studio_undo()} title={m.studio_undo()}
             disabled={disabled || !history.current.undo.length} onClick={() => undo(false)}><RotateCcwIcon /></Button>
-          <Button type="button" variant="ghost" size="icon-touch" aria-label={m.studio_redo()} title={m.studio_redo()}
+          <Button type="button" variant="ghost" size="icon-touch" className="simai-redo" aria-label={m.studio_redo()} title={m.studio_redo()}
             disabled={disabled || !history.current.redo.length} onClick={() => undo(true)}><RefreshCwIcon /></Button>
           <button type="button" className="simai-tempo" onClick={() => setProject(true)} aria-label={m.studio_clock()} title={m.studio_clock()}>
             <span>{cell ? `${cell.bpm} BPM · 1/${cell.divisor}` : m.studio_clock()}</span>
             <span>{cell && `${cell.seconds.toFixed(3)} s`}{track?.chart && <small> · {m.chart_notes({ count: String(track.noteCount) })}</small>}</span>
           </button>
-          {layout.compact && <Button type="button" variant="outline" className="simai-watch" aria-label={m.studio_watch()}
+          {layout.keyboardHeight > 0 && inline ? <Button type="button" variant="outline" size="icon-touch"
+            className="simai-dismiss" title={m.studio_hide_keyboard()} aria-label={m.studio_hide_keyboard()}
+            onClick={() => textarea.current?.blur()}>
+            <KeyboardIcon /><ChevronDownIcon />
+          </Button> : layout.compact && <Button type="button" variant="outline" className="simai-watch" aria-label={m.studio_watch()}
             title={previewOpen ? m.studio_hide_preview() : m.studio_show_preview()}
             aria-pressed={previewOpen} onClick={() => setPreviewOpen(open => !open)}>
             <EyeIcon /><span>{m.studio_watch()}</span>
           </Button>}
           <Button type="button" className="simai-play" aria-label={m.studio_play_here()} title={m.studio_play_here()}
             disabled={pending || !track?.chart || !cell} onClick={audition}>
-            <PlayIcon /><span>{layout.compact ? m.studio_short_play() : m.studio_play_here()}</span>
+            <PlayIcon /><span>{layout.compact && (!inline || !layout.keyboardHeight || (layout.landscape && layout.keyboardHeight < 160))
+              ? m.studio_short_play() : m.studio_play_here()}</span>
           </Button>
         </div>
       </div>

@@ -127,17 +127,40 @@ export async function exerciseStudioWorkbench(page, origin) {
     assert.ok(await visible(stage), "source and preview should be visible together");
     if (width < 768) {
       await source.focus();
-      const keyboard = available => page.evaluate(value => {
-        Object.defineProperty(visualViewport, "height", { configurable: true, value });
+      const wave = page.locator(".studio-wave");
+      const keyboard = (height, offsetTop = 0) => page.evaluate(view => {
+        for (const [key, value] of Object.entries(view)) {
+          Object.defineProperty(visualViewport, key, { configurable: true, value });
+        }
         visualViewport.dispatchEvent(new Event("resize"));
-      }, available);
+        visualViewport.dispatchEvent(new Event("scroll"));
+      }, { height, offsetTop });
+      async function checkTyping() {
+        await page.waitForFunction(() => {
+          const rect = document.querySelector(".simai-studio").getBoundingClientRect();
+          return Math.abs(rect.top - visualViewport.offsetTop) < 2 && Math.abs(rect.height - visualViewport.height) < 2;
+        });
+        for (const part of [stage, source, wave, button("从光标试听"), button("收起键盘")]) {
+          assert.ok(await visible(part), "typing controls stay reachable");
+          assert.ok(await part.evaluate(node => {
+            const rect = node.getBoundingClientRect();
+            const { offsetTop, height } = visualViewport;
+            return rect.top >= offsetTop - 1 && rect.bottom <= offsetTop + height + 1 && rect.height >= 40;
+          }), "preview, source, waveform and audition fit above the keyboard");
+        }
+        assert.ok(await source.evaluate(n => n === document.activeElement));
+      }
       await keyboard(420);
       try {
         await page.locator('.simai-studio[data-keyboard="true"]').waitFor();
-        assert.ok(await visible(stage) && await visible(source), "keyboard leaves the live editor usable");
+        await checkTyping();
         if (width === 390) {
           const selection = node => [document.activeElement === node, node.selectionStart, node.selectionEnd];
           const caret = await source.evaluate(selection);
+          await keyboard(260, 55);
+          await checkTyping();
+          await keyboard(420);
+          await checkTyping();
           const before = await stage.boundingBox();
           await dragPreviewBy(grip, 0, 44);
           assert.deepEqual(await source.evaluate(selection), caret, "resizing keeps focus and selection");
@@ -146,18 +169,21 @@ export async function exerciseStudioWorkbench(page, origin) {
             await page.setViewportSize({ width: w, height: h });
             await keyboard(available);
             await side.waitFor();
-            await page.waitForFunction(px =>
-              Math.abs(document.querySelector(".simai-studio").getBoundingClientRect().height - px) < 2, available);
+            await checkTyping();
             assert.ok(await visible(source) && await visible(button("撤销")));
             const play = await button("从光标试听").boundingBox();
             assert.ok(play.y + play.height <= available, "landscape controls fit above the keyboard");
           }
+          await landscapeKeyboard(568, 320, 152);
           await landscapeKeyboard(667, 375, 280);
           await landscapeKeyboard(height, width, 190);
           const wide = await stage.boundingBox();
           await dragPreviewBy(side, 28, 0);
           assert.deepEqual(await source.evaluate(selection), caret, "landscape resizing keeps focus and selection");
           assert.ok(Math.abs(wide.width - (await stage.boundingBox()).width - 28) < 2);
+          await page.evaluate(() => { delete visualViewport.height; });
+          await page.setViewportSize({ width: 844, height: 180 });
+          await checkTyping();
           await page.setViewportSize({ width, height });
           await keyboard(420);
           await grip.waitFor();
@@ -165,9 +191,16 @@ export async function exerciseStudioWorkbench(page, origin) {
         await button("从光标试听").click();
         await button("暂停").click();
         assert.ok(await source.evaluate(node => document.activeElement === node), "playback keeps keyboard and caret");
+        await button("跟随播放定位谱文").click();
+        await button("跟随播放定位谱文").click();
+        assert.ok(await source.evaluate(node => document.activeElement === node), "timeline controls preserve keyboard focus");
+        await button("收起键盘").click();
+        await page.locator('.simai-studio[data-keyboard="false"]').waitFor();
+        assert.ok(await source.evaluate(node => document.activeElement !== node), "explicit dismissal returns to the site layout");
       } finally {
         await page.evaluate(() => {
           delete visualViewport.height;
+          delete visualViewport.offsetTop;
           visualViewport.dispatchEvent(new Event("resize"));
         });
       }

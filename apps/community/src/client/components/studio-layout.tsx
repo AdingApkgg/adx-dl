@@ -53,6 +53,7 @@ export function useStudioLayout() {
   const [focus, setFocus] = useState(false);
   const [watch, setWatch] = useState(false);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const [keyboardTop, setKeyboardTop] = useState(0);
   useLayoutEffect(() => {
     const node = workspace.current;
     if (!node || typeof ResizeObserver === "undefined") return;
@@ -109,20 +110,35 @@ export function useStudioLayout() {
   useEffect(() => {
     const viewport = window.visualViewport;
     if (!viewport || !compact) { setKeyboardHeight(0); return; }
+    let width = window.innerWidth;
+    let fullHeight = window.innerHeight;
     const update = () => {
       const typing = document.activeElement?.matches(".simai-code textarea");
-      // A single covered row can already hide playback on a landscape phone.
-      // Embedded browsers can resize the layout viewport as well.
+      // Some IMEs resize both viewports, others pan the visible area upwards.
+      // Never carry a portrait height into the landscape comparison.
+      if (!typing || width !== window.innerWidth) {
+        width = window.innerWidth;
+        fullHeight = window.innerHeight;
+      }
       const phone = phoneViewport();
-      const reduced = window.innerHeight - viewport.height > (phone === "landscape" ? 44 : 100) || phone === "short";
-      setKeyboardHeight(typing && viewport.scale === 1 && reduced ? Math.round(viewport.height) : 0);
+      const covered = Math.max(fullHeight, window.innerHeight) - viewport.height;
+      const reduced = phone === "short" || (phone === "landscape"
+        ? covered > 44 || viewport.height < 300
+        : covered > 100);
+      const active = typing && viewport.scale === 1 && reduced;
+      setKeyboardHeight(active ? Math.floor(viewport.height) : 0);
+      setKeyboardTop(active ? Math.max(0, Math.round(viewport.offsetTop)) : 0);
     };
     update();
     viewport.addEventListener("resize", update);
+    viewport.addEventListener("scroll", update);
+    window.addEventListener("resize", update);
     document.addEventListener("focusin", update);
     document.addEventListener("focusout", update);
     return () => {
       viewport.removeEventListener("resize", update);
+      viewport.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
       document.removeEventListener("focusin", update);
       document.removeEventListener("focusout", update);
     };
@@ -131,7 +147,7 @@ export function useStudioLayout() {
   // A blur between touch down and click resizes the viewport, moving the
   // playback button away from the finger. Keep typing until the action fires.
   useEffect(() => {
-    const node = workspace.current;
+    const node = workspace.current?.closest<HTMLElement>(".simai-studio");
     if (!keyboardHeight || !node) return;
     const keepCaret = (event: MouseEvent) => {
       if (event.target instanceof Element && event.target.closest("button")) event.preventDefault();
@@ -143,7 +159,7 @@ export function useStudioLayout() {
   return {
     workspace, width, height, ...columns, compact, landscape: viewport === "landscape", measured: width > 0, chromeHeight,
     focus, setFocus, watch: compact && watch, setWatch,
-    keyboardHeight: compact ? keyboardHeight : 0,
+    keyboardHeight: compact ? keyboardHeight : 0, keyboardTop,
   };
 }
 
@@ -167,7 +183,7 @@ function useLandscapeSplit(width: number, height: number) {
 
 // Keep a square preview and reserve room for playback, the dock and the
 // selected tool. Short phones share the first row with the mode picker.
-export function usePreviewSplit({ width, height, compact, landscape, workspace }: Layout, surface: "source" | "grid" | "pad") {
+export function usePreviewSplit({ width, height, compact, landscape, workspace, keyboardHeight }: Layout, surface: "source" | "grid" | "pad") {
   // Diagnostics and expanded snippets take space from the preview first.
   // Observe just these controls, whose heights are independent of the split.
   const [extra, setExtra] = useState(0);
@@ -190,10 +206,11 @@ export function usePreviewSplit({ width, height, compact, landscape, workspace }
   const tight = height < 550;
   // With 148px of height the playback buttons can go below the mode picker.
   // Narrower handsets must keep a separate 48px column for those buttons.
-  const canStack = width >= 194 + 148;
+  const typing = !!keyboardHeight && surface === "source" && tight;
+  const canStack = !typing && width >= 194 + 148;
   const controls = tight ? (canStack ? 146 : 194) : 56;
   const picker = tight ? 0 : 58;
-  const editor = picker + extra + { pad: 228, grid: tight ? 248 : 292, source: 184 }[surface];
+  const editor = picker + extra + { pad: 228, grid: tight ? 248 : 292, source: typing ? 136 : 184 }[surface];
   // In a very short keyboard viewport, return the grip's space to the code.
   const adjustable = height - editor > 96 + phoneGrip && width - controls > 96;
   const grip = adjustable ? phoneGrip : 4;

@@ -486,12 +486,36 @@ html:has(.simai-studio) { scroll-padding-block: 0; }
   .simai-snippets { scrollbar-width: none; }
 }
 .community-draft-panel.simai-studio[data-keyboard=true] {
-  min-block-size: 14rem;
-  grid-template-rows: minmax(0, 1fr);
-  padding-block: .125rem;
+  --typing-wave: 3rem;
+  --typing-top: max(var(--studio-top), env(safe-area-inset-top, 0px));
+  position: fixed;
+  z-index: 10;
+  inset-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+  top: var(--typing-top);
+  block-size: calc(var(--studio-viewport) + var(--studio-top) - var(--typing-top));
+  min-block-size: 0;
+  grid-template-rows: minmax(0, 1fr) auto;
+  padding: .1875rem .5rem;
   gap: .25rem;
 }
 .simai-studio[data-keyboard=true] .simai-title { display: none; }
+.simai-studio .simai-dock .simai-dismiss {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+}
+.simai-studio .simai-dismiss svg:last-child { height: .75rem; }
+.simai-studio[data-keyboard=true] .simai-dock .simai-play {
+  font-size: .8125rem;
+  white-space: normal;
+  line-height: 1.15;
+}
+.simai-studio[data-keyboard=true] .simai-dock .simai-play span { display: inline; }
+.simai-studio[data-keyboard=true] .simai-dock .simai-play svg { display: none; }
+.simai-studio[data-keyboard=true] .simai-symbols .simai-snippets { flex-wrap: nowrap; }
+.simai-studio[data-keyboard=true] .simai-symbols > button { display: none; }
+.simai-studio[data-keyboard=true] .simai-symbols { grid-template-columns: minmax(0, 1fr); }
 
 /* On short landscape phones put controls alongside the surface. The site
    navigation remains reachable in normal flow instead of covering the dock. */
@@ -740,6 +764,27 @@ html:has(.simai-studio) { scroll-padding-block: 0; }
   @container player (max-height: 15rem) {
     [data-transport=rail] .studio-player[data-inline=true] .studio-player-timeline { display: none; }
   }
+  /* While typing, use the space next to the preview for editing actions.
+     The waveform keeps its own row just above the keyboard. */
+  .simai-studio[data-keyboard=true] [data-tight=true] .simai-difficulty { display: none; }
+  .simai-studio[data-keyboard=true] [data-tight=true] .simai-dock {
+    grid-area: 1 / 2;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    justify-items: center;
+    align-content: center;
+    gap: .125rem;
+  }
+  .simai-studio[data-keyboard=true] [data-tight=true] .simai-tempo { display: none; }
+  .simai-studio[data-keyboard=true] [data-tight=true] .simai-play {
+    grid-column: 1 / -1;
+    inline-size: 100%;
+    justify-content: center;
+  }
+  @container studio (height < 19rem) {
+    .simai-studio[data-keyboard=true] .simai-symbols { display: none; }
+    .simai-studio[data-keyboard=true] .simai-source-pane { gap: 0; }
+  }
   .simai-workspace[data-tight=true] .simai-grid { gap: .1875rem; }
   .simai-studio .simai-workspace[data-tight=true] {
     grid-template-columns: calc(var(--live-size) + 3rem) minmax(0, 1fr);
@@ -864,8 +909,31 @@ html:has(.simai-studio) { scroll-padding-block: 0; }
   .simai-workspace[data-inline=true] .simai-step { justify-content: end; }
   .simai-workspace[data-inline=true] .simai-grid-controls { flex: none; }
 
-  /* Some landscape keyboards leave only three rows of touch targets. */
-  .community-draft-panel.simai-studio[data-keyboard=true] { min-block-size: 9.5rem; }
+  /* Share the editor column with the waveform so the circular preview
+     retains the full height of even a short landscape keyboard viewport. */
+  .simai-studio[data-keyboard=true]:has([data-inline=true]) {
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .simai-studio[data-keyboard=true] .simai-workspace[data-inline=true] { grid-area: 1 / 1; }
+  .simai-studio[data-keyboard=true] .simai-workspace[data-inline=true] .simai-editor {
+    margin-block-end: calc(var(--typing-wave) + .25rem);
+  }
+  .simai-studio[data-keyboard=true] .simai-workspace[data-inline=true] + .simai-scorebar {
+    grid-area: 1 / 1;
+    align-self: end;
+    margin-inline-end: calc(var(--live-size) + var(--preview-grip));
+  }
+  @container studio (height < 16rem) {
+    .simai-studio[data-keyboard=true] .simai-difficulty { display: none; }
+    .simai-studio[data-keyboard=true] .simai-dock { grid-row: 1 / -1; align-content: center; }
+    .simai-studio[data-keyboard=true] .simai-symbols { display: none; }
+    .simai-studio[data-keyboard=true] .simai-source-pane { gap: 0; }
+  }
+  @container studio (height < 9.25rem) {
+    .simai-studio[data-keyboard=true] .simai-dock { display: flex; align-items: center; }
+    .simai-studio[data-keyboard=true] .simai-dock .simai-redo { display: none; }
+    .simai-studio[data-keyboard=true] .simai-dock .simai-play { flex: 1; inline-size: auto; padding-inline: .125rem; }
+  }
   @container studio (height < 21.875rem) {
     .simai-dock .simai-tempo { display: none; }
   }

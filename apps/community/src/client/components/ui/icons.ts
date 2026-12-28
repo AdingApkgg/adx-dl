@@ -24,6 +24,7 @@ export {
   HeartIcon,
   ClockCounterClockwiseIcon as HistoryIcon,
   TrayIcon as InboxIcon,
+  KeyboardIcon,
   TranslateIcon as LanguagesIcon,
   SquaresFourIcon as LayoutDashboardIcon,
   BooksIcon as LibraryIcon,

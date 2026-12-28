@@ -204,6 +204,8 @@
 @container studio (height < 35rem) {
   .simai-studio[data-compact=true] .studio-wave { height: 3rem; }
 }
-@container studio (height < 18rem) {
-  .simai-studio[data-keyboard=true] .simai-scorebar { display: none; }
+.simai-studio[data-keyboard=true] .studio-wave { height: var(--typing-wave); }
+.simai-studio[data-keyboard=true] .studio-timing-tools > button {
+  min-height: var(--typing-wave);
+  padding-block: .125rem;
 }
