@@ -62,6 +62,43 @@ function isSuccessfulResponseForPath(response, path) {
   }
   return false;
 }
+// With request interception Playwright can report a redirected 200 under the
+// original site URL. Follow Chromium's request id through the real transfer.
+async function verifyPreviewAudio(page, path, expectedOrigin, open) {
+  const network = await page.context().newCDPSession(page);
+  let timer;
+  try {
+    await network.send('Network.enable');
+    const transfer = new Promise((resolve, reject) => {
+      let id, status, finalOrigin, bytes = 0;
+      timer = setTimeout(() => reject(new Error('REOPEN_AUDIO_TIMEOUT')), 45000);
+      network.on('Network.requestWillBeSent', ({ requestId, request }) => {
+        if (!id && request.method === 'GET' && request.url === origin + path) id = requestId;
+      });
+      network.on('Network.responseReceived', ({ requestId, response }) => {
+        if (id !== requestId) return;
+        status = response.status;
+        finalOrigin = new URL(response.url).origin;
+      });
+      network.on('Network.dataReceived', ({ requestId, dataLength }) => {
+        if (id === requestId) bytes += dataLength;
+      });
+      network.on('Network.loadingFailed', ({ requestId }) => {
+        if (id === requestId) reject(new Error('REOPEN_AUDIO_LOAD_FAILED'));
+      });
+      network.on('Network.loadingFinished', ({ requestId }) => {
+        if (id === requestId) resolve({ status, finalOrigin, bytes });
+      });
+    });
+    const [audio] = await Promise.all([transfer, open()]);
+    assert.equal(audio.status, 200, 'REOPEN_AUDIO_STATUS');
+    assert.equal(audio.finalOrigin, expectedOrigin, 'REOPEN_AUDIO_ORIGIN');
+    assert.ok(audio.bytes > 0, 'REOPEN_AUDIO_BODY_REQUIRED');
+  } finally {
+    clearTimeout(timer);
+    await network.detach();
+  }
+}
 async function step(name, fn, trackPhase = true) {
   if (trackPhase) phase = name;
   await fn();
@@ -271,7 +308,16 @@ try {
       const settings=page.getByRole('dialog',{name:'Settings',exact:true});await settings.waitFor();await settings.getByRole('button',{name:'Close settings',exact:true}).click();await settings.waitFor({state:'hidden'});
       await page.keyboard.press('Escape');await sheet.waitFor({state:'hidden'});await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='More navigation');assert.equal(await more.evaluate(e=>e===document.activeElement),true,'MORE_FOCUS_RESTORED');
       for(const path of ['/me/workbench','/me/library',...(role==='admin'?['/dash']:[])]){await visit(path);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'PRIVATE_UI_HORIZONTAL_OVERFLOW');}
-      await page.setViewportSize({width:1280,height:900});await visit('/search?type=charts&q=1');await page.getByRole('checkbox',{name:'选择谱面 #1',exact:true}).check();
+      await page.setViewportSize({width:1280,height:900});
+      // The SSR checkbox accepts a native click before the selection provider
+      // mounts. The first visible-page heartbeat is emitted after hydration.
+      const searchPath = '/search?type=charts&q=1';
+      await Promise.all([
+        page.waitForRequest(r => r.url() === origin + '/api/v1/presence/heartbeat' &&
+          r.method() === 'POST' && r.frame().url() === origin + searchPath, { timeout: 45000 }),
+        visit(searchPath),
+      ]);
+      await page.getByRole('checkbox',{name:'选择谱面 #1',exact:true}).check();
       const bar=page.locator('.community-selection-bar');await bar.waitFor();await page.evaluate(()=>scrollTo(0,400));
       const box=await bar.boundingBox(),rail=await page.locator('.community-site-navigation').boundingBox();assert.ok(box&&rail&&box.x>=rail.x+rail.width&&box.y>=0,'SELECTION_BAR_BESIDE_DESKTOP_SIDEBAR');await bar.getByRole('button',{name:'加入下载队列',exact:true}).click({trial:true});await bar.getByRole('button',{name:'清空选择',exact:true}).click();
       // Read-only content UX acceptance stays inside the required UI group.
@@ -286,14 +332,10 @@ try {
       for(let cycle=0;cycle<2;cycle++){
         await difficulty.selectOption(String(slot.difficulty));
         const audioPath=`/api/v1/charts/1/versions/${summary.versionId}/assets/audio`;
-        const [audio]=await Promise.all([
-          summary.summary.audio?page.waitForResponse(r=>isSuccessfulResponseForPath(r,audioPath),{timeout:45000}):Promise.resolve(null),
-          preview.getByRole('button',{name:'加载预览',exact:true}).click(),
-        ]);
-        if(audio){
-          assert.equal(new URL(audio.url()).origin, summary.casDownload ? 'https://adxc-s3.saop.cc' : origin, 'REOPEN_AUDIO_ORIGIN');
-          assert.ok((await audio.body()).length>0,'REOPEN_AUDIO_BODY_REQUIRED');
-        }
+        const open = () => preview.getByRole('button',{name:'加载预览',exact:true}).click();
+        if (summary.summary.audio) {
+          await verifyPreviewAudio(page, audioPath, summary.casDownload ? 'https://adxc-s3.saop.cc' : origin, open);
+        } else await open();
         await preview.locator('canvas').waitFor();assert.equal(await difficulty.inputValue(),'6');
         await preview.getByRole('button',{name:'播放',exact:true}).click({trial:true,timeout:30000});
         if(cycle===1)for(const width of [320,390]){

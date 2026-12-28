@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
 import { readFileSync } from "node:fs";
 
 const source = readFileSync(new URL("../acceptance/production-smoke.mjs", import.meta.url), "utf8");
@@ -26,6 +27,7 @@ const createSmoke = new Function("assert", "origin", `
   ${section("async function context(", "// Validate an explicitly supplied session")}
   return {
     enter(name, preview) { phase = name; previewCoverage = preview ? { chart: preview } : null; },
+    verifyPreviewAudio,
     async handler(auth) {
       let handler;
       browser = { newContext: async () => ({
@@ -40,6 +42,7 @@ const createSmoke = new Function("assert", "origin", `
   };
 `) as (assertion: typeof assert, base: string) => {
   enter(name: string, preview?: string): void;
+  verifyPreviewAudio(page: object, path: string, expectedOrigin: string, open: () => Promise<void>): Promise<void>;
   handler(auth: "guest" | "state" | "bridge"): Promise<Route>;
   check(): void;
   report(): Promise<Record<string, unknown>>;
@@ -200,6 +203,35 @@ test("credential-bearing public media requests never leave a bridge browser", as
   const proof = await smoke.report();
   expect(proof).toMatchObject({ routeFailures: 2 });
   expect(JSON.stringify(proof)).not.toMatch(/private-cookie|private-auth/);
+});
+
+// The browser follows the redirect even when the intercepted Playwright
+// response still points to the initial application URL.
+async function previewTransfer(overrides: { host?: string; bytes?: number; status?: number; failed?: boolean } = {}) {
+  const smoke = createSmoke(assert, origin);
+  const path = "/api/v1/charts/1/versions/fixture/assets/audio";
+  const url = origin + path;
+  const target = (overrides.host ?? "https://adxc-s3.saop.cc") + "/public.mp3";
+  const cdp = Object.assign(new EventEmitter(), { send: async () => {}, detach: async () => {} });
+  const page = { context: () => ({ newCDPSession: async () => cdp }) };
+  await smoke.verifyPreviewAudio(page, path, "https://adxc-s3.saop.cc", async () => {
+    const requestId = "audio";
+    cdp.emit("Network.requestWillBeSent", { requestId, request: { url, method: "GET" } });
+    cdp.emit("Network.requestWillBeSent", { requestId, request: { url: target, method: "GET" }, redirectResponse: { status: 307 } });
+    cdp.emit("Network.responseReceived", { requestId, response: { status: overrides.status ?? 200, url: target } });
+    cdp.emit("Network.dataReceived", { requestId: "unrelated", dataLength: 180 });
+    cdp.emit("Network.loadingFinished", { requestId: "unrelated" });
+    cdp.emit("Network.dataReceived", { requestId, dataLength: overrides.bytes ?? 24 });
+    cdp.emit(overrides.failed ? "Network.loadingFailed" : "Network.loadingFinished", { requestId });
+  });
+}
+
+test("preview validates the final browser response for that audio request", async () => {
+  await previewTransfer();
+  await expect(previewTransfer({ host: origin })).rejects.toThrow("REOPEN_AUDIO_ORIGIN");
+  await expect(previewTransfer({ status: 404 })).rejects.toThrow("REOPEN_AUDIO_STATUS");
+  await expect(previewTransfer({ bytes: 0 })).rejects.toThrow("REOPEN_AUDIO_BODY_REQUIRED");
+  await expect(previewTransfer({ failed: true })).rejects.toThrow("REOPEN_AUDIO_LOAD_FAILED");
 });
 
 test("only the existing anonymous download manifest fixture may pass through", async () => {
