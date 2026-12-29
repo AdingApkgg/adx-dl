@@ -1191,7 +1191,13 @@ function MusicPlayerSurface({
               aria-hidden="true"
               data-motion-loop="disc"
               className="absolute inset-0 overflow-hidden rounded-full"
-              style={{ animation: "adx-ambient-disc var(--adx-motion-ambient-disc-duration) linear infinite", animationPlayState: isPlaying && motionActive ? "running" : "paused" }}
+              style={{
+                animationName: "adx-ambient-disc",
+                animationDuration: "var(--adx-motion-ambient-disc-duration)",
+                animationTimingFunction: "linear",
+                animationIterationCount: "infinite",
+                animationPlayState: isPlaying && motionActive ? "running" : "paused",
+              }}
             >
               <PlayerArtwork
                 track={currentTrack}

@@ -217,6 +217,15 @@ describe("catalog-search", () => {
     expect(search("yoiro").map((entry) => entry.id)).toEqual(["kana-song"]);
   });
 
+  test("去重后的别名与标题仍能按全半角和空白变体搜索", () => {
+    const chart = buildEntry({ title: "楽 曲Ａ", aliases: ["ＵＭＩ YURI"] });
+    const search = buildCatalogSearchWithMatches([chart]);
+    expect(search("umiYuri")[0]).toEqual({ entry: chart, aliasHit: "ＵＭＩ YURI" });
+    expect(search("楽曲a")[0]).toEqual({ entry: chart, aliasHit: null });
+    const substring = buildEntry({ title: "星空列车", aliases: ["列车"] });
+    expect(buildCatalogSearchWithMatches([substring])("列车")[0]?.aliasHit).toBeNull();
+  });
+
   test("子串命中排在模糊命中之前，且标题命中优先于其他字段", () => {
     const search = buildCatalogSearch([
       buildEntry({ id: "genre-hit", title: "Unrelated", genre: "Echo Genre" }),

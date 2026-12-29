@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 
+import { readChartSource } from "@/lib/chart-source";
 import { ChartDetailPageView } from "@/components/site/page-views";
 import { readEntryByRouteSlug, readRelatedEntries, readRouteSlugs } from "@/lib/catalog";
 import { buildChartDetailMetadata } from "@/lib/page-metadata";
@@ -44,9 +45,10 @@ export default async function LocalizedChartDetailPage({
     notFound();
   }
 
-  const related = await readRelatedEntries(entry);
+  const [related, source] = await Promise.all([readRelatedEntries(entry), readChartSource(entry.short_id)]);
   return (
     <ChartDetailPageView
+      source={source}
       entry={entry}
       related={related}
       locale={getPrefixedRouteLocale(locale)}

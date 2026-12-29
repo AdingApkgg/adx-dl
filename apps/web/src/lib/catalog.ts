@@ -19,6 +19,7 @@ import type { CatalogSearchIndexEntry } from "@/lib/catalog-search";
 import { buildPackableAliasIndex, type PackableAliasIndex } from "@/lib/maidata-aliases";
 import { entrySlug } from "@/lib/route-slug";
 import { MAIMAI_VERSIONS } from "@/lib/version-image";
+import { attachCatalogMetadata, type SaltSnapshot } from "./saltmeta";
 import { createSnapshotReader } from "@/lib/catalog-snapshot";
 
 export type { Catalog, CatalogDifficulty, CatalogEntry } from "@/lib/catalog-shared";
@@ -28,11 +29,14 @@ export type { Catalog, CatalogDifficulty, CatalogEntry } from "@/lib/catalog-sha
 const catalogPath = path.resolve(process.cwd(), "..", "..", "data", "catalog", "index.json");
 
 const loadCatalog = createSnapshotReader(async (): Promise<Catalog> => {
-  const [raw, areas] = await Promise.all([
+  const [raw, areas, saltData] = await Promise.all([
     fs.readFile(catalogPath, "utf-8"),
     readCatalogAreas(path.dirname(catalogPath)),
+    fs.readFile(path.join(path.dirname(catalogPath), "saltmeta.json"), "utf8"),
   ]);
   const catalog = JSON.parse(raw) as Catalog;
+  const snapshot = JSON.parse(saltData) as SaltSnapshot;
+  attachCatalogMetadata(catalog.entries, snapshot);
   for (const entry of catalog.entries) {
     const area = areas.get(entry.short_id);
     if (area) entry.area = area;

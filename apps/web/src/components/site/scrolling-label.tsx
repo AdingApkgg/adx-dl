@@ -64,7 +64,10 @@ export function ScrollingLabel({
         style={
           scrolling
             ? ({
-                animation: `adx-ambient-marquee ${duration}s ease-in-out infinite`,
+                animationName: "adx-ambient-marquee",
+                animationDuration: `${duration}s`,
+                animationTimingFunction: "ease-in-out",
+                animationIterationCount: "infinite",
                 animationPlayState: motionActive ? "running" : "paused",
                 "--marquee-shift": `-${shift}px`,
               } as React.CSSProperties)

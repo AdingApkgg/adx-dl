@@ -1,6 +1,7 @@
 import Fuse, { type IFuseOptions } from "fuse.js";
 
 import { uniqueChartDesigners, type CatalogEntry } from "@/lib/catalog-shared";
+import { aliasKey } from "./saltmeta";
 
 export const ALL_CATEGORIES = "all";
 export const ALL_SUBCATEGORIES = "all";
@@ -126,7 +127,12 @@ const FIELD_SEPARATOR = "\u0000";
  * One entry's precomputed search material: everything a query may hit, lowered
  * and joined, plus the charter names (needed again to rank a designer hit).
  */
-type SearchRow = { haystack: string; designers: string[] };
+type SearchRow = {
+  haystack: string;
+  designers: string[];
+  titles: string[];
+  aliases: string[];
+};
 
 function buildSearchRow(entry: SearchableEntry): SearchRow {
   const designers = searchableDesigners(entry);
@@ -145,6 +151,9 @@ function buildSearchRow(entry: SearchableEntry): SearchRow {
     ...designers,
   ];
   return {
+    // Merging spelling variants must not make a discarded spelling unsearchable.
+    titles: visibleTitles(entry).map((title) => aliasKey(title ?? "")),
+    aliases: entry.aliases?.map(aliasKey) ?? [],
     haystack: fields
       .filter((field): field is string => Boolean(field))
       .join(FIELD_SEPARATOR)
@@ -200,6 +209,7 @@ export function buildCatalogSearchWithMatches<T extends SearchableEntry>(entries
     }
 
     const loweredQuery = normalizedQuery.toLowerCase();
+    const key = aliasKey(normalizedQuery);
 
     // Pass 1 — plain case-insensitive substring, over every field a query may
     // hit. Fuse alone cannot serve these: its weighted product score punishes a
@@ -213,13 +223,16 @@ export function buildCatalogSearchWithMatches<T extends SearchableEntry>(entries
     const seen = new Set<T>();
     for (let index = 0; index < entries.length; index += 1) {
       const row = rows[index];
-      if (!row.haystack.includes(loweredQuery)) continue;
+      const titleMatch = key !== "" && row.titles.includes(key);
+      const aliasIndex = key && !titleMatch ? row.aliases.indexOf(key) : -1;
+      if (!titleMatch && aliasIndex < 0 && !row.haystack.includes(loweredQuery)) continue;
       const entry = entries[index];
+      const rank = titleMatch ? 0 : substringRank(entry, row.designers, loweredQuery);
       seen.add(entry);
       exact.push({
         entry,
-        aliasHit: substringAliasHit(entry, loweredQuery),
-        rank: substringRank(entry, row.designers, loweredQuery),
+        aliasHit: rank < 2 ? null : (entry.aliases?.[aliasIndex] ?? substringAliasHit(entry, loweredQuery)),
+        rank: aliasIndex >= 0 ? Math.min(2, rank) : rank,
       });
     }
     // Stable, so entries sharing a rank keep catalog order.

@@ -6,11 +6,15 @@ import {
   FilmIcon,
   MessageCircleIcon,
   PlayCircleIcon,
+  RouteIcon,
   SearchIcon,
   Share2Icon,
 } from "lucide-react";
 
 import Link from "next/link";
+import dynamic from "next/dynamic";
+import type { SourceStep } from "@/lib/chart-source";
+import { sourceCopy } from "@/lib/chart-source-copy";
 import { useRouter } from "next/navigation";
 import { buildPreviewHref, legacyPreviewHref } from "@/lib/chart-preview-route";
 export { getChartPreviewAssets } from "@/lib/chart-preview-route";
@@ -34,14 +38,20 @@ import { getDictionary, type Locale } from "@/lib/i18n";
 import { entrySlug } from "@/lib/route-slug";
 import { cn } from "@astrodx/ui/lib/utils";
 
-type DetailPanel = "media" | "comments" | null;
+const ChartSourceFlow = dynamic(() => import("./chart-source-flow"), {
+  ssr: false,
+  loading: () => <div aria-busy="true" className="h-28 animate-pulse rounded-xl bg-muted motion-reduce:animate-none" />,
+});
+
+type DetailPanel = "media" | "comments" | "source" | null;
 
 type ChartDetailActionsProps = {
+  source?: SourceStep[];
   entry: CatalogEntry;
   locale: Locale;
 };
 
-export function ChartDetailActions({ entry, locale }: ChartDetailActionsProps) {
+export function ChartDetailActions({ entry, locale, source }: ChartDetailActionsProps) {
   const [activePanel, setActivePanel] = React.useState<DetailPanel>(null);
 
   const dictionary = getDictionary(locale);
@@ -107,8 +117,16 @@ export function ChartDetailActions({ entry, locale }: ChartDetailActionsProps) {
   // panel is mounted at a time, so `activePanel` alone decides which.
   const closePanel = React.useCallback(() => setActivePanel(null), []);
 
+  const copy = sourceCopy[locale];
   const overlay =
-    activePanel === "media" ? (
+    activePanel === "source" && source ? (
+      <DetailPanel title={copy.title} closeLabel={closeLabel} variant="centered" onClose={closePanel}>
+        <div className="p-4 md:p-6">
+          <p className="mb-4 text-base font-semibold [overflow-wrap:anywhere]">{title}</p>
+          <ChartSourceFlow steps={source} locale={locale} />
+        </div>
+      </DetailPanel>
+    ) : activePanel === "media" ? (
       <DetailPanel
         title={mediaLabel}
         closeLabel={closeLabel}
@@ -158,6 +176,12 @@ export function ChartDetailActions({ entry, locale }: ChartDetailActionsProps) {
               <SearchIcon data-icon="inline-start" aria-hidden="true" />
               {detail.chartConfirm}
             </Button>
+            {source ? (
+              <Button type="button" variant="ghost" size="touch" aria-haspopup="dialog" onClick={() => setActivePanel("source")}>
+                <RouteIcon data-icon="inline-start" aria-hidden="true" />
+                {copy.title}
+              </Button>
+            ) : null}
             {hasMedia ? (
               <ActionIconButton
                 label={mediaLabel}
@@ -232,7 +256,7 @@ export function PreviewDifficultyTrigger({ href, label, className, children }: {
   return <Link href={href} title={label} aria-label={label} className={cn("rounded-md transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring", className)}>{children}</Link>;
 }
 
-/** Sheet provides the portal, focus handling and modal semantics for both panels. */
+/** Sheet provides the portal, focus handling and modal semantics for the detail panels. */
 function DetailPanel({
   title,
   closeLabel,

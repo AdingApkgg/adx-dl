@@ -32,6 +32,7 @@ import {
 } from "@/components/site/chart-card";
 import { CompatibleImage, compatibleSourcesFromPng } from "@/components/site/compatible-image";
 import { RandomChartButton } from "@/components/site/random-chart-button";
+import { chartTagName, insightsCopy } from "@/lib/chart-insights-copy";
 import catalogAreaIconIds from "@/lib/catalog-area-icons.json";
 import {
   ALL_CATEGORIES,
@@ -52,6 +53,7 @@ import {
   DIFFICULTY_TONE_CLASS,
   entryHasDesigner,
   entryMatchesDifficulty,
+  matchesChart,
   type FilterRange,
   formatRangeParam,
   genreLabel,
@@ -262,6 +264,7 @@ export function CatalogBrowser({
   const [versionMode, setVersionMode] = React.useState<VersionFilterMode>("include");
   const [danSet, setDanSet] = React.useState<ReadonlySet<string>>(new Set());
   const [difficultySet, setDifficultySet] = React.useState<ReadonlySet<string>>(new Set());
+  const [tagIds, setTagIds] = React.useState<ReadonlySet<string>>(new Set());
   const [genreIds, setGenreIds] = React.useState<ReadonlySet<string>>(new Set());
   const [areaIds, setAreaIds] = React.useState<ReadonlySet<string>>(new Set());
   const [cabinetSet, setCabinetSet] = React.useState<ReadonlySet<string>>(new Set());
@@ -337,6 +340,17 @@ export function CatalogBrowser({
     [designerFacets]
   );
 
+  const tagsById = React.useMemo(() => {
+    const tags = new Map<string, string>();
+    for (const entry of entries) {
+      for (const chart of entry.difficulties) {
+        for (const tag of chart.tags ?? []) tags.set(String(tag.id), chartTagName(tag, locale));
+      }
+    }
+    return new Map([...tags].sort(([a], [b]) => Number(a) - Number(b)));
+  }, [entries, locale]);
+  const tagLabel = insightsCopy[locale].tags;
+
   const areasById = React.useMemo(() => {
     const areas = new Map<string, string>();
     for (const { area } of entries) {
@@ -397,7 +411,8 @@ export function CatalogBrowser({
     // The static page accepts input while the catalog JS is still downloading.
     // Keep that edit instead of painting the empty initial state over it.
     const typed = searchInputRef.current?.value;
-    const q = typed || params.get("q");
+    const urlQuery = params.get("q");
+    const q = typed || urlQuery;
     const pageParam = Number(params.get("page") ?? "");
     // Each dimension param is a comma-separated list; the home page still
     // deep-links a single genre id, which parses as a one-item set.
@@ -437,6 +452,8 @@ export function CatalogBrowser({
     const difficultyParam = readSet("difficulty");
     const difficultyIds = new Set(SEARCH_DIFFICULTIES.filter(({ id }) => difficultyParam?.has(id)).map(({ id }) => id));
     if (difficultyIds.size > 0) setDifficultySet(difficultyIds);
+    const tagsFromUrl = new Set([...(readSet("tag") ?? [])].filter((id) => tagsById.has(id)));
+    if (tagsFromUrl.size > 0) setTagIds(tagsFromUrl);
     // Level and BPM are ranges now; both readers still accept the chip-list form
     // they replaced (`level=13,14+`, `bpm=1,2`), collapsing a list to its span.
     const level = params.get("level");
@@ -465,6 +482,7 @@ export function CatalogBrowser({
       versionModeFromUrl === "exclude" ||
       danIds.size > 0 ||
       difficultyIds.size > 0 ||
+      tagsFromUrl.size > 0 ||
       level ||
       genreSet ||
       areaFromUrl.size > 0 ||
@@ -477,7 +495,8 @@ export function CatalogBrowser({
     }
     const sortFromUrl = parseCatalogSortId(params.get("sort"));
     if (sortFromUrl) setSort(sortFromUrl);
-    if (!typed && Number.isInteger(pageParam) && pageParam > 1) {
+    // Restoring the same text on history navigation should keep the page.
+    if (q === urlQuery && Number.isInteger(pageParam) && pageParam > 1) {
       setCurrentPage(pageParam);
     }
     // A batch selection survives leaving the page (opening a chart to check a
@@ -656,7 +675,7 @@ export function CatalogBrowser({
       : null,
     [levelRange, levelScale, levelBounds]
   );
-  // Difficulty and level share a predicate so both must match the same chart.
+  // Difficulty, level and tags share a predicate so they match the same chart.
   // Other dimensions can be dropped independently for their facet counts.
   const dimensionTests = React.useMemo(() => {
     return {
@@ -712,17 +731,18 @@ export function CatalogBrowser({
     designerSet,
   ]);
 
-  const predicatesFor = React.useCallback((skip?: keyof typeof dimensionTests | "level" | "difficulty") => {
+  const predicatesFor = React.useCallback((skip?: keyof typeof dimensionTests | "level" | "difficulty" | "tag") => {
     const tests = Object.entries(dimensionTests)
       .filter(([key]) => key !== skip)
       .flatMap(([, test]) => test ? [test] : []);
     const levels = skip === "level" ? null : levelSpan;
     const tiers = skip === "difficulty" ? undefined : difficultySet;
-    if (tiers?.size || levels) {
-      tests.push((entry) => entryMatchesDifficulty(entry, tiers, levels));
+    const tags = skip === "tag" ? undefined : tagIds;
+    if (tiers?.size || levels || tags?.size) {
+      tests.push((entry) => entryMatchesDifficulty(entry, tiers, levels, tags));
     }
     return tests;
-  }, [dimensionTests, difficultySet, levelSpan]);
+  }, [dimensionTests, difficultySet, levelSpan, tagIds]);
 
   // Entries passing the search + category scope, before any dimension applies.
   const scopedEntries = React.useMemo(
@@ -773,6 +793,7 @@ export function CatalogBrowser({
       version: withoutDimension("version"),
       dan: withoutDimension("dan"),
       difficulty: withoutDimension("difficulty"),
+      tag: withoutDimension("tag"),
       genre: withoutDimension("genre"),
       area: withoutDimension("area"),
       cabinet: withoutDimension("cabinet"),
@@ -787,8 +808,16 @@ export function CatalogBrowser({
         dan: tally(bases.dan, (entry) => danIdsByEntry.get(entry.id) ?? []),
         difficulty: new Map<string, number>(SEARCH_DIFFICULTIES.map(({ id }) => {
           const tier = new Set([id]);
-          return [id, bases.difficulty.filter((entry) => entryMatchesDifficulty(entry, tier, levelSpan)).length];
+          return [id, bases.difficulty.filter((entry) => entryMatchesDifficulty(entry, tier, levelSpan, tagIds)).length];
         })),
+        tag: tally(bases.tag, (entry) => {
+          const ids = new Set<string>();
+          for (const chart of entry.difficulties) {
+            if (!chart.tags || !matchesChart(chart, difficultySet, levelSpan)) continue;
+            for (const tag of chart.tags) ids.add(String(tag.id));
+          }
+          return [...ids];
+        }),
         genre: tally(bases.genre, (entry) => [String(resolveGenreId(entry))]),
         area: tally(bases.area, (entry) => entry.area ? [entry.area.id] : []),
         cabinet: tally(bases.cabinet, (entry) => [cabinetBucket(entry.cabinet)]),
@@ -809,6 +838,7 @@ export function CatalogBrowser({
         version: bases.version.length,
         dan: bases.dan.length,
         difficulty: bases.difficulty.length,
+        tag: bases.tag.length,
         genre: bases.genre.length,
         area: bases.area.length,
         cabinet: bases.cabinet.length,
@@ -818,7 +848,7 @@ export function CatalogBrowser({
         bpm: bases.bpm.length,
       },
     };
-  }, [scopedEntries, predicatesFor, danIdsByEntry, levelSpan]);
+  }, [scopedEntries, predicatesFor, danIdsByEntry, levelSpan, difficultySet, tagIds]);
 
   /** A chip is a dead end when nothing would survive picking it — unless it is
    *  already picked, in which case it has to stay clickable to be undone. */
@@ -866,6 +896,7 @@ export function CatalogBrowser({
     versionSet.size +
     danSet.size +
     difficultySet.size +
+    tagIds.size +
     genreIds.size +
     areaIds.size +
     cabinetSet.size +
@@ -906,6 +937,7 @@ export function CatalogBrowser({
   };
   const toggleDan = toggleIn(setDanSet);
   const toggleDifficulty = toggleIn(setDifficultySet);
+  const toggleTag = toggleIn(setTagIds);
   const toggleGenre = toggleIn(setGenreIds);
   const toggleArea = toggleIn(setAreaIds);
   const toggleCabinet = toggleIn(setCabinetSet);
@@ -935,6 +967,7 @@ export function CatalogBrowser({
     setVersionMode("include");
     setDanSet(new Set());
     setDifficultySet(new Set());
+    setTagIds(new Set());
     setGenreIds(new Set());
     setAreaIds(new Set());
     setCabinetSet(new Set());
@@ -969,6 +1002,7 @@ export function CatalogBrowser({
     apply("version_mode", versionMode === "exclude" ? "exclude" : null);
     apply("dan", joinSet(danSet));
     apply("difficulty", joinSet(difficultySet));
+    apply("tag", joinSet(tagIds));
     // Levels go out as labels ("8-13+") rather than indices, so a shared link
     // survives the scale growing a level.
     apply(
@@ -1001,6 +1035,7 @@ export function CatalogBrowser({
     versionMode,
     danSet,
     difficultySet,
+    tagIds,
     levelRange,
     levelScale,
     genreIds,
@@ -1142,6 +1177,12 @@ export function CatalogBrowser({
               count: chipCounts.withoutDimension.difficulty,
             },
             {
+              key: "tag",
+              label: tagLabel,
+              active: tagIds.size > 0,
+              count: chipCounts.withoutDimension.tag,
+            },
+            {
               key: "level",
               label: dictionary.filterLevel,
               active: levelFiltered,
@@ -1212,6 +1253,8 @@ export function CatalogBrowser({
         return clearSet(setAssetSet)();
       case "designer":
         return clearSet(setDesignerSet)();
+      case "tag":
+        return clearSet(setTagIds)();
       case "difficulty":
         return clearSet(setDifficultySet)();
       case "level":
@@ -1271,11 +1314,16 @@ export function CatalogBrowser({
       <div className="flex items-center gap-2">
       {/* A real search landmark with an accessible name — a placeholder is not a
           label, and it disappears the moment anything is typed. */}
-      <form role="search" method="get" aria-label={dictionary.searchLabel} className="relative min-w-0 flex-1"
+      <form
+        role="search"
+        method="get"
+        aria-label={dictionary.searchLabel}
+        className="relative min-w-0 flex-1"
         onSubmit={(event) => {
           event.preventDefault();
           if (searchInputRef.current) finishSearch(searchInputRef.current.value);
-        }}>
+        }}
+      >
         <SearchIcon
           aria-hidden="true"
           className="pointer-events-none absolute top-1/2 left-3 size-6 -translate-y-1/2 text-muted-foreground"
@@ -1506,6 +1554,30 @@ export function CatalogBrowser({
             );
           })}
         </ChipFilterRow>
+
+        {tagsById.size > 0 ? (
+          <ChipFilterRow label={tagLabel}>
+            <AllChip active={tagIds.size === 0} onClick={clearSet(setTagIds)}>
+              {dictionary.filterAll}
+            </AllChip>
+            {[...tagsById].map(([id, label]) => {
+              const active = tagIds.has(id);
+              const count = chipCount("tag", id);
+              return (
+                <ToggleChip
+                  key={id}
+                  active={active}
+                  disabled={isChipDisabled("tag", id, active)}
+                  onClick={() => toggleTag(id)}
+                  count={count}
+                  ariaLabel={dictionary.chipCountLabel(label, count)}
+                >
+                  {label}
+                </ToggleChip>
+              );
+            })}
+          </ChipFilterRow>
+        ) : null}
 
         {levelScale.length > 1 ? (
           <RangeFilterRow
@@ -1752,6 +1824,15 @@ export function CatalogBrowser({
               removeLabel={dictionary.removeFilter(label)}
             >
               {label}
+            </FilterChip>
+          ))}
+          {[...tagIds].map((id) => (
+            <FilterChip
+              key={`tag-${id}`}
+              onRemove={() => toggleTag(id)}
+              removeLabel={dictionary.removeFilter(tagsById.get(id) ?? id)}
+            >
+              {tagsById.get(id)}
             </FilterChip>
           ))}
           {levelFiltered ? (

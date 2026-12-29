@@ -1,7 +1,7 @@
 /**
  * Community aliases (别名) that may ride along in a packed maidata's `&title`.
  *
- * The catalog carries ~12k nicknames (lxns + yuzuchan, see the pipeline), and a
+ * The catalog merges nicknames from LXNS, Yuzuchan and SaltMeta. A
  * device-local download setting lets them be appended to the title at pack
  * time so a chart can be found by nickname inside AstroDX's own search. Not
  * every alias is worth a title's width: this module decides which ones are,

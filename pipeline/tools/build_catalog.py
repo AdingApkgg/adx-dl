@@ -482,60 +482,72 @@ def _mirror_covers_enabled(explicit: bool | None) -> bool:
     return os.environ.get(COVERS_MODE_ENV, "").strip().lower() == "local"
 
 
-def _parse_lxns_aliases(payload: object) -> dict[int, list[str]]:
+def _extend_aliases(target: list[str], aliases: list[str]) -> None:
+    """Keep the first spelling and order, including across duplicate rows."""
+    seen = {a.casefold() for a in target}
+    for alias in aliases:
+        if isinstance(alias, str) and alias.strip() and alias.casefold() not in seen:
+            target.append(alias)
+            seen.add(alias.casefold())
+
+
+def _parse_alias_rows(
+    payload: object, rows_key: str, id_key: str, aliases_key: str
+) -> dict[int, list[str]]:
+    rows = payload.get(rows_key) if isinstance(payload, dict) else None
     out: dict[int, list[str]] = {}
-    if not isinstance(payload, dict):
+    if not isinstance(rows, list):
         return out
-    for item in payload.get("aliases", []):
-        song_id = item.get("song_id")
-        aliases = [a for a in item.get("aliases", []) if isinstance(a, str) and a.strip()]
-        if isinstance(song_id, int) and aliases:
-            out[song_id] = aliases
+    for item in rows:
+        if not isinstance(item, dict):
+            continue
+        song_id, aliases = item.get(id_key), item.get(aliases_key)
+        if type(song_id) is not int or song_id <= 0 or not isinstance(aliases, list):
+            continue
+        bucket = out.get(song_id, [])
+        _extend_aliases(bucket, aliases)
+        if bucket:
+            out[song_id] = bucket
     return out
+
+
+def _parse_lxns_aliases(payload: object) -> dict[int, list[str]]:
+    return _parse_alias_rows(payload, "aliases", "song_id", "aliases")
 
 
 def _parse_yuzuchan_aliases(payload: object) -> dict[int, list[str]]:
-    out: dict[int, list[str]] = {}
-    if not isinstance(payload, dict):
-        return out
-    for item in payload.get("content", []):
-        song_id = item.get("SongID")
-        aliases = [a for a in item.get("Alias", []) if isinstance(a, str) and a.strip()]
-        if isinstance(song_id, int) and aliases:
-            out[song_id] = aliases
-    return out
+    return _parse_alias_rows(payload, "content", "SongID", "Alias")
 
 
 def fetch_alias_map(
     fetch_text: Callable[[str], str] = default_fetch_text,
 ) -> dict[int, list[str]]:
-    """Fetch and union the Lxns + yuzuchan alias lists as {song_id: [alias, ...]}.
+    """Union LXNS and Yuzuchan. The site adds SaltMeta from its own snapshot."""
+    return _fetch_alias_sources(fetch_text)[0]
 
-    Each source is independently best-effort: one failing (network/JSON/shape) is
-    logged and skipped rather than aborting the build (mirrors the non-fatal
-    IndexNow CI handling). Aliases are unioned per song id, de-duplicated
-    case-insensitively while preserving first-seen order.
-    """
+
+def _fetch_alias_sources(
+    fetch_text: Callable[[str], str],
+) -> tuple[dict[int, list[str]], bool]:
+    """Return the usable aliases and whether both direct feeds were available."""
     sources = (
         ("lxns", LXNS_ALIAS_URL, _parse_lxns_aliases),
         ("yuzuchan", YUZUCHAN_ALIAS_URL, _parse_yuzuchan_aliases),
     )
-
     merged: dict[int, list[str]] = {}
+    complete = True
     for name, url, parse in sources:
         try:
             partial = parse(json.loads(fetch_text(url)))
-        except Exception as error:  # noqa: BLE001 — network/JSON/shape are all non-fatal
-            print(f"[catalog] alias source {name} failed ({error}); skipping")
+            if not partial:
+                raise ValueError("no usable aliases")
+        except Exception as error:  # noqa: BLE001 — an unavailable source must not abort a build
+            complete = False
+            print(f"[catalog] alias source {name} failed ({error}); keeping saved aliases")
             continue
         for song_id, aliases in partial.items():
-            bucket = merged.setdefault(song_id, [])
-            seen = {a.casefold() for a in bucket}
-            for alias in aliases:
-                if alias.casefold() not in seen:
-                    bucket.append(alias)
-                    seen.add(alias.casefold())
-    return merged
+            _extend_aliases(merged.setdefault(song_id, []), aliases)
+    return merged, complete
 
 
 def _parse_lxns_utage_kanji(payload: object) -> dict[int, str]:
@@ -627,27 +639,37 @@ def _aliases_for(short_id: str, alias_map: dict[int, list[str]]) -> list[str]:
         candidates.append(n - 100000)
 
     merged: list[str] = []
-    seen: set[str] = set()
     for key in candidates:
-        for alias in alias_map.get(key, []):
-            folded = alias.casefold()
-            if folded not in seen:
-                seen.add(folded)
-                merged.append(alias)
+        _extend_aliases(merged, alias_map.get(key, []))
     return merged
 
 
 def _attach_aliases(
-    entries: list[dict[str, Any]], alias_map: dict[int, list[str]]
+    entries: list[dict[str, Any]],
+    fetch_text: Callable[[str], str],
+    previous_entries: list[dict[str, Any]],
 ) -> int:
     """Set each entry's "aliases"; returns how many entries matched an alias.
 
     Positions the key right after "short_id" so enriching an already-built index
     yields the same field order as a fresh build (keeps the generated diff clean).
     """
+    alias_map, complete = _fetch_alias_sources(fetch_text)
+    # Saved rows already include the offset lookup. Reuse only the exact chart
+    # during an outage, so a healthy refresh can still retire obsolete aliases.
+    saved = {}
+    if not complete:
+        saved = {
+            str(row["short_id"]): row["aliases"]
+            for row in previous_entries
+            if isinstance(row, dict) and row.get("short_id") and isinstance(row.get("aliases"), list)
+        }
     matched = 0
     for index, entry in enumerate(entries):
-        aliases = _aliases_for(str(entry.get("short_id", "") or ""), alias_map)
+        short_id = str(entry.get("short_id", "") or "")
+        aliases = _aliases_for(short_id, alias_map)
+        if short_id in saved:
+            _extend_aliases(aliases, saved[short_id])
         if aliases:
             matched += 1
         if "aliases" in entry:
@@ -673,7 +695,7 @@ def enrich_aliases(
     """
     catalog_path = root / "data" / "catalog" / "index.json"
     catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
-    matched = _attach_aliases(catalog["entries"], fetch_alias_map(fetch_text))
+    matched = _attach_aliases(catalog["entries"], fetch_text, catalog["entries"])
     catalog_path.write_text(
         json.dumps(catalog, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
@@ -820,7 +842,9 @@ def build_catalog(
     print(f"[catalog] utage kanji: corrected {corrected}/{checked} cross-checked")
 
     # Community aliases (别名) so a chart is findable by its nicknames; best-effort.
-    matched = _attach_aliases(entries, fetch_alias_map(fetch_text))
+    catalog_path = root / "data" / "catalog" / "index.json"
+    previous_entries = _load_previous_entries(catalog_path)
+    matched = _attach_aliases(entries, fetch_text, previous_entries)
     print(f"[catalog] aliases: matched {matched}/{len(entries)} entries")
 
     # Cover handling is switchable before a push via ASTRODX_COVERS (or the
@@ -848,11 +872,8 @@ def build_catalog(
                 entry["media"]["cover_webp"] = f"{base}bg.webp"
         print("[catalog] covers: served from R2 (<entry>/bg.avif, bg.webp)")
 
-    catalog_path = root / "data" / "catalog" / "index.json"
-
     # Preserve per-entry lastmod across rebuilds: only new or changed entries take
     # the current build time; unchanged ones keep their prior imported_at.
-    previous_entries = _load_previous_entries(catalog_path)
     carried = _carry_forward_timestamps(entries, previous_entries)
     # Reuse the last measurement only for the same video object. CI can fail to
     # measure video on R2 while the catalog and alternate routes still have it.

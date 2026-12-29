@@ -19,7 +19,7 @@ import {
 } from "@/components/site/page-views";
 import { getChartPreviewAssets } from "@/components/site/chart-detail-actions";
 import type { Catalog } from "@/lib/catalog-shared";
-import type { CatalogEntry } from "@/lib/catalog-shared";
+import { toCatalogCardEntry, type CatalogEntry } from "@/lib/catalog-shared";
 import { getDictionary } from "@/lib/i18n";
 
 function buildEntry(overrides: Partial<CatalogEntry> = {}): CatalogEntry {
@@ -327,6 +327,38 @@ describe("page views locale-driven content", () => {
     expect(html).not.toContain(detail.previewDescription);
     expect(html).toContain(detail.chartPreview);
   });
+
+  test("regional data stays on the detail while searchable tags travel with cards", () => {
+    const entry = buildEntry({
+      difficulties: [{
+        slot: 5, level: "14.5", designer: "A",
+        tags: [
+          { id: 1, zh: "错位", ja: "ウミユリ配置", en: "Umiyuri" },
+          { id: 3, zh: "转圈", ja: "回転", en: "Spinning" },
+        ],
+        insights: {
+          constants: { jp: 14.7, cn: 14.6 },
+          stats: { count: 100, fit: 14.848, average: 95.37, grades: [20, ...Array(12).fill(0), 80], combos: [2, 3, 4, 5, 86] },
+        },
+      }],
+    });
+    const html = renderToStaticMarkup(<ChartDetailPageView entry={entry} locale="zh" />);
+    for (const text of ["14.5", "14.6", "14.7", "14.85", "95.37%", "SSS+", "80.0%", "连击分布", "错位", "/charts?tag=1"]) {
+      expect(html).toContain(text);
+    }
+    const ja = renderToStaticMarkup(<ChartDetailPageView entry={entry} locale="ja" />);
+    expect(ja).toContain("ウミユリ配置");
+    expect(ja).toContain("/ja/charts?tag=1");
+    const zht = renderToStaticMarkup(<ChartDetailPageView entry={entry} locale="zht" />);
+    expect(zht).toContain("轉圈");
+    expect(zht).toContain("/zht/charts?tag=3");
+    const card = toCatalogCardEntry(entry);
+    expect(card.difficulties[0].tags?.[0].id).toBe(1);
+    expect("insights" in card.difficulties[0]).toBe(false);
+    const bare = renderToStaticMarkup(<ChartDetailPageView entry={buildEntry()} locale="en" />);
+    expect(bare).not.toContain("data-chart-insights");
+  });
+
   test("detail view quotes the measured numbers the catalog now carries", () => {
     const entry = buildEntry({
       bpm: 165,

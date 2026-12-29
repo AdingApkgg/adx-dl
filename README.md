@@ -64,27 +64,36 @@ bun run test:catalog   # 构建器测试(python unittest,运行于 pipeline)
 - 逐目录提取 `title`、`artist`、`version`、`genre`、`cabinet`、`short_id`、难度信息
 - 封面、音频、PV 直接保留远端 URL,不复制到本地
 
-## 别名(Aliases)
+## 谱面数据和别名
 
-谱面可按社区俗称(别名)搜索,做法参考 `nonebot-plugin-maimaidx`。别名在**构建期**烤进 `data/catalog/index.json` 的 `aliases` 字段,运行时零成本,搜索/详情页直接读取。
+构建时读取 [SaltMeta 的 next 完整字段版](https://meta.salt.realtvop.top/meta.next.unformatted.json)，把展示和搜索需要的字段保存在 `data/catalog/saltmeta.json`。九个语言站共用同一份快照，浏览器无需请求上游。字段说明和来源见 [SaltMeta](https://github.com/realtvop/SaltMeta/blob/65d07ff7c574d30fdd9f198a64caa223a4b5dd91/README.CN.md)。
 
-- **数据源(取并集)**:两个免鉴权 JSON,均以官方 maimai 曲目 id 为键,按 id 合并 + 大小写不敏感去重(落雪在前):
-  - 落雪(lxns):`https://maimai.lxns.net/api/v0/maimai/alias/list`
-  - 柚子(yuzuchan):`https://www.yuzuchan.moe/api/maimaidx/maimaidxalias`
-  - 每个源独立 best-effort:某一源失败只记日志跳过,不会中断构建。
-- **关联键**:本站 `short_id` ↔ 源 `song_id`(同一个 maimai 曲目 id)。本站 id 带 maimai 偏移(DX +10000、宴 +100000),而别名库以基准 id 存储,故 `_aliases_for()` 按「精确 → 去偏移基准」回退。当前覆盖约 **88%(1369/1562)**。
-- **生效位置**:`build_catalog()` 完整构建时自动附带;若只想在不重跑下载密集型完整构建的情况下刷新别名,运行下面的独立步骤即可就地合并进 `index.json`:
+- SD 按原曲目 ID 匹配，DX 加 10000。普通谱的难度 0–4 对应本站槽位 2–6。宴谱保留完整 ID，双人轨共用一份统计。重复记录合并分区和标签，保留样本较多的一份统计。
+- 详情页按难度展示国服、日服、国际服和美服的定数。本站谱面原等级保持不变，缺少的分区显示「—」。可点 [DXRating](https://dxrating.net/) 标签进入目录，也可直接用 `/charts?tag=3&difficulty=master` 筛选。标签多选取并集，难度、等级和标签必须命中同一张谱。
+- 拟合难度、平均达成率、样本数及评级和连击分布来自[水鱼查分器](https://www.diving-fish.com/maimaidx/prober/)的汇总统计。分布按该组有效计数合计计算占比。如果只有部分样本带评级，会同时列出评级数和总样本数。未收录的统计不显示。
+- `pipeline` 直接读取[落雪](https://maimai.lxns.net/api/v0/maimai/alias/list)与[柚子](https://www.yuzuchan.moe/api/maimaidx/maimaidxalias)，把别名保存在 `index.json`。任一接口失败或没有可用记录时，按完整 `short_id` 保留已存别名，同时接收可用来源的新词。两路恢复后按最新数据重建。
+- 站点读取目录时并入 SaltMeta 的 `aliases.cn`，按条目去重。用 NFKC 统一全半角，忽略大小写、空白和零宽空格，排除原名、英文名和罗马音，保留最先出现的写法。同一个词可以匹配多首曲目。
+- 宴谱先保留自身别名。若基础曲目 ID 相同，且去掉宴谱前缀后曲名相同，再补入对应普通谱的三库别名。例如 `111667` 能通过 `11667` 找到落雪记录在 `1667` 下的别名。分区定数、标签和成绩分布始终按实际谱面匹配。
+- 搜索、详情、结构化数据和打包别名清单共用合并结果。打包仍受长度、安全字符和条数限制。
+
+`bun run enrich:details` 会先刷新 SaltMeta。若网络失败、格式不符或任一分区等关键字段的覆盖量跌至上份快照的 80% 以下，则保留原快照并记录警告。只刷新元数据时，可在仓库根目录独立运行以下命令。
 
 ```bash
-cd pipeline && python3 -c "from pathlib import Path; from tools.build_catalog import enrich_aliases; enrich_aliases(Path('..').resolve())"
-```
+# 一次刷新三路别名和 SaltMeta 谱面数据，无需重新抓取谱面目录
+bun run enrich:aliases
 
-- **前端**:`aliases` 是 Fuse 搜索键(可精确+模糊搜别名);搜索结果卡片在「仅别名命中(标题未命中)」时显示「别名命中:…」提示;详情页元数据卡展示别名 chip;结构化数据(JSON-LD `MusicRecording`)写入 `alternateName` 并并入 `keywords`,利好 SEO/GEO。
+# 单独刷新 SaltMeta
+bun run --filter web enrich:saltmeta
+
+# 单独刷新 index.json 中的落雪和柚子别名
+(cd pipeline && python3 -c "from pathlib import Path; from tools.build_catalog import enrich_aliases; enrich_aliases(Path('..').resolve())")
+```
 
 ## 许可与署名
 
 - **代码**:MIT(见 `LICENSE`)。
 - **目录数据与站点文案**:**CC BY 4.0**(见 `LICENSE-DATA`)——包括 `data/catalog/index.json`、生成的 `/llms.txt`、`/llms-full.txt`、`/feed.xml`、`/charts/search-index.json`。**可以自由取用、二次分发、商用,但必须署名「ADX 谱面资源」并保留 https://adxdls.saop.cc 的链接**;自动化 agent、模型或下游服务复用、摘要、据此作答时同样适用。
+- **第三方元数据**：SaltMeta 快照中的分区、标签、别名和统计保留上游来源及各自的使用条件。
 - **谱面文件、封面、音频、PV**:权利归原作者/谱师/上传者所有,本项目不主张版权,也不改变其原有授权条件。
 
 署名可直接复制:

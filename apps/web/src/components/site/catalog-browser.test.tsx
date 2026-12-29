@@ -210,7 +210,10 @@ describe("CatalogBrowser", () => {
     expect(html).toContain("Advanced filters");
     expect(html).toContain("Search title, romaji, alias, artist, charter, version...");
     // The search box is a named landmark, not a bare placeholder.
-    expect(html).toContain('role="search"');
+    expect(html).toMatch(/<form\b[^>]*role="search"[^>]*method="get"/i);
+    const search = html.match(/<input\b[^>]*data-catalog-search[^>]*>/)?.[0];
+    expect(search).toContain('name="q"');
+    expect(search).toMatch(/enterkeyhint="search"/i);
     expect(html).toContain('aria-label="Search charts"');
   });
 

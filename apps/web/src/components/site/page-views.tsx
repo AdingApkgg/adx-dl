@@ -19,6 +19,7 @@ import { buildPreviewHref } from "@/lib/chart-preview-route";
 import { AdxDownloadButton } from "@/components/site/adx-download-button";
 import { HomeNoticeStrip } from "@/components/site/home-notice-strip";
 import { CabinetBadge } from "@/components/site/cabinet-badge";
+import { ChartInsightsPanel } from "@/components/site/chart-insights";
 import { CatalogBrowser } from "@/components/site/catalog-browser";
 import {
   ChartCard,
@@ -125,6 +126,7 @@ type CatalogPageViewProps = SharedViewProps & {
 };
 
 type ChartDetailPageViewProps = SharedViewProps & {
+  source?: import("@/lib/chart-source").SourceStep[];
   entry: CatalogEntry;
   /** Sibling charts (same artist/genre/version) for the "related" cross-link rail. */
   related?: CatalogEntry[];
@@ -594,6 +596,7 @@ function toRelatedCoverEntry(item: CatalogEntry): CatalogEntry {
 }
 
 export function ChartDetailPageView({
+  source,
   entry,
   locale = "zh",
   related = [],
@@ -762,7 +765,7 @@ export function ChartDetailPageView({
             </details>
           </Surface>
           <div data-detail-secondary-actions className="col-span-2 min-w-0 border-t border-border/60 pt-4">
-            <ChartDetailActions entry={entry} locale={locale} />
+            <ChartDetailActions source={source} entry={entry} locale={locale} />
           </div>
           <details data-chart-description className="col-span-2 border-t border-border/60 pt-2 text-sm text-muted-foreground">
             <summary className="min-h-11 cursor-pointer py-3 font-medium">{detail.aboutChart}</summary>
@@ -838,8 +841,7 @@ export function ChartDetailPageView({
             {entry.aliases && entry.aliases.length > 0 ? (
               <>
                 <Separator />
-                {/* Entries average 6.5 aliases and one has 41 — all Chinese
-                    community nicknames. Expand them by default in the Chinese
+                {/* Expand community nicknames by default in the Chinese
                     trees and keep their original script everywhere. `details`
                     keeps the aliases searchable and needs no JavaScript. */}
                 <details open={locale === "zh" || locale === "zht"} className="flex flex-col gap-2">
@@ -949,6 +951,9 @@ export function ChartDetailPageView({
                 {/* biome-ignore-end lint/a11y/noRedundantRoles: End of the responsive difficulty table. */}
               </div>
             </div>
+            {difficulties.some((d) => d.insights) ? (
+              <ChartInsightsPanel key={entry.id} difficulties={difficulties} locale={locale} />
+            ) : null}
           </CardContent>
         </Card>
 

@@ -57,7 +57,10 @@ sync_tree() {
   # those.
   # Inlang generates a local .gitignore with "*" then "!settings.json".
   # rsync's first match wins, so explicitly keep the tracked compiler config.
+  # Git re-includes maidata after ignoring adxcs/**. Match the chart folders
+  # and TXT first so previews read the same credits as the production build.
   "$RSYNC" -a --delete --include='/apps/community/project.inlang/settings.json' \
+    --include='/apps/web/public/adxcs/*/' --include='/apps/web/public/adxcs/*/maidata.txt' \
     --filter=':- .gitignore' --exclude='/.git/' \
     -e "ssh ${SSH_OPTS[*]}" ./ "$HOST:$REMOTE_DIR/"
 }

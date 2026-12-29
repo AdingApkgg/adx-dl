@@ -1,3 +1,4 @@
+import type { ChartInsights, ChartTag } from "./saltmeta";
 import type { CoverPalette } from "./cover-palette";
 import type { Locale } from "@/lib/i18n";
 import { MAIMAI_VERSIONS, versionImageIndex } from "@/lib/version-image";
@@ -27,6 +28,9 @@ export type CatalogDifficulty = {
   name?: string;
   level: string;
   designer: string;
+  /** Optional community data, separate from the level and counts in the file. */
+  insights?: ChartInsights;
+  tags?: ChartTag[];
   /** Absent when the maidata could not be fetched or parsed at build time. */
   notes?: CatalogNoteCounts;
   /** Playable span of this difficulty in milliseconds. */
@@ -176,7 +180,7 @@ export type CatalogCardEntry = Pick<
 /** The difficulty fields the browse grid and the client search index need. */
 export type CatalogCardDifficulty = Pick<
   CatalogDifficulty,
-  "slot" | "name" | "level" | "designer"
+  "slot" | "name" | "level" | "designer" | "tags"
 >;
 
 /** Project a full entry down to the card slice (optional keys omitted when empty
@@ -209,6 +213,7 @@ export function toCatalogCardEntry(entry: CatalogEntry): CatalogCardEntry {
       ...(difficulty.name ? { name: difficulty.name } : {}),
       level: difficulty.level,
       designer: difficulty.designer,
+      ...(difficulty.tags?.length ? { tags: difficulty.tags } : {}),
     })),
     media: {
       cover_url: entry.media.cover_url,
@@ -1069,45 +1074,40 @@ export const SEARCH_DIFFICULTIES = [6, 5, 4, 3, 2].map((slot) => ({
   label: difficultySlotLabel({ slot }),
 }));
 
+/** All active chart-level filters must match the same slot. */
+export function matchesChart(
+  difficulty: CatalogCardDifficulty,
+  tiers?: ReadonlySet<string>,
+  levelSpan?: readonly [string, string] | null,
+  tagIds?: ReadonlySet<string>
+): boolean {
+  if (tiers?.size && !tiers.has(difficultyTone(difficulty))) return false;
+  if (tagIds?.size && !difficulty.tags?.some(({ id }) => tagIds.has(String(id)))) return false;
+  if (!levelSpan) return true;
+  // An unverified Utage "13?" overlaps both 13 and 13+.
+  const spanned = difficultyDisplayLevels(difficulty.level ?? "");
+  return spanned.length > 0 &&
+    levelSortValue(spanned[0]) <= levelSortValue(levelSpan[1]) &&
+    levelSortValue(spanned[spanned.length - 1]) >= levelSortValue(levelSpan[0]);
+}
+
 export function entryMatchesDifficulty(
   entry: Pick<CatalogEntry, "difficulties">,
   tiers?: ReadonlySet<string>,
-  levelSpan?: readonly [string, string] | null
+  levelSpan?: readonly [string, string] | null,
+  tagIds?: ReadonlySet<string>
 ): boolean {
-  if (levelSpan) {
-    return entryHasLevelInRange(entry, ...levelSpan, tiers);
-  }
-  return !tiers?.size || entry.difficulties.some((difficulty) => tiers.has(difficultyTone(difficulty)));
+  if (!tiers?.size && !levelSpan && !tagIds?.size) return true;
+  return entry.difficulties.some((difficulty) => matchesChart(difficulty, tiers, levelSpan, tagIds));
 }
 
-/**
- * True when any difficulty overlaps the display-level range [low, high].
- *
- * Compared on the sort value, so "12+" sits between "12" and "13" the way the
- * filter's slider shows it — a plain string compare would put "12+" after "13".
- *
- * Overlap rather than containment because a difficulty can span more than one
- * display level: an unverified UTAGE "13?" occupies both "13" and "13+" (see
- * difficultyDisplayLevels), so it answers a filter for either.
- */
 export function entryHasLevelInRange(
   entry: Pick<CatalogEntry, "difficulties">,
   low: string,
   high: string,
   tiers?: ReadonlySet<string>
 ): boolean {
-  const lowValue = levelSortValue(low);
-  const highValue = levelSortValue(high);
-  return entry.difficulties.some((difficulty) => {
-    if (tiers?.size && !tiers.has(difficultyTone(difficulty))) return false;
-    const spanned = difficultyDisplayLevels(difficulty.level ?? "");
-    if (spanned.length === 0) {
-      return false;
-    }
-    const spanLow = levelSortValue(spanned[0]);
-    const spanHigh = levelSortValue(spanned[spanned.length - 1]);
-    return spanHigh >= lowValue && spanLow <= highValue;
-  });
+  return entryMatchesDifficulty(entry, tiers, [low, high]);
 }
 
 /** Cabinet grouped into the three player-facing buckets used by the filter:

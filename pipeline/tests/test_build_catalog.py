@@ -20,6 +20,7 @@ from tools.build_catalog import (
     _is_utage,
     _report_utage_signal_conflicts,
     build_catalog,
+    enrich_aliases,
     fetch_alias_map,
     fetch_utage_kanji_map,
 )
@@ -688,6 +689,17 @@ class BuildCatalogTests(unittest.TestCase):
         # the shared "告诉你的世界".
         self.assertEqual(merged, {100: ["告诉你的世界", "Tell Your World", "tyw"]})
 
+    def test_alias_feeds_merge_duplicate_ids_and_ignore_broken_rows(self) -> None:
+        lxns = {"aliases": [
+            None, {"song_id": True, "aliases": ["bad"]},
+            {"song_id": 8, "aliases": "not a list"},
+            {"song_id": 8, "aliases": ["True Love", None]},
+            {"song_id": 8, "aliases": ["TRUE LOVE", "真爱歌"]},
+        ]}
+        yuzu = {"content": [{"SongID": 8, "Alias": ["真爱歌", "真爱"]}]}
+        merged = fetch_alias_map(lambda url: json.dumps(yuzu if "yuzuchan" in url else lxns))
+        self.assertEqual(merged, {8: ["True Love", "真爱歌", "真爱"]})
+
     def test_fetch_alias_map_survives_one_failing_source(self) -> None:
         def fetch(url: str) -> str:
             if "yuzuchan" in url:
@@ -696,6 +708,34 @@ class BuildCatalogTests(unittest.TestCase):
 
         # lxns still contributes even though yuzuchan errored.
         self.assertEqual(fetch_alias_map(fetch), {8: ["真爱"]})
+
+    def test_alias_refresh_keeps_saved_names_during_outages_and_accepts_later_removals(self) -> None:
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            path = root / "data/catalog/index.json"
+            path.parent.mkdir(parents=True)
+            path.write_text(json.dumps({"entries": [
+                {"short_id": "10008", "aliases": ["DX", "真爱"]},
+                {"short_id": "8", "aliases": ["真爱"]},
+            ]}), encoding="utf-8")
+            lxns = json.dumps({"aliases": [{"song_id": 8, "aliases": ["新别名"]}]})
+            yuzu = json.dumps({"content": [{"SongID": 10008, "Alias": ["新DX"]}]})
+
+            def refresh(fetch):
+                enrich_aliases(root, fetch)
+                return [row["aliases"] for row in json.loads(path.read_text(encoding="utf-8"))["entries"]]
+
+            def offline(_url):
+                raise URLError("offline")
+
+            self.assertEqual(refresh(offline), [["DX", "真爱"], ["真爱"]])
+            partial = refresh(lambda url: '{"content": []}' if "yuzuchan" in url else lxns)
+            self.assertIn("DX", partial[0])
+            self.assertIn("新别名", partial[0])
+            self.assertNotIn("DX", partial[1])
+            self.assertIn("真爱", partial[1])
+            self.assertEqual(refresh(lambda url: yuzu if "yuzuchan" in url else lxns),
+                             [["新DX", "新别名"], ["新别名"]])
 
 
 class EnrichedFieldFingerprintTests(unittest.TestCase):
