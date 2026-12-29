@@ -29,7 +29,7 @@ class ManagerTests(unittest.TestCase):
                 manager.instance_key("owner/repo", value)
 
     def test_private_daemon_shared_workspace_and_no_host_secrets(self):
-        config = manager.compose_config("AdingApkgg/adx-dl", "01", "astrodx-ci", 32, "8g", Path("/manager/policy.json"))
+        config = manager.compose_config("AdingApkgg/inote", "01", "astrodx-ci", 32, "8g", Path("/manager/policy.json"))
         runner = config["services"]["runner"]
         daemon = config["services"]["docker"]
         self.assertEqual(runner["network_mode"], "service:docker")
@@ -55,7 +55,7 @@ class ManagerTests(unittest.TestCase):
         self.assertNotIn("token", str(config).lower())
 
     def test_daemon_can_mount_runner_externals_and_tool_cache_with_workspace_writable(self):
-        config = manager.compose_config("AdingApkgg/adx-dl", "01", "astrodx-ci", 32, "8g", Path("/manager/policy.json"))
+        config = manager.compose_config("AdingApkgg/inote", "01", "astrodx-ci", 32, "8g", Path("/manager/policy.json"))
         runner = config["services"]["runner"]
         daemon = config["services"]["docker"]
         self.assertIn("state:/opt/actions-runner:ro", daemon["volumes"])
@@ -65,7 +65,7 @@ class ManagerTests(unittest.TestCase):
         self.assertNotIn("work:/opt/actions-runner/_work:ro", daemon["volumes"])
 
     def test_new_volumes_are_seeded_from_runner_image_before_daemon_starts(self):
-        config = manager.compose_config("AdingApkgg/adx-dl", "01", "astrodx-ci", 32, "8g", Path("/manager/policy.json"))
+        config = manager.compose_config("AdingApkgg/inote", "01", "astrodx-ci", 32, "8g", Path("/manager/policy.json"))
         self.assertIn("init-volumes", config["services"])
         initializer = config["services"]["init-volumes"]
         self.assertEqual(initializer["image"], config["services"]["runner"]["image"])
@@ -79,7 +79,7 @@ class ManagerTests(unittest.TestCase):
                          {"docker": {"condition": "service_healthy"}})
 
     def test_private_daemon_address_pools_avoid_host_bridge(self):
-        config = manager.compose_config("AdingApkgg/adx-dl", "01", "astrodx-ci", 32, "8g", Path("/manager/policy.json"))
+        config = manager.compose_config("AdingApkgg/inote", "01", "astrodx-ci", 32, "8g", Path("/manager/policy.json"))
         command = config["services"]["docker"]["command"]
         self.assertIn("--bip=10.240.0.1/24", command)
         self.assertIn("--default-address-pool=base=10.241.0.0/16,size=24", command)
@@ -87,7 +87,7 @@ class ManagerTests(unittest.TestCase):
     def test_optional_network_settings_and_proxy_environment(self):
         with tempfile.TemporaryDirectory() as temporary, patch.object(manager, "ROOT", Path(temporary)):
             self.assertNotIn("proxy_url", manager.load_network_config())
-            config = manager.compose_config("AdingApkgg/adx-dl", "01", "astrodx-ci", 32, "8g", Path("/manager/policy.json"))
+            config = manager.compose_config("AdingApkgg/inote", "01", "astrodx-ci", 32, "8g", Path("/manager/policy.json"))
             for service in ["runner", "docker"]:
                 environment = config["services"][service]["environment"]
                 self.assertNotIn("HTTP_PROXY", environment)
@@ -97,7 +97,7 @@ class ManagerTests(unittest.TestCase):
             settings = {"proxy_url": "http://172.17.0.1:11092", "no_proxy": "localhost,127.0.0.1,.example.test"}
             (manager.ROOT / "network.json").write_text(json.dumps(settings))
             self.assertEqual(manager.load_network_config(), settings)
-            config = manager.compose_config("AdingApkgg/adx-dl", "01", "astrodx-ci", 32, "8g", Path("/manager/policy.json"), settings)
+            config = manager.compose_config("AdingApkgg/inote", "01", "astrodx-ci", 32, "8g", Path("/manager/policy.json"), settings)
             for service in ["runner", "docker"]:
                 environment = config["services"][service]["environment"]
                 for variable in ["HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"]:
@@ -174,7 +174,7 @@ class ManagerTests(unittest.TestCase):
     def test_new_add_reads_shared_network_settings_without_persisting_token(self):
         with tempfile.TemporaryDirectory() as temporary, patch.object(manager, "ROOT", Path(temporary)):
             (manager.ROOT / "network.json").write_text('{"proxy_url": "http://172.17.0.1:11092"}')
-            payload = {"repository": "AdingApkgg/adx-dl", "repository_id": 1267897301,
+            payload = {"repository": "AdingApkgg/inote", "repository_id": 1267897301,
                        "owner_id": 119665355, "token": "never-persist-this-registration-token"}
             calls = []
             with patch.object(manager, "run_compose", lambda directory, *arguments, **kwargs: calls.append((directory, arguments, kwargs))), \
@@ -190,7 +190,7 @@ class ManagerTests(unittest.TestCase):
     def make_instance(self, root):
         # The existing five-field manifest must remain sufficient. Start/add
         # CLI defaults must not reset its custom identity or resource limits.
-        manifest = {"repository": "AdingApkgg/adx-dl", "instance": "custom",
+        manifest = {"repository": "AdingApkgg/inote", "instance": "custom",
                     "label": "custom-ci", "cpus": 12, "memory": "6g"}
         directory = root / "instances" / manager.instance_key(manifest["repository"], manifest["instance"])
         directory.mkdir(parents=True)
@@ -207,8 +207,8 @@ class ManagerTests(unittest.TestCase):
             self.assertTrue(manager.refresh_compose(directory))
             config = json.loads((directory / "compose.json").read_text())
             runner, daemon = config["services"]["runner"], config["services"]["docker"]
-            self.assertEqual(config["name"], "gha-" + manager.instance_key("AdingApkgg/adx-dl", "custom"))
-            self.assertEqual(runner["environment"]["MANAGED_REPOSITORY"], "AdingApkgg/adx-dl")
+            self.assertEqual(config["name"], "gha-" + manager.instance_key("AdingApkgg/inote", "custom"))
+            self.assertEqual(runner["environment"]["MANAGED_REPOSITORY"], "AdingApkgg/inote")
             self.assertEqual(runner["environment"]["MANAGED_RUNNER_LABELS"], "managed-ci,custom-ci")
             self.assertEqual(runner["cpus"], 12)
             self.assertEqual(runner["mem_limit"], "6g")

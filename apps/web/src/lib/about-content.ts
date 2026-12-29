@@ -53,7 +53,7 @@ export const aboutSections: Record<AboutLocale, ContentSection[]> = {
         {
           type: "links",
           items: [
-            { label: "AdingApkgg/adx-dl", url: SOURCE_REPOSITORY, note: "本站源代码仓库" },
+            { label: "AdingApkgg/inote", url: SOURCE_REPOSITORY, note: "本站源代码仓库" },
             {
               label: "MIT License",
               url: `${SOURCE_REPOSITORY}/blob/main/LICENSE`,
@@ -151,7 +151,7 @@ export const aboutSections: Record<AboutLocale, ContentSection[]> = {
         {
           type: "links",
           items: [
-            { label: "AdingApkgg/adx-dl", url: SOURCE_REPOSITORY, note: "this site's source repository" },
+            { label: "AdingApkgg/inote", url: SOURCE_REPOSITORY, note: "this site's source repository" },
             {
               label: "MIT License",
               url: `${SOURCE_REPOSITORY}/blob/main/LICENSE`,
@@ -249,7 +249,7 @@ export const aboutSections: Record<AboutLocale, ContentSection[]> = {
         {
           type: "links",
           items: [
-            { label: "AdingApkgg/adx-dl", url: SOURCE_REPOSITORY, note: "本サイトのソースリポジトリ" },
+            { label: "AdingApkgg/inote", url: SOURCE_REPOSITORY, note: "本サイトのソースリポジトリ" },
             {
               label: "MIT License",
               url: `${SOURCE_REPOSITORY}/blob/main/LICENSE`,

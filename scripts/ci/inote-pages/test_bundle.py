@@ -89,14 +89,14 @@ class BundleTest(unittest.TestCase):
             "id": 123, "run_attempt": 1, "head_sha": "a" * 40,
             "status": "completed", "conclusion": "success", "event": "workflow_dispatch",
             "path": ".github/workflows/build-inote-pages.yml", "head_branch": "main",
-            "repository": {"full_name": "AdingApkgg/adx-dl"},
+            "repository": {"full_name": "AdingApkgg/inote"},
         }
         bundle.verify_run(run, self.release)
         for key, value in (
             ("id", 124), ("run_attempt", 2), ("head_sha", "e" * 40),
             ("status", "in_progress"), ("conclusion", "failure"), ("event", "push"),
             ("path", ".github/workflows/deploy-gh-pages.yml"), ("head_branch", "test"),
-            ("repository", {"full_name": "other/adx-dl"}),
+            ("repository", {"full_name": "other/inote"}),
         ):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 bundle.verify_run({**run, key: value}, self.release)
@@ -181,7 +181,7 @@ class BundleTest(unittest.TestCase):
             "id": 123, "run_attempt": 1, "head_sha": "e" * 40,
             "status": "completed", "conclusion": "success", "event": "schedule",
             "path": ".github/workflows/build-inote-pages.yml", "head_branch": "main",
-            "repository": {"full_name": "AdingApkgg/adx-dl"},
+            "repository": {"full_name": "AdingApkgg/inote"},
         }
         events = ("workflow_dispatch", "schedule")
         with self.assertRaises(ValueError):
@@ -191,7 +191,7 @@ class BundleTest(unittest.TestCase):
             ("id", 124), ("run_attempt", 2), ("head_sha", "f" * 40),
             ("status", "in_progress"), ("conclusion", "failure"), ("event", "push"),
             ("path", ".github/workflows/deploy-gh-pages.yml"), ("head_branch", "dev"),
-            ("repository", {"full_name": "other/adx-dl"}),
+            ("repository", {"full_name": "other/inote"}),
         ):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 bundle.verify_run({**run, key: value}, self.release, events=events, head_sha="e" * 40)
@@ -455,7 +455,7 @@ set -eu
 case "$1" in
   api)
     # GitHub's API takes the workflow file name or its id, never its path.
-    expected="repos/AdingApkgg/adx-dl/actions/workflows/build-inote-pages.yml"
+    expected="repos/AdingApkgg/inote/actions/workflows/build-inote-pages.yml"
     if [ "$2" != "$expected/runs?branch=main&per_page=30" ]; then
       echo "unexpected gh api call: $2" >&2
       exit 2
@@ -524,7 +524,7 @@ esac
             run("333", "completed", "success", run_attempt=2),
             run("333", "completed", "success", event="push"),
             run("333", "completed", "success", head_branch="dev"),
-            run("333", "completed", "success", repository={"full_name": "other/adx-dl"}),
+            run("333", "completed", "success", repository={"full_name": "other/inote"}),
         ]]))
         self.assertEqual(sleeps, [])
         # A running build is no longer awaited once the wait budget is spent.

@@ -33,7 +33,7 @@ are a re-implementation of the rules documented in
 ----------------------------------------------------------------------------
 
 The online catalogue (`apps/api`, `apps/web/src/sources/catalog.ts`) reads
-catalogue metadata from `AdingApkgg/adx-dl`, published under CC BY 4.0.
+catalogue metadata from `AdingApkgg/inote`, published under CC BY 4.0.
 Attribution is displayed with the list; chart text, audio and artwork stay on
 the source host and are not re-hosted here.
 

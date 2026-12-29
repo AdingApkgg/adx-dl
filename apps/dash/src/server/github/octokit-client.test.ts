@@ -27,7 +27,7 @@ const config: OctokitClientConfig = {
   privateKey: "unused-in-test",
   installationId: 1,
   owner: "AdingApkgg",
-  repo: "adx-dl",
+  repo: "inote",
 };
 
 /**
@@ -502,8 +502,8 @@ function makeRepoData(overrides: DeepPartial<RepoData> = {}): RepoData {
   const base = {
     id: 830_111_222,
     node_id: "R_kgDOMbFhrw",
-    name: "adx-dl",
-    full_name: "AdingApkgg/adx-dl",
+    name: "inote",
+    full_name: "AdingApkgg/inote",
     owner: {
       login: "AdingApkgg",
       id: 55_667_788,
@@ -516,7 +516,7 @@ function makeRepoData(overrides: DeepPartial<RepoData> = {}): RepoData {
       site_admin: false,
     },
     private: false,
-    html_url: "https://github.com/AdingApkgg/adx-dl",
+    html_url: "https://github.com/AdingApkgg/inote",
     description: "AstroDX 的下载/构建控制台后端",
     fork: false,
     url: `https://api.github.com${repoPath()}`,
@@ -535,8 +535,8 @@ function makeWorkflowData(overrides: DeepPartial<WorkflowData> = {}): WorkflowDa
     created_at: "2026-07-01T00:00:00Z",
     updated_at: "2026-07-01T00:00:00Z",
     url: `https://api.github.com${repoPath("/actions/workflows/2")}`,
-    html_url: "https://github.com/AdingApkgg/adx-dl/blob/main/.github/workflows/dash-check.yml",
-    badge_url: "https://github.com/AdingApkgg/adx-dl/workflows/Dash%20check/badge.svg",
+    html_url: "https://github.com/AdingApkgg/inote/blob/main/.github/workflows/dash-check.yml",
+    badge_url: "https://github.com/AdingApkgg/inote/workflows/Dash%20check/badge.svg",
   } satisfies DeepPartial<WorkflowData>;
   return { ...base, ...overrides } as WorkflowData;
 }
@@ -567,7 +567,7 @@ function makeRunData(overrides: DeepPartial<RunData> = {}): RunData {
     conclusion: "success",
     workflow_id: 1,
     url: `https://api.github.com${repoPath("/actions/runs/1001")}`,
-    html_url: "https://github.com/AdingApkgg/adx-dl/actions/runs/1001",
+    html_url: "https://github.com/AdingApkgg/inote/actions/runs/1001",
     created_at: "2026-09-20T10:00:00Z",
     updated_at: "2026-09-20T10:06:00Z",
   } satisfies DeepPartial<RunData>;
@@ -588,7 +588,7 @@ function makeJobData(overrides: DeepPartial<JobData> = {}): JobData {
     completed_at: "2026-09-20T10:06:00Z",
     head_sha: "a706bac0000000000000000000000000000000",
     url: `https://api.github.com${repoPath("/actions/jobs/5001")}`,
-    html_url: "https://github.com/AdingApkgg/adx-dl/actions/runs/1001/job/5001",
+    html_url: "https://github.com/AdingApkgg/inote/actions/runs/1001/job/5001",
     steps: [
       {
         name: "Build catalog",
@@ -613,13 +613,13 @@ function makeJobData(overrides: DeepPartial<JobData> = {}): JobData {
 
 describe("字段映射：getRepoInfo", () => {
   test("owner/repo/defaultBranch 分别来自 owner.login/name/default_branch，不是 full_name 等形近字段", async () => {
-    // full_name（"AdingApkgg/adx-dl-mirror"）和 default_branch（"pre"）都
+    // full_name（"AdingApkgg/inote-mirror"）和 default_branch（"pre"）都
     // 故意跟「正确答案」长得不一样：如果 getRepoInfo 不小心从 full_name
     // 切仓库名，或者把默认分支硬编码成 "main"，这条测试能抓到，而不是靠
     // 巧合蒙混过关。
     const repo = makeRepoData({
-      name: "adx-dl",
-      full_name: "AdingApkgg/adx-dl-mirror",
+      name: "inote",
+      full_name: "AdingApkgg/inote-mirror",
       default_branch: "pre",
       owner: { login: "AdingApkgg" },
     });
@@ -628,7 +628,7 @@ describe("字段映射：getRepoInfo", () => {
 
     const result = await client.getRepoInfo();
 
-    expect(result).toEqual({ owner: "AdingApkgg", repo: "adx-dl", defaultBranch: "pre" });
+    expect(result).toEqual({ owner: "AdingApkgg", repo: "inote", defaultBranch: "pre" });
   });
 });
 
@@ -692,7 +692,7 @@ describe("字段映射：listRuns 与 toRunSummary", () => {
       created_at: "2026-09-20T10:00:00Z",
       updated_at: "2026-09-20T10:06:00Z",
       run_number: 95,
-      html_url: "https://github.com/AdingApkgg/adx-dl/actions/runs/1001",
+      html_url: "https://github.com/AdingApkgg/inote/actions/runs/1001",
     });
     const { fetch, calls } = router({
       [`GET ${repoPath("/actions/runs")}`]: () => jsonResponse({ total_count: 1, workflow_runs: [run] }),
@@ -713,7 +713,7 @@ describe("字段映射：listRuns 与 toRunSummary", () => {
         createdAt: "2026-09-20T10:00:00Z",
         updatedAt: "2026-09-20T10:06:00Z",
         runNumber: 95,
-        htmlUrl: "https://github.com/AdingApkgg/adx-dl/actions/runs/1001",
+        htmlUrl: "https://github.com/AdingApkgg/inote/actions/runs/1001",
       },
     ]);
     expect(calls[0]?.path).toBe(`${repoPath("/actions/runs")}?per_page=30`); // 默认 perPage=30。

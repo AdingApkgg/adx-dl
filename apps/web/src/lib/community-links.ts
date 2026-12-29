@@ -22,7 +22,7 @@ export const TELEGRAM_COMMUNITY = "https://t.me/FullDiveSAO";
 // beside the two chat groups — and the one a rights holder or a bug reporter
 // can use without joining anything — so it lives with them rather than being
 // re-declared next to every surface that links it.
-export const SITE_REPOSITORY = "https://github.com/AdingApkgg/adx-dl";
+export const SITE_REPOSITORY = "https://github.com/AdingApkgg/inote";
 export const SITE_ISSUES_URL = `${SITE_REPOSITORY}/issues`;
 
 const DISCORD_URL = "https://discord.gg/rYWgQJCemG";

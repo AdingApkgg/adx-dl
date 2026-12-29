@@ -66,17 +66,17 @@ echo "$*" >> "$GH_LOG"
 case "$1" in
   api)
     case "$2" in
-      repos/AdingApkgg/adx-dl/compare/*)
+      repos/AdingApkgg/inote/compare/*)
         jq=0
         for arg in "$@"; do [ "$arg" = "--jq" ] && jq=1; done
         if [ "$jq" = 1 ]; then printf '%s\n' "$COMPARE_STATUS"
         else printf '{"status":"%s"}\n' "$COMPARE_STATUS"; fi ;;
-      repos/AdingApkgg/adx-dl/git/ref/tags/*) cat "$TAG_REF" ;;
-      repos/AdingApkgg/adx-dl/git/tags/*) cat "$TAG_OBJ" ;;
-      repos/AdingApkgg/adx-dl/contents/*) printf '%s' "$CONTENTS" ;;
-      'repos/AdingApkgg/adx-dl/actions/workflows/build-inote-pages.yml/runs?branch=main&per_page=30')
+      repos/AdingApkgg/inote/git/ref/tags/*) cat "$TAG_REF" ;;
+      repos/AdingApkgg/inote/git/tags/*) cat "$TAG_OBJ" ;;
+      repos/AdingApkgg/inote/contents/*) printf '%s' "$CONTENTS" ;;
+      'repos/AdingApkgg/inote/actions/workflows/build-inote-pages.yml/runs?branch=main&per_page=30')
         cat "$LISTS/1.json" ;;
-      repos/AdingApkgg/adx-dl/actions/runs/*/attempts/*)
+      repos/AdingApkgg/inote/actions/runs/*/attempts/*)
         printf '%s\n' "$SOURCE_RUN_JSON" ;;
       repos/*/actions/runs/*/artifacts)
         run_id="$(printf '%s' "$2" | cut -d/ -f6)"
@@ -133,7 +133,7 @@ def build_run(run_id, source_sha, status="completed", conclusion="success", **ch
         "path": ".github/workflows/build-inote-pages.yml",
         "head_branch": "main",
         "created_at": created,
-        "repository": {"full_name": "AdingApkgg/adx-dl"},
+        "repository": {"full_name": "AdingApkgg/inote"},
         **changes,
     }
 
@@ -404,7 +404,7 @@ check(
 )
 check(
     "inote-live is checked against main",
-    "repos/AdingApkgg/adx-dl/compare/main..." + LIVE in p.logs["gh.log"],
+    "repos/AdingApkgg/inote/compare/main..." + LIVE in p.logs["gh.log"],
     p.logs["gh.log"],
 )
 
@@ -875,7 +875,7 @@ for label, inputs, status, contents, ok, sha in (
         inputs=inputs,
         extra_env={
             "COMPARE_STATUS": status,
-            "GITHUB_REPOSITORY": "AdingApkgg/adx-dl",
+            "GITHUB_REPOSITORY": "AdingApkgg/inote",
             "CONTENTS": contents_b64,
         },
     )

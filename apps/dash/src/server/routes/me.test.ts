@@ -30,7 +30,7 @@ describe("GET /api/me", () => {
     const body = (await res.json()) as MeResponse;
     expect(body).toEqual({
       email: "someone@example.com",
-      repo: { owner: "AdingApkgg", repo: "adx-dl", defaultBranch: "main" },
+      repo: { owner: "AdingApkgg", repo: "inote", defaultBranch: "main" },
       repoError: null,
     });
   });

@@ -55,7 +55,7 @@ function defineAbout(copy: AboutCopy): ContentSection[] {
         {
           type: "links",
           items: [
-            { label: "AdingApkgg/adx-dl", url: SOURCE_REPOSITORY, note: tech.sourceNote },
+            { label: "AdingApkgg/inote", url: SOURCE_REPOSITORY, note: tech.sourceNote },
             { label: "MIT License", url: `${SOURCE_REPOSITORY}/blob/main/LICENSE`, note: tech.licenseNote },
           ],
         },

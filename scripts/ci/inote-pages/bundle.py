@@ -21,7 +21,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 LOCALES = ("zh", "zht", "ja", "en", "id", "vi", "ko", "ms", "fil")
-SOURCE = "AdingApkgg/adx-dl"
+SOURCE = "AdingApkgg/inote"
 WORKFLOW = ".github/workflows/build-inote-pages.yml"
 TARGET_PREFIX = "AdingApkgg/inote-"
 SNAPSHOT_FILES = ("index.json", "cover-palettes.json", "lxns-areas.json", "area-overrides.json", "saltmeta.json")

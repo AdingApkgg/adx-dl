@@ -1,6 +1,6 @@
 # inote 分语言 Pages：构建与发布手册
 
-源仓 `AdingApkgg/adx-dl` 只构建。九个发布仓 `AdingApkgg/inote-<locale>` 各自部署本站，语言固定为仓库名后缀：`zh`、`zht`、`ja`、`en`、`id`、`vi`、`ko`、`ms`、`fil`。每站都直接使用自己的根路径，如 `/`、`/charts`、`/charts/<shortid>`；不是 `/en/charts`，首页也不是转跳页。此流程不改 DNS、自定义域名或 Pages 设置；每站发布成功后由发布仓把本站 URL 提交给 IndexNow（尽力而为，失败只告警）。简中主站 `adxdls.saop.cc` 同样由 `inote-zh` 发布；旧的整站流程 `deploy-gh-pages.yml` 和 `pages-live` 标签已停用，不要再按它们操作。
+源仓 `AdingApkgg/inote` 只构建。九个发布仓 `AdingApkgg/inote-<locale>` 各自部署本站，语言固定为仓库名后缀：`zh`、`zht`、`ja`、`en`、`id`、`vi`、`ko`、`ms`、`fil`。每站都直接使用自己的根路径，如 `/`、`/charts`、`/charts/<shortid>`；不是 `/en/charts`，首页也不是转跳页。此流程不改 DNS、自定义域名或 Pages 设置；每站发布成功后由发布仓把本站 URL 提交给 IndexNow（尽力而为，失败只告警）。简中主站 `adxdls.saop.cc` 同样由 `inote-zh` 发布；旧的整站流程 `deploy-gh-pages.yml` 和 `pages-live` 标签已停用，不要再按它们操作。
 
 ## 源仓构建
 
@@ -35,7 +35,7 @@
 
 ### 跨仓权限和实测门槛
 
-- `prepare` 的本仓 `GITHUB_TOKEN` 仅有 `contents: read`，用于读取本仓校验器、本仓上一次的发布记录，并在未配置源读取凭证时尝试读取公开源仓的 run 和 artifact；九站的历次实际发布都用的是这个默认令牌。模板不假定它能读私有仓。如果两条读取路径任一被拒，停止。经批准才配置 `INOTE_SOURCE_ACTIONS_READ`，最小权限为仅源仓 `AdingApkgg/adx-dl` 的 `Actions: read`（例如短期 fine-grained PAT），不要授任何跨仓写权限。源凭证只传给校验 API 和下载步骤。目标只有独立的 deploy job 拿本仓 `pages: write` / `id-token: write`。
+- `prepare` 的本仓 `GITHUB_TOKEN` 仅有 `contents: read`，用于读取本仓校验器、本仓上一次的发布记录，并在未配置源读取凭证时尝试读取公开源仓的 run 和 artifact；九站的历次实际发布都用的是这个默认令牌。模板不假定它能读私有仓。如果两条读取路径任一被拒，停止。经批准才配置 `INOTE_SOURCE_ACTIONS_READ`，最小权限为仅源仓 `AdingApkgg/inote` 的 `Actions: read`（例如短期 fine-grained PAT），不要授任何跨仓写权限。源凭证只传给校验 API 和下载步骤。目标只有独立的 deploy job 拿本仓 `pages: write` / `id-token: write`。
 - 本地归档夹具不等于 GitHub 托管构建、跨仓读取或 Pages/OIDC 已验证。首次用获准的非生产目标跑完整构建、只读取包，再单独试部署。测每个 locale 的 tar、压缩体积与耗时：校验器的 10 GB 是归档格式门槛，不代替 Pages 的站点配额或 GitHub runner/Artifacts 的容量、时限。不要用以前的多语言整站大小推断现在的九个包。
 - 部署冒烟：访问站点 `/`、`/charts`、`/charts/<shortid>`，确认刷新和客户端导航都通，HTML `lang` 正确（`zh-CN` / `zh-Hant` 等），canonical 与 sitemap 指向本站根路径，hreflang 与语言切换指向对应站点的同一路径。确认 `/<locale>/charts` 没有可用的重复页面，robots 引用本站 sitemap，未知路径返回正确的 404；静态资源与 RSC 请求用本站根路径。域名、TLS 与上述 URL 的业务验收另做，不以一次 deploy 成功替代。
 
@@ -61,4 +61,4 @@ python3 scripts/ci/inote-pages/workflow_harness.py .   # 需要 PyYAML
 
 ## 可放入各目标仓 README 的简介
 
-> 此仓仅发布 inote 的 `<locale>` 语言站。站点为 `<该语言已批准的 HTTPS origin>`，路径从 `/` 开始。源码、目录数据及署名/授权信息见 [AdingApkgg/adx-dl](https://github.com/AdingApkgg/adx-dl) 的 README、`LICENSE` 与 `LICENSE-DATA`。发布从该源仓一次已成功的 `main` 构建取本站包，通过本仓 Actions 手动选择 `deploy`；默认只验包。每天北京时间 04:30 起本仓 Actions 自动检查源仓 `inote-live` 标签的最新构建，有新构建才部署，并向 IndexNow 提交本站 URL。回滚使用仍未过期的上一个已知正常源 run（连同原 SHA、attempt 与快照摘要），不重新抓取数据。
+> 此仓仅发布 inote 的 `<locale>` 语言站。站点为 `<该语言已批准的 HTTPS origin>`，路径从 `/` 开始。源码、目录数据及署名/授权信息见 [AdingApkgg/inote](https://github.com/AdingApkgg/inote) 的 README、`LICENSE` 与 `LICENSE-DATA`。发布从该源仓一次已成功的 `main` 构建取本站包，通过本仓 Actions 手动选择 `deploy`；默认只验包。每天北京时间 04:30 起本仓 Actions 自动检查源仓 `inote-live` 标签的最新构建，有新构建才部署，并向 IndexNow 提交本站 URL。回滚使用仍未过期的上一个已知正常源 run（连同原 SHA、attempt 与快照摘要），不重新抓取数据。

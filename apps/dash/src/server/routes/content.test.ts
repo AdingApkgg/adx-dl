@@ -73,7 +73,7 @@ async function setup(overrides: Partial<FakeSeed> = {}) {
     // 默认分支故意**不是** "main"：路由该提交到 getRepoInfo().defaultBranch，
     // 而种子里取 "main" 的话，一个硬编码 branch: "main" 的实现也照样绿——
     // 断言分辨不出这两者。
-    repo: { owner: "AdingApkgg", repo: "adx-dl", defaultBranch: "trunk" },
+    repo: { owner: "AdingApkgg", repo: "inote", defaultBranch: "trunk" },
     ...overrides,
   });
 

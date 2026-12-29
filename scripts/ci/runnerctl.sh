@@ -40,7 +40,7 @@ if [ "$command_name" = add ]; then
   workflow_paths="$(gh api "repos/$repository/contents/.github/workflows" --jq '[.[] | select(.type == "file" and (.name | test("\\.ya?ml$"))) | .path]')"
   registration="$(gh api -X POST "repos/$repository/actions/runners/registration-token")"
   payload="$(jq -cn --argjson repo "$repo_metadata" --argjson registration "$registration" --argjson workflows "$workflow_paths" '$repo + {token:$registration.token,workflows:$workflows}')"
-  if [ "$(jq -r .repository <<< "$repo_metadata")" = AdingApkgg/adx-dl ]; then
+  if [ "$(jq -r .repository <<< "$repo_metadata")" = AdingApkgg/inote ]; then
     remote_command="$remote_command --label astrodx-ci"
     payload="$(jq -c '. + {
       workflows: [

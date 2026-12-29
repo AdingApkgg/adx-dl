@@ -21,7 +21,7 @@ spec = importlib.util.spec_from_file_location(
 job_policy = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(job_policy)
 
-REPOSITORY = "AdingApkgg/adx-dl"
+REPOSITORY = "AdingApkgg/inote"
 SHA = "a" * 40
 POLICY = {
     "repository": REPOSITORY,
@@ -112,7 +112,7 @@ class JobPolicyTests(unittest.TestCase):
         for location in ["full_name", "id", "owner", "env_repo", "env_id", "env_owner"]:
             event, env = fixture()
             if location == "full_name":
-                event["repository"]["full_name"] = "attacker/adx-dl"
+                event["repository"]["full_name"] = "attacker/inote"
             elif location == "id":
                 event["repository"]["id"] = 99
             elif location == "owner":
@@ -185,7 +185,7 @@ class JobPolicyTests(unittest.TestCase):
         self.assertFalse(self.decision(event, env).allowed)
 
     def test_workflow_ref_must_match_repository_and_branch(self):
-        for value in [f"attacker/adx-dl/.github/workflows/web-check.yml@refs/heads/main",
+        for value in [f"attacker/inote/.github/workflows/web-check.yml@refs/heads/main",
                       f"{REPOSITORY}/.github/workflows/web-check.yml@refs/pull/5/head",
                       f"{REPOSITORY}/.github/workflows/web-check.yml@refs/heads/dev"]:
             event, env = fixture()

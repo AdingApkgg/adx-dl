@@ -2,7 +2,7 @@
 
 Admin dashboard for the AstroDX site repo: a React Router 8 SPA served by a
 Hono process, gated by Cloudflare Access, backed by a GitHub App that can
-read and write `AdingApkgg/adx-dl`.
+read and write `AdingApkgg/inote`.
 
 ## Content editing
 
@@ -106,13 +106,13 @@ Copy `.env.example` to `.env` and fill in:
 | `DASH_PUBLIC_ORIGIN` | **Required, no default.** The origin the browser actually sends (`https://adxdls-dash.saop.cc` for this deployment, no trailing slash). Passed to `hono/csrf`'s `origin` option to reject cross-origin writes (see Finding I-2). Must be set explicitly: this process sits behind `cloudflared`, so the origin Hono would otherwise derive from the incoming request is the tunnel's local address (`http://localhost:12702`), not the public domain the browser sends — the two never match, so there is no safe default to fall back to. `parseEnv` throws if it's unset, the same fail-fast treatment as the other required variables: a container that starts up looking healthy with this protection silently disabled is worse than one that refuses to start. **This means an existing deployment's `.env` on g510 must be updated with this variable before/when this change ships, or the container will fail to start.** |
 | `GITHUB_APP_ID` | `5020220` — the AstroDX dash GitHub App. |
 | `GITHUB_APP_PRIVATE_KEY` | The App's private key (PEM). Write it as a single line with literal `\n` in place of newlines; `env.ts` unescapes them. |
-| `GITHUB_APP_INSTALLATION_ID` | `163475623` — the installation on `AdingApkgg/adx-dl`. |
-| `GITHUB_REPO_OWNER` / `GITHUB_REPO_NAME` | `AdingApkgg` / `adx-dl`. |
+| `GITHUB_APP_INSTALLATION_ID` | `163475623` — the installation on `AdingApkgg/inote`. |
+| `GITHUB_REPO_OWNER` / `GITHUB_REPO_NAME` | `AdingApkgg` / `inote`. |
 | `PORT` | Optional, defaults to `3000`. This is the port the Hono process itself listens on *inside* the container (or locally) — not the host-published port on g510, which is 12702 (see "Deployment on g510" below). |
 | `DASH_CLIENT_ROOT` | Optional, defaults to `./build/client`. Where the Hono server serves the built SPA from. |
 
 The GitHub App has Contents RW, Actions RW, Pull requests RW, and Metadata R
-on `AdingApkgg/adx-dl`, and no webhook configured — the design polls the
+on `AdingApkgg/inote`, and no webhook configured — the design polls the
 GitHub API rather than receiving events.
 
 ## Container image
@@ -184,7 +184,7 @@ docker compose logs --tail=50
 ```
 
 Expect the container to reach `running (healthy)` and the log line
-`dash listening on :3000 (repo AdingApkgg/adx-dl)`.
+`dash listening on :3000 (repo AdingApkgg/inote)`.
 
 **Before pulling the commit that introduces `DASH_PUBLIC_ORIGIN`** (Finding
 I-2's csrf protection), add it to `apps/dash/.env` on g510 —
@@ -278,7 +278,7 @@ fine."
    matched `CF_ACCESS_AUD` exactly.
 
 5. **Logged in, through Cloudflare Access, in a browser:**
-   - `/` renders with the correct email and `AdingApkgg/adx-dl`, no
+   - `/` renders with the correct email and `AdingApkgg/inote`, no
      `repoError`.
    - `/actions` lists runs with status, trigger source and duration,
      matching the GitHub web UI.

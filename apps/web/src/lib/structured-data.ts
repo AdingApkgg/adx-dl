@@ -50,7 +50,7 @@ const datasetId = `${siteUrl}/#chart-catalog-dataset`;
 const dataLicenseUrl = "https://creativecommons.org/licenses/by/4.0/";
 const creditText = `iNote 谱面资源 (${siteUrl})`;
 const usageInfo = `${siteUrl}/license`;
-const sourceRepository = "https://github.com/AdingApkgg/adx-dl";
+const sourceRepository = "https://github.com/AdingApkgg/inote";
 const maintainerProfile = "https://github.com/AdingApkgg";
 const communityUrl = "https://t.me/FullDiveSAO";
 

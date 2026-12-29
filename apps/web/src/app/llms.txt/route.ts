@@ -63,7 +63,7 @@ ${faq.map(({ q, a }) => `### ${q}\n${a}`).join("\n\n")}
 ## About
 - AstroDX is a community-built simulator for maimai-style rhythm-game charts. maimai DX is SEGA's arcade rhythm game; AstroDX charts recreate its play format.
 - This site is an unofficial fan archive and is not affiliated with SEGA or the AstroDX developers. AstroDX and maimai are the property of their respective owners.
-- Maintainer: https://github.com/AdingApkgg · Source code: https://github.com/AdingApkgg/adx-dl
+- Maintainer: https://github.com/AdingApkgg · Source code: https://github.com/AdingApkgg/inote
 
 ## maimai DX version branches covered
 ${versions.map((version) => `- ${version}`).join("\n")}

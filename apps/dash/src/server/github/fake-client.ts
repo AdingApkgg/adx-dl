@@ -65,7 +65,7 @@ export type FakeSeed = RepoSeed & ActionsSeed & ContentSeed;
 // createFakeActionsClient 分别只取自己那一半的默认值。
 function createDefaultRepoSeed(): RepoSeed {
   return {
-    repo: { owner: "AdingApkgg", repo: "adx-dl", defaultBranch: "main" },
+    repo: { owner: "AdingApkgg", repo: "inote", defaultBranch: "main" },
     repoError: null,
     // dev → main：仓库真实的分支模型（见 Change 4 的分支选择器）。
     branches: [
@@ -98,7 +98,7 @@ function createDefaultActionsSeed(): ActionsSeed {
         createdAt: "2026-09-20T10:00:00Z",
         updatedAt: "2026-09-20T10:06:00Z",
         runNumber: 95,
-        htmlUrl: "https://github.com/AdingApkgg/adx-dl/actions/runs/1001",
+        htmlUrl: "https://github.com/AdingApkgg/inote/actions/runs/1001",
       },
       {
         id: 1002,
@@ -111,7 +111,7 @@ function createDefaultActionsSeed(): ActionsSeed {
         createdAt: "2026-09-21T02:00:00Z",
         updatedAt: "2026-09-21T02:01:00Z",
         runNumber: 96,
-        htmlUrl: "https://github.com/AdingApkgg/adx-dl/actions/runs/1002",
+        htmlUrl: "https://github.com/AdingApkgg/inote/actions/runs/1002",
       },
     ],
     dispatched: [],

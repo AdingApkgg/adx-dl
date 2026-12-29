@@ -1,7 +1,7 @@
 # This file exists specifically to keep real secrets out of Docker build
 # contexts in this repo — most importantly apps/dash/.env, which on g510
 # holds a live GitHub App private key (Contents/Actions/Pull-requests write
-# on AdingApkgg/adx-dl) plus the Cloudflare Access AUD tag. Without this
+# on AdingApkgg/inote) plus the Cloudflare Access AUD tag. Without this
 # file, `docker compose up -d --build` (context: repo root, per
 # apps/dash/compose.yaml) would tar that file into the build context and
 # apps/dash/Dockerfile's builder stage would COPY it into an image layer —

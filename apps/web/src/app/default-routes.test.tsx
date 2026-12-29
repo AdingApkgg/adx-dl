@@ -227,7 +227,7 @@ describe("default zh routes", () => {
     expect(html).toContain("开源与技术");
     expect(html).toContain("鸣谢");
     expect(html).toContain("免责声明");
-    expect(html).toContain("https://github.com/AdingApkgg/adx-dl");
+    expect(html).toContain("https://github.com/AdingApkgg/inote");
   });
 
   test("guide route renders the zh walkthrough with stable anchors and HowTo/FAQ data", async () => {
@@ -245,7 +245,7 @@ describe("default zh routes", () => {
     expect(html).toContain('"@type":"FAQPage"');
     // The FAQ answers must be on the page, not only in the JSON-LD.
     expect(html).toContain("下载卡住不动");
-    expect(html).toContain("https://github.com/AdingApkgg/adx-dl/issues");
+    expect(html).toContain("https://github.com/AdingApkgg/inote/issues");
   });
 
   test("changelog route groups the zh catalog into dated import batches", async () => {

@@ -9,7 +9,7 @@ const complete = {
   GITHUB_APP_PRIVATE_KEY: "-----BEGIN RSA PRIVATE KEY-----\\nline1\\nline2\\n-----END RSA PRIVATE KEY-----",
   GITHUB_APP_INSTALLATION_ID: "7890",
   GITHUB_REPO_OWNER: "AdingApkgg",
-  GITHUB_REPO_NAME: "adx-dl",
+  GITHUB_REPO_NAME: "inote",
   DASH_PUBLIC_ORIGIN: "https://your-dash-domain.example.com",
 };
 
@@ -22,7 +22,7 @@ describe("parseEnv", () => {
     expect(env.githubAppId).toBe("123456");
     expect(env.githubInstallationId).toBe(7890);
     expect(env.repoOwner).toBe("AdingApkgg");
-    expect(env.repoName).toBe("adx-dl");
+    expect(env.repoName).toBe("inote");
     expect(env.dashPublicOrigin).toBe("https://your-dash-domain.example.com");
   });
 
@@ -123,8 +123,8 @@ describe("parseEnv", () => {
   });
 
   test("单引号包裹的普通值去掉引号", () => {
-    const env = parseEnv({ ...complete, GITHUB_REPO_NAME: "'adx-dl'" });
-    expect(env.repoName).toBe("adx-dl");
+    const env = parseEnv({ ...complete, GITHUB_REPO_NAME: "'inote'" });
+    expect(env.repoName).toBe("inote");
   });
 
   test("私钥已有真实 newline，幂等处理", () => {

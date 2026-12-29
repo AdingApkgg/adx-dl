@@ -6,10 +6,10 @@ The management client only runs SSH, GitHub API requests, and file transfer loca
 
 ```sh
 ./scripts/ci/runnerctl.sh status
-./scripts/ci/runnerctl.sh logs AdingApkgg/adx-dl
-./scripts/ci/runnerctl.sh restart AdingApkgg/adx-dl
-./scripts/ci/runnerctl.sh stop AdingApkgg/adx-dl
-./scripts/ci/runnerctl.sh start AdingApkgg/adx-dl
+./scripts/ci/runnerctl.sh logs AdingApkgg/inote
+./scripts/ci/runnerctl.sh restart AdingApkgg/inote
+./scripts/ci/runnerctl.sh stop AdingApkgg/inote
+./scripts/ci/runnerctl.sh start AdingApkgg/inote
 ```
 
 The first worker uses 32 CPU equivalents and an 8 GiB RAM limit, plus a private Docker daemon limited to 16 CPU equivalents and 4 GiB RAM for service containers and image builds. It starts with one worker because the shared server had only about 17 GiB available at installation. These are resource ceilings; CI does not necessarily use every core. Additional instances need a separate command and sufficient available memory.
@@ -72,7 +72,7 @@ After editing shared settings, check GitHub's runner busy state and call `start 
 ```sh
 ./scripts/ci/runnerctl.sh install
 ./scripts/ci/runnerctl.sh build
-./scripts/ci/runnerctl.sh add AdingApkgg/adx-dl
+./scripts/ci/runnerctl.sh add AdingApkgg/inote
 ```
 
 Remote management lives under `/home/i/.local/share/gha-runners`. Every instance has its own Compose project, runner registration/state, workspace, tool cache, Docker data, and policy. Containers use `unless-stopped` restart policies, so they resume when the remote Docker daemon restarts. Stop and restart commands preserve registration and caches; they do not unregister or erase data. Never restart a busy worker without checking its GitHub busy state.

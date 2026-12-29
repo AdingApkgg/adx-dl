@@ -75,7 +75,7 @@ describe("structured data builders", () => {
       url: "https://adxdls.saop.cc",
       logo: "https://adxdls.saop.cc/brand-icon.png",
       sameAs: [
-        "https://github.com/AdingApkgg/adx-dl",
+        "https://github.com/AdingApkgg/inote",
         "https://github.com/AdingApkgg",
         "https://t.me/FullDiveSAO",
       ],

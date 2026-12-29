@@ -4,7 +4,7 @@ name: Verify or deploy inote Pages
 # bundle.py.
 #
 # A manual run names one exact central build. The daily schedule resolves the
-# newest central build of the commit tagged inote-live in AdingApkgg/adx-dl and
+# newest central build of the commit tagged inote-live in AdingApkgg/inote and
 # publishes it once; the deploy job then announces the site URLs to IndexNow.
 on:
   workflow_dispatch:
@@ -141,7 +141,7 @@ jobs:
           # Automatic: only a build of the released commit, published at most
           # once. The daily schedule waits for the build that started at 20:00.
           live="$(python3 "$tool" live-commit)"
-          status="$(gh api "repos/AdingApkgg/adx-dl/compare/main...$live" \
+          status="$(gh api "repos/AdingApkgg/inote/compare/main...$live" \
             --jq .status)"
           if [[ "$status" != behind && "$status" != identical ]]; then
             echo "::error::inote-live must be on main (compare: $status)."
@@ -243,7 +243,7 @@ jobs:
         run: |
           tool=scripts/ci/inote-pages/bundle.py
           name="$(python3 "$tool" artifact-name "$GITHUB_REPOSITORY")"
-          source_run="repos/AdingApkgg/adx-dl/actions/runs/$INOTE_SOURCE_RUN_ID"
+          source_run="repos/AdingApkgg/inote/actions/runs/$INOTE_SOURCE_RUN_ID"
           gh api "$source_run/attempts/$INOTE_SOURCE_RUN_ATTEMPT" \
             > "$RUNNER_TEMP/inote-source-run.json"
           # A scheduled or inote-live build runs on main but builds the tagged
@@ -260,7 +260,7 @@ jobs:
         if: steps.resolve.outputs.deploy == '1'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          repository: AdingApkgg/adx-dl
+          repository: AdingApkgg/inote
           run-id: ${{ steps.resolve.outputs.run_id }}
           name: ${{ steps.source.outputs.artifact_name }}
           github-token: ${{ secrets.INOTE_SOURCE_ACTIONS_READ || github.token }}
