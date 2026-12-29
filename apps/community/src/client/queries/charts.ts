@@ -3,6 +3,7 @@ import { type ApiClient, expectOk, okJson } from "@/shared/api-client";
 import type { WorkbenchFilters, WorkbenchPage, VersionFingerprint, SourceBinding } from "@/shared/author-workbench";
 import type { ChartAssetRole, ChartDto, ChartsPageDto } from "@/shared/charts";
 import { replayRequest } from "./storage";
+import { readPublicationWait, type PublicationWait } from "./publication-wait";
 
 export type ChartPatch = { expectedRevision: number; title?: string; artist?: string; description?: string; credits?: string; tags?: string[]; aliases?: string[]; releaseNote?: { versionId: string; text: string }; currentVersionId?: string };
 export function chartsApi(api: ApiClient) {
@@ -27,9 +28,12 @@ export function chartsApi(api: ApiClient) {
     // PATCH is never automatically replayed after an ambiguous response; the editor fetches current state.
     patch: async (id: string, body: ChartPatch, signal?: AbortSignal): Promise<ChartDto> =>
       okJson(await routes[":id"].$patch({ param: { id } }, json(body, signal))),
-    // Publication mutations must be reconciled with GET, never automatically replayed.
-    publish: async (id: string, expectedRevision: number, versionId: string): Promise<ChartDto> =>
-      okJson(await routes[":id"].publication.$put({ param: { id } }, json({ expectedRevision, versionId, confirmOriginalArchive: true }))),
+    // Only the explicit backup response permits another attempt after reconciliation.
+    publish: async (id: string, expectedRevision: number, versionId: string): Promise<ChartDto | PublicationWait> => {
+      const response = await routes[":id"].publication.$put({ param: { id } }, json({ expectedRevision, versionId, confirmOriginalArchive: true }));
+      if (response.status === 202) return readPublicationWait(response);
+      return okJson(response);
+    },
     withdraw: async (id: string, expectedRevision: number): Promise<ChartDto> =>
       okJson(await routes[":id"].publication.$delete({ param: { id } }, json({ expectedRevision }))),
     remove: async (id: string, expectedRevision: number): Promise<void> => {

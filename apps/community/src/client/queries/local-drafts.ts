@@ -5,6 +5,7 @@ import { ApiError, okJson } from "@/shared/api-client";
 import { draftPublishInput, type LocalChartDraft } from "../author/local-draft";
 import { getLocalDraft, listLocalDrafts } from "../author/local-drafts-db";
 import { prepareLocalChartFiles } from "../lib/local-chart-inspection";
+import { publicationWaiter, readPublicationWait } from "./publication-wait";
 
 export const localDraftsKey = (ownerId: string) => ["local-chart-drafts", ownerId] as const;
 export const localDraftsQuery = (ownerId: string) => queryOptions({
@@ -36,7 +37,7 @@ const publishPlan = z.discriminatedUnion("mode", [
   z.strictObject({ mode: z.literal("direct"), sessionId: z.uuid(), uploads: z.array(signedUpload).max(128) }),
 ]);
 
-export type LocalDraftPublishProgress = { phase: "unpacking" | "planning" | "verifying" }
+export type LocalDraftPublishProgress = { phase: "unpacking" | "planning" | "verifying" | "waiting" }
   | { phase: "uploading"; completed: number; total: number };
 type Upload = z.infer<typeof signedUpload> & { body: Blob };
 
@@ -97,12 +98,29 @@ export async function publishLocalDraft(
   onProgress?.({ phase: "unpacking" });
   const { archiveSha256, files } = await prepareLocalChartFiles(draft.file, signal);
   async function post(action: "prepare" | "complete", payload: object) {
-    return okJson(await fetch(`/api/v1/me/charts/publish/${action}`, {
-      method: "POST", credentials: "same-origin", headers: { "X-AstroDX-Actor": ownerId, "Content-Type": "application/json" },
-      body: JSON.stringify(payload), signal, redirect: "error",
-    }));
+    const body = JSON.stringify(payload);
+    const wait = publicationWaiter(signal);
+    onProgress?.({ phase: action === "prepare" ? "planning" : "verifying" });
+    for (;;) {
+      signal.throwIfAborted();
+      const response = await fetch(`/api/v1/me/charts/publish/${action}`, {
+        method: "POST", credentials: "same-origin", headers: { "X-AstroDX-Actor": ownerId, "Content-Type": "application/json" },
+        body, signal, redirect: "error",
+      });
+      let seconds = 3;
+      if (response.status === 202) {
+        seconds = (await readPublicationWait(response)).seconds;
+      } else {
+        try { return await okJson(response); }
+        catch (error) {
+          // Also recognize the previous server's explicit maintenance response.
+          if (!(error instanceof ApiError && error.status === 503 && error.code === "STORAGE_MAINTENANCE")) throw error;
+        }
+      }
+      onProgress?.({ phase: "waiting" });
+      await wait(seconds);
+    }
   }
-  onProgress?.({ phase: "planning" });
   const planned = publishPlan.safeParse(await post("prepare", {
     input, archiveSha256, files: files.map(({ path, sha256, body }) => ({ path, sha256, size: body.size })),
   }));
@@ -111,7 +129,6 @@ export async function publishLocalDraft(
   const { sessionId, uploads } = planned.data;
   const bodies = new Map(files.map(({ sha256, body }) => [sha256, body]));
   await uploadMissingFiles(uploads.map(upload => approveUpload(upload, sessionId, bodies)), signal, onProgress);
-  onProgress?.({ phase: "verifying" });
   const result = publishedChart.safeParse(await post("complete", { sessionId }));
   if (!result.success) throw invalidPublication();
   return result.data;

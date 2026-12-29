@@ -11,6 +11,10 @@
 
 ## 导出顺序与边界
 
+公开 CAS 对象先按预估清单在正常服务期间预取并校验。关闭写入并排空后，按数据库快照重新取清单并复核暂存文件的大小和 SHA256，只补取新增或校验不通过的对象。准备期间已撤下的对象不进入本次 bundle。快照仍引用但无法验证的对象会使备份失败。
+
+快照期间，直传投稿的准备、完成和已有谱面的发布接口可返回 `202`、`Retry-After` 和 `mode=waiting`。页面保留当前步骤，按提示等待，已上传的文件无需重传。已有谱面先复查版本与内容。此响应不代表发布成功，也没有服务端后台投稿队列。页面关闭后停止重试，重开可用本地草稿核对结果。仅在独立测试库运行 `bun test --timeout 30000 ops/backup/publish-window.test.ts` 和 `bun test --timeout 30000 test/acceptance/direct-chart-publish.test.ts`。
+
 2026-10-11 用户明确采用按实际使用增长的容量政策：20/2/2 GiB 是原件/派生/临时对象的应用上限，不为尚未使用的额度预留物理磁盘。部署 preflight 与实际 exporter 共用当前 manifest 的需求公式：仅缺失或未验证的暂存字节、本次全部原件 payload、两份显式 dump 上限和既有 metadata overhead；不假设 restic 去重。对象 filesystem additional=0，已存在对象及缓存已反映在 statfs 可用空间中，不再收费一次。同 filesystem 合并需求并保留不变的5 GiB底线；每次实际导出仍重复容量/hash/drain/journal检查。
 
 暂存与 bundle 位于同一个 `storage-staging` 卷挂载下的 `/backup-workspace/staging` 和 `/backup-workspace/bundles`，以硬链接冻结原件；两个 Docker 挂载点即使 `stat.dev` 相同也会报 `EXDEV`，不能把它们分开挂载。只复用真实 SHA256/大小吻合的只读文件。历史71 GiB/340 GiB是满额度极端规划示例，不是上线最低门槛。旧g510可用空间观测没有在本轮更新，不能据此判断当前够不够。已验证stage缓存尚无淘汰，增长优化留待需要时实施；本轮不增加GC/协调机制，剩余空间不足仍拒绝本次工作。

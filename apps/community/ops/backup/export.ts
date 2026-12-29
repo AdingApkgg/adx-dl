@@ -13,7 +13,7 @@ import {
   type MaintenanceLease,
 } from "../../src/server/storage/maintenance";
 import { exportJournal, durableFile, type JournalConfig, type JournalHead } from "./journal";
-import { openPublicCasBackup, readPublicCasManifest, type StoredPublicCasEntry } from "./public-cas-bundle";
+import { openPublicCasBackup, readPublicCasManifest, type PublicCasEntry, type StoredPublicCasEntry } from "./public-cas-bundle";
 import type { ObjectRead } from "../../src/server/storage/contracts";
 
 export type OriginalEntry = {
@@ -127,6 +127,15 @@ async function stageVerifiedObject(
     throw e;
   } finally {
     await reader?.cancel().catch(() => {});
+  }
+}
+async function stagePublicObject(entry: PublicCasEntry, directory: string, signal: AbortSignal) {
+  const object = await openPublicCasBackup(entry, signal);
+  try {
+    await stageVerifiedObject(entry, directory, signal, async () => object);
+    return { ...entry, mime: object.mime };
+  } finally {
+    await object.body.cancel().catch(() => {});
   }
 }
 export async function readOriginalManifest(c: Client): Promise<OriginalEntry[]> {
@@ -332,7 +341,10 @@ export async function backupOriginals(
     options.databaseUrl,
     job,
     started + jobMs,
-    async db => [...(ctx.legacyOffline ? [] : await readOriginalManifest(db)), ...await readPublicCasManifest(db)],
+    async db => ({
+      originals: ctx.legacyOffline ? [] : await readOriginalManifest(db),
+      publicCas: await readPublicCasManifest(db),
+    }),
   );
   async function capacity(entries: Pick<OriginalEntry, "size" | "sha256">[]) {
     await preflightSpace(await backupCapacityRequirements(entries, {
@@ -341,7 +353,21 @@ export async function backupOriginals(
     if ((await stat(stage)).dev !== (await stat(bundle)).dev)
       throw new Error("STORAGE_STAGE_FILESYSTEM_MISMATCH");
   }
-  await withinDeadline(() => capacity(projected), job);
+  await withinDeadline(() => capacity([...projected.originals, ...projected.publicCas]), job);
+  // Public objects are immutable. Keep the slow network reads outside the
+  // write pause. This projection can go stale and never defines the backup.
+  const prepared = new Map<string, StoredPublicCasEntry>();
+  for (const entry of projected.publicCas) {
+    job.throwIfAborted();
+    try {
+      prepared.set(entry.key, await stagePublicObject(entry, stage, job));
+    } catch (error) {
+      job.throwIfAborted();
+      // Withdrawal may have removed the last reference during preparation.
+      const current = await withBackupReadClient(options.databaseUrl, job, started + jobMs, readPublicCasManifest);
+      if (current.some(item => item.key === entry.key)) throw error;
+    }
+  }
   job.throwIfAborted();
   let lease: MaintenanceLease | undefined;
   let manifest: FullManifest;
@@ -432,14 +458,17 @@ export async function backupOriginals(
           await rm(directory, { recursive: true, force: true });
           await mkdir(directory, { mode: 0o700 });
           for (const entry of publicEntries) {
-            const object = await openPublicCasBackup(entry, bounded);
-            try {
-              const staged = await stageVerifiedObject(entry, stage, bounded, async () => object);
-              await link(staged.path, join(directory, entry.key));
-              publicCas.push({ ...entry, mime: object.mime });
-            } finally {
-              await object.body.cancel().catch(() => {});
-            }
+            bounded.throwIfAborted();
+            const path = join(stage, entry.sha256);
+            const cached = prepared.get(entry.key);
+            // Only link reverified bytes selected by this database snapshot.
+            // Include new publications and exclude references withdrawn since staging.
+            const stored = cached?.sha256 === entry.sha256 && cached.size === entry.size && await verifiedStaging(path, entry)
+              ? cached
+              : await stagePublicObject(entry, stage, bounded);
+            bounded.throwIfAborted();
+            await link(path, join(directory, entry.key));
+            publicCas.push(stored);
           }
         }
         const dumps = {

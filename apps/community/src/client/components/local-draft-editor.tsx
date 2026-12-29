@@ -50,6 +50,7 @@ function draftErrorMessage(error: unknown) {
   if (code === "STUDIO_EXTRA_FILES") return m.studio_extra_files();
   if (code === "CHART_PACKAGE_INVALID" || code === "CHART_ARCHIVE_UNSUPPORTED") return m.ui_author_archive_invalid();
   if (code === "CHART_DIRECT_UPLOAD_FAILED") return m.ui_author_draft_upload_failed();
+  if (code === "CHART_BACKUP_WAIT_EXPIRED") return m.ui_author_draft_backup_timeout();
   return chartErrorMessage(error);
 }
 
@@ -57,6 +58,7 @@ function publishStatus(progress: LocalDraftPublishProgress) {
   switch (progress.phase) {
     case "unpacking": return m.ui_author_draft_unpacking();
     case "planning": return m.ui_author_draft_check_storage();
+    case "waiting": return m.ui_author_draft_backup_wait();
     case "uploading": return m.ui_author_draft_upload_files({ completed: progress.completed, total: progress.total });
     case "verifying": return m.ui_author_draft_verify();
   }

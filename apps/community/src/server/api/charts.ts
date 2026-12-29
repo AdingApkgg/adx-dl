@@ -1,5 +1,5 @@
 import { Hono, type Context } from "hono";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
@@ -9,10 +9,11 @@ import { chartAssetResponse, resolveChartAsset } from "../charts/assets";
 import { appendChartVersion, createChart, deleteChart, deleteChartVersion, getChart, listCharts, ownChart, updateChart } from "../charts/service";
 import { chartVersions } from "../db/schema";
 import { UUID_PATTERN } from "../uuid";
-import { StorageUnavailableError } from "../storage/errors";
+import { StorageError, StorageUnavailableError } from "../storage/errors";
 import { publishBrowserDraft } from "../charts/cas-publish";
 import { chartSha256, completeDirectChart, looseChartFileSchema, prepareDirectChart } from "../charts/direct-publish";
 import { runStorageWork } from "../storage/runtime";
+import { activeStorageMaintenance } from "../storage/maintenance";
 import { createStorageGate } from "../storage/gate";
 
 import { listWorkbench, sourceBinding, versionFingerprint } from "../charts/workbench";
@@ -37,6 +38,28 @@ const directPrepare = z.object({
 const directComplete = z.object({ sessionId: z.uuid() }).strict();
 const prepareGate = createStorageGate({ limit: 4 });
 const completeGate = createStorageGate({ limit: 2 });
+
+// Never wait inside the tracker or a transaction: the snapshot needs every
+// writer to drain. The client retains the exact request and retries this step.
+async function publicationStep<T>(c: Context<AppEnv>, run: () => Promise<T>, gate?: ReturnType<typeof createStorageGate>) {
+  const release = gate?.acquire();
+  try {
+    return await run();
+  } catch (error) {
+    if (!(error instanceof StorageError) || error.status !== 503) throw error;
+    if (error.code !== "STORAGE_MAINTENANCE") {
+      // A snapshot can take the exclusive lock between admission and commit.
+      // Ordinary contention and object-store outages are not backup waits.
+      if (error.code !== "STORAGE_BUSY") throw error;
+      const lease = await storage(c).db.execute(sql`select 1 where ${activeStorageMaintenance}`);
+      if (!lease.rows.length) throw error;
+    }
+    c.header("Retry-After", "3");
+    return c.json({ mode: "waiting", reason: "STORAGE_MAINTENANCE" } as const, 202);
+  } finally {
+    release?.();
+  }
+}
 
 const patch = z.object({ expectedRevision: expected, title: z.string().optional(), artist: z.string().optional(),
   description: z.string().optional(), credits: z.string().optional(), tags: z.array(z.string()).max(64).optional(), aliases: z.array(z.string()).max(64).optional(),
@@ -73,33 +96,28 @@ export const chartRoutes = new Hono<AppEnv>()
   .get("/workbench", async c => c.json(await listWorkbench(storage(c),currentAuth(c).user.id,{q:c.req.query("q"),status:c.req.query("status"),cursor:c.req.query("cursor"),changed:c.req.query("changed")==="1",warnings:c.req.query("warnings")==="1",pending:c.req.query("pending")==="1"})))
   .get("/bindings/:fileId", async c => c.json(await sourceBinding(storage(c),currentAuth(c).user.id,c.req.param("fileId"))))
   .get("/:id/versions/:versionId/fingerprint", async c => c.json(await versionFingerprint(storage(c),currentAuth(c).user.id,c.req.param("id"),c.req.param("versionId"))))
-  .put("/:id/publication", async c => c.json(await publishChart(
-    storage(c), currentAuth(c).user.id, c.req.param("id"),
-    await body(c, z.object({ expectedRevision: expected, versionId: z.string(), confirmOriginalArchive: z.literal(true) }).strict()),
-  )))
+  .put("/:id/publication", async c => {
+    const ctx = storage(c), owner = currentAuth(c).user.id, id = c.req.param("id");
+    const input = await body(c, z.object({ expectedRevision: expected, versionId: z.string(), confirmOriginalArchive: z.literal(true) }).strict());
+    return publicationStep(c, async () => c.json(await runStorageWork(ctx, () => publishChart(ctx, owner, id, input))));
+  })
   .delete("/:id/publication", async c => c.json(await withdrawChart(
     storage(c), currentAuth(c).user.id, c.req.param("id"), (await body(c, remove)).expectedRevision,
   )))
   .post("/publish/prepare", bodyLimit({ maxSize: 64 * 1024 }), async c => {
     const owner = chartPublisher(c), ctx = storage(c);
     const input = await body(c, directPrepare);
-    const release = prepareGate.acquire();
-    try {
+    return publicationStep(c, async () => {
       const signal = AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(90_000)]);
       return c.json(await runStorageWork(ctx, () => prepareDirectChart(ctx, owner, input, signal)));
-    } finally {
-      release();
-    }
+    }, prepareGate);
   })
   .post("/publish/complete", bodyLimit({ maxSize: 1024 }), async c => {
     const owner = chartPublisher(c), ctx = storage(c);
     const { sessionId } = await body(c, directComplete);
-    const release = completeGate.acquire();
-    try {
+    return publicationStep(c, async () => {
       return c.json(await runStorageWork(ctx, () => completeDirectChart(ctx, owner, sessionId, c.req.raw.signal)), 201);
-    } finally {
-      release();
-    }
+    }, completeGate);
   })
   .post("/publish", bodyLimit({ maxSize: 64 * 1024 * 1024 + 64 * 1024 }), async c => {
     const actor = chartPublisher(c);

@@ -12,6 +12,7 @@ import { accountErrorRedirect } from "../lib/account-errors";
 import { getRenderApi } from "../lib/browser";
 import { chartErrorMessage } from "../lib/chart-errors";
 import { chartsApi } from "../queries/charts";
+import { publicationWaiter } from "../queries/publication-wait";
 import { ChartSummary, chartWarningMessage } from "./chart-summary";
 import { PublicDifficultyPill } from "./public-chart-card";
 import { PrivateChartPreview } from "./private-chart-preview";
@@ -62,6 +63,8 @@ export function ChartPublication({ chart, busy, metadataUnsaved = false, setBusy
   const [reconcile, setReconcile] = useState(false);
   const [intent, setIntent] = useState<Intent>(null);
   const [status, setStatus] = useState("");
+  const publication = useRef<AbortController | null>(null);
+  useEffect(() => () => publication.current?.abort(), [chart.id]);
   const [error, setError] = useState<unknown>();
   const uncertain = reconcile || chart.publicationPending !== false;
   const showReview = reviewing && !uncertain;
@@ -93,12 +96,33 @@ export function ChartPublication({ chart, busy, metadataUnsaved = false, setBusy
     return false;
   };
   async function mutate(target: Intent) {
+    if (publication.current) return;
+    const operation = new AbortController();
+    publication.current = operation;
     setBusy(true); setError(undefined); setStatus(""); setIntent(target);
     try {
-      const actual = target ? await api.publish(chart.id, chart.revision, target.versionId) : await api.withdraw(chart.id, chart.revision);
+      let actual = target ? await api.publish(chart.id, chart.revision, target.versionId) : await api.withdraw(chart.id, chart.revision);
+      const wait = publicationWaiter(operation.signal);
+      while ("mode" in actual) {
+        if (!target || !isCurrent() || operation.signal.aborted) return;
+        setStatus(m.chart_publication_wait_backup());
+        await wait(actual.seconds);
+        if (!isCurrent()) return;
+        const current = await api.get(chart.id, operation.signal);
+        if (!isCurrent() || operation.signal.aborted) return;
+        // The write may have committed just before the journal worker paused.
+        if (current.publicationPending) continue;
+        // Don't publish edits made in another tab or repeat a completed publication.
+        if (matches(current, target) || publicationConfirmationKey(current, current.currentVersionId ?? "") !== confirmationKey) {
+          actual = current;
+          break;
+        }
+        actual = await api.publish(chart.id, chart.revision, target.versionId);
+      }
+      if (operation.signal.aborted) return;
       if (!await accept(actual, target, true)) setError(new ApiError(409, "CHART_CHANGED", "Publication changed"));
     } catch (failure) {
-      if (!isCurrent()) return;
+      if (!isCurrent() || operation.signal.aborted) return;
       // A lost response can follow a committed mutation. Read before offering an explicit retry.
       setReconcile(true);
       try {
@@ -107,7 +131,10 @@ export function ChartPublication({ chart, busy, metadataUnsaved = false, setBusy
         if (await accept(actual, target, !conflict)) return;
       } catch { setStatus(m.chart_publication_pending()); }
       setError(failure); fail(failure);
-    } finally { if (isCurrent()) setBusy(false); }
+    } finally {
+      publication.current = null;
+      if (isCurrent() && !operation.signal.aborted) setBusy(false);
+    }
   }
   async function check() {
     setBusy(true); setError(undefined);
