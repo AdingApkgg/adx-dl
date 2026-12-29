@@ -15,6 +15,10 @@ import type { ObjectDriver, StorageContext } from "../../src/server/storage/cont
 import { ObjectMissingError, StorageError } from "../../src/server/storage/errors";
 import { publicCasKey, type PublicCasObject, type PublicCasStore, publicCasUrl } from "../../src/server/storage/public-cas";
 import { testAppDeps } from "../../src/server/testing/app-deps";
+import { createApp } from "../../src/server/app";
+import { Browser } from "../../src/server/testing/auth-browser";
+import { currentUserId, googleProfile, signInWithGoogle } from "../../src/server/testing/auth";
+import { acquireStorageMaintenance, createStorageIOTracker, releaseStorageMaintenance, withStorageSnapshot } from "../../src/server/storage/maintenance";
 import { testDatabaseUrl } from "../../src/server/testing/services";
 import { resetTestDatabase } from "../../src/server/testing/test-db";
 import { storageFixtureConfig } from "../storage/fixture";
@@ -128,6 +132,112 @@ test("direct source MIME follows every original suffix, not only preview roles",
   ];
   const assets = selectLooseChartAssets(files);
   for (const file of files) expect(looseChartSourceMime(file, assets).split(";")[0]).toBe(file.mime);
+});
+
+test("backup pauses direct planning and finalization without losing staged files or creating a second edition", async () => {
+  await resetTestDatabase();
+  const { deps } = testAppDeps();
+  const db = deps.services.db;
+  const directory = await mkdtemp(join(tmpdir(), "adxc-backup-publish-"));
+  try {
+    const keyFile = join(directory, "key");
+    await writeFile(keyFile, crypto.getRandomValues(new Uint8Array(32)), { mode: 0o600 });
+    const journal = { directory: join(directory, "journal"), keyFile, databaseUrl: testDatabaseUrl() };
+    await db.execute(sql`update storage_journal_progress set exported_sequence=0,chain_hash=null,exported_at=null where id='global'`);
+    await initializeJournal(journal);
+    const tracker = createStorageIOTracker();
+    const b2 = memoryB2();
+    const flush = async () => { await exportJournal(journal); };
+    let exporter = flush;
+    const storage: StorageContext = {
+      db, config: await storageFixtureConfig(), driver: noLegacyStorage, publicCas: b2.store,
+      lifecycle: { signal: new AbortController().signal, run: tracker.run },
+      boss: deps.services.boss, log: deps.log, exportChartJournal: () => exporter(),
+    };
+    const browser = new Browser(createApp({ ...deps, services: { ...deps.services, storage, publicCas: b2.store } }));
+    await signInWithGoogle(browser, googleProfile());
+    const actor = await currentUserId(browser);
+    const post = (action: string, body: object, owner = actor) => browser.request("POST", "/api/v1/me/charts/publish/" + action, {
+      headers: { "X-AstroDX-Actor": owner, "Sec-Fetch-Site": "same-origin" }, body,
+    });
+    const bytes = new TextEncoder().encode("&title=Backup fixture\n&inote_4=(120){4}1,2,E\n");
+    const input = {
+      input: { draftId: crypto.randomUUID(), title: "Backup fixture" }, archiveSha256: sha256("backup fixture"),
+      files: [{ path: "maidata.txt", sha256: sha256(bytes), size: bytes.length }],
+    };
+    async function waiting(action: string, payload: object) {
+      const response = await post(action, payload);
+      expect(response.status).toBe(202);
+      expect(response.json).toEqual({ mode: "waiting", reason: "STORAGE_MAINTENANCE" });
+      expect(response.headers.get("retry-after")).toBe("3");
+      expect(response.headers.get("cache-control")).toContain("no-store");
+      expect(tracker.status().active).toBe(0);
+    }
+    const lease = await acquireStorageMaintenance(db);
+    try {
+      expect((await post("prepare", input, "wrong")).status).toBe(403);
+      expect((await post("prepare", {})).status).toBe(400);
+      // The database closes admission before the role's next heartbeat.
+      await waiting("prepare", input);
+      expect(b2.signed.size).toBe(0);
+    } finally {
+      await releaseStorageMaintenance(db, lease);
+    }
+    const plan = await post("prepare", input);
+    expect(plan.status).toBe(200);
+    expect(plan.json.uploads).toHaveLength(1);
+    b2.browserPut(plan.json.uploads[0].url, bytes);
+    const complete = { sessionId: plan.json.sessionId };
+    const next = await acquireStorageMaintenance(db);
+    try {
+      await tracker.pauseAndDrain(AbortSignal.timeout(1000));
+      await withStorageSnapshot(journal.databaseUrl, next, async client => {
+        await waiting("complete", complete);
+        await waiting("prepare", input);
+        expect((await client.query("select count(*)::int as n from charts where owner_id=$1", [actor])).rows[0].n).toBe(0);
+        expect(b2.promoted).toHaveLength(0);
+      });
+    } finally {
+      await releaseStorageMaintenance(db, next);
+      tracker.resume();
+    }
+    // A commit can beat the lease while the journal worker loses the race.
+    // Yield the in-flight request so the backup can drain and export the fact.
+    let overlap: Awaited<ReturnType<typeof acquireStorageMaintenance>> | undefined;
+    exporter = async () => { overlap = await acquireStorageMaintenance(db); };
+    try {
+      await waiting("complete", complete);
+      expect(overlap).toBeDefined();
+      expect(b2.promoted).toHaveLength(1);
+      await tracker.pauseAndDrain(AbortSignal.timeout(1000));
+      await flush();
+    } finally {
+      exporter = flush;
+      if (overlap) await releaseStorageMaintenance(db, overlap);
+      tracker.resume();
+    }
+    const done = await post("complete", complete);
+    expect(done.status).toBe(201);
+    expect((await post("prepare", input)).json).toEqual({ mode: "published", result: done.json });
+    expect(b2.promoted).toHaveLength(1);
+    expect(await db.select().from(chartVersions).where(eq(chartVersions.chartId, done.json.id))).toHaveLength(1);
+    const [version] = await db.select().from(chartVersions).where(eq(chartVersions.chartId, done.json.id));
+    const publishSaved = () => browser.request("PUT", "/api/v1/me/charts/" + done.json.id + "/publication", {
+      body: { expectedRevision: done.json.revision, versionId: version.id, confirmOriginalArchive: true },
+    });
+    const paused = await acquireStorageMaintenance(db);
+    try {
+      const deferred = await publishSaved();
+      expect(deferred.status).toBe(202);
+      expect(deferred.json).toEqual({ mode: "waiting", reason: "STORAGE_MAINTENANCE" });
+    } finally {
+      await releaseStorageMaintenance(db, paused);
+    }
+    expect((await publishSaved()).status).toBe(200);
+    expect((await post("complete", { sessionId: crypto.randomUUID() })).status).toBe(409);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
 
 test("direct publication uploads only missing loose CAS objects and replays without duplicate writes", async () => {

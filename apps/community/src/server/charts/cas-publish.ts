@@ -120,7 +120,7 @@ export function browserChartFingerprint(input: PublishInput, archiveSha256: stri
 type PublicationReceipt = NonNullable<Awaited<ReturnType<typeof repeatDraft>>>;
 
 export async function finishBrowserPublication(ctx: StorageContext, result: PublicationReceipt) {
-  await awaitChartJournal(ctx, result.sequence);
+  await awaitChartJournal(ctx, result.sequence, { yieldToBackup: true });
   return { id: result.id, publicId: result.publicId, revision: result.revision };
 }
 

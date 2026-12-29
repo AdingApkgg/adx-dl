@@ -199,7 +199,7 @@ export async function publishChart(
     const eventSequence = await recordPublicationEvent(tx, id, version.id, userId, now, sequence);
     return { chart: saved, sequence: Math.max(sequence,eventSequence),newEvent:eventSequence>sequence };
   });
-  await awaitChartJournal(ctx, result.sequence);
+  await awaitChartJournal(ctx, result.sequence, { yieldToBackup: true });
   if("newEvent" in result && result.newEvent) {
     try { await (await ctx.boss()).send("following.dispatch",{}, {singletonKey:"release-update"}); }
     catch { ctx.log.warn("following_dispatch_deferred"); }

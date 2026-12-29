@@ -3,6 +3,7 @@ import { errorCodeOf, errorMessage } from "./auth-errors";
 import { storageErrorMessage } from "./storage-errors";
 export function chartErrorMessage(error: unknown): string {
   const code = errorCodeOf(error);
+  if (code === "CHART_BACKUP_WAIT_EXPIRED") return m.error_storage_busy();
   if (code === "CHART_MODERATED") return m.chart_error_moderated();
   if (code === "CHART_OFFICIAL_NOTATION") return m.chart_error_official_notation();
   if (code === "CHART_PART_EMPTY") return m.chart_error_part_empty();

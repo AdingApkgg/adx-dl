@@ -5,6 +5,9 @@ import type { Db } from "../db/client";
 import { STORAGE_LOCK_KEY } from "./transactions";
 import { StorageError } from "./errors";
 export const MAX_MAINTENANCE_MS = 300000;
+export const activeStorageMaintenance = sql<boolean>`exists (
+  select 1 from storage_maintenance where id='global' and lease_until > clock_timestamp()
+)`;
 export type MaintenanceLease = { ownerId: string; deadline: number };
 const unavailable = () => new StorageError(503, "STORAGE_MAINTENANCE", "STORAGE_MAINTENANCE", 5);
 export async function acquireStorageMaintenance(

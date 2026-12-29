@@ -9,6 +9,7 @@ import type { PreparedLocalChartFiles } from "@/client/lib/local-chart-inspectio
 import ChartNew from "@/client/routes/chart-new";
 import { createApiClient } from "@/shared/api-client";
 import { makeQueryClient } from "@/shared/query-client";
+import { publicationWaiter, readPublicationWait } from "@/client/queries/publication-wait";
 
 const storage = vi.hoisted(() => new Map<string, LocalChartDraft>());
 const inspect = vi.hoisted(() => vi.fn(async () => ({ title: "Inspected title", artist: "Inspected artist" })));
@@ -154,6 +155,73 @@ test("a restored draft sends only metadata to the site and only missing loose by
   expect(request.payload.title).toBe("My local chart");
   expect(new Headers(init?.headers).get("X-AstroDX-Actor")).toBe("alice");
   expect(storage.size).toBe(0);
+});
+
+function maintenance() {
+  return Response.json({ mode: "waiting", reason: "STORAGE_MAINTENANCE" }, { status: 202, headers: { "Retry-After": "3" } });
+}
+
+test("backup waits expire across phone suspension and ignore unexpected responses", async () => {
+  expect((await readPublicationWait(maintenance())).seconds).toBe(3);
+  await expect(readPublicationWait(Response.json({ mode: "waiting", reason: "OTHER" }, { status: 202 })))
+    .rejects.toMatchObject({ code: "CHART_PUBLISH_RESPONSE_INVALID" });
+  vi.useFakeTimers();
+  try {
+    const wait = publicationWaiter(new AbortController().signal);
+    const result = expect(wait(3)).rejects.toMatchObject({ code: "CHART_BACKUP_WAIT_EXPIRED" });
+    vi.setSystemTime(Date.now() + 360_000);
+    await vi.advanceTimersByTimeAsync(4000);
+    await result;
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("an unrelated 503 never retries a publication or discards its draft", async () => {
+  const prepare = vi.fn(() => Response.json({ error: { code: "STORAGE_UNAVAILABLE" } }, { status: 503 }));
+  setup(prepare);
+  await chooseArchive();
+  await confirmPublish();
+  await screen.findByText(m.local_chart_draft_publish_retry());
+  expect(prepare).toHaveBeenCalledTimes(1);
+  expect([...storage.values()][0]?.submitted).toBe(true);
+});
+
+test("backup at either publication step resumes the same request and never uploads a second time", async () => {
+  const prepare = vi.fn((_: RequestInit) => direct()).mockImplementationOnce(maintenance);
+  const upload = vi.fn(() => new Response(null, { status: 200 }));
+  const complete = vi.fn((_: RequestInit) => Response.json(published)).mockImplementationOnce(maintenance);
+  setup(prepare, "/me/charts/new", "alice", { complete, upload });
+  await chooseArchive();
+  await confirmPublish();
+  await screen.findByText(m.ui_author_draft_backup_wait());
+  expect([...storage.values()][0]?.submitted).toBe(true);
+  expect(upload).not.toHaveBeenCalled();
+  await waitFor(() => expect(complete).toHaveBeenCalledTimes(1), { timeout: 5500 });
+  await screen.findByText(m.ui_author_draft_backup_wait());
+  expect(storage.size).toBe(1);
+  await screen.findByRole("heading", { name: "Author chart" }, { timeout: 5500 });
+  for (const call of [prepare, complete]) {
+    expect(call).toHaveBeenCalledTimes(2);
+    expect(call.mock.calls[1]![0].body).toBe(call.mock.calls[0]![0].body);
+    expect(new Headers(call.mock.calls[1]![0].headers).get("X-AstroDX-Actor")).toBe("alice");
+  }
+  expect(upload).toHaveBeenCalledTimes(1);
+  expect(unpack).toHaveBeenCalledTimes(1);
+  expect(storage.size).toBe(0);
+}, 15000);
+
+test("leaving during a backup cancels the wait and preserves the submitted local draft", async () => {
+  const prepare = vi.fn((_: RequestInit) => maintenance());
+  const view = setup(prepare);
+  await chooseArchive();
+  await confirmPublish();
+  await screen.findByText(m.ui_author_draft_backup_wait());
+  view.unmount();
+  expect(prepare.mock.calls[0]![0].signal?.aborted).toBe(true);
+  expect([...storage.values()][0]?.submitted).toBe(true);
+  expect(prepare).toHaveBeenCalledTimes(1);
 });
 
 test("a mixed plan with an unapproved upload URL sends no chart bytes", async () => {
