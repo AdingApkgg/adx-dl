@@ -1,5 +1,3 @@
-import { createHash } from "node:crypto";
-import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildSync } from "esbuild";
 
@@ -35,7 +33,7 @@ footer{opacity:.78;font-size:.875rem;margin-top:2rem}
 <label hidden><input type="checkbox"><span></span></label>
 <output aria-live="polite"></output><a download="maidata.txt" hidden></a><footer></footer>
 </main><script>${script.replace(/<\/script/gi, "<\\/script")}</script></html>`;
-  const name = `reader-${createHash("sha256").update(html).digest("hex")}.html`;
-  writeFileSync(join(webDir, "public", "chart-shards", name), html);
-  return `/chart-shards/${name}`;
+  // Download the exact build bytes. Serving this file as an HTML page lets
+  // the CDN insert site scripts into a document meant to run offline.
+  return `data:text/html;charset=utf-8;base64,${Buffer.from(html).toString("base64")}`;
 }

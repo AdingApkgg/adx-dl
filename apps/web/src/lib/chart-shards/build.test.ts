@@ -5,9 +5,21 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { strFromU8, unzipSync } from "fflate";
 import { buildChartShards } from "./build";
+import { buildOfflineReader } from "./build-reader";
 import { convertChartSources } from "./convert";
 import { chartLocations } from "./reader";
 import { splitSource } from "./source";
+
+test("embeds the standalone MA2 reader without a public HTML response", () => {
+  const href = buildOfflineReader(join(import.meta.dirname, "../../.."));
+  const prefix = "data:text/html;charset=utf-8;base64,";
+  expect(href.startsWith(prefix)).toBe(true);
+  const html = Buffer.from(href.slice(prefix.length), "base64").toString("utf8");
+  expect(html).toStartWith("<!doctype html>");
+  expect(html).toContain('download="maidata.txt"');
+  expect(html).toContain("default-src 'none'");
+  expect(html).not.toMatch(/<script[^>]*\bsrc=/i);
+});
 
 test("publishes 64-song binary groups without a public TXT, rejects tampering and isolates credit edits", async () => {
   const root = mkdtempSync(join(tmpdir(), "inote-chart-shards-"));
