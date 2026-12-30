@@ -15,7 +15,7 @@ test("embeds the standalone MA2 reader without a public HTML response", () => {
   const prefix = "data:text/html;charset=utf-8;base64,";
   expect(href.startsWith(prefix)).toBe(true);
   const html = Buffer.from(href.slice(prefix.length), "base64").toString("utf8");
-  expect(html).toStartWith("<!doctype html>");
+  expect(html.startsWith("<!doctype html>")).toBe(true);
   expect(html).toContain('download="maidata.txt"');
   expect(html).toContain("default-src 'none'");
   expect(html).not.toMatch(/<script[^>]*\bsrc=/i);
