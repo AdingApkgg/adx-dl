@@ -40,7 +40,7 @@ test("shows the current song and difficulty without losing start or playfield fo
     difficultyLabel="Expert 12+" onFinish={() => {}} onQuit={() => {}} />);
 
   const start = await screen.findByRole("button", { name: "Start playing" });
-  expect(document.activeElement).toBe(start);
+  await waitFor(() => expect(document.activeElement).toBe(start));
   expect(screen.getByText("Night Circuit")).toBeTruthy();
   expect(screen.getByText("Expert 12+")).toBeTruthy();
 

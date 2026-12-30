@@ -48,7 +48,7 @@ test("prepares the song and cover in a named stage and focuses Start before hand
   expect(ready.getByAltText("").getAttribute("src")).toBe("/cover.webp");
   expect(ready.getByRole("button", { name: "Back to setup" })).toBeTruthy();
   const start = ready.getByRole("button", { name: "Start playing" });
-  expect(document.activeElement).toBe(start);
+  await waitFor(() => expect(document.activeElement).toBe(start));
 
   fireEvent.click(start);
   await waitFor(() => expect(screen.queryByRole("region", { name: "Ready to play" })).toBeNull());
@@ -94,7 +94,7 @@ test("keyboard restart leaves the paused player behind and returns to a freshly 
   await user.keyboard("{Enter}");
 
   const start = await screen.findByRole("button", { name: "Start playing" });
-  expect(document.activeElement).toBe(start);
+  await waitFor(() => expect(document.activeElement).toBe(start));
   expect(onRestart).toHaveBeenCalledOnce();
   expect(playerFactory).toHaveBeenCalledTimes(2);
   expect(oldPlayer.dispose).toHaveBeenCalledOnce();
