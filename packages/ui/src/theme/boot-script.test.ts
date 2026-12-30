@@ -19,7 +19,8 @@ type Html = {
 // remove them, not just avoid adding them.
 function run(
   stored: Record<string, string>,
-  { prefersDark = false, storageThrows = false, stale = false, missingMedia = false, prefersReduced = false } = {}
+  { prefersDark = false, storageThrows = false, stale = false, missingMedia = false, prefersReduced = false } = {},
+  script = themeBootScript()
 ): Html {
   const html: Html = {
     classes: new Set(stale ? ["dark"] : []),
@@ -44,7 +45,7 @@ function run(
     },
   };
   const window = { matchMedia: missingMedia ? undefined : (query: string) => ({ matches: query.includes("reduced-motion") ? prefersReduced : prefersDark }) };
-  new Function("document", "localStorage", "window", themeBootScript())({ documentElement }, localStorage, window);
+  new Function("document", "localStorage", "window", script)({ documentElement }, localStorage, window);
   return html;
 }
 
@@ -105,6 +106,19 @@ describe("themeBootScript", () => {
     expect(html.dataset.accent).toBe("blue");
     expect(html.dataset.motion).toBe("system");
     expect(html.attributes.has("data-reduced-motion")).toBe(false);
+  });
+
+  test("a page and its short redirect can both follow the OS when storage is denied", () => {
+    for (const colorSchemeOnly of [false, true]) {
+      const script = themeBootScript({ storageFallback: "system", colorSchemeOnly });
+      for (const prefersDark of [false, true]) {
+        const html = run({}, { prefersDark, storageThrows: true, stale: !prefersDark }, script);
+        expect(html.classes.has("dark")).toBe(prefersDark);
+        expect(html.style.colorScheme).toBe(prefersDark ? "dark" : "light");
+        expect(html.dataset.motion).toBe(colorSchemeOnly ? undefined : "system");
+      }
+      expect(run({}, { storageThrows: true, missingMedia: true }, script).style.colorScheme).toBe("dark");
+    }
   });
 
   test("sets effective reduced motion before paint, including when storage is denied", () => {

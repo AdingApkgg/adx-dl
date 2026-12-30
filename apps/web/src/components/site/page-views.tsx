@@ -16,9 +16,10 @@ import {
 import { BrandMark } from "@astrodx/ui/components/brand-mark";
 import { Reveal, RevealGroup, RevealItem } from "@astrodx/ui/motion";
 import { buildPreviewHref } from "@/lib/chart-preview-route";
-import { AdxDownloadButton } from "@/components/site/adx-download-button";
+import { ChartFormatDownload } from "@/components/site/chart-format-download";
 import { HomeNoticeStrip } from "@/components/site/home-notice-strip";
 import { CabinetBadge } from "@/components/site/cabinet-badge";
+import { ChartSourceChain } from "@/components/site/chart-source-chain";
 import { ChartInsightsPanel } from "@/components/site/chart-insights";
 import { CatalogBrowser } from "@/components/site/catalog-browser";
 import {
@@ -734,6 +735,7 @@ export function ChartDetailPageView({
             </div>
           </div>
           <Surface data-download-panel aria-label={detail.downloadSection} className="col-span-2 space-y-3 rounded-xl border-border bg-card p-4 sm:p-5">
+            {source?.length ? <ChartSourceChain steps={source} locale={locale} /> : null}
             <div className="flex items-center gap-2.5">
               <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
                 <DownloadIcon className="size-4" aria-hidden="true" />
@@ -741,7 +743,14 @@ export function ChartDetailPageView({
               <h2 className="text-base font-semibold">{detail.downloadSection}</h2>
             </div>
             {entry.download_mode === "onsite" || entry.download_mode === "mixed" ? (
-              <AdxDownloadButton spec={downloadSpec} locale={locale} />
+              <ChartFormatDownload
+                key={entry.id}
+                id={entry.short_id || entry.id}
+                credit={source?.map(step => step.name).filter(Boolean).join(" → ")}
+                spec={downloadSpec}
+                locale={locale}
+                difficulties={entry.difficulties.map(({ slot, name, level }) => ({ slot, name, level }))}
+              />
             ) : entry.download_mode !== "external" || !entry.source_url ? (
               <Button size="touch" disabled><DownloadIcon data-icon="inline-start" aria-hidden="true" />{detail.onsitePending}</Button>
             ) : null}
@@ -765,7 +774,7 @@ export function ChartDetailPageView({
             </details>
           </Surface>
           <div data-detail-secondary-actions className="col-span-2 min-w-0 border-t border-border/60 pt-4">
-            <ChartDetailActions source={source} entry={entry} locale={locale} />
+            <ChartDetailActions entry={entry} locale={locale} />
           </div>
           <details data-chart-description className="col-span-2 border-t border-border/60 pt-2 text-sm text-muted-foreground">
             <summary className="min-h-11 cursor-pointer py-3 font-medium">{detail.aboutChart}</summary>

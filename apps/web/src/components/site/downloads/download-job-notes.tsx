@@ -138,7 +138,7 @@ export function DownloadJobNotes({
   const showDiagnostics = job.status === "error" || job.archives?.some((archive) => archive.error);
   const hasRequestedSave = job.archives?.some((archive) => archive.requested);
   const savedArchiveInfo = job.savedArchiveInfo;
-  const showImportGuide = Boolean(hasRequestedSave || savedArchiveInfo);
+  const showImportGuide = !job.directFile && Boolean(hasRequestedSave || savedArchiveInfo);
   const showMemoryWarning = job.mobileMemoryWarning && job.status !== "queued" && !savedArchiveInfo;
   const showLegacyWarning = job.mobileLegacyBatch && (job.status === "paused" || job.status === "error");
   const hasSkipped = job.skippedFiles.length > 0;

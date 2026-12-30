@@ -199,6 +199,8 @@ export interface HoldStartNote extends BaseNote {
   position: ButtonPosition;
   /** Hold 持续时长（拍） */
   duration: number;
+  /** MA2 按原始 tick 与完整变速表求得的毫秒时长。 */
+  durationMs?: number;
   isHoldStart: true;
   /** 是否为 EX 音符（带发光外环） */
   isEx?: boolean;

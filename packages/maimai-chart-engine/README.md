@@ -59,6 +59,13 @@ To re-sync: sparse-clone upstream `packages/maimai-chart-engine`, `diff -r` agai
 
 ### Local patches (re-apply after every re-sync)
 
+- **MA2 note fidelity.** In `Ma2Parser.ts`, BX carries both BREAK and EX.
+  A standalone STR without paths is a star-shaped tap. The local
+  `Ma2Clock.ts` uses integer ticks and exact BPM fractions for timestamps,
+  waits and lengths, including the optional `HoldStartNote.durationMs`.
+  Parent / continuation matching uses exact ticks. Tests live in
+  `apps/web/src/lib/chart-export/index.test.ts`.
+
 - **Difficulty 7 = 宴 (UTAGE).** Upstream only supports difficulties 1–6, so UTAGE
   charts (`&inote_7=` only) get misdetected as single-difficulty and fail. Added `7`
   to `ChartDifficulty` / `DIFFICULTY_NAMES` / `DIFFICULTY_COLORS` / `ChartLevels` /

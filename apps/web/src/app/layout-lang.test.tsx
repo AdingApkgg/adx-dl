@@ -50,7 +50,7 @@ describe("root layout language", () => {
     expect(scriptIds).toEqual(["speculation-rules"]);
   });
 
-  test("the html-owning shell renders the boot script first in <body>", async () => {
+  test("the shell starts theme setup in the head and normalizes real chart URLs before content", async () => {
     const { RootLayoutShell } = await import("./root-layout-shell");
     const shell = (await RootLayoutShell({
       children: <div>content</div>,
@@ -59,24 +59,42 @@ describe("root layout language", () => {
     })) as ReactElement<{ children: ReactNode }>;
 
     expect(shell.type).toBe("html");
-    const body = Children.toArray(shell.props.children).find(
-      (child): child is ReactElement<{ children: ReactNode }> =>
-        isValidElement(child) && child.type === "body"
-    );
-    expect(body).toBeDefined();
-
-    // First body child, so it executes before any visible content parses.
-    const [firstChild] = Children.toArray(body!.props.children);
-    expect(isValidElement(firstChild) && firstChild.type).toBe("script");
-    const script = firstChild as ReactElement<{
-      id?: string;
-      dangerouslySetInnerHTML?: { __html: string };
-    }>;
-    expect(script.props.id).toBe("theme-init");
+    function firstScript(parent: string, id: string) {
+      const element = Children.toArray(shell.props.children).find(
+        (child): child is ReactElement<{ children: ReactNode }> =>
+          isValidElement(child) && child.type === parent
+      );
+      const [firstChild] = Children.toArray(element?.props.children);
+      if (!isValidElement<{ id: string; dangerouslySetInnerHTML: { __html: string } }>(firstChild)) {
+        throw new Error(`Missing ${id} in ${parent}`);
+      }
+      expect(firstChild.type).toBe("script");
+      expect(firstChild.props.id).toBe(id);
+      return firstChild.props.dangerouslySetInnerHTML.__html;
+    }
+    const bootScript = firstScript("head", "theme-init");
     // The shared color mode / accent / motion part first, then web's music player.
-    const bootScript = script.props.dangerouslySetInnerHTML?.__html ?? "";
-    expect(bootScript.startsWith(themeBootScript())).toBe(true);
+    expect(bootScript.startsWith(themeBootScript({ storageFallback: "system" }))).toBe(true);
+    expect(bootScript).toContain("var(--background,");
     expect(bootScript).toContain("astrodx-music-player-prefs-v1");
+
+    const normalize = new Function("document", "location", "history", firstScript("body", "chart-path-init"));
+    const state = { saved: true };
+    const replaceState = mock(() => {});
+    const suffix = { search: "?diff=4&x=a%2Bb&x=2", hash: "#download" };
+    function visit(pathname: string, canonical: string | null) {
+      const link = canonical ? { href: `https://site.example${canonical}` } : null;
+      normalize({ querySelector: () => link }, { pathname, ...suffix }, { state, replaceState });
+    }
+    visit("/charts/12065.html", "/charts/12065");
+    visit("/charts/12065/", "/charts/12065");
+    visit("/charts/12065", "/charts/12065");
+    visit("/charts/999999.html", null);
+    visit("/charts/1.html", "/charts/12065");
+    visit("/preview/12065.html", "/preview/12065");
+    visit("/charts/../12065.html", "/charts/../12065");
+    expect(replaceState).toHaveBeenCalledTimes(2);
+    expect(replaceState).toHaveBeenCalledWith(state, "", "/charts/12065?diff=4&x=a%2Bb&x=2#download");
   });
 
   test("default and localized root layouts render locale specific html lang", async () => {

@@ -20,9 +20,9 @@ import { CHART_MEDIA_ORIGIN } from "@/lib/chart-media";
 import { getDictionary, type Locale } from "@/lib/i18n";
 import { musicTracksForVersion } from "@/lib/music-playlists";
 import { compatibilityBootScript } from "@/lib/browser-compatibility-preference";
-import { getBrowserCompatibilityCopy } from "@/lib/browser-compatibility-copy";
+import { JavaScriptRequired } from "@/components/site/javascript-required";
 import { navigationMotionBootScript } from "@/lib/navigation-motion";
-import { buildLocalePath } from "@/lib/i18n";
+import { canvasColors, initialCanvasScript } from "@/lib/initial-canvas";
 
 type RootLayoutShellProps = Readonly<{
   children: React.ReactNode;
@@ -40,7 +40,19 @@ type RootLayoutShellProps = Readonly<{
 // storage keys and presets as its ThemeProvider and MotionProvider. The
 // music-player attribute is web's own and mirrors music-player-preferences.ts.
 const MUSIC_PLAYER_BOOT_SCRIPT = `(function(){var e=document.documentElement;try{var s=JSON.parse(localStorage.getItem('astrodx-music-player-prefs-v1')||'{}');e.dataset.musicPlayer=s.enabled===false?'off':(s.collapsed===false?'expanded':'collapsed');}catch(x){e.dataset.musicPlayer='collapsed';}})();`;
-const NO_FLASH_BOOT_SCRIPT = themeBootScript() + MUSIC_PLAYER_BOOT_SCRIPT + compatibilityBootScript() + navigationMotionBootScript();
+const NO_FLASH_BOOT_SCRIPT = themeBootScript({ storageFallback: "system" })
+  + initialCanvasScript + MUSIC_PLAYER_BOOT_SCRIPT + compatibilityBootScript() + navigationMotionBootScript();
+
+// Only normalize a real detail document. A static 404 can be served at any
+// path, so require the page's own canonical link before touching history.
+const CHART_PATH_BOOT_SCRIPT = String.raw`(function(){
+  var m=/^(\/charts\/[0-9]+)(?:\.html|\/)$/.exec(location.pathname);
+  var link=m&&document.querySelector('link[rel=canonical]');
+  if(!link)return;
+  try{
+    if(new URL(link.href).pathname===m[1])history.replaceState(history.state,'',m[1]+location.search+location.hash);
+  }catch{}
+})();`;
 
 /**
  * Shared by both html-owning layouts. The color-scheme meta lands early in
@@ -52,8 +64,8 @@ const NO_FLASH_BOOT_SCRIPT = themeBootScript() + MUSIC_PLAYER_BOOT_SCRIPT + comp
 export const rootViewport: Viewport = {
   colorScheme: "dark light",
   themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#0b111f" },
-    { media: "(prefers-color-scheme: light)", color: "#f8fcff" },
+    { media: "(prefers-color-scheme: dark)", color: canvasColors.dark },
+    { media: "(prefers-color-scheme: light)", color: canvasColors.light },
   ],
 };
 
@@ -86,6 +98,13 @@ export async function RootLayoutShell({
   return (
     <html lang={lang} className="h-full antialiased" suppressHydrationWarning>
       <head>
+        {/* The Pages export places this ahead of Next's blocking stylesheets.
+            Keep it inside <html> so the inline tag also works in React 19. */}
+        <script
+          id="theme-init"
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: a fixed build-time script with no user input
+          dangerouslySetInnerHTML={{ __html: NO_FLASH_BOOT_SCRIPT }}
+        />
         {/* Native navigation decides opt-in before streamed page content and
             external styles finish loading. Keep this tiny rule in the shell. */}
         <style>{"@view-transition{navigation:auto;types:adx-document;}"}</style>
@@ -94,17 +113,11 @@ export async function RootLayoutShell({
         <link rel="expect" href="#adx-shell-ready" blocking="render" />
       </head>
       <body className="adx-site adx-material min-h-full bg-background text-foreground">
-        {/* Runs synchronously during HTML parse — first in <body>, before any
-            visible content — so the persisted color mode, accent, motion and
-            music-player preferences apply without a flash. Must stay inside
-            the <html> tree: React 19 rejects inline scripts in the fragment
-            root, and next/script beforeInteractive triggers the same dev
-            error there. On soft navigations React reuses (does not re-run)
-            the hydrated tag, which is fine — the attributes are already set. */}
+        {/* The canonical link has parsed by now. Normalize before hydration. */}
         <script
-          id="theme-init"
-          // biome-ignore lint/security/noDangerouslySetInnerHtml: a fixed, build-time boot script (no user input) that must run before first paint
-          dangerouslySetInnerHTML={{ __html: NO_FLASH_BOOT_SCRIPT }}
+          id="chart-path-init"
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: a fixed build-time script with no user input
+          dangerouslySetInnerHTML={{ __html: CHART_PATH_BOOT_SCRIPT }}
         />
         {/* Resource hints — every cover image is served from this cross-origin
             host; preconnect already implies DNS resolution, so no dns-prefetch
@@ -124,14 +137,7 @@ export async function RootLayoutShell({
           content={`${dictionary.siteName} — https://adxdls.saop.cc`}
         />
         <ServiceWorkerRetirement />
-        <noscript>
-          <div data-no-script-notice className="mx-auto max-w-5xl border border-border bg-background p-4 text-sm leading-relaxed">
-            <p>{getBrowserCompatibilityCopy(locale).noScript}</p>
-            <a className="inline-flex min-h-11 items-center text-primary underline" href={`${buildLocalePath("/guide", locale)}#troubleshooting`}>
-              {getBrowserCompatibilityCopy(locale).guide}
-            </a>
-          </div>
-        </noscript>
+        <JavaScriptRequired locale={locale} />
         <a
           id="skip-to-main-content"
           href="#main-content"

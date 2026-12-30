@@ -105,6 +105,46 @@ html.dark .adx-detail-page [data-detail-hero] {
 .adx-material [data-download-inline] label { background: var(--md-surface); border: 0; border-radius: var(--md-radius); padding: 12px; }
 .adx-material [data-detail-secondary-actions],
 .adx-material [data-chart-description] { border-color: var(--md-outline); }
+
+/* Keep the spectrum in phase on the button face and its softer outer glow. */
+[data-chart-play] {
+  isolation: isolate;
+  color: white;
+  font-weight: 600;
+  background: linear-gradient(110deg, #00cbe9, #5279ff 18%, #b34aff 34%, #ff489d 50%, #ff7951 65%, #af45fc 82%, #408cff) 0 50% / 230% 100%;
+  box-shadow: 0 2px 4px rgb(34 16 95 / 20%);
+}
+[data-chart-play]::before,
+[data-chart-play]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+}
+[data-chart-play]::before {
+  background: inherit;
+  filter: blur(8px);
+  opacity: 0.56;
+  transition: opacity var(--adx-motion-duration-fast);
+}
+[data-chart-play]::after {
+  background: linear-gradient(rgb(21 6 79 / 37%), rgb(24 5 85 / 52%));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 32%);
+}
+[data-chart-play]:is(:hover, :focus-visible)::before { opacity: 0.86; }
+[data-chart-play][data-motion-active="true"] {
+  animation: chart-play-spectrum 5s ease-in-out infinite alternate;
+}
+@keyframes chart-play-spectrum {
+  to { background-position: 100% 50%; }
+}
+@media (forced-colors: active) {
+  [data-chart-play] { border: 1px solid LinkText; }
+  [data-chart-play]::before, [data-chart-play]::after { display: none; }
+}
+
 .adx-download-dock [data-download-manager] {
   background: var(--md-surface);
   border: 1px solid var(--md-outline);
@@ -117,12 +157,23 @@ html.dark .adx-detail-page [data-detail-hero] {
 .adx-download-dock [data-download-task] button:not([data-slot]) { border-radius: var(--md-radius); }
 .adx-download-dock .adx-download-entry { background: var(--md-surface); color: var(--foreground); border-color: var(--md-outline); }
 @media (max-width: 767px) {
-  .adx-detail-page [data-detail-hero] > .grid { grid-template-columns: clamp(96px, 28vw, 128px) minmax(0, 1fr); gap: 12px 14px; padding: 18px; }
+  .adx-detail-page [data-detail-hero] > .grid { grid-template-columns: clamp(96px, 28vw, 128px) minmax(0, 1fr); gap: 12px 14px; padding: 16px; }
   .adx-detail-page [data-detail-identity] { display: contents; }
   .adx-detail-page [data-detail-badges] { grid-area: 2 / 1 / auto / -1; }
   .adx-detail-page [data-detail-badges] > picture { display: block; min-width: 0; }
   .adx-detail-page [data-detail-text] { grid-area: 1 / 2; }
   .adx-material [data-download-panel] { padding: 16px; }
+}
+/* Short phones need room for the source credits and the primary action
+   before the file and difficulty selectors. */
+@media (max-width: 359px), (max-width: 767px) and (max-height: 740px) {
+  .adx-detail-page [data-chart-action] { grid-row: 1; }
+  .adx-detail-page [data-detail-hero] > .grid { grid-template-columns: clamp(72px, 23vw, 110px) minmax(0, 1fr); gap: 8px 12px; padding: 12px; }
+  .adx-detail-page [data-detail-text],
+  .adx-detail-page [data-detail-text] > div { gap: 6px; }
+  .adx-detail-page [data-detail-text] h1 { font-size: 1.125rem; line-height: 1.3; }
+  .adx-detail-page [data-download-panel] { padding: 12px; }
+  .adx-detail-page [data-chart-source] { line-height: 1.25rem; padding-bottom: 6px; }
 }
 @media (prefers-reduced-motion: reduce) {
   html:not([data-motion="on"]) .adx-material [data-slot="button"] { transition: none; }
@@ -197,7 +248,7 @@ html.dark .adx-detail-page [data-detail-hero] {
   .adx-detail-page [data-detail-hero] > .grid > :first-child { align-self: center; }
   .adx-detail-page [data-detail-identity] { grid-column: 2; grid-row: 1; }
   .adx-detail-page [data-detail-identity] h1.ui-page-title { font-size: clamp(36px, 3vw, 44px); line-height: 1.15; }
-  .adx-detail-page [data-download-panel] { grid-column: 3; grid-row: 1; min-width: 0; padding: 18px; background: var(--md-surface); }
+  .adx-detail-page [data-download-panel] { grid-column: 3; grid-row: 1; min-width: 0; padding: 16px; background: var(--md-surface); }
   .adx-detail-page [data-download-panel] > :not(:last-child) { margin-block: 0 12px; }
   .adx-detail-page :is([data-detail-secondary-actions], [data-chart-description]) { grid-column: 1 / -1; }
 }

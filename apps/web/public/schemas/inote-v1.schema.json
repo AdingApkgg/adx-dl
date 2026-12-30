@@ -1,0 +1,346 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "iNote JSON v1",
+  "description": "One difficulty. 96 ticks per beat. Times are exact ticks using the head tempo. Events are sorted by tick, with tempo before notes. Durations must be reduced. Per-segment lengths must match the segment count.",
+  "type": "object",
+  "required": [
+    "milliBpm",
+    "events"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "milliBpm": { "$ref": "#/$defs/bpm" },
+    "events": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 262144,
+      "items": {
+        "oneOf": [
+          { "$ref": "#/$defs/tempo" },
+          { "$ref": "#/$defs/tap" },
+          { "$ref": "#/$defs/hold" },
+          { "$ref": "#/$defs/slide" },
+          { "$ref": "#/$defs/touch" },
+          { "$ref": "#/$defs/touchHold" }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "bpm": {
+      "type": "integer",
+      "minimum": 1000,
+      "maximum": 5000000
+    },
+    "key": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 8
+    },
+    "ratio": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 104857599999999
+        },
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 6250000
+        }
+      ],
+      "items": false,
+      "minItems": 2
+    },
+    "tempo": {
+      "type": "object",
+      "required": [
+        "at",
+        "type",
+        "milliBpm"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16777215
+        },
+        "type": {
+          "const": "tempo"
+        },
+        "milliBpm": { "$ref": "#/$defs/bpm" }
+      }
+    },
+    "tap": {
+      "type": "object",
+      "required": [
+        "at",
+        "type",
+        "key",
+        "break",
+        "ex",
+        "head"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16777215
+        },
+        "type": {
+          "const": "tap"
+        },
+        "key": { "$ref": "#/$defs/key" },
+        "break": {
+          "type": "boolean"
+        },
+        "ex": {
+          "type": "boolean"
+        },
+        "head": {
+          "enum": [
+            "normal",
+            "star",
+            "spin"
+          ]
+        }
+      }
+    },
+    "hold": {
+      "type": "object",
+      "required": [
+        "at",
+        "type",
+        "key",
+        "break",
+        "ex",
+        "length"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16777215
+        },
+        "type": {
+          "const": "hold"
+        },
+        "key": { "$ref": "#/$defs/key" },
+        "break": {
+          "type": "boolean"
+        },
+        "ex": {
+          "type": "boolean"
+        },
+        "length": { "$ref": "#/$defs/ratio" }
+      }
+    },
+    "slide": {
+      "type": "object",
+      "required": [
+        "at",
+        "type",
+        "key",
+        "break",
+        "ex",
+        "head",
+        "paths"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16777215
+        },
+        "type": {
+          "const": "slide"
+        },
+        "key": { "$ref": "#/$defs/key" },
+        "break": {
+          "type": "boolean"
+        },
+        "ex": {
+          "type": "boolean"
+        },
+        "head": {
+          "enum": [
+            "star",
+            "tap",
+            "fade",
+            "pop"
+          ]
+        },
+        "paths": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": { "$ref": "#/$defs/path" }
+        }
+      }
+    },
+    "touch": {
+      "type": "object",
+      "required": [
+        "at",
+        "type",
+        "sensor",
+        "firework"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16777215
+        },
+        "type": {
+          "const": "touch"
+        },
+        "sensor": {
+          "type": "string",
+          "pattern": "^(C|[ABDE][1-8])$"
+        },
+        "firework": {
+          "type": "boolean"
+        }
+      }
+    },
+    "touchHold": {
+      "type": "object",
+      "required": [
+        "at",
+        "type",
+        "sensor",
+        "firework",
+        "length"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16777215
+        },
+        "type": {
+          "const": "touchHold"
+        },
+        "sensor": {
+          "type": "string",
+          "pattern": "^(C|[ABDE][1-8])$"
+        },
+        "firework": {
+          "type": "boolean"
+        },
+        "length": { "$ref": "#/$defs/ratio" }
+      }
+    },
+    "path": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "break",
+            "wait",
+            "segments",
+            "total"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "break": {
+              "type": "boolean"
+            },
+            "wait": { "$ref": "#/$defs/ratio" },
+            "segments": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 256,
+              "items": { "$ref": "#/$defs/segment" }
+            },
+            "total": { "$ref": "#/$defs/ratio" }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "break",
+            "wait",
+            "segments",
+            "lengths"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "break": {
+              "type": "boolean"
+            },
+            "wait": { "$ref": "#/$defs/ratio" },
+            "segments": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 256,
+              "items": { "$ref": "#/$defs/segment" }
+            },
+            "lengths": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 256,
+              "items": { "$ref": "#/$defs/ratio" }
+            }
+          }
+        }
+      ]
+    },
+    "segment": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "shape",
+            "end"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "shape": {
+              "enum": [
+                "-",
+                ">",
+                "<",
+                "^",
+                "v",
+                "p",
+                "q",
+                "pp",
+                "qq",
+                "s",
+                "z",
+                "w"
+              ]
+            },
+            "end": { "$ref": "#/$defs/key" }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "shape",
+            "end",
+            "via"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "shape": {
+              "const": "V"
+            },
+            "end": { "$ref": "#/$defs/key" },
+            "via": { "$ref": "#/$defs/key" }
+          }
+        }
+      ]
+    }
+  }
+}

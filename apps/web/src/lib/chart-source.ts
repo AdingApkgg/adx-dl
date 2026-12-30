@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import type { SourceGroup } from "./chart-shards/source";
 import imports from "@/data/chart-imports.json";
 
 export type SourceStep = {
@@ -13,7 +14,7 @@ export type SourceStep = {
 // Snapshot of TXT imports, independent of where audio, artwork and PV are hosted.
 // c2b7be13: initial mirror. 6f45ecfb, d07b4f59, 7d386ca9, 6165f5da,
 // 12bb5cbb, 2bb6d3d3 and 0cdcb2f5: OneCat (including full replacements).
-// 4452fb39: SimaiHub. 7cd43d11: Maicharts-in-Zip and AWMC-MaiArchive.
+// 4452fb39, 3ef50a5c and 22a571b1: SimaiHub. 7cd43d11: Maicharts-in-Zip and AWMC-MaiArchive.
 const archives = new Map<number, string>();
 for (const [ids, name] of [
   [imports.astrodxCharts, "astrodx-charts"],
@@ -115,14 +116,17 @@ export function chartSource(id: string, text: string): SourceStep[] {
   });
 }
 
-// Read only when generating a detail page. Never send note data to the graph.
+// Share the external P0 metadata across static detail pages in a build worker.
+let metadata: Promise<Map<string, string>> | undefined;
+
+async function loadMetadata() {
+  const file = path.resolve(process.cwd(), "../../data/chart-logic/index.json");
+  const groups: SourceGroup[] = JSON.parse(await readFile(file, "utf8"));
+  return new Map(groups.flatMap(group => group.songs.map(song => [song.id, song.fields] as const)));
+}
+
 export async function readChartSource(id: string): Promise<SourceStep[]> {
   if (!/^\d+$/.test(id)) return chartSource("", "");
-  try {
-    const text = await readFile(path.join(process.cwd(), "public/adxcs", id, "maidata.txt"), "utf8");
-    return chartSource(id, text);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-    return chartSource(id, "");
-  }
+  metadata ??= loadMetadata();
+  return chartSource(id, (await metadata).get(id) ?? "");
 }

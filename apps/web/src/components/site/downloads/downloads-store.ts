@@ -45,6 +45,7 @@ import {
 } from "@/lib/download-sources";
 import { loadPackableAliasIndex, type PackableAliasIndex } from "@/lib/maidata-aliases";
 import { chartDirWithMaidataId, packMaidataInputs } from "@/lib/maidata-title";
+import { selectSimai } from "@/lib/chart-export/select-simai";
 import {
   runMultiFileDownload,
   type AdxFileProgress,
@@ -85,6 +86,8 @@ import { requestPersistentStorage } from "./storage-estimate";
  */
 export type DownloadJob = {
   id: string;
+  /** One explicitly selected file uses the same queue and save UI, with no archive. */
+  directFile?: string;
   kind: "single" | "batch";
   /** Small mobile batches retain only one pending group until explicitly released. */
   mobileBatch?: boolean;
@@ -148,8 +151,14 @@ export type DownloadJob = {
   startedAt: number;
 };
 
+export function directFileName(spec: Pick<PersistedJob, "kind" | "selection" | "files">) {
+  return spec.kind === "single" && spec.selection && spec.files.length === 1
+    ? spec.files[0].name : undefined;
+}
+
 type StartSingleParams = {
   id: string;
+  selection?: PersistedJob["selection"];
   title: string;
   files: AdxRemoteFile[];
   groupDir?: string;
@@ -926,7 +935,7 @@ export const useDownloadsStore = create<DownloadsState>((set, get) => {
     });
   };
 
-  const prepareArchive = (id: string, blob: Blob, fileName: string): void => {
+  const prepareSave = (id: string, blob: Blob, fileName: string): void => {
     const blobs = preparedArchives.get(id) ?? [];
     const index = blobs.length;
     blobs.push(blob);
@@ -936,6 +945,20 @@ export const useDownloadsStore = create<DownloadsState>((set, get) => {
       fileName, bytes: blob.size, requested: false, error: false,
     }] });
     if (!requiresManualArchiveSave()) get().saveArchive(id, index);
+  };
+
+  const finishDownload = async (spec: PersistedJob): Promise<void> => {
+    const { id } = spec;
+    const archives = get().jobs.find((entry) => entry.id === id)?.archives ?? [];
+    const needsSave = archives.some((archive) => !archive.requested);
+    patchJob(id, { status: needsSave ? "ready" : "success", etaMs: null });
+    if (!needsSave && archives.length > 0) {
+      void recordLibraryHandoff(spec);
+    }
+    // Checkpoints allow a reload to rebuild the output without refetching.
+    await rememberCompletedJob(spec);
+    jobTriedSources.delete(id);
+    jobAutoSwitchCounts.delete(id);
   };
 
   /** Runs (or resumes) a job whose durable spec already lives in `jobSpecs`. */
@@ -1025,7 +1048,7 @@ export const useDownloadsStore = create<DownloadsState>((set, get) => {
           name: file.name,
           url: file.url,
           completedBlob: fallbackInputs.get(id)?.get(file.name) ?? prior?.blob ?? null,
-          optional: isOptionalChartAssetFile(file.name),
+          optional: !spec.selection && isOptionalChartAssetFile(file.name),
         };
       });
 
@@ -1171,6 +1194,24 @@ export const useDownloadsStore = create<DownloadsState>((set, get) => {
 
       clearTimeout(stallTimer);
 
+      const directFile = directFileName(spec);
+      if (directFile) {
+        const [input] = archiveInputs;
+        if (!input || input.name !== directFile) throw new Error("Missing selected file");
+        let blob = input.blob;
+        if (directFile === "maidata.txt" && spec.selection?.slots) {
+          // Preserve the original BOM, credits, level spelling and title. Only
+          // remove unselected difficulty fields, never apply archive rewrites.
+          const original = new TextDecoder("utf-8", { ignoreBOM: true, fatal: true }).decode(await blob.arrayBuffer());
+          const filtered = selectSimai(original, spec.selection.slots);
+          if (filtered !== original) blob = new Blob([filtered], { type: "text/plain;charset=utf-8" });
+        }
+        if (!isCurrentRun()) return;
+        prepareSave(id, blob, directFile);
+        await finishDownload(spec);
+        return;
+      }
+
       // Normalize `&title` kind markers into spaced prefixes ("[SD] ", utage
       // "[即]…" → "[即] …") so same-named charts stay tellable apart in
       // AstroDX's level list, and apply the device-local maidata options (alias
@@ -1184,7 +1225,7 @@ export const useDownloadsStore = create<DownloadsState>((set, get) => {
       // over a cosmetic fetch, so a miss packs without aliases.
       const { maidataAliases, maidataPreciseLevels } = get();
       let aliasesByShortId: PackableAliasIndex | null = null;
-      if (maidataAliases) {
+      if (maidataAliases && archiveInputs.some(input => /(?:^|\/)maidata\.txt$/.test(input.name))) {
         try {
           aliasesByShortId = await loadPackableAliasIndex();
         } catch (error) {
@@ -1199,6 +1240,15 @@ export const useDownloadsStore = create<DownloadsState>((set, get) => {
         aliasesByShortId,
         preciseLevels: maidataPreciseLevels,
       });
+      // Only filter the outgoing copy. Checkpoints stay complete and reusable.
+      const slots = spec.selection?.slots;
+      if (slots) {
+        const i = packedInputs.findIndex(input => input.name === "maidata.txt");
+        if (i < 0) throw new Error("Missing selected maidata");
+        const input = packedInputs[i];
+        const text = selectSimai(await input.blob.text(), slots);
+        packedInputs[i] = { ...input, blob: new Blob([text]) };
+      }
       if (!isCurrentRun()) {
         return;
       }
@@ -1296,7 +1346,7 @@ export const useDownloadsStore = create<DownloadsState>((set, get) => {
             await releaseArchiveBlob(blob);
             return;
           }
-          prepareArchive(id, blob, getArchiveDownloadFileName(group.name, format));
+          prepareSave(id, blob, getArchiveDownloadFileName(group.name, format));
           fileOffset += groupFiles;
           byteOffset += groupBytes;
           // Space out the save clicks so browsers don't drop back-to-back
@@ -1327,23 +1377,13 @@ export const useDownloadsStore = create<DownloadsState>((set, get) => {
           await releaseArchiveBlob(archiveBlob);
           return;
         }
-        prepareArchive(id, archiveBlob, getArchiveDownloadFileName(dirName, format));
+        prepareSave(id, archiveBlob, getArchiveDownloadFileName(dirName, format));
       }
 
       if (!isCurrentRun()) {
         return;
       }
-      const archives = get().jobs.find((entry) => entry.id === id)?.archives ?? [];
-      const needsSave = archives.some((archive) => !archive.requested);
-      patchJob(id, { status: needsSave ? "ready" : "success", etaMs: null });
-      if (!needsSave && archives.length > 0) {
-        void recordLibraryHandoff(spec);
-      }
-      // Keep loose-file checkpoints too: a reload can rebuild these archives
-      // without fetching everything again. Explicit dismiss owns cleanup.
-      await rememberCompletedJob(spec);
-      jobTriedSources.delete(id);
-      jobAutoSwitchCounts.delete(id);
+      await finishDownload(spec);
     } catch (caughtError) {
       let error = caughtError;
       if (error instanceof ArchiveStorageUnavailableError && spec.kind === "batch" && spec.archiveMode === "stream" && isCurrentRun()) {
@@ -1455,6 +1495,11 @@ export const useDownloadsStore = create<DownloadsState>((set, get) => {
   };
 
   const recordLibraryHandoff = (spec: PersistedJob): Promise<void> => {
+    // A completed selection must not block the next selection after a reload.
+    // Only mark the checkpoint, so a history replay starts a fresh request.
+    if (spec.selection && jobSpecs.get(spec.id) === spec) {
+      void persistJob({ ...spec, saveRequested: true }).catch(() => {});
+    }
     const skipped = new Set(get().jobs.find((job) => job.id === spec.id)?.skippedFiles.map((file) => file.name));
     return recordLibraryDownload({ ...spec, files: spec.files.filter((file) => !skipped.has(file.name)) });
   };
@@ -1678,6 +1723,7 @@ export const useDownloadsStore = create<DownloadsState>((set, get) => {
     upsertJob({
       id: sourcedSpec.id,
       kind: sourcedSpec.kind,
+      directFile: directFileName(sourcedSpec),
       ...mobileJobMetadata(sourcedSpec),
       ...(sourcedSpec.fallbackParentId ? { fallbackParentId: sourcedSpec.fallbackParentId } : {}),
       title: sourcedSpec.title,
@@ -1878,6 +1924,7 @@ export const useDownloadsStore = create<DownloadsState>((set, get) => {
 
     startSingle: ({
       id,
+      selection,
       title,
       files,
       groupDir,
@@ -1903,6 +1950,7 @@ export const useDownloadsStore = create<DownloadsState>((set, get) => {
       beginJob({
         id,
         kind: "single",
+        ...(selection ? { selection } : {}),
         title,
         format: format ?? get().preferredFormat,
         createdAt: Date.now(),
@@ -2513,13 +2561,14 @@ export const useDownloadsStore = create<DownloadsState>((set, get) => {
           upsertJob({
             id: spec.id,
             kind: spec.kind,
+            directFile: directFileName(spec),
             ...mobileJobMetadata(spec),
             title: spec.title,
             sourceId,
             sourceBaseUrl: source.baseUrl,
             sourceName: source.name,
             format: spec.format as ArchiveFormat,
-            status: "paused",
+            status: spec.selection && spec.saveRequested ? "success" : "paused",
             completed,
             total: spec.files.length,
             receivedBytes,

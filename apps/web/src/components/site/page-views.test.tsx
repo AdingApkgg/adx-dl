@@ -20,7 +20,9 @@ import {
 import { getChartPreviewAssets } from "@/components/site/chart-detail-actions";
 import type { Catalog } from "@/lib/catalog-shared";
 import { toCatalogCardEntry, type CatalogEntry } from "@/lib/catalog-shared";
-import { getDictionary } from "@/lib/i18n";
+import { getDictionary, locales } from "@/lib/i18n";
+import { chartSource } from "@/lib/chart-source";
+import { sourceCopy } from "@/lib/chart-source-copy";
 
 function buildEntry(overrides: Partial<CatalogEntry> = {}): CatalogEntry {
   const entryId = overrides.id ?? "song-1";
@@ -122,6 +124,65 @@ describe("page views locale-driven content", () => {
       expect(html).toContain('data-chart-description');
       expect(html).toContain(getDictionary(locale).detail.downloadSection);
     }
+  });
+
+  test("all locales render credits inside the download card before its heading", () => {
+    const source = chartSource("12065", [
+      "&optimai_metadata_transcriber=hapi米,黄金地砖",
+      "&chart_convert_tool=Optimai by SimaiHub Dev Team",
+      "&chart_publisher=SimaiHub",
+      "&chart_publisher_url=https://simaihub.dev/",
+    ].join("\n"));
+    for (const locale of locales) {
+      const html = renderToStaticMarkup(<ChartDetailPageView entry={buildEntry()} locale={locale} source={source} />);
+      const card = html.indexOf("data-download-panel");
+      const start = html.indexOf("data-chart-source");
+      const heading = html.indexOf("<h2", card);
+      expect(card).toBeGreaterThan(html.indexOf("<h1"));
+      expect(start).toBeGreaterThan(card);
+      expect(heading).toBeGreaterThan(start);
+      expect(heading).toBeLessThan(html.indexOf("data-detail-secondary-actions"));
+      expect(html.match(/data-chart-source/g)).toHaveLength(1);
+      const credits = html.slice(start, heading);
+      expect(credits).toContain(sourceCopy[locale].archive);
+      expect(credits).toContain('href="https://simaihub.dev/music/12065"');
+      expect(credits).toContain('href="https://space.bilibili.com/627118098"');
+      expect(credits).toMatch(/maimai.*hapi米.*黄金地砖.*Optimai.*SimaiHub.*iNote/);
+      expect(credits).not.toContain(sourceCopy[locale].publisher);
+      expect(html.slice(html.indexOf("data-detail-secondary-actions"))).not.toContain(sourceCopy[locale].title);
+    }
+  });
+
+  test("every import path uses the same inline source chain", () => {
+    for (const [id, archive] of [
+      ["8", "astrodx-charts"],
+      ["10", "OneCat"],
+      ["110429", "AWMC-MaiArchive"],
+      ["100022", "Maicharts-in-Zip"],
+      ["1154", "mai-chart-collection"],
+      ["12065", "SimaiHub"],
+    ]) {
+      const source = chartSource(id, "");
+      const html = renderToStaticMarkup(<ChartDetailPageView entry={buildEntry({ id })} source={source} />);
+      const credits = html.slice(html.indexOf("data-chart-source"), html.indexOf("<h2", html.indexOf("data-download-panel")));
+      expect(credits).toContain("数据来源");
+      expect(credits).toContain(archive);
+      expect(credits).not.toContain("<details");
+      expect(credits).not.toContain("<button");
+      expect(credits.indexOf("maimai")).toBeLessThan(credits.indexOf(archive));
+      expect(credits.indexOf(archive)).toBeLessThan(credits.indexOf("iNote"));
+    }
+  });
+
+  test("a credited publisher and the distribution site both remain visible", () => {
+    const source = chartSource("525", "&ChartPublisher=黄金地砖-bilibili");
+    const html = renderToStaticMarkup(<ChartDetailPageView entry={buildEntry()} source={source} />);
+    expect(html.slice(html.indexOf("data-chart-source"), html.indexOf("<h2", html.indexOf("data-download-panel")))).toMatch(
+      /发布者.*黄金地砖-bilibili.*数据来源.*SimaiHub/
+    );
+    const unknown = renderToStaticMarkup(<ChartDetailPageView entry={buildEntry()} source={chartSource("999999", "")} />);
+    expect(unknown).toContain("来源未记录");
+    expect(unknown).not.toContain("SimaiHub");
   });
 
   test("detail dictionary exposes localized download status copy", () => {
@@ -437,6 +498,24 @@ describe("page views locale-driven content", () => {
     expect(html).toContain(">source.example.com<");
     expect(html).toContain("<details");
     expect(html).toContain(detail.licenseLabel);
+  });
+
+  test("WMAI uses the numeric chart id immediately before the local preview in every locale", () => {
+    const entry = buildEntry({ id: "12065-feat", short_id: "12065", slug: "12065" });
+    for (const locale of locales) {
+      const html = renderToStaticMarkup(<ChartDetailPageView entry={entry} locale={locale} />);
+      const actions = html.split("data-detail-secondary-actions")[1]!.split("data-chart-description")[0]!;
+      const { playNow, chartPreview } = getDictionary(locale).detail;
+      expect(actions.match(/https:\/\/wmai\.saop\.cc\/play\//g)).toHaveLength(1);
+      expect(actions).toContain('href="https://wmai.saop.cc/play/12065"');
+      expect(actions).toContain(playNow);
+      expect(actions.indexOf(playNow)).toBeLessThan(actions.indexOf(chartPreview));
+    }
+    const noChart = { ...entry, files: { ...entry.files, maidata: "" } };
+    for (const missing of [noChart, buildEntry({ short_id: "" })]) {
+      const html = renderToStaticMarkup(<ChartDetailPageView entry={missing} locale="zh" />);
+      expect(html).not.toContain("wmai.saop.cc/play/");
+    }
   });
 
   test("detail view labels the preview action and explains it", () => {

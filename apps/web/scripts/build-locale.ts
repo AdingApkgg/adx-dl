@@ -3,9 +3,11 @@ import { cp, lstat, mkdir, mkdtemp, rename, rm, rmdir, symlink, writeFile } from
 import { basename, dirname, join } from "node:path";
 
 import { getDeploymentLocale } from "../src/lib/i18n";
+import { prepareStaticPages } from "./static-pages";
 
 export async function stageLocaleProject(appDir: string, stage: string) {
   const prefixedTree = join(appDir, "src", "app", "[locale]");
+  const staticRoutes = join(appDir, "src", "app", "(default)");
   const legacyDomain = join(appDir, "public", "CNAME");
   await mkdir(stage, { recursive: true });
   for (const entry of ["package.json", "next.config.ts", "postcss.config.mjs", "tsconfig.json", "content"]) {
@@ -13,7 +15,11 @@ export async function stageLocaleProject(appDir: string, stage: string) {
   }
   await cp(join(appDir, "src"), join(stage, "src"), {
     recursive: true,
-    filter: (file) => file !== prefixedTree && !/\.test\.[cm]?[jt]sx?$/.test(basename(file)),
+    // The complete page is already available in a static export. Streaming
+    // route skeletons would flash one or more placeholders until React runs.
+    filter: (file) => file !== prefixedTree
+      && !(file.startsWith(staticRoutes) && basename(file) === "loading.tsx")
+      && !/\.test\.[cm]?[jt]sx?$/.test(basename(file)),
   });
   await cp(join(appDir, "public"), join(stage, "public"), {
     recursive: true,
@@ -52,6 +58,7 @@ export async function buildLocale(appDir: string, value: string | undefined) {
       });
     });
     const artifact = join(stage, "out");
+    await prepareStaticPages(artifact, locale);
     await writeFile(join(artifact, ".nojekyll"), "");
     // Claim the destination atomically. Even an empty directory created by
     // another build since the preflight must not be replaced.

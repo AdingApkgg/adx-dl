@@ -10,6 +10,10 @@ import { libraryChartsFromJob, mergeLibraryChart, type LibraryChart, type Librar
 
 export type PersistedJob = {
   id: string;
+  /** Explicit file selection. Keep the same slots across restarts and history reruns. */
+  selection?: { slots?: number[] };
+  /** The browser accepted a save request. This is not proof of a disk write. */
+  saveRequested?: boolean;
   kind: "single" | "batch";
   title: string;
   format: string;

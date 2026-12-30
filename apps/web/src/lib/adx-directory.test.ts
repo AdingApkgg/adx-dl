@@ -112,13 +112,16 @@ describe("adx directory probing", () => {
 
   test("fetches and parses a remote directory listing", async () => {
     const fetchMock = mock(() => Promise.resolve(new Response(listingHtml)));
-    globalThis.fetch = fetchMock as unknown as typeof fetch;
-
-    const files = await fetchAdxDirectoryFiles("39");
-
-    expect(fetchMock).toHaveBeenCalledWith("https://astrodx-charts-alice.saop.cc/39/", {
-      cache: "no-store",
-    });
-    expect(files).toHaveLength(3);
+    const original = globalThis.fetch;
+    try {
+      globalThis.fetch = fetchMock as unknown as typeof fetch;
+      const files = await fetchAdxDirectoryFiles("39");
+      expect(fetchMock).toHaveBeenCalledWith("https://astrodx-charts-alice.saop.cc/39/", {
+        cache: "no-store",
+      });
+      expect(files).toHaveLength(3);
+    } finally {
+      globalThis.fetch = original;
+    }
   });
 });

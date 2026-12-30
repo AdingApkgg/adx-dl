@@ -4,23 +4,21 @@ import * as React from "react";
 import {
   CheckIcon,
   FilmIcon,
+  Gamepad2Icon,
   MessageCircleIcon,
   PlayCircleIcon,
-  RouteIcon,
   SearchIcon,
   Share2Icon,
 } from "lucide-react";
 
 import Link from "next/link";
-import dynamic from "next/dynamic";
-import type { SourceStep } from "@/lib/chart-source";
-import { sourceCopy } from "@/lib/chart-source-copy";
 import { useRouter } from "next/navigation";
 import { buildPreviewHref, legacyPreviewHref } from "@/lib/chart-preview-route";
 export { getChartPreviewAssets } from "@/lib/chart-preview-route";
 import { ChartComments } from "@/components/site/chart-comments";
 import { ChartMediaPlayer } from "@/components/site/chart-media-player";
 import { Button } from "@astrodx/ui/components/button";
+import { useMotionActivity } from "@astrodx/ui/motion";
 import {
   Sheet,
   SheetContent,
@@ -38,20 +36,14 @@ import { getDictionary, type Locale } from "@/lib/i18n";
 import { entrySlug } from "@/lib/route-slug";
 import { cn } from "@astrodx/ui/lib/utils";
 
-const ChartSourceFlow = dynamic(() => import("./chart-source-flow"), {
-  ssr: false,
-  loading: () => <div aria-busy="true" className="h-28 animate-pulse rounded-xl bg-muted motion-reduce:animate-none" />,
-});
-
-type DetailPanel = "media" | "comments" | "source" | null;
+type DetailPanel = "media" | "comments" | null;
 
 type ChartDetailActionsProps = {
-  source?: SourceStep[];
   entry: CatalogEntry;
   locale: Locale;
 };
 
-export function ChartDetailActions({ entry, locale, source }: ChartDetailActionsProps) {
+export function ChartDetailActions({ entry, locale }: ChartDetailActionsProps) {
   const [activePanel, setActivePanel] = React.useState<DetailPanel>(null);
 
   const dictionary = getDictionary(locale);
@@ -117,16 +109,8 @@ export function ChartDetailActions({ entry, locale, source }: ChartDetailActions
   // panel is mounted at a time, so `activePanel` alone decides which.
   const closePanel = React.useCallback(() => setActivePanel(null), []);
 
-  const copy = sourceCopy[locale];
   const overlay =
-    activePanel === "source" && source ? (
-      <DetailPanel title={copy.title} closeLabel={closeLabel} variant="centered" onClose={closePanel}>
-        <div className="p-4 md:p-6">
-          <p className="mb-4 text-base font-semibold [overflow-wrap:anywhere]">{title}</p>
-          <ChartSourceFlow steps={source} locale={locale} />
-        </div>
-      </DetailPanel>
-    ) : activePanel === "media" ? (
+    activePanel === "media" ? (
       <DetailPanel
         title={mediaLabel}
         closeLabel={closeLabel}
@@ -160,7 +144,9 @@ export function ChartDetailActions({ entry, locale, source }: ChartDetailActions
       <TooltipProvider>
         <div className="flex flex-col gap-1.5">
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label={detail.actionsLabel}>
-            {/* Visible labels keep preview and gameplay search discoverable on touch screens. */}
+            {hasChartPreview && /^\d+$/.test(entry.short_id) ? (
+              <PlayNowLink id={entry.short_id} label={detail.playNow} />
+            ) : null}
             {hasChartPreview ? (
               <Button variant="outline" size="touch" nativeButton={false} role="link" render={<Link href={buildPreviewHref(entry, locale)} />}>
                 <PlayCircleIcon data-icon="inline-start" aria-hidden="true" />
@@ -176,12 +162,6 @@ export function ChartDetailActions({ entry, locale, source }: ChartDetailActions
               <SearchIcon data-icon="inline-start" aria-hidden="true" />
               {detail.chartConfirm}
             </Button>
-            {source ? (
-              <Button type="button" variant="ghost" size="touch" aria-haspopup="dialog" onClick={() => setActivePanel("source")}>
-                <RouteIcon data-icon="inline-start" aria-hidden="true" />
-                {copy.title}
-              </Button>
-            ) : null}
             {hasMedia ? (
               <ActionIconButton
                 label={mediaLabel}
@@ -213,6 +193,24 @@ export function ChartDetailActions({ entry, locale, source }: ChartDetailActions
       </TooltipProvider>
       {overlay}
     </>
+  );
+}
+
+function PlayNowLink({ id, label }: { id: string; label: string }) {
+  const ref = React.useRef<HTMLAnchorElement>(null);
+  const active = useMotionActivity(ref);
+  return (
+    <Button
+      size="touch"
+      nativeButton={false}
+      role="link"
+      data-chart-play=""
+      data-motion-active={active}
+      render={<a ref={ref} href={`https://wmai.saop.cc/play/${id}`} target="_blank" rel="noopener noreferrer" />}
+    >
+      <Gamepad2Icon className="size-5" data-icon="inline-start" aria-hidden="true" />
+      {label}
+    </Button>
   );
 }
 

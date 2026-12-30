@@ -1,3 +1,5 @@
+import { fetchChartAsset } from "./chart-shards/fetch";
+
 /**
  * Shared SWR fetchers. SWR is the project's standard client-side data layer:
  * every runtime (browser) read of dynamic data goes through `useSWR` so we get
@@ -26,7 +28,7 @@ export async function jsonFetcher<T>(url: string): Promise<T> {
 
 /** GET a URL and return the raw text body (e.g. simai/maidata charts). */
 export async function textFetcher(url: string): Promise<string> {
-  const res = await fetch(url);
+  const res = await fetchChartAsset(url);
   if (!res.ok) throw new HttpError(res.status, url);
   return res.text();
 }

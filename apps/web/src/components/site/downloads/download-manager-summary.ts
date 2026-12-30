@@ -5,7 +5,8 @@ type Copy = ReturnType<typeof getDictionary>["downloads"];
 
 /** A collapsed manager surfaces work that needs attention before activity. */
 export function downloadManagerSummary(jobs: readonly DownloadJob[], copy: Copy): string {
-  if (jobs.some((job) => job.status === "ready")) return copy.readyToSave;
+  const ready = jobs.find((job) => job.status === "ready");
+  if (ready) return ready.directFile ? copy.saveArchive : copy.readyToSave;
   if (jobs.some((job) => job.status === "success" && job.mobileBatch && job.archives?.length)) return copy.managerConfirmSave;
   if (jobs.some((job) => job.status === "error")) return copy.managerFailed;
   if (jobs.some((job) => job.status === "paused")) return copy.paused;

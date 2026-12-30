@@ -20,7 +20,6 @@
     "@astrodx/content-schema": "workspace:*",
     "@astrodx/ui": "workspace:*",
     "@lxns-network/maimai-chart-engine": "workspace:*",
-    "@xyflow/react": "^13.1.0",
     "@zip.js/zip.js": "2.28.1",
     "fflate": "^0.8.4",
     "framer-motion": "^15.0.3",

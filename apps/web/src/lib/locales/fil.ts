@@ -360,6 +360,7 @@ export const fil = {
     preview: "Preview",
     previewDescription: "Panoorin ang PV o pakinggan ang audio mula sa remote na directory.",
     actionsLabel: "Mga opsyon para sa chart",
+    playNow: "Maglaro ngayon",
     chartPreview: "Preview ng chart",
     chartPreviewDescription: "I-play ang chart sa browser kasabay ng audio.",
     chartConfirm: "Gameplay ng chart",

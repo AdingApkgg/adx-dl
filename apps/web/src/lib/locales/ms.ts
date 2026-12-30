@@ -354,6 +354,7 @@ export const ms = {
     preview: "Pratonton",
     previewDescription: "Tonton PV atau dengar audio yang disediakan daripada direktori jauh.",
     actionsLabel: "Tindakan carta",
+    playNow: "Main sekarang",
     chartPreview: "Pratonton carta",
     chartPreviewDescription: "Mainkan carta dalam pelayar anda, selaras dengan audio.",
     chartConfirm: "Rakaman permainan carta",

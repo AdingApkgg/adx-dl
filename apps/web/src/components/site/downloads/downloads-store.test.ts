@@ -1194,6 +1194,99 @@ describe("downloads-store", () => {
     ]);
   });
 
+  test("explicit single-chart selections survive history replay", async () => {
+    const text = "&title=Demo\n&lv_3=7\n&inote_3=(90){4}1,E\n&des_5=A\n&inote_5=(120){4}2,E\n";
+    globalThis.fetch = (async () => new Response(text)) as typeof fetch;
+    const id = singleJobId("Picked");
+    useDownloadsStore.getState().startSingle({
+      id, title: "Picked", format: "zip", includeVideo: false,
+      files: [{ name: "maidata.txt", url: "https://example.test/maidata.txt" }],
+      selection: { slots: [5] },
+    });
+    await waitForSettled(id);
+    await waitForCondition(() => useDownloadsStore.getState().history.length > 0);
+    const entry = useDownloadsStore.getState().history[0];
+    expect(entry.job.selection?.slots).toEqual([5]);
+    await useDownloadsStore.getState().rerunHistoryEntry(entry.key);
+    await waitForCondition(() => savedBlobs.length === 2);
+    expect(savedFiles).toEqual(["maidata.txt", "maidata.txt"]);
+    for (const blob of savedBlobs) {
+      expect(await blob.text()).toBe("&title=Demo\n&des_5=A\n&inote_5=(120){4}2,E\n");
+    }
+  });
+
+  test("a single selected asset bypasses all archive formats and title/level rewrites", async () => {
+    const original = new TextEncoder().encode("\uFEFF&title=Demo\r\n&shortid=70\r\n&lv_4=10.4\r\n&inote_4=(90){4}1,E\r\n");
+    const media = new Uint8Array([0, 255, 13, 37, 0, 3]);
+    globalThis.fetch = (async (input) => {
+      const url = String(input);
+      fetchedUrls.push(url);
+      return new Response(url.endsWith("maidata.txt") ? original : media);
+    }) as typeof fetch;
+    useDownloadsStore.getState().setMaidataPreciseLevels(false);
+    useDownloadsStore.getState().setMaidataAliases(true);
+    const names = ["maidata.txt", "bg.png", "track.mp3", "pv.mp4"];
+    for (const [i, name] of names.entries()) {
+      const id = singleJobId(name);
+      useDownloadsStore.getState().startSingle({
+        id, title: "Demo", groupDir: "Version", format: (["zip", "tar.gz", "adx", "zip"] as const)[i],
+        files: [{ name, url: `https://example.test/${name}` }], includeVideo: true,
+        selection: name === "maidata.txt" ? { slots: [4] } : {},
+      });
+      await waitForSettled(id);
+      expect(savedFiles[i]).toBe(name);
+      expect(new Uint8Array(await savedBlobs[i].arrayBuffer())).toEqual(i === 0 ? original : media);
+    }
+    expect(fetchedUrls).toEqual(names.map(name => `https://example.test/${name}`));
+  });
+
+  test("two checked files still build an archive with the chosen difficulty", async () => {
+    globalThis.fetch = (async (input) => new Response(String(input).endsWith("maidata.txt")
+      ? "&title=Demo\n&inote_2=(90){4}1,E\n&inote_5=(120){4}2,E\n" : "cover")) as typeof fetch;
+    const id = singleJobId("Duo");
+    useDownloadsStore.getState().startSingle({
+      id, title: "Duo", format: "zip", includeVideo: false,
+      files: ["maidata.txt", "bg.png"].map(name => ({ name, url: `https://example.test/${name}` })),
+      selection: { slots: [5] },
+    });
+    await waitForSettled(id);
+    expect(savedFiles).toEqual(["Duo.zip"]);
+    const contents = unzipSync(new Uint8Array(await savedBlobs[0].arrayBuffer()));
+    expect(Object.keys(contents).sort()).toEqual(["Duo/bg.png", "Duo/maidata.txt"]);
+    expect(new TextDecoder().decode(contents["Duo/maidata.txt"])).toBe("&title=Demo\n&inote_5=(120){4}2,E\n");
+  });
+
+  test("a requested save does not block a different selection after reload", async () => {
+    const id = singleJobId("Changed");
+    const start = (name: string) => useDownloadsStore.getState().startSingle({
+      id, title: "Changed", format: "adx", includeVideo: false,
+      files: [{ name, url: `https://example.test/${name}` }],
+      selection: {},
+    });
+    start("bg.png");
+    await waitForSettled(id);
+    await waitForCondition(() => persistedJobs.get(id)?.saveRequested === true);
+    resetDownloadQueueForTests();
+    useDownloadsStore.setState({ jobs: [] });
+    useDownloadsStore.getState().hydrateFromStorage();
+    await waitForJob(id, job => job.status === "success");
+    start("track.mp3");
+    await waitForSettled(id);
+    expect(savedFiles).toEqual(["bg.png", "track.mp3"]);
+  });
+
+  test("a missing explicitly selected video never produces an empty archive", async () => {
+    globalThis.fetch = (async () => new Response(null, { status: 404 })) as typeof fetch;
+    const id = singleJobId("Movie");
+    useDownloadsStore.getState().startSingle({
+      id, title: "Movie", format: "adx", includeVideo: true,
+      files: [{ name: "pv.mp4", url: "https://example.test/pv.mp4" }],
+      selection: {},
+    });
+    await waitForJob(id, job => job.status === "error");
+    expect(savedFiles).toHaveLength(0);
+  });
+
   test("shares the selected source and records it on new jobs", async () => {
     useDownloadsStore.getState().setSelectedSourceId("alice");
     expect(useDownloadsStore.getState().selectedSourceId).toBe("alice");

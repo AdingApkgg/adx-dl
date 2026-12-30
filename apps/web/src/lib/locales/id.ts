@@ -354,6 +354,7 @@ export const id = {
     preview: "Pratinjau",
     previewDescription: "Tonton PV atau dengarkan audio langsung dari direktori server.",
     actionsLabel: "Tindakan untuk chart",
+    playNow: "Main sekarang",
     chartPreview: "Pratinjau chart",
     chartPreviewDescription: "Putar chart di browser dengan tampilan yang selaras dengan audio.",
     chartConfirm: "Gameplay chart",

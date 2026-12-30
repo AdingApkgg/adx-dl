@@ -6,7 +6,7 @@ import { FolderOpenIcon, RotateCwIcon, Trash2Icon } from "lucide-react";
 import { buildLocalePath, getDictionary, type Locale } from "@/lib/i18n";
 import { chartLibraryCopy, CHART_LIBRARY_PATH } from "@/lib/chart-library/copy";
 import { cn } from "@astrodx/ui/lib/utils";
-import { useDownloadsStore } from "./downloads-store";
+import { directFileName, useDownloadsStore } from "./downloads-store";
 
 /** Recent specifications can start a fresh download; file bytes are not history. */
 export function DownloadHistoryList({
@@ -42,7 +42,7 @@ export function DownloadHistoryList({
                     {entry.job.title}
                   </span>
                   <span className="block text-xs text-muted-foreground">
-                    {copy.historyEntrySummary(entry.fileCount)} · .{entry.job.format}
+                    {copy.historyEntrySummary(entry.fileCount)} · {directFileName(entry.job) ?? `.${entry.job.format}`}
                   </span>
                 </span>
                 <button

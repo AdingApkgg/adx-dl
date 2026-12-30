@@ -335,6 +335,7 @@ export const ko = {
     preview: "미리보기",
     previewDescription: "원격 디렉터리에서 제공하는 PV를 보거나 오디오를 들어 보세요.",
     actionsLabel: "채보 작업",
+    playNow: "지금 플레이",
     chartPreview: "채보 미리보기",
     chartPreviewDescription: "브라우저에서 오디오와 싱크를 맞춰 채보를 재생할 수 있습니다.",
     chartConfirm: "채보 플레이 영상",

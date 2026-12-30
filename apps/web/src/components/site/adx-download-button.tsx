@@ -22,6 +22,7 @@ import {
   DropdownMenuTrigger,
 } from "@astrodx/ui/components/dropdown-menu";
 import { ARCHIVE_FORMATS, type ArchiveFormat } from "@/lib/adx-archive-shared";
+import { playerCopy } from "@/lib/chart-export/player-copy";
 import {
   isChartVideoFile,
   sumChartDownloadBytes,
@@ -44,7 +45,7 @@ import { DownloadSaveAction, getDownloadSaveAction } from "./downloads/download-
 import { DownloadSupportPrompt } from "./downloads/download-support-prompt";
 import { downloadSizeLabel, formatBytes } from "./downloads/format-bytes";
 import { DownloadVideoOption } from "./downloads/download-video-option";
-import { jobPercent, singleJobId, useDownloadsStore } from "./downloads/downloads-store";
+import { directFileName, jobPercent, singleJobId, useDownloadsStore } from "./downloads/downloads-store";
 
 // framer-motion 12 removed the motion(Component) call form.
 const MotionButton = motion.create(Button);
@@ -53,19 +54,21 @@ type AdxDownloadButtonProps = {
   /** Global chart download spec: chart folder, version folder and packable assets. */
   spec?: ChartDownloadSpec;
   locale: Locale;
+  selection?: { slots?: number[] };
 };
 
-export function AdxDownloadButton({ spec, locale }: AdxDownloadButtonProps) {
+export function AdxDownloadButton({ spec, locale, selection }: AdxDownloadButtonProps) {
   const dictionary = getDictionary(locale);
   const detailDictionary = dictionary.detail;
   const downloadsDictionary = dictionary.downloads;
-  const [includeVideo, setIncludeVideo] = React.useState(false);
+  const [legacyVideo, setIncludeVideo] = React.useState(false);
   const [confirmDiscard, setConfirmDiscard] = React.useState(false);
   const selectedSourceId = useDownloadsStore((state) => state.selectedSourceId);
   const setSelectedSourceId = useDownloadsStore((state) => state.setSelectedSourceId);
   const preferredFormat = useDownloadsStore((state) => state.preferredFormat);
   const setPreferredFormat = useDownloadsStore((state) => state.setPreferredFormat);
   const files = spec?.files ?? [];
+  const directFile = directFileName({ kind: "single", files, selection });
   const normalizedFileName = typeof spec?.dir === "string" ? spec.dir.trim() : "";
   const canDownload = files.length > 0 && normalizedFileName.length > 0;
 
@@ -91,6 +94,10 @@ export function AdxDownloadButton({ spec, locale }: AdxDownloadButtonProps) {
   const percent = job ? jobPercent(job) : 0;
 
   const hasVideo = files.some((file) => isChartVideoFile(file.name));
+  const includeVideo = selection ? hasVideo : legacyVideo;
+  const majdataArchive = (preferredFormat === "adx" || preferredFormat === "zip")
+    && files.some(file => file.name === "maidata.txt" && file.url)
+    && files.some(file => file.name === "track.mp3" && file.url);
 
   // Quote the transfer BEFORE it starts: a chart with a BGA is routinely 40 MB
   // against 6 MB without one, and on mobile data that difference decides the
@@ -122,6 +129,7 @@ export function AdxDownloadButton({ spec, locale }: AdxDownloadButtonProps) {
     }
     startSingle({
       id: jobId,
+      selection,
       title: normalizedFileName,
       files,
       groupDir: spec?.groupDir,
@@ -143,7 +151,8 @@ export function AdxDownloadButton({ spec, locale }: AdxDownloadButtonProps) {
         : status === "ready"
           ? downloadsDictionary.readyToSave
           : canDownload
-            ? status === "success" ? downloadsDictionary.historyRerun : detailDictionary.onsiteDownload
+            ? directFile ? dictionary.catalogBrowser.download
+              : status === "success" ? downloadsDictionary.historyRerun : detailDictionary.onsiteDownload
             : detailDictionary.onsitePending;
 
   return (
@@ -240,9 +249,10 @@ export function AdxDownloadButton({ spec, locale }: AdxDownloadButtonProps) {
           <div data-slot="button-group" className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
             <Button
               type="button"
+              data-download-file={!isBusy ? directFile : undefined}
               disabled={!canPause && (!canDownload || isBusy || status === "ready")}
               onClick={() => canPause ? pause(jobId) : handleSelect(preferredFormat)}
-              className="h-auto min-h-12 min-w-0 flex-1 whitespace-normal py-2 sm:flex-none sm:px-5"
+              className="h-auto min-h-12 min-w-0 flex-1 flex-wrap whitespace-normal py-2 max-[360px]:gap-1 max-[360px]:px-2 sm:flex-initial sm:px-5"
             >
               <motion.span
                 className="inline-flex"
@@ -257,8 +267,8 @@ export function AdxDownloadButton({ spec, locale }: AdxDownloadButtonProps) {
               </motion.span>
               {canPause ? downloadsDictionary.pause : label}
               {canDownload && !isBusy ? (
-                <span className="font-mono text-xs opacity-75">
-                  .{preferredFormat}
+                <span className="font-mono text-xs whitespace-nowrap opacity-80">
+                  {directFile ?? `.${preferredFormat}`}
                 </span>
               ) : null}
             </Button>
@@ -288,35 +298,41 @@ export function AdxDownloadButton({ spec, locale }: AdxDownloadButtonProps) {
                   onValueChange={setSelectedSourceId}
                   copy={downloadsDictionary.sourcePicker}
                 />
-                <DropdownMenuSeparator />
-                <DropdownMenuRadioGroup value={preferredFormat} onValueChange={(value) => setPreferredFormat(value as ArchiveFormat)}>
-                  <DropdownMenuLabel>{detailDictionary.downloadFormatLabel}</DropdownMenuLabel>
-                  {ARCHIVE_FORMATS.map((format) => (
-                    <DropdownMenuRadioItem
-                      key={format}
-                      value={format}
-                      closeOnClick
-                      className="justify-between gap-4"
-                    >
-                      <span className="font-mono">.{format}</span>
-                      {format === "adx" ? (
-                        <span className="text-xs text-muted-foreground">
-                          {detailDictionary.formatHintAdx}
-                        </span>
-                      ) : null}
-                    </DropdownMenuRadioItem>
-                  ))}
-                </DropdownMenuRadioGroup>
+                {!selection && (<>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuRadioGroup value={preferredFormat} onValueChange={(value) => setPreferredFormat(value as ArchiveFormat)}>
+                    <DropdownMenuLabel>{detailDictionary.downloadFormatLabel}</DropdownMenuLabel>
+                    {ARCHIVE_FORMATS.map((format) => (
+                      <DropdownMenuRadioItem
+                        key={format}
+                        value={format}
+                        closeOnClick
+                        className="justify-between gap-4"
+                      >
+                        <span className="font-mono">.{format}</span>
+                        {format === "adx" ? (
+                          <span className="text-xs text-muted-foreground">
+                            {detailDictionary.formatHintAdx}
+                          </span>
+                        ) : null}
+                      </DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
+                </>)}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
           {canDownload && !isBusy ? (
             <span className="text-sm tabular-nums text-muted-foreground">{sizeHint}</span>
           ) : null}
-
+          {canDownload && !isBusy && majdataArchive && (
+            <p className="w-full text-sm text-muted-foreground">
+              {playerCopy[locale].majdata.replace("{format}", `.${preferredFormat}`)}
+            </p>
+          )}
         </div>
       )}
-      {hasVideo && !isBusy && !isResumable && status !== "ready" ? (
+      {!selection && hasVideo && !isBusy && !isResumable && status !== "ready" ? (
         <DownloadVideoOption
           locale={locale}
           checked={includeVideo}

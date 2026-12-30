@@ -361,6 +361,7 @@ export const vi = {
     preview: "Xem trước",
     previewDescription: "Xem PV hoặc nghe nhạc được phát từ thư mục trên máy chủ.",
     actionsLabel: "Thao tác với bản phổ",
+    playNow: "Chơi ngay",
     chartPreview: "Xem trước bản phổ",
     chartPreviewDescription: "Phát bản phổ đồng bộ với âm thanh ngay trong trình duyệt.",
     chartConfirm: "Video chơi bản phổ",

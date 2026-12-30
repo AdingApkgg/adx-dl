@@ -1,4 +1,5 @@
 import type { AdxArchiveInput } from "@/lib/adx-archive-shared";
+import { fetchChartAsset } from "@/lib/chart-shards/fetch";
 
 /** Per-file download state, surfaced so the UI can render a progress bar per file. */
 export type AdxFileProgress = {
@@ -424,7 +425,7 @@ export async function runMultiFileDownload(
 
     let response: Response;
     try {
-      response = await fetch(file.url, {
+      response = await fetchChartAsset(file.url, {
         cache: "no-store",
         mode: "cors",
         signal,

@@ -8,7 +8,7 @@ const baseCopy = {
     report: "浏览器诊断信息", copy: "复制诊断信息", copied: "已复制", manualCopy: "无法自动复制，请在下方选中文本手动复制。",
     fallback: "下载缓存不可用，请保持页面打开，分批保存文件；关闭或刷新后可能需要重新下载。",
     saveUnsupported: "浏览器未提供所需的文件保存接口，请允许本站下载，或换用支持文件下载的浏览器。",
-    noScript: "浏览器未启用 JavaScript，筛选、谱面预览和站内打包无法使用。请允许本站运行 JavaScript；现有页面内容和教程仍可阅读。",
+    noScript: "请启用 JavaScript 后刷新页面。",
     guide: "查看导入与排障教程", errorDiagnostics: "浏览器诊断与兼容帮助",
   },
   en: {
@@ -18,7 +18,7 @@ const baseCopy = {
     report: "Browser diagnostic information", copy: "Copy diagnostics", copied: "Copied", manualCopy: "Automatic copy failed. Select and copy the text below.",
     fallback: "Download storage is unavailable. Keep this page open and save each batch; closing or reloading may require downloading again.",
     saveUnsupported: "Required file-saving APIs are unavailable. Allow downloads for this site or use a browser that supports file downloads.",
-    noScript: "JavaScript is disabled. Filters, chart preview and onsite packing cannot run. Allow JavaScript for this site; existing page content and guides remain readable.",
+    noScript: "Enable JavaScript and reload this page.",
     guide: "Read the import and troubleshooting guide", errorDiagnostics: "Browser diagnostics and compatibility help",
   },
   ja: {
@@ -28,7 +28,7 @@ const baseCopy = {
     report: "ブラウザ診断情報", copy: "診断情報をコピー", copied: "コピーしました", manualCopy: "自動コピーできませんでした。下のテキストを選択してコピーしてください。",
     fallback: "ダウンロード用の保存領域が使えません。ページを開いたまま各バッチを保存してください。閉じるか再読み込みすると再ダウンロードが必要になる場合があります。",
     saveUnsupported: "ファイル保存に必要な API が使えません。このサイトのダウンロードを許可するか、対応ブラウザを使用してください。",
-    noScript: "JavaScript が無効です。絞り込み・譜面プレビュー・サイト内のパッケージ作成は使えません。このサイトの JavaScript を許可してください。ページの内容とガイドは引き続き読めます。",
+    noScript: "JavaScript を有効にして、ページを再読み込みしてください。",
     guide: "インポートとトラブル解決のガイド", errorDiagnostics: "ブラウザ診断と互換性のヘルプ",
   },
 };
@@ -42,7 +42,7 @@ const copy = {
     report: "瀏覽器診斷資訊", copy: "複製診斷資訊", copied: "已複製", manualCopy: "無法自動複製。請選取下方文字後手動複製。",
     fallback: "無法使用下載儲存空間。請保持此頁面開啟並分批儲存檔案；關閉或重新整理頁面後可能需要重新下載。",
     saveUnsupported: "瀏覽器未提供必要的檔案儲存 API。請允許本站下載，或改用支援檔案下載的瀏覽器。",
-    noScript: "瀏覽器未啟用 JavaScript，無法使用篩選、譜面預覽和站內打包功能。請允許本站執行 JavaScript；原有頁面內容和教學仍可閱讀。",
+    noScript: "請啟用 JavaScript 後重新整理頁面。",
     guide: "查看匯入與疑難排解教學", errorDiagnostics: "瀏覽器診斷與相容性說明",
   },
   id: {
@@ -52,7 +52,7 @@ const copy = {
     report: "Informasi diagnostik browser", copy: "Salin hasil diagnostik", copied: "Disalin", manualCopy: "Tidak dapat menyalin otomatis. Pilih dan salin teks di bawah secara manual.",
     fallback: "Penyimpanan unduhan tidak tersedia. Biarkan halaman ini terbuka dan simpan berkas per kelompok. Menutup atau memuat ulang halaman mungkin mengharuskan Anda mengunduh lagi.",
     saveUnsupported: "API yang diperlukan untuk menyimpan berkas tidak tersedia. Izinkan unduhan dari situs ini atau gunakan browser yang mendukung unduhan berkas.",
-    noScript: "JavaScript dinonaktifkan. Filter, pratinjau chart, dan pembuatan paket di situs ini tidak bisa dijalankan. Izinkan JavaScript untuk situs ini. Isi halaman dan panduan tetap bisa dibaca.",
+    noScript: "Aktifkan JavaScript lalu muat ulang halaman ini.",
     guide: "Baca panduan impor dan pemecahan masalah", errorDiagnostics: "Diagnostik dan bantuan kompatibilitas browser",
   },
   vi: {
@@ -62,7 +62,7 @@ const copy = {
     report: "Thông tin chẩn đoán trình duyệt", copy: "Sao chép thông tin chẩn đoán", copied: "Đã sao chép", manualCopy: "Không thể tự động sao chép. Hãy chọn và sao chép văn bản bên dưới.",
     fallback: "Bộ nhớ tải xuống không khả dụng. Hãy giữ trang này mở và lưu từng nhóm tệp. Bạn có thể phải tải lại nếu đóng hoặc tải lại trang.",
     saveUnsupported: "Trình duyệt không có API cần thiết để lưu tệp. Hãy cho phép trang này tải tệp xuống hoặc dùng trình duyệt hỗ trợ tải tệp.",
-    noScript: "JavaScript đang tắt. Bạn không thể lọc, xem trước chart hay đóng gói tệp trên trang. Hãy bật JavaScript cho trang này. Bạn vẫn có thể đọc nội dung hiện có và các hướng dẫn.",
+    noScript: "Hãy bật JavaScript rồi tải lại trang này.",
     guide: "Đọc hướng dẫn nhập và khắc phục sự cố", errorDiagnostics: "Chẩn đoán trình duyệt và trợ giúp tương thích",
   },
   ko: {
@@ -72,7 +72,7 @@ const copy = {
     report: "브라우저 진단 정보", copy: "진단 정보 복사", copied: "복사됨", manualCopy: "자동으로 복사할 수 없습니다. 아래 텍스트를 선택해 직접 복사하세요.",
     fallback: "다운로드 저장 공간을 사용할 수 없습니다. 페이지를 열어 둔 채 파일을 나누어 저장하세요. 페이지를 닫거나 새로고침하면 다시 다운로드해야 할 수 있습니다.",
     saveUnsupported: "파일 저장에 필요한 API를 사용할 수 없습니다. 이 사이트의 다운로드를 허용하거나 파일 다운로드를 지원하는 브라우저를 사용하세요.",
-    noScript: "JavaScript가 꺼져 있어 필터, 채보 미리보기, 사이트 내 파일 묶기 기능을 사용할 수 없습니다. 이 사이트에서 JavaScript를 허용하세요. 기존 페이지 내용과 가이드는 계속 읽을 수 있습니다.",
+    noScript: "JavaScript를 활성화한 후 페이지를 새로고침해 주세요.",
     guide: "가져오기 및 문제 해결 가이드 보기", errorDiagnostics: "브라우저 진단 및 호환성 도움말",
   },
   ms: {
@@ -82,7 +82,7 @@ const copy = {
     report: "Maklumat diagnostik pelayar", copy: "Salin maklumat diagnostik", copied: "Disalin", manualCopy: "Tidak dapat menyalin secara automatik. Pilih dan salin teks di bawah secara manual.",
     fallback: "Storan muat turun tidak tersedia. Biarkan halaman ini terbuka dan simpan fail secara berkelompok. Anda mungkin perlu memuat turun semula jika menutup atau memuat semula halaman.",
     saveUnsupported: "API yang diperlukan untuk menyimpan fail tidak tersedia. Benarkan muat turun daripada laman ini atau gunakan pelayar yang menyokong muat turun fail.",
-    noScript: "JavaScript dimatikan. Penapis, pratonton carta dan pembungkusan fail pada laman ini tidak dapat digunakan. Benarkan JavaScript untuk laman ini. Kandungan sedia ada dan panduan masih boleh dibaca.",
+    noScript: "Sila aktifkan JavaScript dan muat semula halaman ini.",
     guide: "Baca panduan import dan penyelesaian masalah", errorDiagnostics: "Diagnostik pelayar dan bantuan keserasian",
   },
   fil: {
@@ -92,7 +92,7 @@ const copy = {
     report: "Impormasyon sa diagnosis ng browser", copy: "Kopyahin ang resulta ng pagsusuri", copied: "Nakopya na", manualCopy: "Hindi awtomatikong nakopya. Piliin at kopyahin ang teksto sa ibaba.",
     fallback: "Hindi available ang storage para sa mga download. Hayaang bukas ang page na ito at i-save ang bawat grupo ng file. Baka kailanganin mong mag-download ulit kapag isinara o ni-reload ang page.",
     saveUnsupported: "Hindi available ang mga API na kailangan para mag-save ng file. Payagan ang mga download mula sa site na ito o gumamit ng browser na sumusuporta sa pag-download ng file.",
-    noScript: "Naka-off ang JavaScript. Hindi magagamit ang mga filter, chart preview, at pagbuo ng file package sa site. Payagan ang JavaScript para sa site na ito. Mababasa pa rin ang nilalaman ng page at mga gabay.",
+    noScript: "I-enable ang JavaScript at i-reload ang page na ito.",
     guide: "Basahin ang gabay sa pag-import at pag-aayos ng problema", errorDiagnostics: "Pagsusuri at tulong sa compatibility ng browser",
   },
 } satisfies Record<Locale, Record<keyof typeof baseCopy.en, string>>;

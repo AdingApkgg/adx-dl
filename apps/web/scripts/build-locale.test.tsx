@@ -18,6 +18,7 @@ import { generatePrefixedLocaleParams } from "@/app/[locale]/route-locale";
 import { getDictionary, getHtmlLang, locales, prefixedLocales } from "@/lib/i18n";
 
 import { buildLocale, stageLocaleProject } from "./build-locale";
+import { prepareStaticPages } from "./static-pages";
 
 const appDir = join(import.meta.dirname, "..");
 const originalLocale = process.env.NEXT_PUBLIC_INOTE_LOCALE;
@@ -67,11 +68,51 @@ test("staging includes only unprefixed content and root infrastructure", async (
   ]) expect(await exists(stage, file)).toBe(true);
 
   expect(await exists(stage, "src/app/[locale]")).toBe(false);
+  for (const route of ["", "charts/", "charts/[slug]/", "versions/"]) {
+    const path = `src/app/(default)/${route}loading.tsx`;
+    expect(await exists(appDir, path)).toBe(true);
+    expect(await exists(stage, path)).toBe(false);
+  }
   expect(await exists(stage, "src/app/localized-routes.test.tsx")).toBe(false);
   expect(await exists(stage, "public/CNAME")).toBe(false);
   expect(await exists(stage, ".next")).toBe(false);
   expect(await exists(appDir, "src/app/[locale]/page.tsx")).toBe(true);
 }, 30_000);
+
+test("static pages boot before blocking CSS and only exported chart IDs get slash aliases", async () => {
+  const out = await scratch();
+  const head = '<html lang="ja"><head><meta charset="utf-8"><title>譜面</title>';
+  const css = '<link rel="stylesheet" href="/app.css"><link rel="canonical" href="/charts/10">';
+  const init = '<script id="theme-init">window.booted=true;</script>';
+  const body = "</head><body>初音ミク 🎶</body></html>";
+  await mkdir(join(out, "charts/10"), { recursive: true });
+  await mkdir(join(out, "preview"));
+  for (const file of ["index.html", "charts/10.html", "charts/0120.html", "charts/info.html", "preview/10.html"]) {
+    await writeFile(join(out, file), head + css + init + body);
+  }
+  await writeFile(join(out, "charts/10/__next.txt"), "route payload");
+  await writeFile(join(out, "404.html"), "no theme");
+  await prepareStaticPages(out, "ja");
+  for (const file of ["index.html", "charts/10.html", "preview/10.html"]) {
+    expect(await readFile(join(out, file), "utf8")).toBe(head + init + css + body);
+  }
+  for (const id of ["10", "0120"]) {
+    const html = await readFile(join(out, "charts", id, "index.html"), "utf8");
+    expect(html).toContain(`rel="canonical" href="/charts/${id}"`);
+    expect(html).toContain(`location.replace("/charts/${id}.html"+location.search+location.hash)`);
+    expect(html).toContain('<html lang="ja">');
+    expect(html).toContain("<noscript>");
+    expect(html).toContain("JavaScript を有効にして");
+    expect(html).not.toContain('http-equiv="refresh"');
+    expect(html).not.toContain("<a ");
+    expect(html.indexOf("backgroundColor")).toBeLessThan(html.indexOf("location.replace"));
+  }
+  expect(await readFile(join(out, "404.html"), "utf8")).toBe("no theme");
+  expect(await readFile(join(out, "charts/10/__next.txt"), "utf8")).toBe("route payload");
+  expect(await exists(out, "preview/10/index.html")).toBe(false);
+  expect(await exists(out, "charts/info/index.html")).toBe(false);
+  await expect(prepareStaticPages(out, "ja")).rejects.toThrow("EEXIST");
+});
 
 test("root layout, first 404 render, loading and manifest use the deployment locale", async () => {
   for (const locale of locales) {

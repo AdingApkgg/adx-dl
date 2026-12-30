@@ -40,7 +40,7 @@ export default function RootLayout({
 }>) {
   return (
     <>
-      {/* The no-flash boot script lives in RootLayoutShell (top of <body>):
+      {/* The no-flash boot script lives in RootLayoutShell (in <head>):
           React 19 rejects inline scripts rendered outside the <html> tree,
           which this fragment root is. */}
       <Script

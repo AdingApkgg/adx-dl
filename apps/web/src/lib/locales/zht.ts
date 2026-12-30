@@ -334,6 +334,7 @@ export const zht = {
     preview: "預覽",
     previewDescription: "線上觀看 PV 或試聽音訊（資源來自遠端目錄）。",
     actionsLabel: "譜面操作",
+    playNow: "立即試玩",
     chartPreview: "譜面預覽",
     chartPreviewDescription: "在瀏覽器中播放譜面，與音訊同步。",
     chartConfirm: "譜面確認",

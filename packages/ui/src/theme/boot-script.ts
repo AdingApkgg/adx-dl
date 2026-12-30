@@ -19,16 +19,29 @@ import { ACCENT_COLORS, ACCENT_STORAGE_KEY, THEME_STORAGE_KEY } from "./constant
  * attribute). The result contains no user input and no "<", so it is safe to
  * inline.
  */
-export function themeBootScript(): string {
+export function themeBootScript({
+  storageFallback = "dark",
+  colorSchemeOnly = false,
+}: { storageFallback?: "dark" | "system"; colorSchemeOnly?: boolean } = {}): string {
   const themeKey = JSON.stringify(THEME_STORAGE_KEY);
+  // A denied storage read is independent of the OS media query. Static pages
+  // can follow ThemeProvider's system preference even in a locked-down tab.
+  const colorScheme = [
+    "(function(){var e=document.documentElement;",
+    `var t='${storageFallback === "system" ? "system" : "dark"}';try{t=localStorage.getItem(${themeKey});}catch(x){}`,
+    "var m=true;try{m=window.matchMedia('(prefers-color-scheme: dark)').matches;}catch(x){}",
+    "var d=t==='dark'||(t!=='light'&&m);e.classList.toggle('dark',d);e.style.colorScheme=t==='light'?'only light':(d?'dark':'light');",
+    "})();",
+  ].join("");
+  if (colorSchemeOnly) return colorScheme;
   const accentKey = JSON.stringify(ACCENT_STORAGE_KEY);
   const accents = JSON.stringify(ACCENT_COLORS);
   const motionKey = JSON.stringify(MOTION_STORAGE_KEY);
   const motionModes = JSON.stringify(MOTION_MODES);
   const resolveMotion = resolveReducedMotion.toString();
   return [
+    colorScheme,
     "(function(){var e=document.documentElement;",
-    `try{var t=localStorage.getItem(${themeKey});var m=typeof window.matchMedia==='function'?window.matchMedia('(prefers-color-scheme: dark)').matches:true;var d=t==='light'?false:(t==='dark'?true:m);e.classList.toggle('dark',d);e.style.colorScheme=t==='light'?'only light':(d?'dark':'light');}catch(x){e.classList.add('dark');e.style.colorScheme='dark';}`,
     `try{var a=localStorage.getItem(${accentKey});var c=${accents};e.dataset.accent=c.indexOf(a)>=0?a:'blue';}catch(x){e.dataset.accent='blue';}`,
     `var p='system';try{p=localStorage.getItem(${motionKey});p=p==='1'?'off':(p==='0'?'system':p);p=${motionModes}.indexOf(p)>=0?p:'system';}catch(x){}e.dataset.motion=p;var r=false;try{r=typeof window.matchMedia==='function'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;}catch(x){}e.toggleAttribute('data-reduced-motion',(${resolveMotion})(p,r));`,
     "})();",

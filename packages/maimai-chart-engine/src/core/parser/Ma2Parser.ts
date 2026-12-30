@@ -18,7 +18,14 @@ import type {
   ButtonPosition,
   TouchPosition,
 } from "../../types";
+import { makeMa2Clock, tickRatio } from "../timing/Ma2Clock";
 import { isUpperHalf } from "../../utils/slideAreaSteps";
+
+// 本地补丁。仅在交给渲染器时转成浮点数。限制单字段宽度，
+// 避免在不受信任的输入上构造任意大的整数。
+function readTick(token: string): bigint | undefined {
+  return /^\d{1,1024}$/.test(token) ? BigInt(token) : undefined;
+}
 
 const SLIDE_COMMANDS = new Set([
   "SI_",
@@ -144,7 +151,7 @@ function createSlideNote(params: {
 export function parseMa2Chart(ma2Text: string, difficulty: ChartDifficulty): Chart {
   const lines = ma2Text.split(/\r?\n/);
 
-  let resolution: number | undefined;
+  let resolution: bigint | undefined;
   let initialBpm: number | undefined;
   let designer = "";
   let title = "";
@@ -170,8 +177,8 @@ export function parseMa2Chart(ma2Text: string, difficulty: ChartDifficulty): Cha
 
     switch (cmd) {
       case "RESOLUTION": {
-        const val = Number.parseInt(tokens[1], 10);
-        if (!Number.isNaN(val)) resolution = val;
+        const val = readTick(tokens[1]);
+        if (val) resolution = val;
         break;
       }
       case "BPM_DEF": {
@@ -203,12 +210,25 @@ export function parseMa2Chart(ma2Text: string, difficulty: ChartDifficulty): Cha
   }
 
   interface RawBpmEvent {
+    tick: bigint;
     timing: number;
     bpm: number;
   }
   const rawBpmEvents: RawBpmEvent[] = [];
 
+  // 本地补丁：关联和求时差都使用文件里的整数 tick。
+  type Window = { start: bigint; delay: bigint; length: bigint };
+  const windows = new Map<SlideNote, Window[]>();
+  const ticks = new Map<Note, bigint>();
+  const holds = new Map<HoldStartNote | TouchHoldStartNote, bigint>();
+  const append = (note: Note, tick: bigint) => {
+    notes.push(note);
+    ticks.set(note, tick);
+  };
   const slideNotesList: SlideNote[] = [];
+  // 本地补丁。TAP 和 STR 都可以是滑道头。没有头的每条滑道独立，
+  // 只在前面确有同一时刻、同一键位的头部时才复用它。
+  const owners = new Map<bigint, SlideNote>();
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trim();
@@ -221,65 +241,50 @@ export function parseMa2Chart(ma2Text: string, difficulty: ChartDifficulty): Cha
 
     if (cmd === "BPM") {
       const bar = Number.parseInt(tokens[1], 10);
-      const tick = Number.parseInt(tokens[2], 10);
+      const tick = readTick(tokens[2]);
       const bpmVal = Number.parseFloat(tokens[3]);
-      if (!Number.isNaN(bar) && !Number.isNaN(tick) && !Number.isNaN(bpmVal)) {
-        const timing = (bar + tick / resolution) * 4;
-        rawBpmEvents.push({ timing, bpm: bpmVal });
+      if (!Number.isNaN(bar) && tick !== undefined && !Number.isNaN(bpmVal)) {
+        const timing = (bar + tickRatio(tick, resolution)) * 4;
+        rawBpmEvents.push({ tick: BigInt(bar) * resolution + tick, timing, bpm: bpmVal });
       }
       continue;
     }
 
     if (cmd === "MET") {
       const bar = Number.parseInt(tokens[1], 10);
-      const tick = Number.parseInt(tokens[2], 10);
+      const tick = readTick(tokens[2]);
       const beats = Number.parseInt(tokens[3], 10);
-      if (!Number.isNaN(bar) && !Number.isNaN(tick) && !Number.isNaN(beats)) {
-        const timing = (bar + tick / resolution) * 4;
+      if (!Number.isNaN(bar) && tick !== undefined && !Number.isNaN(beats)) {
+        const timing = (bar + tickRatio(tick, resolution)) * 4;
         divisorEvents.push({ timing, divisor: beats });
       }
       continue;
     }
 
     const bar = Number.parseInt(tokens[1], 10);
-    const tick = Number.parseInt(tokens[2], 10);
-    if (Number.isNaN(bar) || Number.isNaN(tick)) continue;
+    const tick = readTick(tokens[2]);
+    if (Number.isNaN(bar) || tick === undefined) continue;
 
-    const timing = (bar + tick / resolution) * 4;
-    const positionInMeasure = Math.floor((tick / resolution) * 512);
+    const timing = (bar + tickRatio(tick, resolution)) * 4;
+    const positionInMeasure = Number(tick * 512n / resolution);
 
+    const absolute = BigInt(bar) * resolution + tick;
+    const anchor = (button: ButtonPosition) => absolute * 8n + BigInt(button - 1);
     const isChain = cmd.startsWith("CN");
-    const isBreak = cmd.startsWith("BR");
+    // 本地补丁：BX 同时带有 BREAK 和 EX。
+    const isBreak = cmd.startsWith("BR") || cmd.startsWith("BX");
     const isEx = cmd.startsWith("EX") || cmd.startsWith("BX");
 
     const mainType = cmd.substring(2);
     const recordIndex = sourceNoteIndex;
     if (RECORD_COMMANDS.has(mainType)) sourceNoteIndex++;
 
-    if (mainType === "TAP") {
+    if (mainType === "HLD") {
       const rawPos = Number.parseInt(tokens[3], 10);
-      if (!Number.isNaN(rawPos)) {
+      const durationTicks = readTick(tokens[4]);
+      if (!Number.isNaN(rawPos) && durationTicks !== undefined) {
         const pos = getButtonPosition(rawPos);
-        const tapNote: TapNote = {
-          position: pos,
-          timing,
-          timingMs: 0,
-          type: isBreak ? "break" : "tap",
-          measure: bar,
-          positionInMeasure,
-          scale: 1,
-          bpm: initialBpm,
-          isEx,
-        };
-        tapNote.sourceNoteIndex = recordIndex;
-        notes.push(tapNote);
-      }
-    } else if (mainType === "HLD") {
-      const rawPos = Number.parseInt(tokens[3], 10);
-      const durationTicks = Number.parseInt(tokens[4], 10);
-      if (!Number.isNaN(rawPos) && !Number.isNaN(durationTicks)) {
-        const pos = getButtonPosition(rawPos);
-        const duration = durationTicks / (resolution / 4);
+        const duration = tickRatio(durationTicks * 4n, resolution);
 
         const holdStart: HoldStartNote = {
           position: pos,
@@ -296,12 +301,13 @@ export function parseMa2Chart(ma2Text: string, difficulty: ChartDifficulty): Cha
           isBreakHold: isBreak,
         };
         holdStart.sourceNoteIndex = recordIndex;
-        notes.push(holdStart);
+        append(holdStart, absolute);
+        holds.set(holdStart, durationTicks);
 
         const endTiming = timing + duration;
         const endTick = tick + durationTicks;
-        const endBar = bar + Math.floor(endTick / resolution);
-        const endPositionInMeasure = Math.floor(((endTick % resolution) / resolution) * 512);
+        const endBar = bar + Number(endTick / resolution);
+        const endPositionInMeasure = Number((endTick % resolution) * 512n / resolution);
 
         const holdEnd: HoldEndNote = {
           position: pos,
@@ -317,9 +323,9 @@ export function parseMa2Chart(ma2Text: string, difficulty: ChartDifficulty): Cha
           isEx,
           isBreakHold: isBreak,
         };
-        notes.push(holdEnd);
+        append(holdEnd, absolute + durationTicks);
       }
-    } else if (mainType === "STR") {
+    } else if (mainType === "STR" || mainType === "TAP") {
       const rawPos = Number.parseInt(tokens[3], 10);
       if (!Number.isNaN(rawPos)) {
         const pos = getButtonPosition(rawPos);
@@ -333,19 +339,21 @@ export function parseMa2Chart(ma2Text: string, difficulty: ChartDifficulty): Cha
           isEx,
         });
         slideNote.sourceNoteIndex = recordIndex;
-        notes.push(slideNote);
-        slideNotesList.push(slideNote);
+        slideNote.hasTapHead = mainType === "TAP";
+        owners.set(anchor(pos), slideNote);
+        append(slideNote, absolute);
+        windows.set(slideNote, []);
       }
     } else if (SLIDE_COMMANDS.has(mainType)) {
       const rawStartPos = Number.parseInt(tokens[3], 10);
-      const delayTicks = Number.parseInt(tokens[4], 10);
-      const durationTicks = Number.parseInt(tokens[5], 10);
+      const delayTicks = readTick(tokens[4]);
+      const durationTicks = readTick(tokens[5]);
       const rawEndPos = Number.parseInt(tokens[6], 10);
 
       if (
         !Number.isNaN(rawStartPos) &&
-        !Number.isNaN(delayTicks) &&
-        !Number.isNaN(durationTicks) &&
+        delayTicks !== undefined &&
+        durationTicks !== undefined &&
         !Number.isNaN(rawEndPos)
       ) {
         const startPos = getButtonPosition(rawStartPos);
@@ -353,10 +361,10 @@ export function parseMa2Chart(ma2Text: string, difficulty: ChartDifficulty): Cha
         const slideSegments = createSlideSegments(mainType, startPos, endPos);
         if (!slideSegments) continue;
 
-        const duration = durationTicks / (resolution / 4);
+        const duration = tickRatio(durationTicks * 4n, resolution);
 
         if (isChain) {
-          // 接续滑段：按终点键位匹配和前序段到达时刻（容差 0.5 拍）定位待衔接的父 Slide 路径
+          // 接续滑段必须从前一段的终点和实际结束 tick 开始。
           let parentSlide: SlideNote | null = null;
           let parentPathIndex = -1;
           for (let idx = slideNotesList.length - 1; idx >= 0; idx--) {
@@ -367,11 +375,8 @@ export function parseMa2Chart(ma2Text: string, difficulty: ChartDifficulty): Cha
               const lastSegment = path[path.length - 1];
               if (!lastSegment || lastSegment.endPos !== startPos) continue;
 
-              const pathDelay = s.allDelayMs?.[pathIndex] ?? s.delayMs ?? 1;
-              const pathDuration = s.allDurations?.[pathIndex] ?? s.duration;
-              const parentEndTiming = s.timing + pathDelay + pathDuration;
-
-              if (Math.abs(parentEndTiming - timing) < 0.5) {
+              const interval = windows.get(s)![pathIndex];
+              if (interval.start + interval.delay + interval.length === absolute) {
                 parentSlide = s;
                 parentPathIndex = pathIndex;
                 break;
@@ -382,14 +387,15 @@ export function parseMa2Chart(ma2Text: string, difficulty: ChartDifficulty): Cha
           }
 
           if (parentSlide && parentPathIndex >= 0) {
+            const interval = windows.get(parentSlide)![parentPathIndex];
+            interval.length += durationTicks;
             const allSlideSegments = parentSlide.allSlideSegments ?? [parentSlide.slideSegments];
             allSlideSegments[parentPathIndex].push(...slideSegments);
             parentSlide.allSlideSegments = allSlideSegments;
             parentSlide.slideSegments = allSlideSegments[0];
 
             if (parentSlide.allDurations) {
-              parentSlide.allDurations[parentPathIndex] =
-                (parentSlide.allDurations[parentPathIndex] ?? 0) + duration;
+              parentSlide.allDurations[parentPathIndex] = tickRatio(interval.length * 4n, resolution);
               parentSlide.duration = parentSlide.allDurations[0] ?? parentSlide.duration;
             }
             if (parentSlide.allCustomLengths) {
@@ -400,32 +406,22 @@ export function parseMa2Chart(ma2Text: string, difficulty: ChartDifficulty): Cha
           }
         } else {
           // 首段滑道：同轨同时间有头部就挂成新分支（支持同头多路径），否则当无头 Slide 处理
-          let parentSlide: SlideNote | null = null;
-          for (let idx = slideNotesList.length - 1; idx >= 0; idx--) {
-            const s = slideNotesList[idx];
-            if (s.position === startPos && Math.abs(s.timing - timing) < 0.01) {
-              parentSlide = s;
-              break;
-            }
-          }
+          const parentSlide = owners.get(anchor(startPos));
 
+          const interval = { start: absolute, delay: delayTicks, length: durationTicks };
           if (parentSlide) {
+            windows.get(parentSlide)!.push(interval);
             const isFirstPath = parentSlide.slideSegments.length === 0;
-            const delay = delayTicks / (resolution / 4);
-
             if (isFirstPath) {
+              slideNotesList.push(parentSlide);
               parentSlide.slideSegments = slideSegments;
               parentSlide.duration = duration;
-              parentSlide.delayMs = delay; // 阶段暂存：字段名叫 delayMs 但此刻存的是拍数（beat），后面才统一换算为毫秒
             }
             if (parentSlide.allSlideSegments) {
               parentSlide.allSlideSegments.push(slideSegments);
             }
             if (parentSlide.allDurations) {
               parentSlide.allDurations.push(duration);
-            }
-            if (parentSlide.allDelayMs) {
-              parentSlide.allDelayMs.push(delay); // 阶段暂存：此刻存的是拍数（beat）
             }
             if (parentSlide.allCustomLengths) {
               parentSlide.allCustomLengths.push(null);
@@ -437,7 +433,6 @@ export function parseMa2Chart(ma2Text: string, difficulty: ChartDifficulty): Cha
             }
             parentSlide.isSplitSlide = (parentSlide.allSlideSegments?.length ?? 1) > 1;
           } else {
-            const delay = delayTicks / (resolution / 4);
             const headlessSlide = createSlideNote({
               position: startPos,
               timing,
@@ -452,12 +447,11 @@ export function parseMa2Chart(ma2Text: string, difficulty: ChartDifficulty): Cha
             headlessSlide.allSlideSegments = [slideSegments];
             headlessSlide.duration = duration;
             headlessSlide.allDurations = [duration];
-            headlessSlide.delayMs = delay; // 阶段暂存：字段名叫 delayMs 但此刻存的是拍数（beat），后面才统一换算为毫秒
-            headlessSlide.allDelayMs = [delay];
             headlessSlide.allCustomLengths = [null];
             headlessSlide.allSlideBreaks = [isBreak];
             headlessSlide.sourceNoteIndex = recordIndex;
-            notes.push(headlessSlide);
+            append(headlessSlide, absolute);
+            windows.set(headlessSlide, [interval]);
             slideNotesList.push(headlessSlide);
           }
         }
@@ -481,18 +475,18 @@ export function parseMa2Chart(ma2Text: string, difficulty: ChartDifficulty): Cha
             hasFirework,
           };
           touchNote.sourceNoteIndex = recordIndex;
-          notes.push(touchNote);
+          append(touchNote, absolute);
         }
       }
     } else if (mainType === "THO") {
       const rawPos = Number.parseInt(tokens[3], 10);
-      const durationTicks = Number.parseInt(tokens[4], 10);
+      const durationTicks = readTick(tokens[4]);
       const region = tokens[5].toUpperCase();
       const hasFirework = Number.parseInt(tokens[6], 10) === 1;
-      if (!Number.isNaN(rawPos) && !Number.isNaN(durationTicks)) {
+      if (!Number.isNaN(rawPos) && durationTicks !== undefined) {
         const touchPosStr = region === "C" ? "C" : `${region}${rawPos + 1}`;
         if (isTouchPosition(touchPosStr)) {
-          const duration = durationTicks / (resolution / 4);
+          const duration = tickRatio(durationTicks * 4n, resolution);
 
           const touchHoldStart: TouchHoldStartNote = {
             position: touchPosStr,
@@ -509,12 +503,13 @@ export function parseMa2Chart(ma2Text: string, difficulty: ChartDifficulty): Cha
             isHoldStart: true,
           };
           touchHoldStart.sourceNoteIndex = recordIndex;
-          notes.push(touchHoldStart);
+          append(touchHoldStart, absolute);
+          holds.set(touchHoldStart, durationTicks);
 
           const endTiming = timing + duration;
           const endTick = tick + durationTicks;
-          const endBar = bar + Math.floor(endTick / resolution);
-          const endPositionInMeasure = Math.floor(((endTick % resolution) / resolution) * 512);
+          const endBar = bar + Number(endTick / resolution);
+          const endPositionInMeasure = Number((endTick % resolution) * 512n / resolution);
 
           const touchHoldEnd: TouchHoldEndNote = {
             position: touchPosStr,
@@ -529,87 +524,56 @@ export function parseMa2Chart(ma2Text: string, difficulty: ChartDifficulty): Cha
             hasFirework,
             isHoldEnd: true,
           };
-          notes.push(touchHoldEnd);
+          append(touchHoldEnd, absolute + durationTicks);
         }
       }
     }
   }
 
-  if (rawBpmEvents.length === 0) {
-    rawBpmEvents.push({ timing: 0, bpm: initialBpm });
+  // 本地补丁：没有滑道的头部按原始形状保留为独立 Tap。
+  for (const [index, note] of notes.entries()) {
+    if (note.type !== "slide" || note.isHeadless || note.slideSegments.length) continue;
+    const { position, timing, timingMs, measure, positionInMeasure, scale, bpm, isEx, sourceNoteIndex } = note;
+    notes[index] = {
+      type: note.isStartBreak ? "break" : "tap",
+      position, timing, timingMs, measure, positionInMeasure, scale, bpm, isEx, sourceNoteIndex,
+      isStar: !note.hasTapHead, isSpinningStar: false,
+    } satisfies TapNote;
+    ticks.set(notes[index], ticks.get(note)!);
   }
-  rawBpmEvents.sort((a, b) => a.timing - b.timing);
+
+  if (rawBpmEvents.length === 0) {
+    rawBpmEvents.push({ tick: 0n, timing: 0, bpm: initialBpm });
+  }
+  rawBpmEvents.sort((a, b) => a.tick < b.tick ? -1 : a.tick > b.tick ? 1 : 0);
 
   for (const raw of rawBpmEvents) {
     bpmEvents.push({ timing: raw.timing, bpm: raw.bpm });
   }
 
-  const bpmCumMs: number[] = [0];
-  for (let i = 1; i < bpmEvents.length; i++) {
-    const prev = bpmEvents[i - 1];
-    bpmCumMs[i] = bpmCumMs[i - 1] + (60000 * (bpmEvents[i].timing - prev.timing)) / prev.bpm;
-  }
-
-  /** 拍数转绝对时刻（ms）及当前 BPM；依赖 bpmEvents 已升序排列且累积毫秒已算完。 */
-  function getMsFromBeat(beat: number): { ms: number; bpm: number } {
-    // 偏右中点向上取整，满足 timing <= beat 时向右收敛，避免区间长度为 2 时死循环
-    let lo = 0;
-    let hi = bpmEvents.length - 1;
-    while (lo < hi) {
-      const mid = (lo + hi + 1) >> 1;
-      if (bpmEvents[mid].timing <= beat) lo = mid;
-      else hi = mid - 1;
-    }
-    return {
-      ms: bpmCumMs[lo] + (60000 * (beat - bpmEvents[lo].timing)) / bpmEvents[lo].bpm,
-      bpm: bpmEvents[lo].bpm,
-    };
-  }
-
+  const clock = makeMa2Clock(resolution, rawBpmEvents);
   for (const note of notes) {
-    const timingInfo = getMsFromBeat(note.timing);
-    note.timingMs = timingInfo.ms;
-    note.bpm = timingInfo.bpm;
-
+    const start = ticks.get(note)!;
+    const point = clock.at(start);
+    note.timingMs = point.ms;
+    note.bpm = point.bpm;
     if (note.type === "slide") {
-      const slideNote = note as SlideNote;
-      const delayBeats = slideNote.delayMs || 0;
-      const allDelayBeats = slideNote.allDelayMs ? [...slideNote.allDelayMs] : [delayBeats];
-      slideNote.delayMs = (60000 * delayBeats) / note.bpm;
-
-      if (slideNote.allDelayMs) {
-        slideNote.allDelayMs = allDelayBeats.map((pathDelayBeats) => {
-          return (60000 * pathDelayBeats) / note.bpm;
-        });
-      }
-
-      if (slideNote.allDurations && slideNote.allDurationMs) {
-        slideNote.allDurationMs = slideNote.allDurations.map((dur, idx) => {
-          const pathDelayBeats = allDelayBeats[idx] ?? delayBeats;
-          const startBeat = note.timing + pathDelayBeats;
-          const startMs = getMsFromBeat(startBeat).ms;
-          const endMs = getMsFromBeat(startBeat + dur).ms;
-          return endMs - startMs;
-        });
-      }
-
-      slideNote.durationMs = slideNote.allDurationMs ? slideNote.allDurationMs[0] : 0;
+      const paths = windows.get(note)!;
+      note.allDelayMs = paths.map(path => clock.span(path.start, path.delay));
+      note.allDurationMs = paths.map(path => clock.span(path.start + path.delay, path.length));
+      note.delayMs = note.allDelayMs[0] ?? 0;
+      note.durationMs = note.allDurationMs[0] ?? 0;
     }
-
-    if (note.type === "touch-hold-start") {
-      const ths = note as TouchHoldStartNote;
-      const endMs = getMsFromBeat(note.timing + ths.duration).ms;
-      ths.durationMs = endMs - note.timingMs;
+    if (note.type === "hold-start" || note.type === "touch-hold-start") {
+      note.durationMs = clock.span(start, holds.get(note)!);
     }
   }
 
   const firstBpm = bpmEvents[0]?.bpm || initialBpm;
-  const leadInMs = (60000 * 4) / firstBpm;
 
   for (const note of notes) {
     note.measure += 1;
     note.timing += 4;
-    note.timingMs += leadInMs;
 
     if ("holdStartTiming" in note && note.holdStartTiming !== undefined) {
       if (note.type === "hold-end") {

@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import imports from "@/data/chart-imports.json";
 import { chartSource, readChartSource } from "./chart-source";
 
 test("keeps transcription, converter and distribution distinct", async () => {
@@ -68,5 +69,14 @@ test("classifies the same name by its paired source URL, not a hardcoded site na
   expect(both.map((s) => s.role)).toEqual(["game", "publisher", "archive", "site"]);
   for (const url of ["", "invalid", "javascript:alert(1)", "https://user@example.org/"]) {
     expect(chartSource("99999", `${credit}\n&chart_publisher_url=${url}`)[1].role).toBe("publisher");
+  }
+});
+
+test("SimaiHub imports retain the track link even without TXT metadata", async () => {
+  for (const id of imports.simaiHub) {
+    const archive = { role: "archive", name: "SimaiHub", href: `https://simaihub.dev/music/${id}` };
+    expect(chartSource(String(id), "")).toContainEqual(archive);
+    const steps = await readChartSource(String(id));
+    expect(steps.filter((step) => step.role === "archive")).toEqual([archive]);
   }
 });

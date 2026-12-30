@@ -35,11 +35,12 @@ export function downloadJobStateText(
     case "queued":
       return tray.queued;
     case "packing":
-      return job.waitingForNetwork ? tray.waitingForNetwork : detail.downloadPacking(job.completed, job.total);
+      if (job.waitingForNetwork) return tray.waitingForNetwork;
+      return job.directFile ? tray.managerDownloading : detail.downloadPacking(job.completed, job.total);
     case "archiving":
       return tray.archiving;
     case "ready":
-      return tray.readyToSave;
+      return job.directFile ? tray.saveArchive : tray.readyToSave;
     case "success":
       return job.skippedFiles.length > 0
         ? `${tray.completed} · ${tray.skippedSummary(job.skippedFiles.length)}`

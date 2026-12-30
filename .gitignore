@@ -30,6 +30,7 @@ apps/community/build/
 apps/community/.react-router/
 apps/community/src/paraglide/
 apps/web/public/covers/
+apps/web/public/chart-shards/
 # adxcs holds committed maidata.txt (served same-origin); bg.png and any other
 # generated/mirrored assets stay ignored.
 apps/web/public/adxcs/**

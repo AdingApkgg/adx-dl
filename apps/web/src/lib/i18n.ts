@@ -373,6 +373,7 @@ export type SiteDictionary = {
     previewDescription: string;
     /** Accessible name for the row of secondary chart actions. */
     actionsLabel: string;
+    playNow: string;
     chartPreview: string;
     chartPreviewDescription: string;
     chartConfirm: string;
@@ -1201,6 +1202,7 @@ const baseDictionaries = {
       preview: "预览",
       previewDescription: "在线观看 PV 或试听音频（资源来自远端目录）。",
       actionsLabel: "谱面操作",
+      playNow: "立即试玩",
       chartPreview: "谱面预览",
       chartPreviewDescription: "在浏览器中播放谱面，与音频同步。",
       chartConfirm: "谱面确认",
@@ -2038,6 +2040,7 @@ const baseDictionaries = {
       preview: "Preview",
       previewDescription: "Watch the PV or listen to the audio (served from the remote directory).",
       actionsLabel: "Chart actions",
+      playNow: "Play now",
       chartPreview: "Chart preview",
       chartPreviewDescription: "Play the chart in your browser, synced to the audio.",
       chartConfirm: "Chart gameplay",
@@ -2894,6 +2897,7 @@ const baseDictionaries = {
       preview: "プレビュー",
       previewDescription: "PV の視聴や音源の試聴ができます（リモートディレクトリ提供）。",
       actionsLabel: "譜面の操作",
+      playNow: "今すぐプレイ",
       chartPreview: "譜面プレビュー",
       chartPreviewDescription: "ブラウザで譜面を音源と同期して再生します。",
       chartConfirm: "譜面確認",
