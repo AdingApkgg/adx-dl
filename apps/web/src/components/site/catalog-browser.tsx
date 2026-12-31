@@ -1,5 +1,7 @@
 "use client";
 
+import { track } from "@/lib/site-analytics";
+
 import * as React from "react";
 import { Surface } from "@astrodx/ui/components/page-layout";
 import useSWR from "swr";
@@ -909,10 +911,23 @@ export function CatalogBrowser({
     dimensionFilterCount > 0 ||
     (hasUserSelectedCategory && effectiveCategory !== ALL_CATEGORIES);
 
+  const lastSearch = React.useRef("");
+  React.useEffect(() => {
+    if (!query.trim()) lastSearch.current = "";
+    if (!query.trim() || query !== deferredQuery || lastSearch.current === query) return;
+    const timer = window.setTimeout(() => {
+      lastSearch.current = query;
+      track("search", { result_count: orderedEntries.length });
+      if (!orderedEntries.length) track("search_no_results");
+    }, 700);
+    return () => window.clearTimeout(timer);
+  }, [query, deferredQuery, orderedEntries.length]);
+
   // Toggle a value in a dimension set and reset to page 1. `clearSet` empties a
   // whole dimension (its "all" chip).
   type SetState = React.Dispatch<React.SetStateAction<ReadonlySet<string>>>;
   const toggleIn = (setter: SetState) => (id: string) => {
+    track("filter_apply");
     setter((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);

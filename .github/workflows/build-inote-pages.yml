@@ -158,6 +158,8 @@ jobs:
       INOTE_SOURCE_RUN_ATTEMPT: ${{ github.run_attempt }}
       INOTE_SNAPSHOT_SHA256: ${{ needs.snapshot.outputs.sha256 }}
       NEXT_PUBLIC_INOTE_LOCALE: ${{ matrix.locale }}
+      NEXT_PUBLIC_UMAMI_ID: ${{ vars.NEXT_PUBLIC_UMAMI_ID }}
+      NEXT_PUBLIC_GTM_ID: ${{ vars.NEXT_PUBLIC_GTM_ID }}
       NEXT_PUBLIC_INOTE_SITE_URLS: ${{ needs.snapshot.outputs.site_urls }}
     steps:
       - name: Refuse a partial replay of the build matrix

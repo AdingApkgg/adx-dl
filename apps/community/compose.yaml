@@ -307,6 +307,7 @@ services:
         condition: service_completed_successfully
 
   umami:
+    profiles: ["standalone-analytics"]
     image: ghcr.io/umami-software/umami:3.5.0
     restart: unless-stopped
     logging: *logging

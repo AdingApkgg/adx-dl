@@ -1,0 +1,56 @@
+{
+ admin off
+ auto_https off
+}
+(proxy) {
+ request_body {
+  max_size 64KB
+ }
+ reverse_proxy shared:3000 {
+  header_up -Cookie
+  header_up -Authorization
+  header_up -True-Client-IP
+  header_up -X-Real-IP
+  header_down -Set-Cookie
+  header_down -Access-Control-Allow-*
+ }
+}
+:8080 {
+ @script {
+  method GET HEAD
+  path /script.js
+ }
+ handle @script {
+  header Access-Control-Allow-Origin *
+  import proxy
+ }
+ @send {
+  method POST OPTIONS
+  path /api/send
+  header_regexp Origin ^https://adxdls(-zht|-ja|-en|-id|-vi|-ko|-ms|-fil)?\.saop\.cc$
+ }
+ handle @send {
+  header {
+   Access-Control-Allow-Origin "{http.request.header.Origin}"
+   Access-Control-Allow-Methods "POST, OPTIONS"
+   Access-Control-Allow-Headers "Content-Type, X-Umami-Cache, X-Umami-Website-Id, X-Umami-Hostname"
+   Vary Origin
+   Cache-Control no-store
+  }
+  @preflight method OPTIONS
+  respond @preflight 204
+  import proxy
+ }
+ redir / https://adxc-umami.saop.cc/ 302
+ respond 404
+}
+:8081 {
+ @allowed {
+  path /script.js /api/send
+  method GET HEAD POST OPTIONS
+ }
+ handle @allowed {
+  import proxy
+ }
+ respond 404
+}

@@ -1,5 +1,6 @@
 "use client";
 
+import { track } from "@/lib/site-analytics";
 import * as React from "react";
 import { animate, motionValue, useMotionValue, useTransform } from "framer-motion";
 
@@ -43,7 +44,13 @@ export function ChartMediaPlayer({ entry, locale }: ChartMediaPlayerProps) {
   const poster = entry.media.cover_url || undefined;
 
   return (
-    <Card>
+    <Card onPlayingCapture={(event) => {
+      const media = event.target;
+      if (media instanceof HTMLMediaElement && !media.hasAttribute("aria-hidden") && !media.dataset.previewTracked) {
+        media.dataset.previewTracked = "1";
+        track("preview_start");
+      }
+    }}>
       <CardHeader>
         <CardTitle>{detail.preview}</CardTitle>
         <CardDescription>{detail.previewDescription}</CardDescription>

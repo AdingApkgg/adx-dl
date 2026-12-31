@@ -1,0 +1,39 @@
+name: shared-umami
+services:
+  shared:
+    image: ghcr.io/umami-software/umami:3.5.0
+    restart: unless-stopped
+    init: true
+    environment:
+      DATABASE_URL: postgresql://umami:${UMAMI_DB_PASSWORD:?}@postgres:5432/umami
+      APP_SECRET: ${UMAMI_APP_SECRET:?}
+      DISABLE_TELEMETRY: "1"
+    ports:
+      - "127.0.0.1:18302:3000"
+    networks:
+      community:
+        aliases: [umami]
+      edge:
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/api/heartbeat"]
+      interval: 10s
+      timeout: 4s
+      retries: 5
+  collector:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    ports:
+      - "127.0.0.1:18303:8080"
+      - "127.0.0.1:18961:8081"
+      - "127.0.0.1:18561:8081"
+    networks: [edge]
+    depends_on:
+      shared:
+        condition: service_healthy
+networks:
+  community:
+    external: true
+    name: astrodx-community_default
+  edge:
