@@ -23,7 +23,7 @@ services:
 
   # Generate .storage-dev/s3.json using ops/seaweed/write-config.ts before first start.
   seaweedfs:
-    image: chrislusf/seaweedfs:4.48@sha256:4e61d15fd35994cb1e43e1e553dff106794841fd9a99ade2fc8c8bfce4d7872d
+    image: chrislusf/seaweedfs:4.60@sha256:0a796e4ce986c7ebe3993de8b356ef5c702fe113f18ce999b82f872170e98bae
     # Keep the generated 0600 fixture private. The image's default entrypoint
     # drops to an unrelated UID, which cannot read a GitHub runner-owned fixture.
     entrypoint: ["/usr/bin/weed"]
