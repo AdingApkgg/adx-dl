@@ -14,6 +14,8 @@ import { formatChartTimeForFilename } from "./lib/format";
 import { sanitizeFilenameId, downloadBlob } from "./lib/file-download";
 import classes from "./chart-canvas.module.css";
 import { cn } from "@astrodx/ui/lib/utils";
+import { track } from "@/lib/site-analytics";
+import { difficultyTone } from "@/lib/catalog-shared";
 import type { SiteDictionary } from "@/lib/i18n";
 
 type PreviewDict = SiteDictionary["preview"];
@@ -106,6 +108,14 @@ export function ChartCanvas({
   // Lets the rest of the site (the Live2D mascot) stand down while the chart renders.
   useMediaActivity("chart-preview", isPlaying);
   const chartData = useGameStore((s) => s.chartData);
+  // Count the first real playback of each loaded chart, not every resume.
+  const previewed = useRef<typeof chartData>(null);
+  useEffect(() => {
+    if (!isPlaying || !chartData || previewed.current === chartData) return;
+    previewed.current = chartData;
+    const slot = useGameStore.getState().selectedDifficulty;
+    track("preview_start", { preview_type: "chart", difficulty: slot == null ? undefined : difficultyTone({slot}) });
+  }, [chartData, isPlaying]);
   const totalMeasures = useGameStore((s) => s.timeline.totalMeasures);
   const beatsPerMeasure = useGameStore((s) => s.timeline.beatsPerMeasure);
   const setPreciseTime = useGameStore((s) => s.setPreciseTime);

@@ -1,3 +1,4 @@
+import type { DifficultyTone } from "./catalog-shared";
 import { getDeploymentLocale, resolveSiteUrl } from "./site-url";
 
 const website = process.env.NEXT_PUBLIC_UMAMI_ID;
@@ -13,7 +14,13 @@ export function enabled(origin: string) {
 type EventName = "page_view" | "view_chart" | "preview_start" | "search" | "search_no_results" |
   "batch_download" | "download_start" | "download_success" | "download_error" | "guide_view" |
   "language_switch" | "community_click" | "filter_apply" | "pwa_install" | "donate_click";
-type Data = { result_count?: number; method?: "single" | "batch"; target_locale?: string };
+type Data = {
+  result_count?: number;
+  method?: "single" | "batch";
+  target_locale?: string;
+  preview_type?: "audio" | "video" | "chart";
+  difficulty?: DifficultyTone;
+};
 type Payload = Record<string, unknown>;
 
 type Browser = Window & {
@@ -27,9 +34,9 @@ let pending: ((base: Payload) => Payload)[] = [];
 
 export function describePage(path: string) {
   const clean = path.split(/[?#]/)[0].replace(/\/$/, "") || "/";
-  const chart = /^\/charts\/(\d+)$/.exec(clean);
+  const chart = /^\/(charts|preview)\/(\d+)$/.exec(clean);
   const known = /^\/(about|changelog|charts|comments|community|donate|guide|library|license|links|live2d|music|notices|offline|preview|teams|versions)$/.exec(clean);
-  if (chart) return { url: clean, page_type: "chart_detail", chart_id: chart[1] };
+  if (chart) return { url: clean, page_type: chart[1] === "charts" ? "chart_detail" : "chart_preview", chart_id: chart[2] };
   if (clean === "/") return { url: "/", page_type: "home" };
   return known ? { url: clean, page_type: known[1] } : { url: "/other", page_type: "other" };
 }
@@ -106,6 +113,7 @@ export function track(name: EventName, data: Data = {}) {
       page_title: page.page_type, page_referrer: source,
       chart_id: page.chart_id ?? null, result_count: data.result_count ?? null,
       method: data.method ?? null, target_locale: data.target_locale ?? null,
+      difficulty: data.difficulty ?? null, preview_type: data.preview_type ?? null,
     });
   }
 }

@@ -4,6 +4,7 @@ import { describePage, enabled } from "./site-analytics";
 
 test("analytics never sends a query, fragment or unknown route", () => {
   expect(describePage("/charts/123/?q=private#personal")).toEqual({url:"/charts/123",page_type:"chart_detail",chart_id:"123"});
+  expect(describePage("/preview/321?diff=5")).toEqual({url:"/preview/321",page_type:"chart_preview",chart_id:"321"});
   expect(describePage("/charts?q=private")).toEqual({url:"/charts",page_type:"charts"});
   expect(describePage("/users/alice")).toEqual({url:"/other",page_type:"other"});
   expect(describePage("/")).toEqual({url:"/",page_type:"home"});

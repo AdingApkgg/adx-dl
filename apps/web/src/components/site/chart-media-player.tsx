@@ -48,7 +48,7 @@ export function ChartMediaPlayer({ entry, locale }: ChartMediaPlayerProps) {
       const media = event.target;
       if (media instanceof HTMLMediaElement && !media.hasAttribute("aria-hidden") && !media.dataset.previewTracked) {
         media.dataset.previewTracked = "1";
-        track("preview_start");
+        track("preview_start", { preview_type: media instanceof HTMLVideoElement ? "video" : "audio" });
       }
     }}>
       <CardHeader>

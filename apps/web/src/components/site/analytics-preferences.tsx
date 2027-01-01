@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Locale } from "@/lib/i18n";
 import { enabled, pageView, preferenceKey, startAnalytics, stopAnalytics, track } from "@/lib/site-analytics";
 import { useDownloadsStore } from "./downloads/downloads-store";
@@ -20,6 +20,7 @@ const copy = {
 
 export function AnalyticsPreferences({locale}: {locale: Locale}) {
   const path = usePathname();
+  const trigger = useRef<HTMLButtonElement>(null);
   const [choice,setChoice] = useState<null | "yes" | "no">(null);
   const [visible,setVisible] = useState(false);
   const [open,setOpen] = useState(false);
@@ -40,8 +41,9 @@ export function AnalyticsPreferences({locale}: {locale: Locale}) {
     if (choice !== "yes") return;
     const unsubscribe = useDownloadsStore.subscribe((state,prev) => {
       if (state.jobs === prev.jobs) return;
+      const previous = new Map(prev.jobs.map(job => [job.id, job]));
       for (const job of state.jobs) {
-        const prior = prev.jobs.find(item => item.id === job.id);
+        const prior = previous.get(job.id);
         if (prior?.status === job.status && prior.startedAt === job.startedAt) continue;
         const data = {method:job.kind};
         if ((!prior || prior.startedAt !== job.startedAt) && (job.status === "queued" || job.status === "packing")) {
@@ -73,6 +75,7 @@ export function AnalyticsPreferences({locale}: {locale: Locale}) {
   const [title,body,yes,no] = copy[locale];
   const decide = (value: "yes" | "no") => {
     try { localStorage.setItem(preferenceKey,value); } catch { /* session only */ }
+    if (choice !== null) trigger.current?.focus({preventScroll:true});
     setChoice(value);
     setOpen(false);
     if (value === "no" && choice === "yes") {
@@ -80,16 +83,39 @@ export function AnalyticsPreferences({locale}: {locale: Locale}) {
       location.reload();
     }
   };
-  return <>
-    <button type="button" className="mx-auto min-h-11 px-4 text-sm underline" aria-expanded={open} onClick={() => setOpen(!open)}>{title}</button>
-    {open && <section aria-label={title} className="fixed inset-x-3 bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 mx-auto max-h-[70dvh] max-w-lg overflow-auto rounded-lg border bg-background p-4 text-sm text-foreground shadow-lg">
-      <strong>{title}</strong>
-      <p className="my-2">{body}</p>
-      <p>{[process.env.NEXT_PUBLIC_UMAMI_ID && "Umami",process.env.NEXT_PUBLIC_GTM_ID && "Google Analytics · Microsoft Clarity"].filter(Boolean).join(" · ")}</p>
-      <div className="mt-3 flex gap-3">
-        <button type="button" className="min-h-11 flex-1 rounded border" onClick={() => decide("no")}>{no}</button>
-        <button type="button" className="min-h-11 flex-1 rounded border" onClick={() => decide("yes")}>{yes}</button>
-      </div>
-    </section>}
-  </>;
+  const services = [
+    process.env.NEXT_PUBLIC_UMAMI_ID && "Umami",
+    process.env.NEXT_PUBLIC_GTM_ID && "Google Analytics · Microsoft Clarity",
+  ].filter(Boolean).join(" · ");
+  return (
+    <>
+      <button
+        ref={trigger}
+        type="button"
+        className="min-h-11 w-fit rounded px-2 text-sm text-primary underline underline-offset-4 hover:bg-primary/5"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        {title}
+      </button>
+      {open && (
+        <section
+          aria-label={title}
+          className="fixed inset-x-3 z-[55] mx-auto max-w-lg overflow-auto rounded-lg border bg-card p-4 text-sm text-card-foreground shadow-lg"
+          style={{
+            bottom: "calc(var(--floating-bottom) + var(--music-player-mobile-reserve))",
+            maxHeight: "calc(100dvh - var(--floating-bottom) - var(--music-player-mobile-reserve) - 1rem)",
+          }}
+        >
+          <strong className="text-base font-medium">{title}</strong>
+          <p className="my-2 leading-relaxed">{body}</p>
+          <p className="text-xs text-muted-foreground">{services}</p>
+          <div className="mt-3 flex gap-3">
+            <button type="button" className="min-h-11 flex-1 rounded border text-primary hover:bg-primary/5" onClick={() => decide("no")}>{no}</button>
+            <button type="button" className="min-h-11 flex-1 rounded border text-primary hover:bg-primary/5" onClick={() => decide("yes")}>{yes}</button>
+          </div>
+        </section>
+      )}
+    </>
+  );
 }

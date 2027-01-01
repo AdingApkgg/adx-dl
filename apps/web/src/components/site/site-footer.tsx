@@ -6,6 +6,7 @@ import { HeartHandshakeIcon } from "lucide-react";
 
 import { usePathLocale } from "@/app/use-path-locale";
 import { NoticesUnreadBadge, useUnreadNoticeCount } from "@/components/site/notices-unread-dot";
+import { AnalyticsPreferences } from "@/components/site/analytics-preferences";
 import { SitePageViews } from "@/components/site/page-view-counter";
 import { SiteUptime } from "@/components/site/site-uptime";
 import { SITE_REPOSITORY as SOURCE_REPOSITORY } from "@/lib/community-links";
@@ -158,6 +159,7 @@ export function SiteFooter({
         <p className="text-xs text-muted-foreground">
           {dictionary.footer.lastUpdated(updatedDate)}
         </p>
+        <AnalyticsPreferences locale={locale} />
         <SiteUptime locale={locale} />
         <SitePageViews
           siteViewsLabel={dictionary.pageViews.siteViews}

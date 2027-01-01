@@ -9,7 +9,6 @@ import { MascotWidget } from "@/components/site/live2d/mascot-widget";
 import { MusicPlayer } from "@/components/site/music-player/music-player";
 import { PageViewsProvider } from "@/components/site/page-view-counter";
 import { ServiceWorkerRetirement } from "@/components/site/service-worker-retirement";
-import { AnalyticsPreferences } from "@/components/site/analytics-preferences";
 import { SiteFooter } from "@/components/site/site-footer";
 import { SiteHeader } from "@/components/site/site-header";
 import { SWRProvider } from "@/components/site/swr-provider";
@@ -156,7 +155,6 @@ export async function RootLayoutShell({
                 <SiteHeader totalEntries={catalog.total_entries} />
                 <PageTransition>{children}</PageTransition>
                 <SiteFooter locale={locale} updatedDate={updatedDate} deriveLocaleFromPath={deriveLocaleFromPath} />
-                <AnalyticsPreferences locale={locale} />
                 <BackToTop locale={locale} deriveLocaleFromPath={deriveLocaleFromPath} />
               </div>
               {/* Live2D 看板娘 (bottom-right, wide screens only). Before the
