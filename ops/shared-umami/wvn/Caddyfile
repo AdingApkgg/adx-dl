@@ -1,0 +1,41 @@
+{
+ admin off
+ auto_https off
+ persist_config off
+}
+(analytics) {
+ reverse_proxy https://umami.saop.cc {
+  header_up Host umami.saop.cc
+  header_up Origin https://wg.saop.cc
+  header_up X-Umami-Website-Id 7f41228b-a5db-47ed-8b2e-ac0dfafb892a
+  header_up -Cookie
+  header_up -Authorization
+  header_down -Set-Cookie
+  transport http {
+   dial_timeout 1s
+   response_header_timeout 2500ms
+  }
+ }
+}
+http://:{$RELAY_PORT:18611} {
+ bind 127.0.0.1
+ request_body {
+  max_size 64KB
+ }
+ @script {
+  method GET HEAD
+  path /script.js
+ }
+ handle @script {
+  import analytics
+ }
+ @send {
+  method POST
+  path /api/send
+ }
+ handle @send {
+  import analytics
+ }
+ redir / https://adxc-umami.saop.cc/ 302
+ respond 404
+}

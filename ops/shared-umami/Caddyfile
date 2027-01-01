@@ -16,12 +16,33 @@
  }
 }
 :8080 {
+ @legacy host wg-umami.saop.cc
+ handle @legacy {
+  redir https://adxc-umami.saop.cc/ 302
+ }
  @script {
   method GET HEAD
   path /script.js
  }
  handle @script {
   header Access-Control-Allow-Origin *
+  import proxy
+ }
+ @wvn {
+  method POST
+  path /api/send
+  header Origin https://wg.saop.cc
+  header X-Umami-Website-Id 7f41228b-a5db-47ed-8b2e-ac0dfafb892a
+ }
+ handle @wvn {
+  # WVN 的同源服务仅转发清洗后的事件，不把转发机的地理位置记作访客所在地。
+  request_header -Cf-Connecting-Ip
+  request_header -Cf-IpCountry
+  request_header -Cf-Region-Code
+  request_header -Cf-IpCity
+  request_header -Cf-IpContinent
+  request_header -Cf-Region
+  header Cache-Control no-store
   import proxy
  }
  @send {

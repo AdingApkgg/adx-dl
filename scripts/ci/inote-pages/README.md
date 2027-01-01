@@ -5,6 +5,7 @@
 ## 源仓构建
 
 - 源仓 Actions 仓库变量 `NEXT_PUBLIC_INOTE_SITE_URLS` 必须是包含以上九个键的 JSON 对象。如 `{"zh":"https://zh.example.test","zht":"https://zht.example.test", ...}`（示意，`...` 不可作为实际输入）。值是互不相同的 HTTPS origin，使用小写 ASCII 域名（IDN 用 Punycode），可带一个结尾 `/`，不能带路径、账号、查询串或片段。没有默认值，错误配置在构建目录前失败。
+- 可选统计使用源仓变量 `NEXT_PUBLIC_UMAMI_ID`（九站同一网站 UUID）和 `NEXT_PUBLIC_GTM_ID`（Web 容器 ID）。仅在正式 origin 且访客选择允许后加载。改容器内的标签无需重新发布前端，变更这两个变量则要重建九站。详见[共享统计与 GTM 配置](../../../ops/shared-umami/README.md)。
 - 在源仓 `main` 手动运行 `.github/workflows/build-inote-pages.yml`。默认 `scope=all` 构建九站；首次繁中试发可用 `scope=zht`，只产出繁中包。触发时的完整 SHA 固定，以**整轮成功**为发布门槛。目录生成和 enrichment 只跑一次；目录、调色板、SaltMeta 谱面数据与别名快照、随仓 LXNS 快照及覆盖、存在时的隐藏 LXNS 区域缓存一起封包。本轮的每个构建校验同一个包的 SHA-256，再执行 `apps/web` 的 `bun run build:locale`。上游不可达时沿用 `ci_build_catalog` 的已提交目录回退，不保证数据是最新的。
 - 如果任何构建失败，从 `main` **发起新 run**，不要使用 GitHub 的 Re-run。只接受源 attempt `1`，不允许拼接不同 run/attempt 的产物。取源 run 摘要中的 `source_run_id`、`source_run_attempt`、`source_sha` 和 `snapshot_sha256`。同批九个目标使用同一组值；发布前确认成功状态和所需 bundle 仍在。
 - 每个语言包是 `artifact.tar`（站点根目录，含公钥文件 `indexnow-<key>.txt`）、`manifest.json` 和 `indexnow.json`（本站 URL 列表，取自导出的 sitemap，不含旧的语言前缀路径）。快照 artifact `inote-catalog-1` 里除了 `catalog.tar` 还有 `source.json`：源 SHA、run ID、attempt、事件和快照 SHA-256，发布仓的定时任务靠它认出「这是哪个构建」。
@@ -41,8 +42,9 @@
 
 ### 新 origin 上线前
 
-- 站点用新的 origin 提供服务之前（加语言站、换域名），先把这个 origin 加进按 Origin 放行的两处，再开始发布。已经上线再补，就要多清一次缓存（见下一条）：
+- 站点用新的 origin 提供服务之前（加语言站、换域名），先把这个 origin 加进按 Origin 放行的各处，再开始发布。已经上线再补，就要多清一次缓存（见下一条）：
   - R2 桶 `astrodx-charts` 的 CORS 允许列表（`cf r2 buckets cors get astrodx-charts` 查看，`cors update` 修改）。谱面封面、音频和视频从 `astrodx-charts.saop.cc` 以 CORS 模式加载，浏览器按请求的 `Origin` 精确匹配；不在列表里的 origin 拿不到 `Access-Control-Allow-Origin`，谱面页试玩、导出和封面绘制都会失败。
+  - 启用统计时，同步更新[共享采集服务](../../../ops/shared-umami/Caddyfile)的 `@send` 来源列表。测试 POST 预检应返回 204，且只包含一个与来源完全相符的 `Access-Control-Allow-Origin` 头。
   - Artalk 服务端的 `trusted_domains`（改完要重启才生效），否则评论和留言板读不到配置。
 - Cloudflare 对这些媒体按请求 `Origin` 分变体缓存 30 天。origin 还没放行时，访客的请求会留下不带 CORS 头的变体，事后加进列表也不会立刻生效：按 URL 清缓存清不掉这类变体，要带上请求头清——`{"url": "https://astrodx-charts.saop.cc/<路径>", "headers": {"Origin": "https://<origin>"}}`——或者 Purge Everything。2026-12-14 八个语言站的谱面媒体就是这样修复的。
 - 验证用 GET，HEAD 不经过缓存：`curl -sS -D - -o /dev/null -r 0-0 -H 'Origin: https://adxdls-en.saop.cc' https://astrodx-charts.saop.cc/0/10/track.mp3` 应返回 `access-control-allow-origin: https://adxdls-en.saop.cc`。

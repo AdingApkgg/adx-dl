@@ -252,7 +252,8 @@ pg-boss 的表和队列还没建好时，web 的 `jobs` 就绪检查不过，`/r
 
 ## 统计（Umami）
 
-- 自托管的 Umami（compose 里的 `umami`）。管理后台是 `https://adxc-umami.saop.cc`，放在 Cloudflare Access 后面。
+- Arch 用[共享 Umami](../../ops/shared-umami/README.md)，通过社区 Docker 网络上的别名 `umami` 提供服务。管理后台 `https://adxc-umami.saop.cc` 受 Cloudflare Access 保护。
+- 内置 `umami` 仅供独立部署或回退使用，需显式选择 `standalone-analytics` profile。共用网络时只能保留一个提供 `umami` 别名的活动实例。
 - 统计脚本和上报都走本站：页面里是 `<script src="/_s/script.js" data-host-url="/_s">`，tracker 把上报发到
   `data-host-url` 加 `/api/send`，也就是 `/_s/api/send`。Hono 只转发这两个地址给 `UMAMI_INTERNAL_URL`
   （`src/server/middleware/umami.ts`）：Umami 的登录、管理接口不经主站暴露。转发时访客 IP 取自 `CF-Connecting-IP`，
@@ -305,7 +306,7 @@ pg-boss 的表和队列还没建好时，web 的 `jobs` 就绪检查不过，`/r
 | `migrate` | 同上 | 无 | `profiles: [tools]`，`deploy.sh` 里 `docker compose run --rm migrate` |
 | `napcat-config` | 同上 | 无 | NapCat 启动前按 `.env` 写它的 OneBot 配置，写完就退出 |
 | `napcat` | `mlikiowa/napcat-docker:v4.18.32` | `127.0.0.1:12705`（WebUI） | 社区站专用的机器人；HTTP 3000、WebSocket 3001 只在内部网络 |
-| `umami` | `ghcr.io/umami-software/umami:3.4.0` | `127.0.0.1:12704` | 管理后台经隧道对外（`adxc-umami.saop.cc`，Cloudflare Access） |
+| `umami` | `ghcr.io/umami-software/umami:3.5.0` | `127.0.0.1:12704` | `standalone-analytics` 回退端口。共享部署使用独立 Compose 的 18302 |
 | `postgres` | `postgres:18` | 无 | `community`、`umami` 两个库，数据在卷 `pgdata` |
 | `redis` | `valkey/valkey:9.2.2-alpine` | 无 | 不持久化 |
 | `backup` | `ops/backup/Dockerfile`（postgres:18 加 restic） | 无 | `profiles: [tools]`，systemd 定时器每天跑 |
@@ -341,9 +342,9 @@ pg-boss 的表和队列还没建好时，web 的 `jobs` 就绪检查不过，`/r
 
 1. `curl -s http://127.0.0.1:12703/readyz`：`{"ok":true,"checks":{"db":"ok","redis":"ok","jobs":"ok"}}`。
 2. `curl -s -o /dev/null -w '%{http_code}\n' -H 'cf-connecting-ip: 203.0.113.7' http://127.0.0.1:12703/readyz`：`404`。
-3. `docker compose ps -a`：web 和 umami 是 `healthy`，worker、napcat、postgres、redis 在跑，napcat-config 是 `Exited (0)`。
+3. 在社区目录用 `docker compose ps -a` 核对 web、worker、postgres、redis 和当前 NapCat 部署。在 Arch 的 `~/shared-umami` 确认 `shared` 健康、`collector` 运行中，公网 `/_s/script.js` 返回共享脚本。
 4. `docker compose exec web printenv | grep -i proxy`：只有 `HTTPS_PROXY`（等于 `OUTBOUND_HTTPS_PROXY`）和 `NO_PROXY` 两行。
-5. 局域网里的另一台机器：`curl -m 5 http://<g510 的局域网地址>:12703/healthz`（12704、12705 也一样）连不上。
+5. 局域网里的另一台机器：`curl -m 5 http://<g510 的局域网地址>:12703/healthz`（当前部署的 12705 和共享统计的 18302、18303 也一样）连不上。
 6. `curl -s -o /dev/null -w '%{http_code}\n' https://adxc.saop.cc/readyz`、`…/_s/api/auth/login`（POST）：都是 `404`。
 7. 没登录 Cloudflare Access 时打开 `https://adxc-umami.saop.cc/`：跳到 Access 的登录页。
 

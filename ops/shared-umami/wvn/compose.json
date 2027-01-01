@@ -1,0 +1,18 @@
+{
+  "services": {
+    "umami": { "profiles": ["standalone-analytics"] },
+    "analytics-postgres": { "profiles": ["standalone-analytics"] },
+    "analytics-relay": {
+      "image": "caddy@sha256:7b9851e2775795cc89191f00f3091f9e5d94a0bb84cec273a6b24bd94dff0ff2",
+      "network_mode": "host",
+      "restart": "unless-stopped",
+      "user": "65534:65534",
+      "read_only": true,
+      "security_opt": ["no-new-privileges:true"],
+      "mem_limit": "96m",
+      "cpus": 0.4,
+      "tmpfs": ["/data:size=4m,uid=65534,gid=65534,mode=0700", "/config:size=4m,uid=65534,gid=65534,mode=0700", "/tmp:size=4m"],
+      "volumes": ["./umami-relay.caddy:/etc/caddy/Caddyfile:ro"]
+    }
+  }
+}
