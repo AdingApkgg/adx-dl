@@ -1,7 +1,7 @@
 name: shared-umami
 services:
   shared:
-    image: ghcr.io/umami-software/umami:3.5.0
+    image: ghcr.io/umami-software/umami:3.6.0
     restart: unless-stopped
     init: true
     environment:
